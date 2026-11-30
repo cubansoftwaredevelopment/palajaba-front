@@ -97,7 +97,30 @@ export default function RegisterPlan() {
           </div>
         </div>
 
-        <PlanPurchaseSpecialOffer layout="row" className="mt-6 lg:max-w-5xl" title="Oferta especial · al mismo tiempo que tu plan" />
+        <button
+          type="button"
+          role="radio"
+          aria-checked={trialSelected}
+          onClick={() => {
+            setTrialSelected(true)
+            setPlanTier('')
+          }}
+          className={`mt-6 flex h-full flex-col rounded-2xl border p-5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 lg:max-w-5xl ${trialSelected ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/25' : 'border-brand-yellow bg-brand-yellow/[0.07] hover:border-brand-green/35'}`}
+        >
+          <span className="flex items-start justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-[0.12em] text-brand-carmelita/80">Plan Prueba</span>
+            <PlanSelectionMark selected={trialSelected} />
+          </span>
+          <span className="mt-3 block font-display text-2xl font-bold text-brand-green">Gratis</span>
+          <span className="mt-2 block text-sm leading-relaxed text-brand-carmelita/85">{TRIAL_PLAN.description}</span>
+          <span className="mt-3 flex flex-col gap-1">
+            <span className="flex items-start gap-2 text-xs leading-relaxed text-brand-green"><span aria-hidden="true" className="font-bold">✓</span>Prueba las herramientas del plan Pro</span>
+            <span className="flex items-start gap-2 text-xs leading-relaxed text-brand-green"><span aria-hidden="true" className="font-bold">✓</span>Sin pago para empezar</span>
+            {TRIAL_PLAN.features.map((feature) => (
+              <span key={feature} className="flex items-start gap-2 text-xs leading-relaxed text-brand-green"><span aria-hidden="true" className="font-bold">✓</span>{feature}</span>
+            ))}
+          </span>
+        </button>
 
         <p className="mt-6 text-xs font-bold uppercase tracking-[0.14em] text-brand-carmelita/70 lg:max-w-5xl">
           Planes del catálogo Palajaba
@@ -156,31 +179,9 @@ export default function RegisterPlan() {
               </button>
             )
           })}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={trialSelected}
-            onClick={() => {
-              setTrialSelected(true)
-              setPlanTier('')
-            }}
-            className={`flex h-full flex-col rounded-2xl border p-5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 md:col-span-2 ${trialSelected ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/25' : 'border-brand-yellow bg-brand-yellow/[0.07] hover:border-brand-green/35'}`}
-          >
-            <span className="flex items-start justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-[0.12em] text-brand-carmelita/80">Plan Prueba</span>
-              <PlanSelectionMark selected={trialSelected} />
-            </span>
-            <span className="mt-3 block font-display text-2xl font-bold text-brand-green">Gratis</span>
-            <span className="mt-2 block text-sm leading-relaxed text-brand-carmelita/85">{TRIAL_PLAN.description}</span>
-            <span className="mt-3 flex flex-col gap-1">
-              <span className="flex items-start gap-2 text-xs leading-relaxed text-brand-green"><span aria-hidden="true" className="font-bold">✓</span>Prueba las herramientas del plan Pro</span>
-              <span className="flex items-start gap-2 text-xs leading-relaxed text-brand-green"><span aria-hidden="true" className="font-bold">✓</span>Sin pago para empezar</span>
-              {TRIAL_PLAN.features.map((feature) => (
-                <span key={feature} className="flex items-start gap-2 text-xs leading-relaxed text-brand-green"><span aria-hidden="true" className="font-bold">✓</span>{feature}</span>
-              ))}
-            </span>
-          </button>
         </div>
+
+        <PlanPurchaseSpecialOffer layout="row" className="mt-6 lg:max-w-5xl" title="Oferta especial · al mismo tiempo que tu plan" />
 
       </section>
     </AuthShell>
