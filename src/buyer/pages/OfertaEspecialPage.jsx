@@ -41,6 +41,12 @@ export default function OfertaEspecialPage() {
   function bindFrame(frame) {
     const doc = frame?.contentDocument
     if (!doc) return
+    const safeAreaProbe = document.createElement('div')
+    safeAreaProbe.style.cssText = 'position:absolute;visibility:hidden;padding-top:var(--safe-top)'
+    document.body.append(safeAreaProbe)
+    const safeTop = getComputedStyle(safeAreaProbe).paddingTop
+    safeAreaProbe.remove()
+    if (safeTop) doc.documentElement.style.setProperty('--safe-top', safeTop)
     doc.querySelectorAll('[data-support-link]').forEach((link) => {
       link.onclick = (event) => {
         event.preventDefault()
@@ -59,7 +65,7 @@ export default function OfertaEspecialPage() {
   return (
     <iframe
       title="Pa' La Jaba — Tu negocio creció. Toma el control."
-      src="/oferta-especial.html?v=tienda-panel-offline-header-2"
+      src="/oferta-especial.html?v=tienda-panel-safe-area-3"
       onLoad={(event) => bindFrame(event.currentTarget)}
       className="block h-dvh w-full border-0 bg-[#fffaf0]"
     />

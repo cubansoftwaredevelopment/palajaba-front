@@ -141,7 +141,8 @@ async function pullSeller(token, name, bag) {
   }
   if (name === 'clientes') {
     const page = await collectPages((offset) => fetchStoreCustomers(token, { offset, limit: 100 }))
-    return { updatedAt: dates.clientes || null, data: page }
+    const directoryComplete = typeof navigator === 'undefined' || navigator.onLine !== false
+    return { updatedAt: dates.clientes || null, data: { ...page, directoryComplete } }
   }
   if (name === 'avisos') {
     const page = await collectPages((offset) => fetchSellerNotifications(token, { paged: true, offset, limit: 50 }))

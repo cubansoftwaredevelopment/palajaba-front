@@ -80,7 +80,8 @@ async function localStoreCustomers(token, options = {}) {
   const accountId = accountIdFromToken(token || getSellerToken())
   const record = await readAccount('seller', accountId)
   const page = record?.sections?.clientes?.data || await cachedRead('/api/customers/store/customers?offset=0&limit=100')
-  let items = Array.isArray(page?.items) ? page.items : []
+  const savedLists = [page?.items, page?.customers].filter(Array.isArray).sort((left, right) => right.length - left.length)
+  let items = savedLists[0] || (Array.isArray(page) ? page : [])
   if (options.customer_id) {
     const customer = items.find((item) => String(item.id) === String(options.customer_id))
     if (!customer) return { customer: null, items: [], has_more: false }
@@ -104,7 +105,7 @@ async function localStoreCustomers(token, options = {}) {
   }).filter((customer) => customer.orders.length && localCustomerMatches(customer, options.search))
   const offset = Math.max(0, Number(options.offset) || 0)
   const limit = Math.max(1, Number(options.limit) || 20)
-  return { ...(page || {}), items: items.slice(offset, offset + limit), total: items.length, has_more: offset + limit < items.length, location_options: page?.location_options || [], product_options: page?.product_options || [], currency_options: page?.currency_options || [] }
+  return { ...(page || {}), items: items.slice(offset, offset + limit), total: items.length, has_more: offset + limit < items.length, location_options: page?.location_options || page?.locationOptions || [], product_options: page?.product_options || page?.productOptions || [], currency_options: page?.currency_options || page?.currencyOptions || [] }
 }
 
 export async function fetchStoreCustomers(token, options = {}) {

@@ -51,7 +51,8 @@ export async function syncAccount({ role, token, onAccount }) {
   for (const name of ROLE_SECTIONS[role]) {
     const verdict = verdicts?.[name]
     const local = record.sections[name]
-    if (verdict === true && local?.data != null) {
+    const incompleteCustomerDirectory = role === 'seller' && name === 'clientes' && local?.data?.directoryComplete !== true
+    if (verdict === true && local?.data != null && !incompleteCustomerDirectory) {
       if (KEEP_LOCAL[role]?.has(name)) {
         remember(record, name, local.updatedAt, local.data, local.query)
         continue
@@ -68,7 +69,7 @@ export async function syncAccount({ role, token, onAccount }) {
       }
       continue
     }
-    if (verdict === false || (verdict == null && local?.data == null)) {
+    if (verdict === false || (verdict == null && local?.data == null) || incompleteCustomerDirectory) {
       try {
         const pulled = await pullSection(role, token, name, bag)
         remember(record, name, pulled?.updatedAt, pulled?.data, pulled?.query)
