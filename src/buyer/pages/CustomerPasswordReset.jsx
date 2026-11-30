@@ -15,6 +15,7 @@ import {
   startCustomerPasswordReset,
 } from '../api.js'
 import { getUserFacingMessage } from '../../lib/userFacingError'
+import { getPhoneDigits } from '../../lib/phone'
 
 const TITLES = {
   phone: ['Recuperar acceso de cliente', 'Indica el teléfono de tu cuenta. Te enviaremos un código por SMS.'],
@@ -27,7 +28,7 @@ export default function CustomerPasswordReset() {
   const location = useLocation()
   const canGoBack = location.key !== 'default'
   const [step, setStep] = useState('phone')
-  const [phone, setPhone] = useState('')
+  const [phone, setPhone] = useState(() => getPhoneDigits(location.state?.phone || ''))
   const [challenge, setChallenge] = useState(null)
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
