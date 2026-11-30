@@ -9,6 +9,7 @@ import { setCustomerSession } from '../../customer/utils/customerAuth.js'
 import { isSellerAuthenticated } from '../../seller/utils/sellerAuth.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import PasswordField from '../../auth/componentes/PasswordField.jsx'
+import { getPhoneDigits } from '../../shared/utils/phone.js'
 import { alertErrorClass, inputClass, labelClass } from '../../auth/componentes/formStyles.js'
 import { authLoginContainer } from '../../auth/componentes/authStyles.js'
 
@@ -70,6 +71,15 @@ export default function BuyerCustomerLoginModal({ onClose, onLogin }) {
             <input id="buyer-login-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className={inputClass} autoComplete="tel" placeholder="Tu número de teléfono" required />
           </div>
           <PasswordField id="buyer-login-password" label="Contraseña" value={password} onChange={(event) => setPassword(event.target.value)} />
+          <p className="-mt-1 text-right text-sm">
+            <Link
+              to="/cliente/recuperar"
+              state={{ phone: getPhoneDigits(phone) }}
+              className="font-semibold text-brand-green underline-offset-2 hover:underline"
+            >
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </p>
           {error ? <p className={alertErrorClass} role="alert">{error}</p> : null}
           <button type="submit" disabled={loading} className="min-h-12 rounded-xl bg-brand-green px-4 font-bold text-white disabled:opacity-60">{loading ? 'Entrando…' : 'Entrar y continuar'}</button>
         </form>
