@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#fffaf0" />
-  <meta name="description" content="Organiza pedidos de WhatsApp, ventas, finanzas y envíos con Pa' La Jaba. Conoce el caso de Bandera Express: de 123 a más de 300 pedidos al mes." />
-  <title>Pa' La Jaba — Tu negocio creció. Toma el control.</title>
+  <meta name="description" content="Dale a tu tienda su propio sitio web y administra las ventas desde un solo panel. Deja atrás los chats desordenados y la libreta." />
+  <title>Pa' La Jaba — Tu tienda online y tus ventas bajo control</title>
   <style>
   @import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&display=swap');
 
@@ -106,6 +106,26 @@
 
   /* Vista del panel adaptada a una pantalla estrecha */
   .visual-wrap { position: relative; width: 100%; max-width: 560px; margin: 0 auto; padding: 0; }
+  .storefront-preview {
+    position: relative; z-index: 2; width: 89%; margin: 0 0 -10px auto; padding: 12px 13px 13px;
+    border: 1px solid #eadfce; border-radius: 17px; background: #fff;
+    box-shadow: 0 13px 30px rgba(77, 48, 38, .12);
+  }
+  .storefront-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 9px; border-bottom: 1px solid #f0e8dc; }
+  .storefront-url { color: #8a7c70; font-size: 7px; font-weight: 700; letter-spacing: .9px; }
+  .storefront-status { padding: 4px 7px; border-radius: 999px; color: var(--green-dark); background: var(--green-pale); font-size: 7px; font-weight: 700; }
+  .storefront-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 0 8px; }
+  .storefront-title strong { color: var(--brown-deep); font: 700 12px 'Lora', Georgia, serif; }
+  .storefront-title span { color: #948578; font-size: 8px; }
+  .storefront-products { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  .store-product { min-width: 0; }
+  .product-art { position: relative; display: grid; place-items: center; height: 48px; overflow: hidden; border-radius: 9px; color: rgba(77,48,38,.7); background: #f5ebd8; }
+  .product-art::before { content: ''; width: 23px; height: 23px; border: 2px solid currentColor; border-radius: 7px; opacity: .65; transform: rotate(-8deg); }
+  .product-art::after { content: ''; position: absolute; width: 12px; height: 12px; top: 8px; right: 10px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  .product-art.art-two { color: #617c40; background: #eaf0df; }
+  .product-art.art-three { color: #9a6c54; background: #f5e5dc; }
+  .store-product strong { display: block; overflow: hidden; margin-top: 5px; color: #57483d; font-size: 7px; text-overflow: ellipsis; white-space: nowrap; }
+  .store-product small { display: block; margin-top: 2px; color: #8a7c70; font-size: 7px; }
   .dashboard {
     position: relative; z-index: 1; padding: 15px; color: var(--ink);
     background: #fff; border: 1px solid #eadfce; border-radius: 21px;
@@ -442,25 +462,27 @@
     .dash-widget { padding: 8px; }
     .period { display: none; }
   }
-  /* Apilado progresivo al hacer scroll: las tarjetas quedan fijas y las siguientes pasan por delante. */
+  /* Sticky stack real: cada tarjeta conserva su espacio en el flujo.
+     La primera se fija al llegar al encabezado; la segunda sigue subiendo
+     y, al alcanzar el mismo punto, se pega encima. El patrón se repite
+     tarjeta por tarjeta hasta que termina la lista. */
   @media (max-width: 759px) {
     .pain-grid,
     .feature-grid {
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 0;
+      gap: 18px;
       isolation: isolate;
     }
 
     .pain-card,
     .feature-card {
       position: sticky;
-      top: var(--stack-top, 78px);
+      top: 76px;
       z-index: var(--stack-z, 1);
       align-self: stretch;
-      margin-top: 0;
-      margin-bottom: 18px;
+      margin: 0;
       box-shadow: 0 14px 30px rgba(78, 49, 34, .12);
       scroll-margin-top: 86px;
     }
@@ -470,14 +492,15 @@
     .pain-card:nth-child(even),
     .feature-card:nth-child(even) { margin-left: 7px; margin-right: 0; }
 
-    .pain-card:nth-child(1), .feature-card:nth-child(1) { --stack-top: 78px; --stack-z: 1; }
-    .pain-card:nth-child(2), .feature-card:nth-child(2) { --stack-top: 87px; --stack-z: 2; }
-    .pain-card:nth-child(3), .feature-card:nth-child(3) { --stack-top: 96px; --stack-z: 3; }
-    .pain-card:nth-child(4), .feature-card:nth-child(4) { --stack-top: 105px; --stack-z: 4; }
-    .pain-card:nth-child(5), .feature-card:nth-child(5) { --stack-top: 114px; --stack-z: 5; }
-    .pain-card:nth-child(6), .feature-card:nth-child(6) { --stack-top: 123px; --stack-z: 6; }
+    .pain-card:nth-child(1), .feature-card:nth-child(1) { --stack-z: 1; }
+    .pain-card:nth-child(2), .feature-card:nth-child(2) { --stack-z: 2; }
+    .pain-card:nth-child(3), .feature-card:nth-child(3) { --stack-z: 3; }
+    .pain-card:nth-child(4), .feature-card:nth-child(4) { --stack-z: 4; }
+    .pain-card:nth-child(5), .feature-card:nth-child(5) { --stack-z: 5; }
+    .pain-card:nth-child(6), .feature-card:nth-child(6) { --stack-z: 6; }
+    .pain-card:nth-child(7), .feature-card:nth-child(7) { --stack-z: 7; }
 
-    /* La revelación solo cambia la opacidad para no interferir con position: sticky. */
+    /* Solo opacidad: transformaciones pueden romper el comportamiento sticky. */
     html.js-motion .pain-card.reveal,
     html.js-motion .feature-card.reveal {
       opacity: 0;
@@ -508,7 +531,7 @@
       </a>
       <nav class="nav-links" aria-label="Navegación principal">
         <a href="#problemas">El problema</a>
-        <a href="#solucion">La solución</a>
+        <a href="#solucion">Tu sitio + panel</a>
         <a href="#funciones">Funciones</a>
         <a href="#preguntas">Preguntas</a>
       </nav>
@@ -519,29 +542,38 @@
     <section class="hero" id="inicio">
       <div class="container hero-grid">
         <div>
-          <div class="eyebrow"><span class="eyebrow-dot"></span> Para negocios que venden por WhatsApp</div>
-          <h1>WhatsApp te ayudó a crecer. <em>Ahora toca tener el control.</em></h1>
-          <p class="hero-copy">Más clientes deberían significar más oportunidades, no más chats perdidos, cuentas desordenadas y entregas que se comen tus ganancias. Organiza tu negocio desde un solo lugar, sin dejar de vender por WhatsApp.</p>
+          <div class="eyebrow"><span class="eyebrow-dot"></span> Sitio web + panel de administración para tu tienda</div>
+          <h1>Tu tienda ya vende por WhatsApp. <em>Ahora dale su propio sitio web.</em></h1>
+          <p class="hero-copy">Te ofrecemos un sitio web para presentar tus productos y un panel de administración para llevar cada venta. Deja de depender de conversaciones difíciles de rastrear y de apuntarlo todo en una libreta: organiza pedidos, clientes, gestores y números desde un mismo lugar.</p>
           <div class="hero-actions">
-            <a class="text-link" href="#solucion">Ver cómo puedes organizarte <span>↓</span></a>
+            <a class="text-link" href="#solucion">Conoce tu sitio web y panel <span>↓</span></a>
           </div>
-          <div class="hero-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg> No tienes que abandonar WhatsApp para profesionalizar tu negocio.</div>
+          <div class="hero-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Sigue cerrando ventas por WhatsApp; ahora tendrás un sitio web y un panel para organizarlas.</div>
         </div>
 
-        <div class="visual-wrap" aria-label="Vista ilustrativa del panel de control de Pa’ La Jaba">
+        <div class="visual-wrap" aria-label="Vista ilustrativa del sitio web y panel de administración de una tienda">
+          <div class="storefront-preview">
+            <div class="storefront-head"><span class="storefront-url">VISTA PÚBLICA · TU SITIO WEB</span><span class="storefront-status">Tienda online</span></div>
+            <div class="storefront-title"><strong>Tu tienda</strong><span>Catálogo de productos</span></div>
+            <div class="storefront-products">
+              <div class="store-product"><div class="product-art" aria-hidden="true"></div><strong>Producto destacado</strong><small>Ver detalles ↗</small></div>
+              <div class="store-product"><div class="product-art art-two" aria-hidden="true"></div><strong>Novedades</strong><small>Ver detalles ↗</small></div>
+              <div class="store-product"><div class="product-art art-three" aria-hidden="true"></div><strong>Más vendidos</strong><small>Ver detalles ↗</small></div>
+            </div>
+          </div>
           <div class="dashboard">
             <div class="dash-head">
-              <div class="dash-brand"><span class="dash-mini-logo">J</span> Panel de negocio</div>
+              <div class="dash-brand"><span class="dash-mini-logo">J</span> Panel de administración</div>
               <div class="dash-user"><span>Mi negocio</span><span class="avatar">M</span></div>
             </div>
-            <div class="dash-title"><div><small>RESUMEN DEL NEGOCIO</small><strong>Tu operación, de un vistazo</strong></div><div class="period">Este mes⌄</div></div>
+            <div class="dash-title"><div><small>RESUMEN DE VENTAS</small><strong>Tu tienda, de un vistazo</strong></div><div class="period">Este mes⌄</div></div>
             <div class="metrics">
               <div class="metric"><span>Ventas registradas</span><strong>$8,420</strong><small>↗ +18.4%</small></div>
               <div class="metric"><span>Pedidos activos</span><strong>126</strong><small style="color:#7186c5">● 34 por entregar</small></div>
               <div class="metric"><span>Por pagar</span><strong>$1,280</strong><small style="color:#d18a4b">A 5 proveedores</small></div>
             </div>
             <div class="chart-card">
-              <div class="chart-top"><span>Ingresos y ventas</span><span>Últimos 7 días　⌄</span></div>
+              <div class="chart-top"><span>Ventas de tu tienda</span><span>Últimos 7 días　⌄</span></div>
               <svg class="chart" viewBox="0 0 470 100" preserveAspectRatio="none" aria-hidden="true">
                 <defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c9f36b" stop-opacity=".38"/><stop offset="1" stop-color="#c9f36b" stop-opacity="0"/></linearGradient></defs>
                 <path d="M0 79 C32 73 39 79 68 62 S113 70 138 51 S174 61 205 40 S250 52 274 32 S320 47 350 26 S394 33 420 15 S451 25 470 8 V100 H0Z" fill="url(#area)"/>
@@ -567,15 +599,15 @@
           </div>
           <div class="floating-card float-rate"><div class="float-label">Tasa de cambio de referencia</div><div class="float-main">1 USD <span class="rate-tag">Actualizada</span></div><div style="font-size:10px;color:#8794a1;margin-top:4px">Consulta en un solo lugar</div></div>
           <div class="floating-card float-delivery"><div class="delivery-status"><span class="status-dot"></span> Mensajero en ruta</div><div class="delivery-caption">Ruta organizada · 6 entregas pendientes</div></div>
-          <div class="visual-note">Vista ilustrativa · Los datos mostrados son de ejemplo</div>
+          <div class="visual-note">Ejemplo del panel de administración · Datos ilustrativos</div>
         </div>
       </div>
     </section>
 
     <div class="trust-strip">
       <div class="container trust-inner">
-        <div class="trust-label">Todo conectado. Menos improvisación.</div>
-        <div class="trust-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v14H4zM8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Pedidos</div>
+        <div class="trust-label">Tu sitio web y la gestión de tu tienda, en un mismo sistema.</div>
+        <div class="trust-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v14H4zM8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Catálogo web</div>
         <div class="trust-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Ventas</div>
         <div class="trust-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7h16v13H4zM8 7V4h8v3M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Finanzas</div>
         <div class="trust-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7zM7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg> Envíos</div>
@@ -594,14 +626,14 @@
               <div><strong>Bandera Express</strong><span>Mercado local · Cárdenas, Matanzas</span></div>
             </div>
             <h2 id="case-heading">Más pedidos. Más capacidad para crecer.</h2>
-            <p>Bandera Express pasó de gestionar 123 pedidos al mes a superar los 300. Un crecimiento de más del doble para un mercado que necesitaba mantener su operación organizada mientras llegaban más clientes.</p>
+            <p>Bandera Express, un mercado de Cárdenas, Matanzas, pasó de 123 pedidos mensuales a más de 300. Un ejemplo de cómo una tienda puede aumentar su volumen de ventas y necesitar herramientas que acompañen ese crecimiento.</p>
             <div class="case-links">
               <a class="case-link" href="https://banderaexpress.com" target="_blank" rel="noopener noreferrer">Visitar banderaexpress.com ↗</a>
               <a class="case-link" href="https://www.instagram.com/banderaexpress_market/" target="_blank" rel="noopener noreferrer">Instagram @banderaexpress_market ↗</a>
             </div>
             <p class="case-disclaimer">Cifras de pedidos mensuales facilitadas para este caso de éxito.</p>
           </div>
-          <div class="case-stat-grid" aria-label="Pedidos mensuales: de 123 a más de 300">
+          <div class="case-stat-grid" aria-label="Pedidos mensuales de Bandera Express: de 123 a más de 300">
             <div class="case-stat"><strong data-count="123" data-prefix="">123</strong><span>PEDIDOS AL MES<br />ANTES</span></div>
             <div class="case-arrow" aria-hidden="true">→</div>
             <div class="case-stat highlight"><strong data-count="300" data-prefix="+">+300</strong><span>PEDIDOS AL MES<br />AHORA</span></div>
@@ -612,16 +644,16 @@
 
     <section class="section pain-section" id="problemas">
       <div class="container">
-        <div class="section-kicker" style="text-align:center">¿Te está pasando?</div>
-        <h2 class="section-heading">Vender más no debería hacer tu vida más complicada.</h2>
-        <p class="section-sub">Cuando todo depende de conversaciones, notas y hojas de cálculo, el crecimiento empieza a convertirse en un problema.</p>
+        <div class="section-kicker" style="text-align:center">De la libreta a un negocio organizado</div>
+        <h2 class="section-heading">Vender por WhatsApp y llevarlo todo en una libreta tiene un límite.</h2>
+        <p class="section-sub">Cuando aumentan los pedidos, necesitas algo más que buscar mensajes y revisar apuntes para saber qué vendiste, qué falta y cuánto has ganado.</p>
         <div class="pain-grid">
-          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v12H8l-4 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><h3>Los pedidos se pierden entre chats</h3><p>Un cliente escribe, otro cambia su pedido y otro espera respuesta. Al final, no sabes qué está pendiente ni qué ya se entregó.</p></article>
-          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><h3>No sabes cuánto vende cada gestor</h3><p>Dependes de reportes manuales y mensajes para conocer resultados. Te cuesta comparar, detectar errores y premiar el rendimiento.</p></article>
-          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 7h16v13H4zM8 7V4h8v3M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3>Las cuentas nunca están del todo claras</h3><p>Proveedores por pagar, gastos, cobros y ganancias repartidos en varios lugares. ¿Cuánto dinero tienes realmente disponible?</p></article>
-          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7zM7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div><h3>Los envíos consumen tu tiempo y dinero</h3><p>No tienes una visión clara de tus mensajeros, sus entregas ni la mejor secuencia para recorrer la ciudad y gastar menos.</p></article>
-          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M15 8.5c-.6-.6-1.5-1-2.7-1-1.5 0-2.5.8-2.5 1.9 0 3 5.4 1.3 5.4 4.5 0 1.2-1.1 2.2-2.8 2.2-1.2 0-2.3-.4-3.1-1.2M12 5v14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div><h3>La tasa del dólar te quita tiempo</h3><p>Consultar distintas fuentes, actualizar precios y recalcular montos se vuelve una tarea repetitiva todos los días.</p></article>
-          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/></svg></div><h3>Crecer parece demasiado arriesgado</h3><p>Quieres sumar clientes, gestores o zonas de entrega, pero sin información confiable no sabes si puedes dar el siguiente paso.</p></article>
+          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v12H8l-4 3V5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><h3>La libreta no crece contigo</h3><p>Entre pedidos, pagos y entregas, los apuntes se acumulan. Cuesta encontrar un dato y saber qué venta sigue pendiente.</p></article>
+          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><h3>No tienes claro cuánto vende cada gestor</h3><p>Si cada persona atiende clientes por WhatsApp, necesitas registrar quién cerró cada venta y consultar sus resultados sin pedir reportes todo el tiempo.</p></article>
+          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 7h16v13H4zM8 7V4h8v3M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3>Las cuentas están repartidas</h3><p>Ventas, gastos, cobros y deudas con proveedores terminan en distintas notas. Saber cuánto dinero queda disponible se vuelve complicado.</p></article>
+          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7zM7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div><h3>Los pedidos y entregas se desordenan</h3><p>Cuando tienes que revisar chats y apuntes para confirmar cada entrega, coordinar mensajeros y evitar errores consume demasiado tiempo.</p></article>
+          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M15 8.5c-.6-.6-1.5-1-2.7-1-1.5 0-2.5.8-2.5 1.9 0 3 5.4 1.3 5.4 4.5 0 1.2-1.1 2.2-2.8 2.2-1.2 0-2.3-.4-3.1-1.2M12 5v14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div><h3>Actualizar precios y cuentas toma tiempo</h3><p>Consultar la tasa de cambio y recalcular montos una y otra vez añade más trabajo a la gestión diaria.</p></article>
+          <article class="pain-card"><div class="icon-box"><svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/></svg></div><h3>Tu tienda no tiene un escaparate propio</h3><p>Si los clientes solo ven tus productos cuando les envías fotos por chat, pierdes una forma clara de mostrar tu catálogo y recibir nuevas consultas.</p></article>
         </div>
       </div>
     </section>
@@ -629,14 +661,14 @@
     <section class="section solution-section" id="solucion">
       <div class="container solution-grid">
         <div class="solution-copy">
-          <div class="section-kicker">Deja de apagar fuegos</div>
-          <h2>Que tu negocio no dependa de tenerlo todo en la cabeza.</h2>
-          <p>Pa' La Jaba reúne la información que hoy tienes dispersa. Sigue conversando con tus clientes por WhatsApp y utiliza un panel para saber qué está pasando en cada parte de tu negocio.</p>
+          <div class="section-kicker">La solución: tu tienda online + tu panel</div>
+          <h2>Un sitio web para tus clientes. Un panel para que tú tengas el control.</h2>
+          <p>Tu tienda tendrá un sitio web para presentar su catálogo y un panel de administración para registrar y seguir las ventas. Las operaciones que hoy cierras por WhatsApp también podrán quedar organizadas, para que no dependas de una libreta ni de buscar entre decenas de conversaciones.</p>
           <ul class="check-list">
-            <li><span class="check">✓</span><span>Visualiza pedidos, estados y ventas en un mismo panel.</span></li>
-            <li><span class="check">✓</span><span>Compara el rendimiento de tus gestores con datos claros.</span></li>
-            <li><span class="check">✓</span><span>Controla pagos pendientes, gastos e ingresos.</span></li>
-            <li><span class="check">✓</span><span>Organiza entregas y consulta la información de tus mensajeros.</span></li>
+            <li><span class="check">✓</span><span>Presenta tus productos en un sitio web de tu tienda.</span></li>
+            <li><span class="check">✓</span><span>Registra ventas y consulta pedidos desde un panel de administración.</span></li>
+            <li><span class="check">✓</span><span>Revisa cuánto vende cada gestor y mantén tus cuentas organizadas.</span></li>
+            <li><span class="check">✓</span><span>Da seguimiento a pedidos, pagos pendientes y entregas.</span></li>
           </ul>
         </div>
         <div class="mini-report">
@@ -653,13 +685,14 @@
 
     <section class="section features-section" id="funciones">
       <div class="container">
-        <div class="section-kicker" style="text-align:center">Todo lo que necesitas para avanzar</div>
-        <h2 class="section-heading">De los mensajes a una operación que sí puedes controlar.</h2>
-        <p class="section-sub">Herramientas para tomar mejores decisiones, reducir tareas manuales y preparar tu negocio para crecer.</p>
+        <div class="section-kicker" style="text-align:center">Tu tienda para mostrar. Tu panel para administrar.</div>
+        <h2 class="section-heading">De los mensajes y la libreta a un negocio organizado.</h2>
+        <p class="section-sub">Un escaparate digital para tus clientes y herramientas para llevar las ventas, el equipo y las cuentas desde un solo lugar.</p>
         <div class="feature-grid">
-          <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div><h3>Pedidos bajo control</h3><p>Registra cada venta, consulta su estado y encuentra rápidamente la información del cliente. Menos pedidos olvidados y menos confusión entre conversaciones.</p><span class="feature-label">De cada chat a un pedido claro</span></div></article>
-          <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div><h3>Ventas por gestor</h3><p>Conoce quién vende, cuánto vende y cuántos pedidos gestiona. Evalúa resultados con información centralizada, no con estimaciones.</p><span class="feature-label">Cada resultado cuenta</span></div></article>
-          <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 7h16v13H4zM8 7V4h8v3M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div><h3>Finanzas y proveedores</h3><p>Registra ingresos, gastos y compromisos pendientes. Consulta cuánto debes a cada proveedor y entiende hacia dónde se mueve el dinero.</p><span class="feature-label">Tus números, sin adivinanzas</span></div></article>
+          <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 4h18v16H3zM3 9h18M8 7h.01M11 7h.01M7 13h4m-4 3h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><h3>El sitio web de tu tienda</h3><p>Muestra tus productos, organiza tu catálogo y ofrece a tus clientes un lugar claro para conocer lo que vendes y cómo comprar.</p><span class="feature-label">Tu tienda visible en internet</span></div></article>
+          <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div><h3>Pedidos bajo control</h3><p>Registra cada venta que recibas, consulta su estado y encuentra rápidamente la información del cliente. Menos pedidos olvidados y menos confusión entre conversaciones.</p><span class="feature-label">De cada chat a un pedido claro</span></div></article>
+          <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div><h3>Ventas por gestor</h3><p>Asocia cada venta con la persona responsable y consulta cuánto vende cada gestor y cuántos pedidos atiende, sin depender de resúmenes enviados por chat.</p><span class="feature-label">Cada resultado cuenta</span></div></article>
+          <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 7h16v13H4zM8 7V4h8v3M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><div><h3>Finanzas y proveedores</h3><p>Registra ingresos, gastos y compromisos pendientes. Consulta cuánto debes a cada proveedor y entiende hacia dónde se mueve el dinero desde el panel.</p><span class="feature-label">Tus números, sin adivinanzas</span></div></article>
           <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7zM7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div><div><h3>Mensajeros y rutas</h3><p>Organiza las entregas por mensajero, visualiza lo que falta por completar y calcula recorridos más eficientes para reducir desplazamientos innecesarios.</p><span class="feature-label">Más entregas, menos vueltas</span></div></article>
           <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M15 8.5c-.6-.6-1.5-1-2.7-1-1.5 0-2.5.8-2.5 1.9 0 3 5.4 1.3 5.4 4.5 0 1.2-1.1 2.2-2.8 2.2-1.2 0-2.3-.4-3.1-1.2M12 5v14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div><div><h3>Tasa de cambio a mano</h3><p>Consulta la tasa de referencia desde el mismo sistema y evita estar buscándola una y otra vez para hacer tus cálculos y actualizar tus precios.</p><span class="feature-label">Menos búsquedas, más agilidad</span></div></article>
           <article class="feature-card"><div class="icon-box"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v14H4zM8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m15 16 2 2 4-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><h3>Una visión completa del negocio</h3><p>Revisa indicadores de ventas, pedidos, gastos y entregas para detectar problemas a tiempo y decidir dónde enfocar tus esfuerzos.</p><span class="feature-label">Decide con información</span></div></article>
@@ -670,13 +703,13 @@
     <section class="section workflow-section">
       <div class="container">
         <div class="section-kicker" style="text-align:center">Fácil de incorporar a tu rutina</div>
-        <h2 class="section-heading">No necesitas cambiar cómo vendes. Necesitas ordenar lo que pasa después.</h2>
-        <p class="section-sub">Una forma más clara de trabajar, desde que recibes el pedido hasta que cierras las cuentas.</p>
+        <h2 class="section-heading">No tienes que dejar WhatsApp. Solo dejar de usarlo como tu única herramienta.</h2>
+        <p class="section-sub">Tu sitio web presenta la tienda; el panel te ayuda a organizar las ventas que llegan por internet y las que sigues cerrando por WhatsApp.</p>
         <div class="steps">
-          <div class="step"><div class="step-number">01</div><h3>Recibe el pedido</h3><p>Continúa atendiendo a tus clientes por WhatsApp como lo haces hoy.</p></div>
-          <div class="step"><div class="step-number">02</div><h3>Organiza la venta</h3><p>Centraliza los datos del pedido, el responsable y su estado.</p></div>
-          <div class="step"><div class="step-number">03</div><h3>Coordina la operación</h3><p>Controla pagos, proveedores, gestores y entregas desde el panel.</p></div>
-          <div class="step"><div class="step-number">04</div><h3>Decide y crece</h3><p>Consulta tus resultados y descubre qué puedes mejorar.</p></div>
+          <div class="step"><div class="step-number">01</div><h3>Presenta tu tienda</h3><p>Publica tu catálogo en un sitio web para que tus clientes conozcan tus productos.</p></div>
+          <div class="step"><div class="step-number">02</div><h3>Recibe consultas y pedidos</h3><p>Tus clientes encuentran tus productos y pueden ponerse en contacto para comprar.</p></div>
+          <div class="step"><div class="step-number">03</div><h3>Registra cada venta</h3><p>Lleva al panel la información de los pedidos, incluso los que cierras por WhatsApp.</p></div>
+          <div class="step"><div class="step-number">04</div><h3>Administra y mejora</h3><p>Revisa ventas, gestores, finanzas y entregas con información organizada.</p></div>
         </div>
       </div>
     </section>
@@ -686,7 +719,9 @@
         <div class="section-kicker" style="text-align:center">Resolvemos tus dudas</div>
         <h2 class="section-heading">Preguntas frecuentes</h2>
         <div class="faq-wrap">
-          <div class="faq-item"><button class="faq-question" aria-expanded="false"><span>¿Tengo que dejar de vender por WhatsApp?</span><span>+</span></button><div class="faq-answer"><p>No. La idea es que sigas utilizando WhatsApp para conversar con tus clientes. Pa' La Jaba te ayuda a organizar y controlar la operación que se genera a partir de esas conversaciones.</p></div></div>
+          <div class="faq-item"><button class="faq-question" aria-expanded="false"><span>¿Tengo que dejar de vender por WhatsApp?</span><span>+</span></button><div class="faq-answer"><p>No. Puedes seguir atendiendo y cerrando ventas por WhatsApp. El sitio web te da un escaparate para mostrar tu catálogo y el panel te permite organizar las ventas que registras.</p></div></div>
+          <div class="faq-item"><button class="faq-question" aria-expanded="false"><span>¿Qué incluye el sitio web de mi tienda?</span><span>+</span></button><div class="faq-answer"><p>Un espacio en internet para presentar tu negocio y mostrar tu catálogo de productos. La estructura y las opciones concretas se definen según las necesidades de tu tienda.</p></div></div>
+          <div class="faq-item"><button class="faq-question" aria-expanded="false"><span>¿Puedo registrar las ventas que cierro por WhatsApp?</span><span>+</span></button><div class="faq-answer"><p>Sí. Puedes llevar al panel la información de esos pedidos para que queden organizados junto al resto de las ventas. No necesitas convertir WhatsApp en tu sistema de administración.</p></div></div>
           <div class="faq-item"><button class="faq-question" aria-expanded="false"><span>¿Puedo saber cuánto vende cada uno de mis gestores?</span><span>+</span></button><div class="faq-answer"><p>Sí. Al registrar las ventas y asociarlas con el gestor responsable, puedes consultar los resultados y comparar el rendimiento del equipo.</p></div></div>
           <div class="faq-item"><button class="faq-question" aria-expanded="false"><span>¿Cómo me ayuda con los envíos?</span><span>+</span></button><div class="faq-answer"><p>Puedes organizar entregas, asignarlas a mensajeros y consultar recorridos sugeridos para agrupar paradas y reducir desplazamientos. La disponibilidad de optimización dependerá de la configuración de tu operación.</p></div></div>
           <div class="faq-item"><button class="faq-question" aria-expanded="false"><span>¿Puedo controlar lo que debo a mis proveedores?</span><span>+</span></button><div class="faq-answer"><p>Sí. Puedes llevar un registro de compromisos y pagos pendientes para consultar cuánto debes y tener una visión más clara de tus obligaciones.</p></div></div>
@@ -698,7 +733,7 @@
     <section class="closing" id="contacto">
       <div class="container">
         <div class="closing-box">
-          <div class="closing-content"><small>El siguiente paso de tu negocio</small><h2>Que tu negocio crezca. No tu lista de problemas.</h2><p>Empieza a gestionar tus ventas, tus finanzas y tus entregas con más claridad. Tu WhatsApp puede seguir siendo tu canal de ventas; no tiene que ser todo tu sistema.</p></div>
+          <div class="closing-content"><small>Tu tienda merece dar el siguiente paso</small><h2>Deja la libreta para las notas. Lleva tus ventas desde un panel.</h2><p>Ten un sitio web para presentar tus productos y un panel de administración para organizar las ventas, los gestores, los pedidos y las cuentas de tu tienda.</p></div>
           <a class="btn-dark support-link" data-support-link href="https://palajaba.com" target="_blank" rel="noopener">Consultar a soporte <span>↗</span></a>
         </div>
       </div>

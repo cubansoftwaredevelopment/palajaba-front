@@ -31,7 +31,7 @@ const PANELS = Object.freeze({
   },
   [PROFILE_PANEL_IDS.banners]: {
     id: PROFILE_PANEL_IDS.banners,
-    label: 'Banners',
+    label: 'Portadas',
     description: 'Imágenes del encabezado de tu tienda',
     kind: 'panel',
     icon: 'banners',

@@ -24,7 +24,7 @@ export const ADVERTISING_PLANS = Object.freeze([
     eyebrow: 'Plan 1',
     amountUsd: 15,
     recommended: false,
-    features: ['Banner 10 días', '1 reel', '1 post', '2 historias'],
+    features: ['Portada 10 días', '1 reel', '1 post', '2 historias'],
   },
   {
     id: 'ads-20',
@@ -32,7 +32,7 @@ export const ADVERTISING_PLANS = Object.freeze([
     eyebrow: 'Plan 2',
     amountUsd: 20,
     recommended: true,
-    features: ['Banner 20 días', '2 reels', '1 post', '3 historias'],
+    features: ['Portada 20 días', '2 reels', '1 post', '3 historias'],
   },
   {
     id: 'ads-30',
@@ -40,7 +40,7 @@ export const ADVERTISING_PLANS = Object.freeze([
     eyebrow: 'Plan 3',
     amountUsd: 25,
     recommended: false,
-    features: ['Banner 30 días', '2 reels', '2 posts', '4 historias'],
+    features: ['Portada 30 días', '2 reels', '2 posts', '4 historias'],
   },
 ])
 

@@ -137,7 +137,7 @@ export default function AdminBanners() {
         navigate('/admin', { replace: true })
         return
       }
-      setError(getUserFacingMessage(err, 'No pudimos cargar los banners.'))
+      setError(getUserFacingMessage(err, 'No pudimos cargar las portadas.'))
     } finally {
       setLoading(false)
     }
@@ -221,7 +221,7 @@ export default function AdminBanners() {
   async function handleUpload(event) {
     event.preventDefault()
     if (!editing && !file) {
-      setFileError('Selecciona una imagen para el banner.')
+      setFileError('Selecciona una imagen para la portada.')
       return
     }
     if (deactivateAt && !scheduledIso(deactivateAt)) {
@@ -250,7 +250,7 @@ export default function AdminBanners() {
         }
         setItems((current) => current.map((row) => (row.id === updated.id ? updated : row)))
         setSelectedId(updated.id)
-        setSuccess('Banner actualizado.')
+        setSuccess('Portada actualizada.')
       } else {
       const created = await createAdminBanner(token, file, {
         title,
@@ -262,7 +262,7 @@ export default function AdminBanners() {
         setSelectedId(created.id)
         const zones = zonesForBanner(created)
         if (zones[0]) setPreviewProvinceId(zones[0].id)
-        setToast('Banner agregado.')
+        setToast('Portada agregada.')
       }
       resetComposer()
       setEditing(null)
@@ -273,7 +273,7 @@ export default function AdminBanners() {
         navigate('/admin', { replace: true })
         return
       }
-      setError(getUserFacingMessage(err, editing ? 'No pudimos guardar el banner.' : 'No pudimos subir el banner.'))
+      setError(getUserFacingMessage(err, editing ? 'No pudimos guardar la portada.' : 'No pudimos subir la portada.'))
     } finally {
       setUploading(false)
     }
@@ -293,7 +293,7 @@ export default function AdminBanners() {
         navigate('/admin', { replace: true })
         return
       }
-      setError(getUserFacingMessage(err, 'No pudimos actualizar el banner.'))
+      setError(getUserFacingMessage(err, 'No pudimos actualizar la portada.'))
     } finally {
       setActionId(null)
     }
@@ -310,14 +310,14 @@ export default function AdminBanners() {
       setItems((current) => current.filter((row) => row.id !== deleteTarget.id))
       setSelectedId((current) => (current === deleteTarget.id ? null : current))
       setDeleteTarget(null)
-      setSuccess('Banner eliminado.')
+      setSuccess('Portada eliminada.')
     } catch (err) {
       if (isSessionError(err)) {
         clearAdminToken()
         navigate('/admin', { replace: true })
         return
       }
-      setError(getUserFacingMessage(err, 'No pudimos eliminar el banner.'))
+      setError(getUserFacingMessage(err, 'No pudimos eliminar la portada.'))
     } finally {
       setActionId(null)
     }
@@ -332,10 +332,10 @@ export default function AdminBanners() {
     <div className={adminSection}>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className={`max-w-2xl text-sm leading-relaxed ${adminSubtle}`}>
-          Los banners se muestran en la parte superior del marketplace, como un carrusel, según la zona del comprador.
+          Las portadas se muestran en la parte superior del marketplace, como un carrusel, según la zona del comprador.
         </p>
         <AdminButton type="button" className="!w-auto shrink-0 px-5" onClick={openCreate}>
-          Agregar banner
+          Agregar portada
         </AdminButton>
       </div>
 
@@ -350,16 +350,16 @@ export default function AdminBanners() {
         </p>
       ) : null}
 
-      {loading ? <LoadingState variant="admin" message="Cargando banners…" /> : null}
+      {loading ? <LoadingState variant="admin" message="Cargando portadas…" /> : null}
 
       {!loading ? (
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="flex min-w-0 flex-wrap content-start gap-3">
             {items.length === 0 ? (
               <article className={`${adminCard} w-full text-center`}>
-                <p className="text-sm font-medium text-white">Aún no hay banners</p>
+                <p className="text-sm font-medium text-white">Aún no hay portadas</p>
                 <p className={`mt-2 text-sm ${adminSubtle}`}>
-                  Agrega el primer banner promocional para mostrarlo en el marketplace.
+                  Agrega la primera portada promocional para mostrarla en el marketplace.
                 </p>
               </article>
             ) : (
@@ -377,7 +377,7 @@ export default function AdminBanners() {
                   >
                     <img
                       src={resolveMediaUrl(item.image_url)}
-                      alt={item.title || 'Banner promocional'}
+                      alt={item.title || 'Portada promocional'}
                       className="h-24 w-full rounded-xl object-cover"
                     />
                     <div className="mt-2 flex items-start justify-between gap-2">
@@ -478,7 +478,7 @@ export default function AdminBanners() {
             />
             {selected && !bannerVisibleInProvince(selected, previewProvinceId) ? (
               <p className={`mt-3 text-xs leading-relaxed ${adminMuted}`}>
-                {selected.title || 'Este banner'} no aparece en {provinceName(previewProvinceId)}
+                {selected.title || 'Esta portada'} no aparece en {provinceName(previewProvinceId)}
                 {selected.is_active ? ' porque no está asignado a esa zona.' : ' porque está inactivo.'}
               </p>
             ) : null}
@@ -489,7 +489,7 @@ export default function AdminBanners() {
 
       {composerOpen ? (
         <AdminModal
-          title={editing ? 'Editar banner' : 'Agregar banner'}
+          title={editing ? 'Editar portada' : 'Agregar portada'}
           subtitle="Se mostrará en el carrusel del marketplace de las zonas que elijas."
           onClose={closeComposer}
           panelClassName="max-w-2xl"
@@ -497,7 +497,7 @@ export default function AdminBanners() {
           <form onSubmit={handleUpload} className="space-y-4">
         <div>
           <label className={adminLabel} htmlFor="banner-file">
-                {editing ? 'Imagen (opcional)' : 'Imagen del banner'}
+                {editing ? 'Imagen (opcional)' : 'Imagen de la portada'}
           </label>
           <input
             id="banner-file"
@@ -511,7 +511,7 @@ export default function AdminBanners() {
               {preview || editing?.image_url ? (
                 <img
                   src={preview || resolveMediaUrl(editing.image_url)}
-              alt="Vista previa del banner"
+              alt="Vista previa de la portada"
               className="mt-3 h-32 w-full rounded-xl object-cover"
             />
           ) : null}
@@ -529,7 +529,7 @@ export default function AdminBanners() {
                 className={adminInput}
               />
               <p className={`mt-2 text-xs ${adminMuted}`}>
-                El banner queda activo y se apaga solo en esa fecha. Tiene que ser posterior a la hora actual. Si la dejas vacía, sigue hasta que lo desactives a mano.
+                La portada queda activa y se apaga sola en esa fecha. Tiene que ser posterior a la hora actual. Si la dejas vacía, sigue hasta que la desactives a mano.
               </p>
             </div>
         <div>
@@ -561,7 +561,7 @@ export default function AdminBanners() {
         <div>
           <label className={adminLabel}>Mostrar en provincias</label>
           <p className={`mb-2 text-xs ${adminMuted}`}>
-            Si no seleccionas ninguna, el banner se mostrará en todas las provincias.
+            Si no seleccionas ninguna, la portada se mostrará en todas las provincias.
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {CUBA_PROVINCES.map((province) => {
@@ -589,7 +589,7 @@ export default function AdminBanners() {
           </div>
         </div>
             <AdminButton type="submit" disabled={uploading || (!editing && !file)}>
-              {uploading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Subir banner'}
+              {uploading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Subir portada'}
         </AdminButton>
       </form>
         </AdminModal>
@@ -614,8 +614,8 @@ export default function AdminBanners() {
 
       {deleteTarget ? (
         <ConfirmDialog
-          title="Eliminar banner"
-          subtitle={deleteTarget.title || 'Banner promocional'}
+          title="Eliminar portada"
+          subtitle={deleteTarget.title || 'Portada promocional'}
           confirmLabel="Eliminar"
           confirmVariant="danger"
           loading={actionId === deleteTarget.id}
@@ -623,7 +623,7 @@ export default function AdminBanners() {
           onConfirm={confirmDelete}
         >
           <p className={`text-sm ${adminSubtle}`}>
-            El banner dejará de mostrarse en el marketplace. Esta acción no se puede deshacer.
+            La portada dejará de mostrarse en el marketplace. Esta acción no se puede deshacer.
           </p>
         </ConfirmDialog>
       ) : null}

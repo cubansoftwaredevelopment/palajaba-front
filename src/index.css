@@ -1077,6 +1077,13 @@ html.native-app .app-modal-panel {
   transform: none;
 }
 
+.pitch-reveal-instant,
+.pitch-reveal-instant.is-shown {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
 @keyframes pitch-nudge {
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(3px, -3px, 0); }
@@ -1121,6 +1128,7 @@ html.native-app .app-modal-panel {
 }
 
 .pitch-cuba-chat {
+  height: calc(100dvh - max(0.85rem, var(--safe-top)) - var(--buyer-nav-space) - 10.5rem);
   min-height: 11.5rem;
 }
 
@@ -1156,6 +1164,10 @@ html.native-app .app-modal-panel {
 
 button:active:not(:disabled) {
   transform: scale(0.96);
+}
+
+.pitch-action :is(button, a):active {
+  transform: none;
 }
 
 .buyer-marketplace-cta {

@@ -14,7 +14,7 @@ export const PLAN_PLUGINS = [
   { id: 'manual_orders', label: 'Pedidos manuales', quantity: false, defaultUsd: 1 },
   { id: 'statistics', label: 'Estadísticas', quantity: false, defaultUsd: 2 },
   { id: 'discounts', label: 'Descuentos', quantity: true, defaultUsd: 1 },
-  { id: 'banners', label: 'Banners', quantity: true, defaultUsd: 1 },
+  { id: 'banners', label: 'Portadas', quantity: true, defaultUsd: 1 },
 ]
 
 export const PLAN_PLUGIN_PERIOD_FACTOR = { monthly: 1, quarterly: 3, yearly: 12 }
@@ -38,7 +38,7 @@ function featureTier(profile) {
   return 'standard'
 }
 
-/** Contadores que el plan fijo ya incluye sin tope. Premium: gestores. Pro y Premium: mensajeros, descuentos y banners. */
+/** Contadores que el plan fijo ya incluye sin tope. Premium: gestores. Pro y Premium: mensajeros, descuentos y portadas. */
 export function includedUnlimitedPluginIds(profile) {
   if (!profile || profile.plan_tier === 'custom') return []
   const tier = featureTier(profile)

@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
 import BuyerProductCard from '../componentes/BuyerProductCard.jsx'
+import BuyerStoreProfileHeader from '../componentes/BuyerStoreProfileHeader.jsx'
 import BuyerStoreBannerCover from '../componentes/BuyerStoreBannerCover.jsx'
 import { isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
 import SellerOrderItem from '../../seller/componentes/SellerOrderItem.jsx'
@@ -32,7 +33,9 @@ import {
 
 const INSTAGRAM_URL = 'https://instagram.com/palajabaaa'
 const COVER_LOGO = '/images/pitch/logo-cover.png'
-const NEXT_BUTTON = 'flex min-h-11 w-full items-center justify-center rounded-full bg-brand-green px-5 text-sm font-semibold text-brand-white shadow-[0_6px_20px_rgba(89,128,44,0.3)] touch-manipulation'
+const PITCH_ACTION = 'pitch-action pointer-events-auto relative flex min-h-11 w-full overflow-hidden rounded-full shadow-[0_6px_20px_rgba(89,128,44,0.3)]'
+const PITCH_BACK = 'absolute inset-y-0 left-0 z-10 flex w-1/5 items-center justify-center bg-brand-white text-brand-green touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/30'
+const PITCH_NEXT = 'flex min-h-11 min-w-0 flex-1 items-center justify-center bg-brand-green px-5 text-sm font-semibold text-brand-white touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40'
 const CUBA_BEAT_INDEX = 1
 const CUBA_CHAT_LABEL_GAP_PX = 5
 const CUBA_CHAT_MIN_PX = 184
@@ -47,12 +50,6 @@ function syncCubaChatHeight(chatEl) {
   const height = Math.max(CUBA_CHAT_MIN_PX, tipTop - CUBA_CHAT_LABEL_GAP_PX - chatTop)
   chat.style.height = `${height}px`
   chat.style.maxHeight = `${height}px`
-}
-
-function clearCubaChatHeight(chatEl) {
-  const chat = chatEl ?? document.querySelector('.pitch-cuba-chat')
-  chat?.style.removeProperty('height')
-  chat?.style.removeProperty('max-height')
 }
 
 const BEATS = [
@@ -159,9 +156,9 @@ function Story({ title, active, reduced, blocks }) {
       className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto bg-brand-white px-5 pt-[max(0.85rem,var(--safe-top))] pb-[calc(var(--buyer-nav-space)+10.5rem)]"
     >
       <div className="mx-auto flex w-full max-w-md flex-col gap-6">
-        <h2 className="text-center font-script text-[clamp(2.8rem,7vw,4.6rem)] leading-[0.9] text-brand-carmelita">{title}</h2>
+        {title ? <h2 className="text-center font-script text-[clamp(2.8rem,7vw,4.6rem)] leading-[0.9] text-brand-carmelita">{title}</h2> : null}
         {blocks.map((block) => (
-          <div key={block.key} data-pitch-reveal className={reduced ? 'pitch-reveal is-shown' : 'pitch-reveal'}>
+          <div key={block.key} data-pitch-reveal className={block.instant || reduced ? 'pitch-reveal is-shown pitch-reveal-instant' : 'pitch-reveal'}>
             {block.node}
           </div>
         ))}
@@ -349,13 +346,8 @@ function CubaChat({ playing }) {
   useLayoutEffect(() => {
     const chat = shellRef.current
     if (!chat) return undefined
-    if (!playing) {
-      clearCubaChatHeight(chat)
-      return undefined
-    }
     const fit = () => syncCubaChatHeight(chat)
     fit()
-    const frame = window.requestAnimationFrame(fit)
     window.addEventListener('resize', fit)
     const tip = document.querySelector('[data-pitch-dots-label]')
     const observers = []
@@ -368,11 +360,10 @@ function CubaChat({ playing }) {
     chatObserver.observe(chat)
     observers.push(chatObserver)
     return () => {
-      window.cancelAnimationFrame(frame)
       window.removeEventListener('resize', fit)
       observers.forEach((observer) => observer.disconnect())
     }
-  }, [playing])
+  }, [])
 
   useEffect(() => {
     const node = threadRef.current
@@ -429,7 +420,7 @@ function CubaChat({ playing }) {
 }
 
 function cubaBlocks(playing) {
-  return [{ key: 'chat', node: <CubaChat playing={playing} /> }]
+  return [{ key: 'chat', instant: true, node: <CubaChat playing={playing} /> }]
 }
 
 function jabaBlocks() {
@@ -900,17 +891,30 @@ function adBlocks() {
   ].filter((block) => block.node)
 }
 
+function pitchStoreCatalog({ photo = '', banners = [] } = {}) {
+  return {
+    store: {
+      store_name: 'La Tienda',
+      store_slug: 'la-tienda',
+      profile_photo_url: photo,
+      phone: '',
+    },
+    banners,
+    social_links: [],
+  }
+}
+
 function storeBlocks() {
+  const cover = PINAR?.imageUrl
+    ? [{ id: 'pitch-store-cover', image_url: PINAR.imageUrl, is_active: true }]
+    : []
   return [
     { key: 'plain-text', node: <PitchText>Al principio la tienda está <PitchMark>en blanco</PitchMark>, solo con el nombre.</PitchText> },
     {
       key: 'plain',
       node: (
         <PitchVisual>
-          <article className="rounded-2xl border border-brand-green/12 bg-brand-white p-2">
-            <div className="h-44 rounded-[10px] bg-brand-green/5" />
-            <p className="px-3 py-4 font-display text-4xl font-bold text-brand-green">La Tienda</p>
-          </article>
+          <BuyerStoreProfileHeader catalog={pitchStoreCatalog()} />
         </PitchVisual>
       ),
     },
@@ -919,10 +923,12 @@ function storeBlocks() {
       key: 'dressed',
       node: (
         <PitchVisual>
-          <article className="rounded-2xl border border-brand-green/20 bg-brand-green p-2 text-brand-white">
-            {PINAR ? <img src={PINAR.imageUrl} alt={PINAR.imageAlt} className="h-44 w-full rounded-[10px] object-cover" /> : null}
-            <p className="px-3 py-4 font-display text-4xl font-bold">La Tienda</p>
-          </article>
+          <BuyerStoreProfileHeader
+            catalog={pitchStoreCatalog({
+              photo: '/images/pitch/cafe.png',
+              banners: cover,
+            })}
+          />
         </PitchVisual>
       ),
     },
@@ -1004,8 +1010,7 @@ function Pitch() {
         else if (box.right > window.innerWidth - pad) shift = window.innerWidth - pad - box.right
         tip.style.transform = `translateX(${shift}px)`
       }
-      if (index === CUBA_BEAT_INDEX && chat) syncCubaChatHeight(chat)
-      else if (chat) clearCubaChatHeight(chat)
+      if (chat) syncCubaChatHeight(chat)
     }
     place()
     window.addEventListener('resize', place)
@@ -1020,25 +1025,13 @@ function Pitch() {
 
   return (
     <div className="relative h-full overflow-hidden bg-brand-white">
-      {index > 0 ? (
-        <button
-          type="button"
-          onClick={goBack}
-          aria-label="Atrás"
-          className="pointer-events-auto absolute left-5 top-[max(0.75rem,var(--safe-top))] z-30 inline-flex h-10 w-10 items-center justify-center rounded-full text-brand-green transition-colors touch-manipulation active:bg-brand-green/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:hover:bg-brand-green/8"
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-        </button>
-      ) : null}
       <div
         ref={scrollerRef}
         onScroll={(event) => syncIndex(event.currentTarget)}
         className="flex h-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <Cover />
-        <Story title="Un proyecto cubano" active={index === 1} reduced={reduced} blocks={cubaBlocks(index === 1)} />
+        <Story active={index === 1} reduced={reduced} blocks={cubaBlocks(index === 1)} />
         <Story title="Tu jaba, tu gente" active={index === 2} reduced={reduced} blocks={jabaBlocks()} />
         <Story title="Lo que te llega a ti" active={index === 3} reduced={reduced} blocks={offlineBlocks()} />
         <Story title="El que ya te compró" active={index === 4} reduced={reduced} blocks={customerBlocks()} />
@@ -1047,7 +1040,7 @@ function Pitch() {
         <Story title="QvaPay" active={index === 7} reduced={reduced} blocks={qvapayBlocks()} />
         <Story title="Disputas y reembolsos" active={index === 8} reduced={reduced} blocks={disputeBlocks()} />
         <Story title="Estadísticas" active={index === 9} reduced={reduced} blocks={statsBlocks()} />
-        <Story title="Banners" active={index === 10} reduced={reduced} blocks={bannerBlocks()} />
+        <Story title="Portadas" active={index === 10} reduced={reduced} blocks={bannerBlocks()} />
         <Story title="Que te vean" active={index === 11} reduced={reduced} blocks={adBlocks()} />
         <Story title="Tu tienda, con tu cara" active={index === 12} reduced={reduced} blocks={storeBlocks()} />
         <Story title="El plan lo armas tú" active={index === 13} reduced={reduced} blocks={planBlocks()} />
@@ -1083,15 +1076,31 @@ function Pitch() {
             )
           })}
         </div>
-        {last ? (
-          <Link to="/registro/planes" className={`pointer-events-auto ${NEXT_BUTTON}`}>
-            Crear cuenta de negocio
-          </Link>
-        ) : (
-          <button type="button" onClick={goNext} className={`pointer-events-auto ${NEXT_BUTTON}`}>
-            Siguiente
+        <div className={PITCH_ACTION}>
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Atrás"
+            aria-hidden={index === 0}
+            tabIndex={index === 0 ? -1 : 0}
+            className={`${PITCH_BACK} ${index === 0 ? 'pointer-events-none -translate-x-full' : 'translate-x-0'} ${reduced ? '' : 'transition-transform duration-300 ease-out'}`}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
           </button>
-        )}
+          <div className={`flex min-w-0 flex-1 ${index === 0 ? 'pl-0' : 'pl-[20%]'} ${reduced ? '' : 'transition-[padding] duration-300 ease-out'}`}>
+            {last ? (
+              <Link to="/registro/planes" className={PITCH_NEXT}>
+                Crear cuenta de negocio
+              </Link>
+            ) : (
+              <button type="button" onClick={goNext} className={PITCH_NEXT}>
+                Siguiente
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   )

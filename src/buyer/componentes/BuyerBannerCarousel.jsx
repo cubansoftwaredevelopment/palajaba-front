@@ -116,7 +116,7 @@ export default function BuyerBannerCarousel({ provinceId = null, initialBannerId
             const image = (
               <img
                 src={resolveMediaUrl(banner.image_url)}
-                alt={banner.title || 'Banner promocional'}
+                alt={banner.title || 'Portada promocional'}
                 className="h-full w-full object-cover"
                 loading={slideIndex === 0 ? 'eager' : 'lazy'}
                 onError={() => {
@@ -151,7 +151,7 @@ export default function BuyerBannerCarousel({ provinceId = null, initialBannerId
               <button
                 key={item.id}
                 type="button"
-                aria-label={`Banner ${itemIndex + 1}`}
+                aria-label={`Portada ${itemIndex + 1}`}
                 onClick={() => goTo(itemIndex)}
                 className={`h-2 rounded-full transition-all ${
                   itemIndex === activeDot ? 'w-6 bg-white' : 'w-2 bg-white/50'
@@ -163,7 +163,7 @@ export default function BuyerBannerCarousel({ provinceId = null, initialBannerId
             type="button"
             onClick={() => goTo(activeDot - 1)}
             className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/40 px-2 py-1 text-white opacity-0 transition-opacity duration-200 pointer-events-none hover:bg-black/60 group-hover:pointer-events-auto group-hover:opacity-100"
-            aria-label="Banner anterior"
+            aria-label="Portada anterior"
           >
             ‹
           </button>

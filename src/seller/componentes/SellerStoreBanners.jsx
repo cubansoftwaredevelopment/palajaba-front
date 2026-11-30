@@ -39,7 +39,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
       forgetUploadResult(detail.id)
       if (!detail.ok) {
         setNotice('')
-        showError(detail.error || 'No pudimos subir el banner.')
+        showError(detail.error || 'No pudimos subir la portada.')
         return
       }
       const token = getSellerToken()
@@ -47,10 +47,10 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
       fetchSellerProfile(token)
         .then((updated) => {
           applyProfile(updated)
-          setNotice('El banner ya está en tu tienda.')
+          setNotice('La portada ya está en tu tienda.')
         })
         .catch((err) => {
-          showError(getUserFacingMessage(err, 'El banner se guardó, pero no pudimos refrescar la lista.'))
+          showError(getUserFacingMessage(err, 'La portada se guardó, pero no pudimos refrescar la lista.'))
         })
     }
     consumeUploadResults('store_banner').forEach(handleResult)
@@ -80,17 +80,17 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
         token: getSellerToken(),
         path: '/api/auth/me/store-banners',
         files: [{ file: validation.file, fieldName: 'photo' }],
-        notificationTitle: 'Subiendo banner',
+        notificationTitle: 'Subiendo portada',
         kind: 'store_banner',
       })
       if (started) {
-        setNotice('El banner se está subiendo. Puedes salir de esta pantalla.')
+        setNotice('La portada se está subiendo. Puedes salir de esta pantalla.')
         return
       }
       const updated = await uploadSellerStoreBanner(getSellerToken(), file)
       applyProfile(updated)
     } catch (err) {
-      showError(getUserFacingMessage(err, 'No pudimos subir el banner.'))
+      showError(getUserFacingMessage(err, 'No pudimos subir la portada.'))
     } finally {
       setUploading(false)
     }
@@ -103,7 +103,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
       const updated = await updateSellerStoreBanner(getSellerToken(), banner.id, banner.is_active === false)
       applyProfile(updated)
     } catch (err) {
-      showError(getUserFacingMessage(err, 'No pudimos actualizar el banner.'))
+      showError(getUserFacingMessage(err, 'No pudimos actualizar la portada.'))
     } finally {
       setTogglingId('')
     }
@@ -116,7 +116,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
       const updated = await deleteSellerStoreBanner(getSellerToken(), bannerId)
       applyProfile(updated)
     } catch (err) {
-      showError(getUserFacingMessage(err, 'No pudimos quitar el banner.'))
+      showError(getUserFacingMessage(err, 'No pudimos quitar la portada.'))
     } finally {
       setDeletingId('')
     }
@@ -132,7 +132,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
       </p>
       {canManageBanners ? null : (
         <p className={sellerAlertError} role="status">
-          Los banners de tienda están disponibles en el plan Prueba y en los planes Pro y Premium.
+          Las portadas de tienda están disponibles en el plan Prueba y en los planes Pro y Premium.
           Los que ya tengas se ocultan en el catálogo público hasta que subas de plan.
         </p>
       )}
@@ -149,7 +149,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
         <section className="flex min-w-0 flex-col gap-3" aria-labelledby="store-banners-list-title">
           <div className="flex items-center justify-between gap-3">
             <h3 id="store-banners-list-title" className={sellerLabel}>
-              Banners
+              Portadas
             </h3>
             <button
               type="button"
@@ -165,7 +165,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
               disabled={readOnly || uploading}
               className={`${sellerBtnPrimary} !w-auto px-4`}
             >
-              {uploading ? 'Subiendo…' : 'Agregar banner'}
+              {uploading ? 'Subiendo…' : 'Agregar portada'}
             </button>
           </div>
 
@@ -193,7 +193,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <p className="text-xs font-semibold text-brand-carmelita/80">
-                        Banner {index + 1}
+                        Portada {index + 1}
                         {active ? '' : ' · desactivado'}
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
@@ -221,7 +221,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
             </ul>
           ) : (
             <p className="text-sm text-brand-carmelita/80">
-              Todavía no tienes banners. La cabecera muestra lo mismo que ven tus clientes al entrar a la tienda.
+              Todavía no tienes portadas. La cabecera muestra lo mismo que ven tus clientes al entrar a la tienda.
             </p>
           )}
         </section>

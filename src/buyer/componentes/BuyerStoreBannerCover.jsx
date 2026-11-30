@@ -192,7 +192,7 @@ export default function BuyerStoreBannerCover({ banners = NO_BANNERS }) {
             <button
               key={item.id}
               type="button"
-              aria-label={`Banner ${itemIndex + 1}`}
+              aria-label={`Portada ${itemIndex + 1}`}
               onClick={() => goTo(itemIndex)}
               className={`h-1.5 rounded-full transition-all ${
                 itemIndex === activeDot ? 'w-4 bg-white' : 'w-1.5 bg-white/55'
