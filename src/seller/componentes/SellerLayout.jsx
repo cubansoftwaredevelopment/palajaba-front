@@ -36,6 +36,8 @@ import {
   stopSellerPush,
 } from '../../live/utils'
 import { startAccountSync } from '../../accountSync/run.js'
+import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
+import { seedSellerSections } from '../utils/sellerAccountCache.js'
 
 function sellerSectionKey(pathname) {
   if (pathname === '/tienda') return 'general'
@@ -71,6 +73,7 @@ export default function SellerLayout() {
   const rememberedProfile = shellSnapshot?.data?.profile ?? getSellerProfile()
   const [profile, setProfile] = useState(rememberedProfile)
   const [loading, setLoading] = useState(!rememberedProfile)
+  const [hydrated, setHydrated] = useState(false)
   const [loadError, setLoadError] = useState(null)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [liveToasts, setLiveToasts] = useState([])
@@ -133,25 +136,47 @@ export default function SellerLayout() {
 
   useEffect(() => {
     const token = getSellerToken()
-    if (!token) return undefined
+    if (!token) {
+      setHydrated(true)
+      return undefined
+    }
     let cancelled = false
-    if (!profile) setLoading(true)
+    if (!getSellerProfile()) setLoading(true)
+
+    function applyRecord(record) {
+      if (cancelled || !record?.sections) return
+      const next = record.sections.perfil?.data
+      if (next) {
+        setSellerSession(token, next)
+        setProfile(next)
+      }
+      seedSellerSections(record.sections)
+      const pending = Number(record.sections.pedidos?.data?.pending_count)
+      if (Number.isFinite(pending)) setPendingOrderCount(pending)
+      setLoadError(null)
+      setLoading(false)
+    }
+
+    readAccount('seller', accountIdFromToken(token)).then((cached) => {
+      if (cancelled) return
+      applyRecord(cached)
+      setHydrated(true)
+      if (!cached?.sections?.perfil?.data && !getSellerProfile()) setLoading(true)
+      else setLoading(false)
+    })
+
     startAccountSync({
       role: 'seller',
       token,
       onAccount: (record) => {
-        if (cancelled) return
-        const next = record?.sections?.perfil?.data
-        if (next) {
-          setSellerSession(token, next)
-          setProfile(next)
-        }
-        setLoading(false)
+        applyRecord(record)
+        if (!cancelled) setHydrated(true)
       },
       onError: () => {
         if (cancelled) return
+        setHydrated(true)
         setLoading(false)
-        if (!profile) {
+        if (!getSellerProfile()) {
           setLoadError({
             title: 'No se pudo cargar tu tienda',
             message: 'No pudimos sincronizar tu cuenta. Lo reintentaremos en un minuto.',
@@ -216,7 +241,7 @@ export default function SellerLayout() {
     return runSectionRefresh('seller', key, () => refreshProfile())
   }, [refreshProfile, sectionKey])
 
-  if (loading) {
+  if (!hydrated || loading) {
     return <SellerLoadingScreen />
   }
 

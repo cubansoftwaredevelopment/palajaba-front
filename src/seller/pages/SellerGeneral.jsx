@@ -115,14 +115,14 @@ export default function SellerGeneral() {
   useEffect(() => {
     if (!seller || !sellerHasStatistics(seller)) return undefined
     if (selectedYear == null || selectedMonth == null) return undefined
-    if (skipInitialRef.current) return undefined
+    if (skipInitialRef.current && revenueChart) return undefined
 
     let cancelled = false
     const markRefresh = reloadTick > 0
 
     async function loadRevenueChart() {
       if (markRefresh) beginSectionRefresh('seller', 'general')
-      else setRevenueLoading(true)
+      else if (!stats) setRevenueLoading(true)
       setRevenueError('')
       try {
         const token = getSellerToken()
@@ -152,14 +152,14 @@ export default function SellerGeneral() {
   useEffect(() => {
     if (!seller || !sellerHasStatistics(seller)) return undefined
     if (selectedYear == null || selectedMonth == null) return undefined
-    if (skipInitialRef.current) return undefined
+    if (skipInitialRef.current && productsSoldChart) return undefined
 
     let cancelled = false
     const markRefresh = reloadTick > 0
 
     async function loadProductsSoldChart() {
       if (markRefresh) beginSectionRefresh('seller', 'general')
-      else setProductsSoldLoading(true)
+      else if (!stats) setProductsSoldLoading(true)
       setProductsSoldError('')
       try {
         const token = getSellerToken()
@@ -188,14 +188,14 @@ export default function SellerGeneral() {
 
   useEffect(() => {
     if (!seller || !sellerHasStatistics(seller)) return undefined
-    if (skipInitialRef.current) return undefined
+    if (skipInitialRef.current && topProducts) return undefined
 
     let cancelled = false
     const markRefresh = reloadTick > 0
 
     async function loadTopProducts() {
       if (markRefresh) beginSectionRefresh('seller', 'general')
-      else setTopProductsLoading(true)
+      else if (!stats) setTopProductsLoading(true)
       setTopProductsError('')
       try {
         const token = getSellerToken()
