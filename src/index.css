@@ -1066,12 +1066,71 @@ html.native-app .app-modal-panel {
   color: var(--color-brand-carmelita);
 }
 
+.pitch-reveal {
+  opacity: 0;
+  transform: translateY(1.25rem);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.pitch-reveal.is-shown {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes pitch-nudge {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(3px, -3px, 0); }
+}
+
+.pitch-nudge {
+  animation: pitch-nudge 6s ease-in-out infinite;
+}
+
+@keyframes pitch-wa-rise {
+  from { opacity: 0; transform: translateY(0.85rem); }
+  to { opacity: 1; transform: none; }
+}
+
+.pitch-wa-rise {
+  animation: pitch-wa-rise 0.32s ease;
+}
+
+@keyframes pitch-wa-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-5px); opacity: 1; }
+}
+
+.pitch-wa-dot {
+  display: block;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: #e9edef;
+  animation: pitch-wa-dot 1.2s ease-in-out infinite;
+}
+
+.pitch-wa-dot:nth-child(2) { animation-delay: 0.16s; }
+.pitch-wa-dot:nth-child(3) { animation-delay: 0.32s; }
+
 .pitch-thought-field {
   container-type: size;
   position: relative;
   height: calc(100dvh - var(--buyer-nav-space) - 15.5rem);
   min-height: 12rem;
   overflow: hidden;
+}
+
+.pitch-cuba-chat {
+  min-height: 11.5rem;
+}
+
+.pitch-wa-thread {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.pitch-wa-thread::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes pitch-thought-rise {
@@ -1141,8 +1200,17 @@ button.jaba-remove-btn:active:not(:disabled) {
   .pitch-logo-flip,
   .pitch-fall,
   .pitch-thought,
-  .pitch-drift {
+  .pitch-drift,
+  .pitch-nudge,
+  .pitch-wa-rise,
+  .pitch-wa-dot {
     animation: none;
+  }
+
+  .pitch-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 
   .pitch-hold {

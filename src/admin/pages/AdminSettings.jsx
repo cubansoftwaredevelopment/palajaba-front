@@ -155,6 +155,7 @@ export default function AdminSettings() {
   const [pendingAddons, setPendingAddons] = useState([])
   const [transactionFeePercent, setTransactionFeePercent] = useState('0')
   const [qvapayPlanDiscountPercent, setQvapayPlanDiscountPercent] = useState('0')
+  const [noticeSmsUnitPriceUsd, setNoticeSmsUnitPriceUsd] = useState('0.1')
   const [cupPerUnit, setCupPerUnit] = useState(() => getCupPerUnit())
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -209,6 +210,7 @@ export default function AdminSettings() {
       setPendingAddons(Array.isArray(pending) ? pending : [])
       setTransactionFeePercent(String(data.transaction_fee_percent ?? 0))
       setQvapayPlanDiscountPercent(String(data.qvapay_plan_discount_percent ?? 0))
+      setNoticeSmsUnitPriceUsd(String(data.notice_sms_unit_price_usd ?? 0.1))
       setCupPerUnit(getCupPerUnit())
     } catch (err) {
       if (isSessionError(err)) {
@@ -285,6 +287,11 @@ export default function AdminSettings() {
       showError('El descuento de los planes por QvaPay debe estar entre 0 y 100.')
       return
     }
+    const parsedSmsUnit = parseAmount(noticeSmsUnitPriceUsd)
+    if (parsedSmsUnit == null) {
+      showError('El precio por SMS debe ser un número mayor o igual a 0.')
+      return
+    }
 
     const parsedPlugins = {}
     for (const plugin of PLAN_PLUGINS) {
@@ -319,6 +326,7 @@ export default function AdminSettings() {
         renewal_contact_phone: phoneDigits,
         transaction_fee_percent: parsedFee,
         qvapay_plan_discount_percent: parsedPlanDiscount,
+        notice_sms_unit_price_usd: parsedSmsUnit,
         plan_prices: parsedPrices,
         plugin_prices: parsedPlugins,
         advertising_prices: parsedAds,
@@ -335,6 +343,7 @@ export default function AdminSettings() {
       setPluginPrices({ ...defaultPluginPrices(), ...(updated.plugin_prices || parsedPlugins) })
       setTransactionFeePercent(String(updated.transaction_fee_percent ?? parsedFee))
       setQvapayPlanDiscountPercent(String(updated.qvapay_plan_discount_percent ?? parsedPlanDiscount))
+      setNoticeSmsUnitPriceUsd(String(updated.notice_sms_unit_price_usd ?? parsedSmsUnit))
       setSuccess('Configuración guardada.')
     } catch (err) {
       showError(getUserFacingMessage(err, 'No pudimos guardar la configuración.'))
@@ -507,6 +516,30 @@ export default function AdminSettings() {
                   required
                 />
                 <span className="flex shrink-0 items-center px-3 text-sm font-semibold text-zinc-400">%</span>
+              </div>
+            </section>
+
+            <section className={adminCard}>
+              <h2 className="text-sm font-semibold text-zinc-100">SMS de avisos a clientes</h2>
+              <p className={`mt-1.5 text-sm leading-relaxed ${adminSubtle}`}>
+                Precio en USD de cada SMS que la tienda compra para enviar avisos por mensaje de texto (hasta 100 por factura QvaPay).
+              </p>
+              <label htmlFor="notice-sms-unit-price" className={`${adminLabel} mt-4`}>
+                Precio unitario
+              </label>
+              <div className={`${fieldShell} max-w-[11rem]`}>
+                <input
+                  id="notice-sms-unit-price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={noticeSmsUnitPriceUsd}
+                  onChange={(event) => setNoticeSmsUnitPriceUsd(event.target.value)}
+                  className={amountInputClass}
+                  required
+                />
+                <span className="flex shrink-0 items-center px-3 text-sm font-semibold text-zinc-400">USD</span>
               </div>
             </section>
             </div>

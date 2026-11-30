@@ -1,4 +1,5 @@
-import { Children, cloneElement, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
 import { buildWhatsAppUrl } from '../../orders/utils/whatsappOrder.js'
@@ -22,66 +23,6 @@ const BEATS = [
   'La oferta',
 ]
 
-const STORE_STYLES = [
-  { id: 'verde', name: 'Verde', bg: '#fdfbf2', accent: '#59802c', ink: '#3d2b1f', cover: '#59802c' },
-  { id: 'noche', name: 'Noche', bg: '#102418', accent: '#f5c71a', ink: '#fdfbf2', cover: '#0b1a12' },
-  { id: 'arena', name: 'Arena', bg: '#f6efe4', accent: '#7b4c38', ink: '#3d2b1f', cover: '#c4a574' },
-]
-
-const PRODUCTS = [
-  { id: 'cafe', name: 'Café molido', category: 'Abarrotes', measure: '12 oz', price: '$8.50', photo: '/images/pitch/cafe.png' },
-  { id: 'malanga', name: 'Malanga', category: 'Viandas', measure: '1 lb', price: '$4.20', photo: '/images/pitch/malanga-corte.png?v=2' },
-  { id: 'combo', name: 'Combo familiar', category: 'Combos', measure: '4 productos', price: '$18.00', photo: '' },
-]
-
-const DELIVERY_STATUSES = ['Pedido recibido', 'En tránsito', 'Entregado', 'Pendiente de pago']
-const SERVICE_STATUSES = ['Pedido recibido', 'Procesando', 'Completado', 'Pendiente de pago']
-
-const ROLES = [
-  {
-    id: 'Admin',
-    title: 'Admin',
-    description: 'Pedidos, productos y operaciones del panel',
-    allows: ['Productos y servicios', 'Pedidos', 'Mensajeros'],
-    denies: ['Proveedores', 'Afiliados', 'Usuarios', 'Finanzas', 'Estadísticas'],
-  },
-  {
-    id: 'Marketing',
-    title: 'Marketing',
-    description: 'Correos de marketing a usuarios de la plataforma',
-    allows: ['Comunidad y contenido', 'Visitas', 'Zonas', 'Productos', 'Conversión', 'Clientes', 'Afiliados'],
-    denies: ['Pedidos', 'Finanzas', 'Mensajeros'],
-  },
-  {
-    id: 'Proveedor',
-    title: 'Proveedor',
-    description: 'Llave para su inventario',
-    allows: ['Su inventario', 'Su Excel', 'Sus pedidos'],
-    denies: ['El resto de la tienda'],
-  },
-  {
-    id: 'Afiliado',
-    title: 'Afiliado',
-    description: 'Vende el negocio con su código',
-    allows: ['Su código', 'Sus visitas', 'Su comisión'],
-    denies: ['La operación de la tienda'],
-  },
-  {
-    id: 'Mensajero',
-    title: 'Mensajero',
-    description: 'Solo lo que tiene asignado',
-    allows: ['Su ruta', 'Sus pedidos'],
-    denies: ['Catálogo', 'Finanzas', 'Clientes'],
-  },
-  {
-    id: 'SuperAdmin',
-    title: 'SuperAdmin',
-    description: 'Todo el panel',
-    allows: ['Finanzas', 'Deudas', 'Extracciones', 'Usuarios'],
-    denies: [],
-  },
-]
-
 function Story({ title, active, reduced, blocks }) {
   const scrollerRef = useRef(null)
 
@@ -98,7 +39,7 @@ function Story({ title, active, reduced, blocks }) {
       ref={scrollerRef}
       className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto bg-brand-white px-5 pt-[max(0.85rem,var(--safe-top))] pb-[calc(var(--buyer-nav-space)+10.5rem)]"
     >
-      <div className="mx-auto flex w-full max-w-md flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-5">
         <h2 className="text-center font-script text-[clamp(2.4rem,7vw,4.2rem)] leading-[0.9] text-brand-carmelita">{title}</h2>
         {blocks.map((block, index) => (
           <div
@@ -126,584 +67,655 @@ function PitchMark({ children }) {
   return <mark className="pitch-mark rounded-md px-1.5 py-0.5 font-semibold">{children}</mark>
 }
 
-function driftMotion() {
-  const reach = 6 + Math.random() * 6
-  const angle = Math.random() * Math.PI * 2
-  return {
-    '--drift-x': `${(Math.cos(angle) * reach).toFixed(1)}px`,
-    '--drift-y': `${(Math.sin(angle) * reach).toFixed(1)}px`,
-    animationDuration: `${7 + Math.random() * 4}s`,
-    animationDelay: `${(-Math.random() * 8).toFixed(2)}s`,
-  }
-}
-
-function PitchDrift({ children }) {
-  const [motion] = useState(driftMotion)
+function Scene({ children }) {
   return (
-    <div className="pitch-drift" style={motion}>
+    <svg viewBox="0 0 160 88" aria-hidden="true" className="h-full w-full">
       {children}
-    </div>
+    </svg>
   )
 }
 
-function isDriftStack(child) {
-  if (!isValidElement(child)) return false
-  const name = child.props?.className
-  return typeof name === 'string' && (name.includes('flex-col') || name.includes('grid-cols'))
-}
-
-function driftNodes(nodes) {
-  return Children.map(nodes, (node) => {
-    if (isDriftStack(node)) return cloneElement(node, undefined, driftNodes(node.props.children))
-    return <PitchDrift>{node}</PitchDrift>
-  })
-}
-
-function PitchVisual({ children, live = false }) {
+function Brick({ lead = false, title, caption, children }) {
   return (
-    <div inert={live ? undefined : true} className={`mx-auto w-full max-w-sm ${live ? '' : 'pointer-events-none'}`}>
-      {driftNodes(children)}
-    </div>
-  )
-}
-
-function Phone({ children, tone }) {
-  return (
-    <div
-      className="overflow-hidden rounded-[28px] border border-black/10 shadow-[0_16px_40px_rgba(16,36,24,0.16)]"
-      style={{ background: tone?.bg || '#fdfbf2', color: tone?.ink || '#3d2b1f' }}
+    <article
+      className={lead
+        ? 'rounded-[1.35rem] border-2 border-brand-yellow bg-brand-yellow/25 px-4 py-4 shadow-[0_10px_24px_rgba(245,199,26,0.28)]'
+        : 'rounded-2xl border border-brand-green/15 bg-white px-3 py-3 shadow-[0_4px_12px_rgba(89,128,44,0.07)]'}
     >
-      <div className="flex items-center justify-between px-4 py-2 text-[10px] font-semibold opacity-70">
-        <span>9:41</span>
-        <span className="h-4 w-24 rounded-full" style={{ background: tone?.cover || '#59802c' }} />
-        <span>LTE</span>
-      </div>
-      <div className="px-3 pb-4">{children}</div>
+      {lead ? <p className="text-center text-[0.65rem] font-bold uppercase tracking-[0.16em] text-brand-carmelita/70">Principal</p> : null}
+      <div className={lead ? 'mx-auto mt-1 h-24 max-w-[14rem]' : 'h-14'}>{children}</div>
+      <p className={`text-center font-semibold text-brand-carmelita ${lead ? 'mt-2 text-base' : 'mt-2 text-sm leading-snug'}`}>{title}</p>
+      {caption ? <p className="mt-1 text-center text-xs leading-snug text-brand-carmelita/75">{caption}</p> : null}
+    </article>
+  )
+}
+
+function BrickWall({ bricks }) {
+  const lead = bricks.find((brick) => brick.lead)
+  const rest = bricks.filter((brick) => !brick.lead)
+  const courses = []
+  for (let index = 0; index < rest.length; index += 2) courses.push(rest.slice(index, index + 2))
+
+  return (
+    <div className="flex flex-col gap-2">
+      {lead ? (
+        <Brick lead title={lead.title} caption={lead.caption}>{lead.art}</Brick>
+      ) : null}
+      {courses.map((course, index) => (
+        <div key={course.map((brick) => brick.title).join('|')} className={`grid grid-cols-2 gap-2 ${index % 2 === 1 ? 'mx-4' : ''}`}>
+          {course.map((brick) => (
+            <Brick key={brick.title} title={brick.title} caption={brick.caption}>{brick.art}</Brick>
+          ))}
+        </div>
+      ))}
     </div>
+  )
+}
+
+function StyleArt() {
+  return (
+    <Scene>
+      <rect x="28" y="16" width="104" height="58" rx="10" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <path d="M28 30h104" stroke="#f5c71a" strokeWidth="8" />
+      <rect x="40" y="40" width="28" height="22" rx="4" fill="#59802c" />
+      <rect x="74" y="44" width="46" height="4" rx="2" fill="#7b4c38" opacity="0.45" />
+      <rect x="74" y="52" width="34" height="4" rx="2" fill="#7b4c38" opacity="0.3" />
+    </Scene>
+  )
+}
+
+function PaletteArt() {
+  return (
+    <Scene>
+      <circle cx="48" cy="44" r="16" fill="#59802c" />
+      <circle cx="80" cy="44" r="16" fill="#f5c71a" />
+      <circle cx="112" cy="44" r="16" fill="#7b4c38" />
+    </Scene>
+  )
+}
+
+function CoverArt() {
+  return (
+    <Scene>
+      <rect x="24" y="22" width="112" height="48" rx="8" fill="#7b4c38" />
+      <path d="M24 38c18-14 36-14 56 0s38 14 56 0v32H24V38z" fill="#59802c" />
+      <circle cx="80" cy="46" r="8" fill="#f5c71a" />
+    </Scene>
+  )
+}
+
+function SheetArt() {
+  return (
+    <Scene>
+      <rect x="52" y="10" width="56" height="68" rx="8" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <rect x="60" y="18" width="40" height="24" rx="4" fill="#f5c71a" />
+      <rect x="60" y="48" width="40" height="4" rx="2" fill="#7b4c38" opacity="0.4" />
+      <rect x="60" y="56" width="28" height="4" rx="2" fill="#7b4c38" opacity="0.25" />
+    </Scene>
+  )
+}
+
+function BankArt() {
+  return (
+    <Scene>
+      <path d="M80 14l46 18H34L80 14z" fill="#59802c" />
+      <rect x="40" y="34" width="8" height="26" fill="#7b4c38" />
+      <rect x="62" y="34" width="8" height="26" fill="#7b4c38" />
+      <rect x="84" y="34" width="8" height="26" fill="#7b4c38" />
+      <rect x="106" y="34" width="8" height="26" fill="#7b4c38" />
+      <rect x="32" y="62" width="96" height="10" rx="2" fill="#f5c71a" />
+    </Scene>
+  )
+}
+
+function WhatsAppArt() {
+  return (
+    <Scene>
+      <rect x="46" y="12" width="68" height="64" rx="12" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <rect x="56" y="26" width="40" height="10" rx="5" fill="#59802c" />
+      <rect x="64" y="42" width="36" height="10" rx="5" fill="#f5c71a" />
+    </Scene>
+  )
+}
+
+function CardArt() {
+  return (
+    <Scene>
+      <rect x="28" y="22" width="104" height="48" rx="8" fill="#fff" stroke="#7b4c38" strokeWidth="2" />
+      <rect x="28" y="34" width="104" height="12" fill="#59802c" />
+      <rect x="40" y="54" width="28" height="6" rx="2" fill="#f5c71a" />
+    </Scene>
+  )
+}
+
+function PendingArt() {
+  return (
+    <Scene>
+      <circle cx="80" cy="44" r="26" fill="#fff" stroke="#f5c71a" strokeWidth="4" />
+      <path d="M80 28v18l12 8" fill="none" stroke="#7b4c38" strokeWidth="3" strokeLinecap="round" />
+    </Scene>
+  )
+}
+
+function DeliveryArt() {
+  return (
+    <Scene>
+      <rect x="22" y="36" width="70" height="28" rx="4" fill="#59802c" />
+      <path d="M92 44h24l12 12v8H92V44z" fill="#7b4c38" />
+      <circle cx="48" cy="68" r="7" fill="#f5c71a" />
+      <circle cx="108" cy="68" r="7" fill="#f5c71a" />
+    </Scene>
+  )
+}
+
+function PickupArt() {
+  return (
+    <Scene>
+      <path d="M80 12l34 16v28c0 16-14 26-34 32-20-6-34-16-34-32V28L80 12z" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <rect x="68" y="40" width="24" height="18" fill="#f5c71a" />
+    </Scene>
+  )
+}
+
+function SplitDeliveryArt() {
+  return (
+    <Scene>
+      <rect x="16" y="28" width="58" height="32" rx="6" fill="#59802c" />
+      <circle cx="32" cy="66" r="6" fill="#f5c71a" />
+      <circle cx="58" cy="66" r="6" fill="#f5c71a" />
+      <path d="M96 16l22 10v18c0 10-8 16-22 20-14-4-22-10-22-20V26l22-10z" fill="#fff" stroke="#7b4c38" strokeWidth="2" />
+    </Scene>
+  )
+}
+
+function CalendarArt() {
+  return (
+    <Scene>
+      <rect x="36" y="18" width="88" height="58" rx="8" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <rect x="36" y="18" width="88" height="16" rx="8" fill="#f5c71a" />
+      <circle cx="64" cy="52" r="4" fill="#59802c" />
+      <circle cx="80" cy="52" r="4" fill="#7b4c38" opacity="0.35" />
+      <circle cx="96" cy="52" r="4" fill="#7b4c38" opacity="0.35" />
+    </Scene>
+  )
+}
+
+function RouteArt() {
+  return (
+    <Scene>
+      <path d="M24 68C40 68 40 24 64 24s24 44 40 44 24-28 32-28" fill="none" stroke="#59802c" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="24" cy="68" r="7" fill="#7b4c38" />
+      <circle cx="64" cy="24" r="7" fill="#f5c71a" />
+      <circle cx="104" cy="68" r="7" fill="#59802c" />
+      <circle cx="136" cy="40" r="7" fill="#f5c71a" />
+    </Scene>
+  )
+}
+
+function InboxArt() {
+  return (
+    <Scene>
+      <rect x="40" y="20" width="80" height="52" rx="8" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <path d="M40 32l40 22 40-22" fill="none" stroke="#f5c71a" strokeWidth="3" />
+    </Scene>
+  )
+}
+
+function AssignArt() {
+  return (
+    <Scene>
+      <circle cx="58" cy="36" r="12" fill="#59802c" />
+      <path d="M38 66c2-12 12-18 20-18s18 6 20 18" fill="#7b4c38" />
+      <circle cx="108" cy="40" r="10" fill="#f5c71a" />
+      <path d="M96 28h24M108 16v24" stroke="#59802c" strokeWidth="3" strokeLinecap="round" />
+    </Scene>
+  )
+}
+
+function StatusArt() {
+  return (
+    <Scene>
+      <rect x="18" y="34" width="36" height="16" rx="8" fill="#f5c71a" />
+      <rect x="62" y="34" width="36" height="16" rx="8" fill="#59802c" />
+      <rect x="106" y="34" width="36" height="16" rx="8" fill="#7b4c38" />
+    </Scene>
+  )
+}
+
+function ChatArt() {
+  return (
+    <Scene>
+      <rect x="22" y="16" width="70" height="40" rx="10" fill="#59802c" />
+      <rect x="68" y="36" width="70" height="36" rx="10" fill="#f5c71a" />
+    </Scene>
+  )
+}
+
+function DebtArt() {
+  return (
+    <Scene>
+      <rect x="36" y="14" width="88" height="60" rx="8" fill="#fff" stroke="#7b4c38" strokeWidth="2" />
+      <path d="M52 36h56M52 48h40" stroke="#59802c" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="112" cy="58" r="12" fill="#f5c71a" />
+      <path d="M112 52v12M106 58h12" stroke="#7b4c38" strokeWidth="2" />
+    </Scene>
+  )
+}
+
+function ProductsArt() {
+  return (
+    <Scene>
+      <rect x="28" y="28" width="32" height="36" rx="4" fill="#59802c" />
+      <rect x="64" y="20" width="32" height="44" rx="4" fill="#f5c71a" />
+      <rect x="100" y="32" width="32" height="32" rx="4" fill="#7b4c38" />
+    </Scene>
+  )
+}
+
+function KeyArt() {
+  return (
+    <Scene>
+      <circle cx="58" cy="44" r="16" fill="none" stroke="#59802c" strokeWidth="4" />
+      <path d="M72 44h48M104 44v12M92 44v8" stroke="#7b4c38" strokeWidth="4" strokeLinecap="round" />
+    </Scene>
+  )
+}
+
+function ExcelArt() {
+  return (
+    <Scene>
+      <rect x="36" y="14" width="88" height="60" rx="6" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <path d="M36 32h88M36 48h88M64 14v60M96 14v60" stroke="#f5c71a" strokeWidth="2" />
+    </Scene>
+  )
+}
+
+function CodeArt() {
+  return (
+    <Scene>
+      <rect x="28" y="24" width="104" height="40" rx="8" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <text x="80" y="50" textAnchor="middle" fontSize="16" fontWeight="700" fill="#7b4c38">CÓDIGO</text>
+    </Scene>
+  )
+}
+
+function CommissionArt() {
+  return (
+    <Scene>
+      <circle cx="80" cy="44" r="26" fill="#f5c71a" />
+      <text x="80" y="52" textAnchor="middle" fontSize="22" fontWeight="700" fill="#7b4c38">%</text>
+    </Scene>
+  )
+}
+
+function EnvelopeArt() {
+  return (
+    <Scene>
+      <rect x="24" y="22" width="112" height="48" rx="6" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <path d="M24 28l56 28 56-28" fill="none" stroke="#f5c71a" strokeWidth="3" />
+    </Scene>
+  )
+}
+
+function AutoMailArt() {
+  return (
+    <Scene>
+      <rect x="46" y="18" width="68" height="46" rx="6" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <path d="M46 24l34 18 34-18" fill="none" stroke="#f5c71a" strokeWidth="3" />
+      <circle cx="118" cy="58" r="12" fill="#59802c" />
+      <path d="M118 52v8l5 3" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+    </Scene>
+  )
+}
+
+function ConfirmArt() {
+  return (
+    <Scene>
+      <circle cx="80" cy="44" r="26" fill="#59802c" />
+      <path d="M68 44l8 8 16-16" fill="none" stroke="#f5c71a" strokeWidth="4" strokeLinecap="round" />
+    </Scene>
+  )
+}
+
+function CartArt() {
+  return (
+    <Scene>
+      <path d="M36 24h16l10 32h52" fill="none" stroke="#7b4c38" strokeWidth="3" strokeLinecap="round" />
+      <rect x="66" y="32" width="58" height="24" rx="4" fill="#f5c71a" />
+      <circle cx="78" cy="66" r="5" fill="#59802c" />
+      <circle cx="112" cy="66" r="5" fill="#59802c" />
+    </Scene>
+  )
+}
+
+function ZoneArt() {
+  return (
+    <Scene>
+      <path d="M30 58c16-28 36-40 50-40s34 12 50 40" fill="#59802c" opacity="0.2" stroke="#59802c" strokeWidth="2" />
+      <circle cx="80" cy="40" r="8" fill="#f5c71a" />
+      <path d="M80 48v16" stroke="#7b4c38" strokeWidth="3" />
+    </Scene>
+  )
+}
+
+function VisitorsArt() {
+  return (
+    <Scene>
+      <circle cx="52" cy="36" r="10" fill="#59802c" />
+      <circle cx="80" cy="32" r="10" fill="#f5c71a" />
+      <circle cx="108" cy="36" r="10" fill="#7b4c38" />
+      <path d="M34 66c2-10 10-14 18-14s16 4 18 14M62 66c2-10 10-16 18-16s16 6 18 16M90 66c2-10 10-14 18-14s16 4 18 14" fill="#59802c" opacity="0.35" />
+    </Scene>
+  )
+}
+
+function ViewsArt() {
+  return (
+    <Scene>
+      <rect x="36" y="48" width="16" height="22" rx="3" fill="#7b4c38" opacity="0.45" />
+      <rect x="60" y="36" width="16" height="34" rx="3" fill="#f5c71a" />
+      <rect x="84" y="24" width="16" height="46" rx="3" fill="#59802c" />
+      <rect x="108" y="40" width="16" height="30" rx="3" fill="#7b4c38" />
+    </Scene>
+  )
+}
+
+function KmArt() {
+  return (
+    <Scene>
+      <path d="M20 60h120" stroke="#7b4c38" strokeWidth="3" opacity="0.35" />
+      <circle cx="36" cy="52" r="10" fill="#59802c" />
+      <circle cx="124" cy="52" r="10" fill="#f5c71a" />
+      <text x="80" y="42" textAnchor="middle" fontSize="14" fontWeight="700" fill="#7b4c38">km</text>
+    </Scene>
+  )
+}
+
+function SpendArt() {
+  return (
+    <Scene>
+      <circle cx="58" cy="46" r="18" fill="#f5c71a" />
+      <circle cx="86" cy="46" r="18" fill="#59802c" />
+      <circle cx="114" cy="46" r="18" fill="#7b4c38" opacity="0.8" />
+    </Scene>
+  )
+}
+
+function KeysArt() {
+  return (
+    <Scene>
+      <rect x="34" y="22" width="92" height="48" rx="10" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <circle cx="64" cy="46" r="8" fill="#f5c71a" />
+      <circle cx="96" cy="46" r="8" fill="#7b4c38" />
+      <path d="M70 46h10M102 46h12" stroke="#59802c" strokeWidth="3" />
+    </Scene>
+  )
+}
+
+function RoleArt({ tone = 'green' }) {
+  const fill = tone === 'yellow' ? '#f5c71a' : tone === 'brown' ? '#7b4c38' : '#59802c'
+  return (
+    <Scene>
+      <circle cx="80" cy="32" r="14" fill={fill} />
+      <path d="M48 70c4-16 16-24 32-24s28 8 32 24" fill={fill} opacity="0.85" />
+    </Scene>
+  )
+}
+
+function GrowthArt() {
+  return (
+    <Scene>
+      <path d="M24 68h112" stroke="#7b4c38" strokeWidth="2" opacity="0.3" />
+      <path d="M32 58l28-8 24 6 40-32" fill="none" stroke="#59802c" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="124" cy="24" r="8" fill="#f5c71a" />
+    </Scene>
+  )
+}
+
+function OrdersJumpArt() {
+  return (
+    <Scene>
+      <text x="40" y="54" textAnchor="middle" fontSize="22" fontWeight="700" fill="#7b4c38">8</text>
+      <path d="M58 44h28" stroke="#59802c" strokeWidth="3" />
+      <path d="M78 36l10 8-10 8" fill="none" stroke="#59802c" strokeWidth="3" />
+      <text x="118" y="54" textAnchor="middle" fontSize="22" fontWeight="700" fill="#59802c">+30</text>
+    </Scene>
+  )
+}
+
+function MoneyJumpArt() {
+  return (
+    <Scene>
+      <text x="46" y="52" textAnchor="middle" fontSize="16" fontWeight="700" fill="#7b4c38">500</text>
+      <path d="M72 42h16" stroke="#59802c" strokeWidth="3" />
+      <text x="116" y="52" textAnchor="middle" fontSize="16" fontWeight="700" fill="#59802c">6 mil</text>
+    </Scene>
+  )
+}
+
+function NorthArt() {
+  return (
+    <Scene>
+      <circle cx="80" cy="44" r="26" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <path d="M80 22v44M58 44h44" stroke="#f5c71a" strokeWidth="2" />
+      <path d="M80 26c10 8 16 14 16 18s-6 10-16 10-16-6-16-10 6-10 16-18z" fill="#7b4c38" />
+    </Scene>
+  )
+}
+
+function MaintainArt() {
+  return (
+    <Scene>
+      <circle cx="80" cy="44" r="22" fill="none" stroke="#59802c" strokeWidth="4" />
+      <path d="M80 28v8M80 52v8M64 44h8M88 44h8" stroke="#f5c71a" strokeWidth="3" strokeLinecap="round" />
+      <text x="80" y="49" textAnchor="middle" fontSize="14" fontWeight="700" fill="#7b4c38">3m</text>
+    </Scene>
+  )
+}
+
+function DomainArt() {
+  return (
+    <Scene>
+      <rect x="24" y="28" width="112" height="36" rx="18" fill="#fff" stroke="#59802c" strokeWidth="2" />
+      <text x="80" y="52" textAnchor="middle" fontSize="14" fontWeight="700" fill="#7b4c38">www</text>
+    </Scene>
+  )
+}
+
+function MailChoiceArt() {
+  return (
+    <Scene>
+      <text x="80" y="52" textAnchor="middle" fontSize="28" fontWeight="700" fill="#59802c">@</text>
+    </Scene>
   )
 }
 
 function Cover() {
   return (
-    <section className="flex h-full w-full shrink-0 snap-start snap-always flex-col items-center justify-center bg-black px-6 pb-[calc(var(--buyer-nav-space)+6.5rem)] pt-[max(1rem,var(--safe-top))] text-center">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/60">Oferta</p>
-      <h1 className="mt-3 font-script text-[clamp(3.2rem,8vw,6rem)] leading-none text-white">Website y gestión</h1>
-      <p className="mt-4 max-w-md text-base leading-relaxed text-white/80 sm:text-xl">Un sistema propio para <PitchStrong>vender</PitchStrong> y para <PitchMark>administrar</PitchMark> la tienda.</p>
+    <section className="flex h-full w-full shrink-0 snap-start snap-always flex-col items-center justify-center bg-brand-white px-6 pb-[calc(var(--buyer-nav-space)+6.5rem)] pt-[max(1rem,var(--safe-top))] text-center">
+      <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-carmelita/55">Oferta</p>
+      <h1 className="mt-3 font-script text-[clamp(3.2rem,8vw,6rem)] leading-none text-brand-carmelita">Website y gestión</h1>
+      <p className="mt-4 max-w-md text-base leading-relaxed text-brand-carmelita/85 sm:text-xl">Un sistema propio para <PitchStrong>vender</PitchStrong> y para <PitchMark>administrar</PitchMark> la tienda.</p>
     </section>
-  )
-}
-
-function StyleStore() {
-  const [styleId, setStyleId] = useState(STORE_STYLES[0].id)
-  const [openId, setOpenId] = useState('')
-  const tone = STORE_STYLES.find((item) => item.id === styleId) || STORE_STYLES[0]
-  const open = PRODUCTS.find((item) => item.id === openId)
-
-  return (
-    <Phone tone={tone}>
-      <p className="px-1 font-display text-2xl font-bold" style={{ color: tone.accent }}>La Esquina</p>
-      <p className="px-1 text-xs">Elige el estilo de la tienda</p>
-      <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Estilo de la tienda">
-        {STORE_STYLES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="radio"
-            aria-checked={item.id === tone.id}
-            onClick={() => setStyleId(item.id)}
-            className="rounded-full px-3 py-1 text-xs font-bold"
-            style={{
-              background: item.id === tone.id ? tone.accent : 'transparent',
-              color: item.id === tone.id ? tone.bg : tone.ink,
-              border: `1px solid ${tone.accent}`,
-            }}
-          >
-            {item.name}
-          </button>
-        ))}
-      </div>
-      <div className="mt-3 h-16 rounded-[18px]" style={{ background: tone.cover }} />
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {PRODUCTS.map((product) => (
-          <article key={product.id} className="rounded-[18px] bg-white/90 p-2 text-[#0d1912]">
-            <button type="button" className="w-full text-left" onClick={() => setOpenId(product.id)}>
-              <div className="flex h-16 items-center justify-center overflow-hidden rounded-xl bg-[#f6f9f3]">
-                {product.photo ? <img src={product.photo} alt="" className="h-full w-auto object-contain" /> : <span className="text-xs text-[#5c6c61]">Sin foto</span>}
-              </div>
-              <span className="mt-2 block text-[10px] font-bold uppercase tracking-[0.08em] text-[#5c6c61]">{product.category}</span>
-              <span className="line-clamp-2 text-sm font-semibold leading-tight">{product.name}</span>
-              <span className="text-xs text-[#5c6c61]">{product.measure}</span>
-            </button>
-            <div className="mt-2 flex items-center justify-between border-t border-black/10 pt-2">
-              <span className="text-lg font-bold">{product.price}</span>
-              <span className="grid h-8 w-8 place-items-center rounded-full text-sm font-bold text-white" style={{ background: tone.accent }}>+</span>
-            </div>
-          </article>
-        ))}
-      </div>
-      {open ? (
-        <div className="mt-3 rounded-2xl bg-white p-3 text-[#0d1912]">
-          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#5c6c61]">{open.category}</p>
-          <p className="font-semibold">{open.name}</p>
-          <p className="text-sm text-[#5c6c61]">{open.measure} · {open.price}</p>
-          <button type="button" className="mt-2 text-xs font-bold" style={{ color: tone.accent }} onClick={() => setOpenId('')}>Cerrar ficha</button>
-        </div>
-      ) : null}
-    </Phone>
-  )
-}
-
-function PayStore() {
-  const [method, setMethod] = useState('whatsapp')
-  const methods = [
-    { id: 'whatsapp', label: 'WhatsApp' },
-    { id: 'zelle', label: 'Zelle' },
-    { id: 'card', label: 'Tarjeta débito/crédito' },
-  ]
-  return (
-    <Phone>
-      <p className="text-sm font-semibold text-[#0d1912]">Tu pedido</p>
-      <p className="mt-1 text-sm text-[#5c6c61]">Café molido × 2 · Combo familiar</p>
-      <p className="mt-2 text-2xl font-bold text-[#113b20]">$35.00</p>
-      <fieldset className="mt-4">
-        <legend className="mb-2 text-sm font-semibold text-[#0d1912]">Método de pago</legend>
-        <div className="grid gap-2">
-          {methods.map((item) => {
-            const selected = method === item.id
-            return (
-              <label key={item.id} className={`flex cursor-pointer items-center rounded-[22px] border px-3 py-3 text-sm ${selected ? 'border-[#113b20] bg-[#113b20] font-bold text-white' : 'border-black/10 bg-white font-medium text-[#0d1912]'}`}>
-                <input type="radio" name="oferta-pago" className="sr-only" checked={selected} onChange={() => setMethod(item.id)} />
-                {item.label}
-              </label>
-            )
-          })}
-        </div>
-      </fieldset>
-      {method === 'card' ? (
-        <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-amber-900">
-          <span className="h-2 w-2 rounded-full bg-current" />
-          Pendiente de pago
-        </p>
-      ) : (
-        <p className="mt-3 text-xs text-[#5c6c61]">
-          {method === 'whatsapp' ? 'El pedido sale directo al WhatsApp de la tienda.' : 'Zelle acredita en la cuenta del exterior.'}
-        </p>
-      )}
-    </Phone>
-  )
-}
-
-function ServiceStore() {
-  const [delivery, setDelivery] = useState(true)
-  const [date, setDate] = useState('2026-12-06')
-  return (
-    <Phone>
-      <article className="rounded-[18px] bg-white p-3 text-[#0d1912]">
-        <div className="flex h-16 items-center justify-center rounded-xl bg-[#f6f9f3] text-xs text-[#5c6c61]">Servicio</div>
-        <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.08em] text-[#5c6c61]">Servicios</p>
-        <p className="font-semibold">Entrega el sábado</p>
-        <p className="text-xs text-[#5c6c61]">{delivery ? 'Con domicilio' : 'Sin domicilio'}</p>
-        <div className="mt-2 flex items-center justify-between border-t border-black/10 pt-2">
-          <span className="text-lg font-bold">$12.00</span>
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-[#113b20] text-sm font-bold text-white">+</span>
-        </div>
-      </article>
-      <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Entrega del servicio">
-        {[true, false].map((value) => (
-          <button
-            key={String(value)}
-            type="button"
-            role="radio"
-            aria-checked={delivery === value}
-            onClick={() => setDelivery(value)}
-            className={`rounded-2xl border px-2 py-2 text-xs font-bold ${delivery === value ? 'border-[#113b20] bg-[#113b20] text-white' : 'border-black/10 bg-white text-[#0d1912]'}`}
-          >
-            {value ? 'Con entrega' : 'Sin entrega'}
-          </button>
-        ))}
-      </div>
-      <label className="mt-3 block text-sm font-medium text-[#0d1912]">
-        Fecha de reserva
-        <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm" />
-      </label>
-      <p className="mt-2 text-xs text-[#5c6c61]">
-        {delivery ? 'Entra en la ruta del mensajero.' : 'No entra en la ruta. El aviso va al proveedor.'}
-      </p>
-    </Phone>
-  )
-}
-
-function MessengerStore() {
-  const [withDelivery, setWithDelivery] = useState(true)
-  const [status, setStatus] = useState(0)
-  const labels = withDelivery ? DELIVERY_STATUSES : SERVICE_STATUSES
-  const [note, setNote] = useState('')
-
-  function pickStatus(next) {
-    if (next === 2 && status !== 1) {
-      setNote(withDelivery ? 'Marca el pedido como En tránsito antes de Entregado.' : 'Marca el pedido como Procesando antes de Completado.')
-      return
-    }
-    setNote('')
-    setStatus(next)
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <Phone>
-        <div className="flex items-center justify-between gap-2">
-          <p className="font-bold text-[#0d1912]">Pedido #1042</p>
-          <button type="button" className="rounded-full border border-black/10 bg-white px-2 py-1 text-[10px] font-bold text-[#0f6b4f]" onClick={() => { setWithDelivery((value) => !value); setStatus(0); setNote('') }}>
-            {withDelivery ? 'Con domicilio' : 'Sin domicilio'}
-          </button>
-        </div>
-        <label className="mt-3 block text-xs font-semibold text-[#0d1912]">
-          {withDelivery ? 'Estado del envío' : 'Estado del servicio'}
-          <select className="mt-1 w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm font-semibold" value={status} onChange={(event) => pickStatus(Number(event.target.value))}>
-            {labels.map((label, index) => (
-              <option key={label} value={index}>{label}</option>
-            ))}
-          </select>
-        </label>
-        {note ? <p className="mt-2 text-xs font-semibold text-amber-800">{note}</p> : null}
-        <div className="mt-3 rounded-2xl bg-white p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-[#5c6c61]">Ruta optimizada · 18.4 km</p>
-          <svg viewBox="0 0 240 72" className="mt-2 h-16 w-full" aria-hidden="true">
-            <path d="M16 52 C 70 52, 80 16, 120 20 S 180 58, 224 18" fill="none" stroke="#113b20" strokeWidth="3" />
-            <circle cx="16" cy="52" r="5" fill="#f5c71a" />
-            <circle cx="120" cy="20" r="5" fill="#59802c" />
-            <circle cx="224" cy="18" r="5" fill="#59802c" />
-          </svg>
-          <ul className="mt-1 text-xs text-[#0d1912]">
-            <li>1. Recoger en La Esquina</li>
-            <li>2. Entrega Coral Gables · 8.2 km</li>
-            <li>3. Entrega Hialeah · 10.2 km</li>
-          </ul>
-        </div>
-        <div className="mt-3 rounded-xl border border-black/10 bg-white p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-[#5c6c61]">Resumen para TCPs</p>
-          <p className="mt-1 text-sm font-bold text-[#0d1912]">La Esquina</p>
-          <p className="mt-1 whitespace-pre-line text-xs text-[#5c6c61]">Pedido #1042{'\n'}Café molido x2{'\n'}Recoger en la tienda</p>
-          <p className="mt-2 text-xs font-bold text-[#0f6b4f]">Despacho vía WhatsApp</p>
-        </div>
-      </Phone>
-    </div>
-  )
-}
-
-function ProviderStore() {
-  const [imported, setImported] = useState('')
-  const [saved, setSaved] = useState(false)
-  const [amount, setAmount] = useState('250')
-  const [reason, setReason] = useState('Caja de la semana')
-  const [date, setDate] = useState('2026-11-20')
-
-  return (
-    <Phone>
-      <p className="text-sm font-semibold">Bodega Norte</p>
-      <p className="text-xs opacity-70">Proveedor · llave de stock activa</p>
-      <div className="mt-3 rounded-2xl bg-white p-3 text-[#0d1912]">
-        <p className="text-xs font-bold uppercase tracking-wide text-[#5c6c61]">Deuda</p>
-        <p className="text-2xl font-extrabold">$420.00</p>
-        <p className="text-xs text-[#5c6c61]">Pendiente de liquidar</p>
-      </div>
-      <div className="mt-3 rounded-2xl bg-white p-3 text-[#0d1912]">
-        <p className="text-sm font-semibold">Catálogo de productos</p>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <button type="button" className="rounded-xl border border-black/10 px-2 py-2 text-xs font-bold">Descargar Excel</button>
-          <label className="cursor-pointer rounded-xl border border-black/10 px-2 py-2 text-center text-xs font-bold">
-            Importar Excel
-            <input
-              type="file"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (!file) return
-                setImported(`Se actualizaron 18 productos desde ${file.name}.`)
-              }}
-            />
-          </label>
-        </div>
-        {imported ? <p className="mt-2 text-xs font-semibold text-[#0f6b4f]">{imported}</p> : <p className="mt-2 text-xs text-[#5c6c61]">Café molido · stock 24</p>}
-      </div>
-      <form
-        className="mt-3 space-y-2 rounded-2xl bg-white p-3 text-[#0d1912]"
-        onSubmit={(event) => {
-          event.preventDefault()
-          setSaved(true)
-        }}
-      >
-        <p className="text-sm font-semibold">Registrar extracción</p>
-        <label className="block text-xs font-medium">
-          Fecha
-          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full rounded-xl border border-black/10 px-2 py-1.5" />
-        </label>
-        <label className="block text-xs font-medium">
-          Monto base
-          <input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-1 w-full rounded-xl border border-black/10 px-2 py-1.5" />
-        </label>
-        <label className="block text-xs font-medium">
-          Motivo
-          <input value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1 w-full rounded-xl border border-black/10 px-2 py-1.5" />
-        </label>
-        <button type="submit" className="w-full rounded-full bg-[#113b20] py-2 text-xs font-bold text-white">{saved ? 'Extracción registrada' : 'Registrar'}</button>
-      </form>
-    </Phone>
-  )
-}
-
-function AffiliateStore() {
-  return (
-    <Phone>
-      <p className="text-xs font-bold uppercase tracking-wide opacity-70">Tu código de afiliado</p>
-      <p className="font-display text-3xl font-bold">LUCAS</p>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className="rounded-[14px] border border-[#e8e1da] bg-white px-3 py-3 text-[#0d1912]">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Ventas con tu código</p>
-          <p className="mt-1 text-2xl font-extrabold">14</p>
-          <p className="mt-1 text-[10px] text-slate-500">Pedidos entregados atribuidos a tu código</p>
-        </div>
-        <div className="rounded-[14px] border border-[#e8e1da] bg-white px-3 py-3 text-[#0d1912]">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Comisión pendiente</p>
-          <p className="mt-1 text-2xl font-extrabold">$86</p>
-          <p className="mt-1 text-[10px] text-slate-500">Saldo en USD por liquidar</p>
-        </div>
-      </div>
-      <div className="mt-3 rounded-2xl bg-white p-3 text-[#0d1912]">
-        <p className="text-xs font-bold uppercase tracking-wide text-[#5c6c61]">Deuda del afiliado</p>
-        <p className="font-semibold">Lucas Pérez</p>
-        <p className="text-sm">$86.00 · pendiente</p>
-      </div>
-    </Phone>
-  )
-}
-
-function MailStore() {
-  const [mode, setMode] = useState('manual')
-  const [body, setBody] = useState('Hola Ana, tu pedido #1042 ya va en camino.')
-  const [sent, setSent] = useState(false)
-  return (
-    <Phone>
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de correo">
-        {['manual', 'auto'].map((item) => (
-          <button
-            key={item}
-            type="button"
-            role="radio"
-            aria-checked={mode === item}
-            onClick={() => { setMode(item); setSent(false) }}
-            className={`rounded-2xl border px-2 py-2 text-xs font-bold ${mode === item ? 'border-[#113b20] bg-[#113b20] text-white' : 'border-black/10 bg-white text-[#0d1912]'}`}
-          >
-            {item === 'manual' ? 'Redactar correo' : 'Automático'}
-          </button>
-        ))}
-      </div>
-      {mode === 'manual' ? (
-        <form className="mt-3 space-y-2 rounded-2xl bg-white p-3 text-[#0d1912]" onSubmit={(event) => { event.preventDefault(); setSent(true) }}>
-          <p className="text-xs text-[#5c6c61]">Para ana@correo.com</p>
-          <textarea value={body} onChange={(event) => setBody(event.target.value)} rows={4} className="w-full rounded-xl border border-black/10 px-2 py-1.5 text-sm" />
-          <button type="submit" className="w-full rounded-full bg-[#113b20] py-2 text-xs font-bold text-white">{sent ? 'Correo enviado' : 'Enviar'}</button>
-        </form>
-      ) : (
-        <ul className="mt-3 flex flex-col gap-2 text-sm">
-          <li className="rounded-2xl bg-white px-3 py-2 text-[#0d1912]">Confirmación del pedido al cliente</li>
-          <li className="rounded-2xl bg-white px-3 py-2 text-[#0d1912]">Aviso de carrito abandonado</li>
-          <li className="rounded-2xl bg-white px-3 py-2 text-[#0d1912]">Aviso al afiliado en En tránsito y Entregado</li>
-        </ul>
-      )}
-    </Phone>
-  )
-}
-
-function BarRow({ label, value, max }) {
-  return (
-    <div>
-      <div className="flex justify-between text-xs">
-        <span>{label}</span>
-        <span className="font-bold">{value}</span>
-      </div>
-      <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/10">
-        <div className="h-full rounded-full bg-[#0f766e]" style={{ width: `${Math.round((value / max) * 100)}%` }} />
-      </div>
-    </div>
-  )
-}
-
-function VisitStore() {
-  return (
-    <div className="flex flex-col gap-3">
-      <article className="rounded-2xl border border-black/10 bg-white p-3 text-[#0d1912]">
-        <h3 className="text-sm font-semibold">Tráfico del sitio</h3>
-        <p className="text-xs text-[#5c6c61]">86 visitantes únicos · 214 pageviews</p>
-        <div className="mt-2 flex flex-col gap-2">
-          <BarRow label="Lun" value={22} max={40} />
-          <BarRow label="Mié" value={31} max={40} />
-          <BarRow label="Sáb" value={40} max={40} />
-        </div>
-      </article>
-      <article className="rounded-2xl border border-black/10 bg-white p-3 text-[#0d1912]">
-        <h3 className="text-sm font-semibold">Entrada (landing)</h3>
-        <BarRow label="/" value={48} max={48} />
-        <div className="mt-2"><BarRow label="/categoria/abarrotes" value={27} max={48} /></div>
-        <h3 className="mt-3 text-sm font-semibold">Salida</h3>
-        <BarRow label="/checkout" value={19} max={48} />
-      </article>
-      <article className="rounded-2xl border border-black/10 bg-white p-3 text-[#0d1912]">
-        <h3 className="text-sm font-semibold">Zona de entrega</h3>
-        <div className="mt-2 flex flex-col gap-2">
-          <BarRow label="Miami" value={54} max={54} />
-          <BarRow label="Hialeah" value={22} max={54} />
-          <BarRow label="Coral Gables" value={16} max={54} />
-        </div>
-      </article>
-      <article className="rounded-2xl border border-black/10 bg-white p-3 text-[#0d1912]">
-        <h3 className="text-sm font-semibold">Kilómetros</h3>
-        <p className="text-xs text-[#5c6c61]">12 viajes · 42.6 km totales</p>
-        <p className="mt-2 text-sm">Proveedores <strong>$180</strong></p>
-        <p className="text-sm">Viajes <strong>$64</strong></p>
-      </article>
-    </div>
-  )
-}
-
-function PeopleStore() {
-  const [roleId, setRoleId] = useState('Admin')
-  const role = ROLES.find((item) => item.id === roleId) || ROLES[0]
-  return (
-    <Phone>
-      <div className="rounded-2xl bg-white p-3 text-[#0d1912]">
-        <p className="text-sm font-semibold">Ana López</p>
-        <p className="text-xs text-[#5c6c61]">ana@correo.com · cliente</p>
-      </div>
-      <p id="oferta-role-label" className="mb-2 mt-3 text-sm font-medium">Tipo de cuenta</p>
-      <div role="radiogroup" aria-labelledby="oferta-role-label" className="grid grid-cols-2 gap-2">
-        {ROLES.map((item) => {
-          const selected = item.id === role.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => setRoleId(item.id)}
-              className={`rounded-xl border px-2 py-2 text-left text-xs font-semibold ${selected ? 'border-[#0f6b4f] bg-[#0f6b4f]/10 ring-1 ring-[#0f6b4f]/30' : 'border-black/10 bg-white'}`}
-            >
-              {item.title}
-            </button>
-          )
-        })}
-      </div>
-      <p className="mt-2 text-xs">{role.description}</p>
-      <ul className="mt-2 flex flex-col gap-1 text-xs">
-        {role.allows.map((item) => <li key={item}>Puede: {item}</li>)}
-        {role.denies.map((item) => <li key={item} className="opacity-70">No puede: {item}</li>)}
-      </ul>
-    </Phone>
-  )
-}
-
-function CaseCards() {
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      <article className="rounded-2xl border border-black/10 bg-white p-3 text-[#0d1912]">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Pedidos al mes</p>
-        <p className="mt-1 text-xl font-extrabold">8 → +30</p>
-      </article>
-      <article className="rounded-2xl border border-black/10 bg-white p-3 text-[#0d1912]">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Finanzas</p>
-        <p className="mt-1 text-xl font-extrabold">$500 → +$6,000</p>
-      </article>
-    </div>
   )
 }
 
 function styleBlocks() {
   return [
-    { key: 'style-text', node: <PitchText>La tienda sale con el <PitchStrong>estilo que elijas</PitchStrong>: color, portada y ficha de producto.</PitchText> },
-    { key: 'style', node: <PitchVisual live><StyleStore /></PitchVisual> },
+    { key: 'style-text', node: <PitchText>La tienda no sale con una plantilla fija. Eliges el <PitchStrong>color</PitchStrong>, la <PitchStrong>portada</PitchStrong> que ve quien entra y la <PitchMark>ficha</PitchMark> de cada producto.</PitchText> },
+    { key: 'style-note', node: <PitchText>Ese estilo es el de la tienda pública. Detrás queda el panel para administrar catálogo, pedidos y caja.</PitchText> },
+    { key: 'style', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'El estilo que elijas', caption: 'Color, portada y ficha salen juntos.', art: <StyleArt /> },
+        { title: 'Color', caption: 'La paleta de la marca.', art: <PaletteArt /> },
+        { title: 'Portada', caption: 'Lo primero que se ve.', art: <CoverArt /> },
+        { title: 'Ficha', caption: 'Cómo se muestra el producto.', art: <SheetArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function payBlocks() {
   return [
-    { key: 'pay-text', node: <PitchText>El pedido puede ir <PitchStrong>directo a WhatsApp</PitchStrong> o cobrarse solo en la <PitchMark>cuenta de banco del exterior</PitchMark>.</PitchText> },
-    { key: 'pay', node: <PitchVisual live><PayStore /></PitchVisual> },
-    { key: 'pay-note', node: <PitchText>Con tarjeta el pedido queda en <PitchMark>Pendiente de pago</PitchMark> hasta que el banco confirma.</PitchText> },
+    { key: 'pay-text', node: <PitchText>El pedido puede ir <PitchStrong>directo a WhatsApp</PitchStrong>, sin banco de por medio.</PitchText> },
+    { key: 'pay-note', node: <PitchText>O se cobra solo en tu <PitchMark>cuenta de banco del exterior</PitchMark>, por Zelle o por tarjeta. Con tarjeta queda en <PitchMark>Pendiente de pago</PitchMark> hasta que el banco confirma. Mientras tanto no se asigna mensajero.</PitchText> },
+    { key: 'pay', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'Cuenta en el exterior', caption: 'El cobro llega a tu banco, no se queda en la plataforma.', art: <BankArt /> },
+        { title: 'WhatsApp', caption: 'El pedido sale directo al chat.', art: <WhatsAppArt /> },
+        { title: 'Zelle o tarjeta', caption: 'Pago automático.', art: <CardArt /> },
+        { title: 'Pendiente de pago', caption: 'Espera la confirmación del banco.', art: <PendingArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function serviceBlocks() {
   return [
-    { key: 'service-text', node: <PitchText>Un servicio puede ir <PitchStrong>con entrega</PitchStrong> o <PitchMark>sin entrega</PitchMark>, y lleva fecha de reserva.</PitchText> },
-    { key: 'service', node: <PitchVisual live><ServiceStore /></PitchVisual> },
+    { key: 'service-text', node: <PitchText>Un servicio puede ir <PitchStrong>con entrega</PitchStrong> o <PitchMark>sin entrega</PitchMark>, y siempre lleva una fecha de reserva.</PitchText> },
+    { key: 'service-note', node: <PitchText>Si no lleva domicilio, no entra en la ruta del mensajero. El aviso le llega al proveedor para que lo tenga listo ese día.</PitchText> },
+    { key: 'service', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'Con entrega o sin ella', caption: 'La reserva existe en los dos casos.', art: <SplitDeliveryArt /> },
+        { title: 'Con domicilio', caption: 'Entra en la ruta.', art: <DeliveryArt /> },
+        { title: 'Sin domicilio', caption: 'El aviso va al proveedor.', art: <PickupArt /> },
+        { title: 'Fecha de reserva', caption: 'El día queda fijado.', art: <CalendarArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function messengerBlocks() {
   return [
-    { key: 'step-text', node: <PitchText>Llega en <PitchMark>Pedido recibido</PitchMark>. Se asigna un mensajero y el optimizador arma <PitchStrong>una sola ruta</PitchStrong>: recoge en la tienda o en el proveedor y sigue a cada entrega.</PitchText> },
-    { key: 'highlight', node: <PitchText>Esto <PitchStrong>minimiza al máximo el costo de mensajería</PitchStrong>, porque no manda un viaje por pedido.</PitchText> },
+    { key: 'step-text', node: <PitchText>El pedido llega en <PitchMark>Pedido recibido</PitchMark>. Asignas un mensajero y el optimizador arma <PitchStrong>una sola ruta</PitchStrong>: primero recoge en la tienda o en el proveedor y después entrega en el orden que menos kilómetros gasta.</PitchText> },
+    { key: 'highlight', node: <PitchText>Eso <PitchStrong>minimiza al máximo el costo de mensajería</PitchStrong>, porque no manda un viaje por cada pedido.</PitchText> },
     { key: 'wa-text', node: <PitchText>Por WhatsApp se le manda al mensajero y al proveedor toda la información, para que el mensajero <PitchMark>vaya a buscar los productos a la tienda</PitchMark>.</PitchText> },
-    { key: 'messenger', node: <PitchVisual live><MessengerStore /></PitchVisual> },
+    { key: 'status-text', node: <PitchText>Con entrega: Pedido recibido, En tránsito, Entregado y Pendiente de pago. Sin entrega: Pedido recibido, Procesando, Completado y Pendiente de pago. Entregado y Completado solo se marcan cuando ya va en tránsito o se está procesando.</PitchText> },
+    { key: 'messenger', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'Una sola ruta', caption: 'Recoge una vez y entrega en el orden más corto.', art: <RouteArt /> },
+        { title: 'Pedido recibido', caption: 'Así entra el pedido.', art: <InboxArt /> },
+        { title: 'Se asigna', caption: 'Un mensajero para la ruta.', art: <AssignArt /> },
+        { title: 'Estados', caption: 'Avanzan en orden.', art: <StatusArt /> },
+        { title: 'WhatsApp', caption: 'Tienda y mensajero reciben el pedido.', art: <ChatArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function providerBlocks() {
   return [
-    { key: 'provider-text', node: <PitchText>Creas proveedores, ves la <PitchStrong>deuda</PitchStrong> con cada uno y registras <PitchMark>extracciones</PitchMark>.</PitchText> },
-    { key: 'keys-text', node: <PitchText>Gestionas sus productos, les das una llave para que actualicen el stock y puedes <PitchStrong>importar su Excel</PitchStrong>.</PitchText> },
-    { key: 'provider', node: <PitchVisual live><ProviderStore /></PitchVisual> },
+    { key: 'provider-text', node: <PitchText>Creas proveedores, ves la <PitchStrong>deuda</PitchStrong> con cada uno y registras <PitchMark>extracciones</PitchMark> con fecha, monto y motivo.</PitchText> },
+    { key: 'keys-text', node: <PitchText>Gestionas sus productos, les das una llave para que actualicen el stock en tu tienda y puedes <PitchStrong>importar su Excel</PitchStrong> para no cargarlo a mano.</PitchText> },
+    { key: 'provider', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'Deuda y extracciones', caption: 'Lo que debes y lo que sacas de caja.', art: <DebtArt /> },
+        { title: 'Sus productos', caption: 'El catálogo de cada proveedor.', art: <ProductsArt /> },
+        { title: 'Llave', caption: 'Actualizan su propio stock.', art: <KeyArt /> },
+        { title: 'Excel', caption: 'Importas su hoja.', art: <ExcelArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function affiliateBlocks() {
   return [
-    { key: 'affiliate-text', node: <PitchText>Un afiliado <PitchStrong>vende tu negocio</PitchStrong> con su código. Queda registrada la deuda de su comisión.</PitchText> },
-    { key: 'affiliate', node: <PitchVisual live><AffiliateStore /></PitchVisual> },
+    { key: 'affiliate-text', node: <PitchText>Un afiliado <PitchStrong>vende tu negocio</PitchStrong> con su código. Cada pedido que entra con ese código deja registrada la <PitchMark>deuda de su comisión</PitchMark>.</PitchText> },
+    { key: 'affiliate-note', node: <PitchText>No es un acceso al panel. Es una forma de saber quién trajo la venta y cuánto le corresponde.</PitchText> },
+    { key: 'affiliate', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'Venden con su código', caption: 'La venta queda a nombre de quien la trajo.', art: <CodeArt /> },
+        { title: 'Comisión', caption: 'Un porcentaje de ese pedido.', art: <CommissionArt /> },
+        { title: 'Deuda', caption: 'Queda anotada hasta que la pagas.', art: <DebtArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function mailBlocks() {
   return [
-    { key: 'mail-text', node: <PitchText>Escribes un correo <PitchStrong>a mano</PitchStrong> o dejas que salgan solos: confirmación, carrito abandonado y aviso al afiliado.</PitchText> },
-    { key: 'mail', node: <PitchVisual live><MailStore /></PitchVisual> },
+    { key: 'mail-text', node: <PitchText>Puedes escribir un correo <PitchStrong>a mano</PitchStrong>, con asunto y mensaje, para un cliente.</PitchText> },
+    { key: 'mail-note', node: <PitchText>Y hay correos que salen solos: la confirmación del pedido, el aviso de carrito abandonado y el aviso al afiliado cuando el pedido pasa a <PitchMark>En tránsito</PitchMark> o a <PitchMark>Entregado</PitchMark>.</PitchText> },
+    { key: 'mail', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'También salen solos', caption: 'Confirmación, carrito y aviso al afiliado.', art: <AutoMailArt /> },
+        { title: 'A mano', caption: 'Lo redactas tú.', art: <EnvelopeArt /> },
+        { title: 'Confirmación', caption: 'Al cerrar el pedido.', art: <ConfirmArt /> },
+        { title: 'Carrito abandonado', caption: 'Si se quedó a medias.', art: <CartArt /> },
+        { title: 'Aviso al afiliado', caption: 'Cuando el pedido avanza.', art: <ChatArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function visitBlocks() {
   return [
-    { key: 'visit-text', node: <PitchText>Ves <PitchStrong>desde dónde</PitchStrong> te visitan, cuántos entran, cuánto miran y <PitchMark>qué partes</PitchMark> recorren.</PitchText> },
-    { key: 'cost-text', node: <PitchText>Y también los <PitchStrong>kilómetros</PitchStrong>, lo que gastas en proveedores y lo que gastas en viajes.</PitchText> },
-    { key: 'visits', node: <PitchVisual live><VisitStore /></PitchVisual> },
+    { key: 'visit-text', node: <PitchText>Ves <PitchStrong>desde dónde</PitchStrong> te visitan, cuántas personas entran, cuánto miran —páginas y productos— y <PitchMark>por dónde entran y por dónde se van</PitchMark>.</PitchText> },
+    { key: 'cost-text', node: <PitchText>Al lado del tráfico están los <PitchStrong>kilómetros</PitchStrong>, lo que gastas en proveedores y lo que gastas en viajes, con el precio por kilómetro.</PitchText> },
+    { key: 'visits', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'Desde dónde entran', caption: 'La zona de origen de las visitas.', art: <ZoneArt /> },
+        { title: 'Visitantes', caption: 'Cuántos entran.', art: <VisitorsArt /> },
+        { title: 'Vistas', caption: 'Páginas y productos.', art: <ViewsArt /> },
+        { title: 'Kilómetros', caption: 'Lo que recorre la ruta.', art: <KmArt /> },
+        { title: 'Gastos', caption: 'Proveedores y viajes.', art: <SpendArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function peopleBlocks() {
   return [
-    { key: 'people-text', node: <PitchText>Conoces a tus clientes y agregas administradores con <PitchMark>permisos limitados</PitchMark>.</PitchText> },
-    { key: 'people', node: <PitchVisual live><PeopleStore /></PitchVisual> },
+    { key: 'people-text', node: <PitchText>Conoces a tus clientes y das llaves con un <PitchMark>permiso corto</PitchMark>. Nadie ve el panel entero si no le toca.</PitchText> },
+    { key: 'admin-text', node: <PitchText><PitchStrong>Admin</PitchStrong> lleva pedidos, productos y las operaciones del panel. No ve proveedores, afiliados, usuarios, finanzas ni estadísticas. <PitchStrong>Marketing</PitchStrong> escribe los correos a los usuarios de la plataforma y ve la captación.</PitchText> },
+    { key: 'roles-text', node: <PitchText>Proveedor solo toca su inventario, su Excel y sus pedidos. Afiliado solo ve su código, sus visitas y su comisión. Mensajero solo ve su ruta y los pedidos asignados. <PitchStrong>SuperAdmin</PitchStrong> ve todo: finanzas, deudas, extracciones y usuarios.</PitchText> },
+    { key: 'people', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'Cada llave tiene un límite', caption: 'El permiso dice qué puede abrir.', art: <KeysArt /> },
+        { title: 'Admin', caption: 'Pedidos, productos y operación.', art: <RoleArt /> },
+        { title: 'Marketing', caption: 'Correos y captación.', art: <RoleArt tone="yellow" /> },
+        { title: 'Proveedor', caption: 'Su stock y sus pedidos.', art: <RoleArt tone="brown" /> },
+        { title: 'Afiliado', caption: 'Su código y su comisión.', art: <RoleArt /> },
+        { title: 'Mensajero', caption: 'Su ruta y sus pedidos.', art: <RoleArt tone="yellow" /> },
+        { title: 'SuperAdmin', caption: 'Finanzas, deudas y usuarios.', art: <RoleArt tone="brown" /> },
+      ]} />
+    ) },
   ]
 }
 
 function caseBlocks() {
   return [
-    { key: 'case-text', node: <PitchText><PitchStrong>BanderaExpress</PitchStrong>, una compañía de origen norteamericano, confió en este sistema.</PitchText> },
-    { key: 'case', node: <PitchVisual><CaseCards /></PitchVisual> },
+    { key: 'case-text', node: <PitchText><PitchStrong>BanderaExpress</PitchStrong>, una compañía de origen norteamericano, confió en este sistema para vender y para llevar la operación.</PitchText> },
     { key: 'case-note', node: <PitchText>Pasó de 8 pedidos al mes a más de 30, y de 500 USD al mes a <PitchMark>más de 6 000 USD</PitchMark>.</PitchText> },
+    { key: 'case', node: (
+      <BrickWall bricks={[
+        { lead: true, title: 'Más de 6 000 USD', caption: 'De 500 USD al mes a más de seis mil.', art: <GrowthArt /> },
+        { title: 'Pedidos', caption: 'De 8 a más de 30 al mes.', art: <OrdersJumpArt /> },
+        { title: 'Origen', caption: 'Compañía norteamericana.', art: <NorthArt /> },
+        { title: 'Antes', caption: '500 USD al mes.', art: <MoneyJumpArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function offerBlocks() {
   return [
-    { key: 'months', node: <PitchText>La oferta incluye <PitchStrong>3 meses de mantenimiento</PitchStrong>.</PitchText> },
-    { key: 'domain', node: <PitchText>El <PitchMark>dominio</PitchMark> y los <PitchMark>correos</PitchMark> los decides tú.</PitchText> },
+    { key: 'months', node: <PitchText>La oferta incluye <PitchStrong>3 meses de mantenimiento</PitchStrong> para dejar el sitio y el panel andando.</PitchText> },
+    { key: 'domain', node: <PitchText>El <PitchMark>dominio</PitchMark> y los <PitchMark>correos</PitchMark> los decides tú. El precio se consulta con soporte.</PitchText> },
+    { key: 'offer', node: (
+      <BrickWall bricks={[
+        { lead: true, title: '3 meses incluidos', caption: 'Mantenimiento desde el arranque.', art: <MaintainArt /> },
+        { title: 'Dominio', caption: 'Lo eliges tú.', art: <DomainArt /> },
+        { title: 'Correos', caption: 'También los eliges tú.', art: <MailChoiceArt /> },
+      ]} />
+    ) },
   ]
 }
 
 function Pitch() {
   const reduced = useReducedMotion()
+  const navigate = useNavigate()
+  const location = useLocation()
   const scrollerRef = useRef(null)
   const tipRef = useRef(null)
   const [index, setIndex] = useState(0)
@@ -714,9 +726,9 @@ function Pitch() {
 
   useEffect(() => {
     const root = document.documentElement
-    root.classList.toggle('pitch-cover', index === 0)
+    root.classList.remove('pitch-cover')
     return () => root.classList.remove('pitch-cover')
-  }, [index])
+  }, [])
 
   function syncIndex(element) {
     const width = element.clientWidth || 1
@@ -731,6 +743,15 @@ function Pitch() {
 
   function goNext() {
     goTo(Math.min(index + 1, slideCount - 1))
+  }
+
+  function goBack() {
+    if (index > 0) {
+      goTo(index - 1)
+      return
+    }
+    if (location.key !== 'default') navigate(-1)
+    else navigate('/inicio')
   }
 
   async function contactSupport() {
@@ -819,15 +840,27 @@ function Pitch() {
             )
           })}
         </div>
-        {last ? (
-          <button type="button" onClick={contactSupport} disabled={supportBusy} className={`pointer-events-auto ${NEXT_BUTTON}`}>
-            Contactar soporte
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={goBack}
+            className="pointer-events-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full border border-brand-green/20 bg-brand-white px-4 text-sm font-semibold text-brand-green shadow-[0_4px_14px_rgba(61,43,31,0.08)] touch-manipulation"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            Atrás
           </button>
-        ) : (
-          <button type="button" onClick={goNext} className={`pointer-events-auto ${NEXT_BUTTON}`}>
-            Siguiente
-          </button>
-        )}
+          {last ? (
+            <button type="button" onClick={contactSupport} disabled={supportBusy} className={`pointer-events-auto flex-1 ${NEXT_BUTTON}`}>
+              Contactar soporte
+            </button>
+          ) : (
+            <button type="button" onClick={goNext} className={`pointer-events-auto flex-1 ${NEXT_BUTTON}`}>
+              Siguiente
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )

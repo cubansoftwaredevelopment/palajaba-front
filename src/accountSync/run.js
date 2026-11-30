@@ -30,7 +30,13 @@ export async function syncAccount({ role, token, onAccount }) {
   record.sections ||= {}
   const dates = {}
   for (const name of ROLE_SECTIONS[role]) dates[name] = sectionDate(record, name)
-  const verdicts = await compareSectionDates(role, token, dates)
+  let verdicts
+  try {
+    verdicts = await compareSectionDates(role, token, dates)
+  } catch (error) {
+    if (error?.status !== 404) throw error
+    verdicts = Object.fromEntries(ROLE_SECTIONS[role].map((name) => [name, false]))
+  }
   const pulling = ROLE_SECTIONS[role].some((name) => verdicts?.[name] === false || (verdicts?.[name] == null && record.sections[name]?.data == null))
   if (pulling) await showSyncingNotice()
   const bag = {}
@@ -38,8 +44,16 @@ export async function syncAccount({ role, token, onAccount }) {
     const verdict = verdicts?.[name]
     const local = record.sections[name]
     if (verdict === true && local?.data != null) {
-      const saved = await pushSection(role, token, name, local.updatedAt, pushData(role, name, local))
-      remember(record, name, saved?.updated_at || local.updatedAt, mergedSection(local, saved))
+      try {
+        const saved = await pushSection(role, token, name, local.updatedAt, pushData(role, name, local))
+        remember(record, name, saved?.updated_at || local.updatedAt, mergedSection(local, saved))
+      } catch (error) {
+        if (error?.status === 404) {
+          remember(record, name, local.updatedAt, local.data)
+        } else {
+          throw error
+        }
+      }
       continue
     }
     if (verdict === false || (verdict == null && local?.data == null)) {

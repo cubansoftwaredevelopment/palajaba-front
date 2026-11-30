@@ -72,6 +72,22 @@ export function sendStoreCustomerNotice(token, payload) {
   })
 }
 
+export function fetchStoreNoticeSmsBalance(token) {
+  return request('/api/customers/store/notice-sms', { headers: customerHeaders(token) })
+}
+
+export function createStoreNoticeSmsPurchase(token, quantity) {
+  return request('/api/customers/store/notice-sms/purchases', {
+    method: 'POST',
+    headers: customerHeaders(token),
+    body: JSON.stringify({ quantity }),
+  })
+}
+
+export function fetchStoreNoticeSmsPurchase(token, purchaseId) {
+  return request(`/api/customers/store/notice-sms/purchases/${purchaseId}`, { headers: customerHeaders(token) })
+}
+
 export function adminLogin(username, password) {
   return request('/api/admin/login', {
     method: 'POST',

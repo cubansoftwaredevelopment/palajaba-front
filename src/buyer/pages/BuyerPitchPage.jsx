@@ -1,5 +1,5 @@
-import { Children, cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
 import BuyerProductCard from '../componentes/BuyerProductCard.jsx'
@@ -11,9 +11,6 @@ import { CUBA_PROVINCES } from '../../shared/utils/cubaLocations.js'
 import SellerStatGrid from '../../seller/componentes/SellerStatGrid.jsx'
 import SellerSeriesChart from '../../SellerStatistics/componentes/SellerSeriesChart.jsx'
 import SellerTopSold from '../../SellerStatistics/componentes/SellerTopSold.jsx'
-import SellerStatsKpis from '../../SellerStatistics/componentes/SellerStatsKpis.jsx'
-import SellerViewsByZone from '../../SellerStatistics/componentes/SellerViewsByZone.jsx'
-import SellerHighViewsLowSales from '../../SellerStatistics/componentes/SellerHighViewsLowSales.jsx'
 import AppLocationMap from '../../map/componentes/AppLocationMap.jsx'
 import { sellerNoticeToastCard } from '../../seller/componentes/sellerStyles.js'
 import { ADVERTISING_PLANS } from '../../subscriptions/utils/advertisingPlans.js'
@@ -36,6 +33,27 @@ import {
 const INSTAGRAM_URL = 'https://instagram.com/palajabaaa'
 const COVER_LOGO = '/images/pitch/logo-cover.png'
 const NEXT_BUTTON = 'flex min-h-11 w-full items-center justify-center rounded-full bg-brand-green px-5 text-sm font-semibold text-brand-white shadow-[0_6px_20px_rgba(89,128,44,0.3)] touch-manipulation'
+const CUBA_BEAT_INDEX = 1
+const CUBA_CHAT_LABEL_GAP_PX = 5
+const CUBA_CHAT_MIN_PX = 184
+
+function syncCubaChatHeight(chatEl) {
+  const chat = chatEl ?? document.querySelector('.pitch-cuba-chat')
+  if (!chat) return
+  const tip = document.querySelector('[data-pitch-dots-label]')
+  if (!tip) return
+  const tipTop = tip.getBoundingClientRect().top
+  const chatTop = chat.getBoundingClientRect().top
+  const height = Math.max(CUBA_CHAT_MIN_PX, tipTop - CUBA_CHAT_LABEL_GAP_PX - chatTop)
+  chat.style.height = `${height}px`
+  chat.style.maxHeight = `${height}px`
+}
+
+function clearCubaChatHeight(chatEl) {
+  const chat = chatEl ?? document.querySelector('.pitch-cuba-chat')
+  chat?.style.removeProperty('height')
+  chat?.style.removeProperty('max-height')
+}
 
 const BEATS = [
   'Pa\' la jaba, mi socio',
@@ -86,29 +104,6 @@ const VISITS = {
   ],
 }
 const PITCH_STATS = { profile_views: 128, confirmed_orders: 36, active_products: 18 }
-const PITCH_KPIS = {
-  visitors: 86,
-  product_views: 214,
-  delivered_orders: 29,
-  revenue: [{ total: 18400, currency: 'CUP' }],
-  site_conversion_rate: 17.4,
-  site_jabas: 15,
-  delivery: [{ total: 900, currency: 'CUP' }],
-}
-const VIEWS_BY_ZONE = {
-  items: [
-    { municipality_name: 'Holguín', province_name: 'Holguín', views: 54 },
-    { municipality_name: 'Gibara', province_name: 'Holguín', views: 22 },
-    { municipality_name: 'Banes', province_name: 'Holguín', views: 16 },
-    { municipality_name: 'Mayarí', province_name: 'Holguín', views: 11 },
-  ],
-}
-const QUIET_PRODUCTS = {
-  items: [
-    { product_id: 'cafe', name: 'Café', views: 64, purchases: 4, conversion_rate: 6.3, image_url: '/images/pitch/cafe.png' },
-    { product_id: 'malanga', name: 'Malanga', views: 41, purchases: 3, conversion_rate: 7.3, image_url: '/images/pitch/malanga-corte.png?v=2' },
-  ],
-}
 const TOP_SOLD = {
   items: [
     { product_id: 'malanga', name: 'Malanga', units_sold: 18, image_url: '/images/pitch/malanga-corte.png?v=2' },
@@ -141,7 +136,22 @@ function Story({ title, active, reduced, blocks }) {
     return undefined
   }, [active])
 
-  const falling = active && !reduced
+  useEffect(() => {
+    const root = scrollerRef.current
+    if (!root || !active) return undefined
+    const nodes = [...root.querySelectorAll('[data-pitch-reveal]')]
+    if (reduced) {
+      nodes.forEach((node) => node.classList.add('is-shown'))
+      return undefined
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) entry.target.classList.add('is-shown')
+      })
+    }, { root, threshold: 0.28 })
+    nodes.forEach((node) => observer.observe(node))
+    return () => observer.disconnect()
+  }, [active, reduced])
 
   return (
     <section
@@ -150,12 +160,8 @@ function Story({ title, active, reduced, blocks }) {
     >
       <div className="mx-auto flex w-full max-w-md flex-col gap-6">
         <h2 className="text-center font-script text-[clamp(2.8rem,7vw,4.6rem)] leading-[0.9] text-brand-carmelita">{title}</h2>
-        {blocks.map((block, index) => (
-          <div
-            key={block.key}
-            className={falling ? 'pitch-fall' : reduced ? undefined : 'pitch-hold'}
-            style={falling ? { animationDelay: `${index * 0.42}s` } : undefined}
-          >
+        {blocks.map((block) => (
+          <div key={block.key} data-pitch-reveal className={reduced ? 'pitch-reveal is-shown' : 'pitch-reveal'}>
             {block.node}
           </div>
         ))}
@@ -173,48 +179,13 @@ function PitchStrong({ children }) {
 }
 
 function PitchMark({ children }) {
-  return <mark className="pitch-mark rounded-md px-1.5 py-0.5 font-semibold">{children}</mark>
+  return <strong className="font-bold text-brand-green">{children}</strong>
 }
 
-function driftMotion() {
-  const reach = 6 + Math.random() * 6
-  const angle = Math.random() * Math.PI * 2
-  return {
-    '--drift-x': `${(Math.cos(angle) * reach).toFixed(1)}px`,
-    '--drift-y': `${(Math.sin(angle) * reach).toFixed(1)}px`,
-    animationDuration: `${7 + Math.random() * 4}s`,
-    animationDelay: `${(-Math.random() * 8).toFixed(2)}s`,
-  }
-}
-
-function PitchDrift({ children }) {
-  const [motion] = useState(driftMotion)
+function PitchVisual({ children, live = false, nudge = false }) {
   return (
-    <div className="pitch-drift" style={motion}>
+    <div inert={live ? undefined : true} className={`mx-auto w-full max-w-sm ${live ? '' : 'pointer-events-none'} ${nudge ? 'pitch-nudge' : ''}`}>
       {children}
-    </div>
-  )
-}
-
-function isDriftStack(child) {
-  if (!isValidElement(child)) return false
-  const name = child.props?.className
-  return typeof name === 'string' && (name.includes('flex-col') || name.includes('grid-cols'))
-}
-
-function driftNodes(nodes) {
-  return Children.map(nodes, (node) => {
-    if (isDriftStack(node)) {
-      return cloneElement(node, undefined, driftNodes(node.props.children))
-    }
-    return <PitchDrift>{node}</PitchDrift>
-  })
-}
-
-function PitchVisual({ children, live = false }) {
-  return (
-    <div inert={live ? undefined : true} className={`mx-auto w-full max-w-sm ${live ? '' : 'pointer-events-none'}`}>
-      {driftNodes(children)}
     </div>
   )
 }
@@ -261,129 +232,204 @@ function JabaSnapshot() {
   )
 }
 
-const CUBA_THOUGHTS = [
-  ['Pa\' La Jaba es cubana', 'Todo el trato, en la ventana'],
-  ['Está el que compra y el que vende', 'Y quien el mandado atiende'],
-  ['El pago era un lío real', 'Informal y desigual'],
-  ['Pa\' La Jaba se fajó', 'Y la estafa se acabó'],
-  ['Aunque compres desde lejos', 'Los tratos salen parejos'],
-  ['Con el cuidado debido', 'Pa\' que llegue el pedido'],
-  ['Si hay lío, viene el repaso', 'Y se resuelve el caso'],
+const CUBA_CHAT = [
+  { id: 'q1', side: 'in', time: '10:38 AM', text: '¿Compradores, vendedores y mensajeros, cada uno por su lado?' },
+  { id: 'a1', side: 'out', time: '10:38 AM', text: <>En un <PitchStrong>solo lugar</PitchStrong>.</> },
+  { id: 'q2', side: 'in', time: '10:39 AM', text: '¿Y el pago, con tan pocas opciones y tan informal?' },
+  { id: 'a2', side: 'out', time: '10:39 AM', text: <>El dinero <PitchStrong>espera</PitchStrong> a que el pedido llegue.</> },
+  { id: 'q3', side: 'in', time: '10:44 AM', text: '¿Y si hay estafa?' },
+  { id: 'a3', side: 'out', time: '10:44 AM', text: <>No se suelta el pago, y si no cuadra se revisa la <PitchStrong>disputa</PitchStrong> entre las partes.</> },
+  { id: 'q4', side: 'in', time: '10:45 AM', text: '¿Ofrecen estadística y rastreo de mis clientes?' },
+  { id: 'a4', side: 'out', time: '10:46 AM', text: <>Ves las <PitchStrong>visitas</PitchStrong>, lo que más se vende y a cada cliente que ya te compró.</> },
+  { id: 'q5', side: 'in', time: '10:47 AM', text: '¿Y se les puede enviar mensajes a los clientes?' },
+  { id: 'a5', side: 'out', time: '10:47 AM', text: <>Le escribes a uno, o a <PitchStrong>todos</PitchStrong> los que ya te compraron.</> },
+  { id: 'q6', side: 'in', time: '10:48 AM', text: '¿Y si me quedo sin conexión, o mi mensajero se queda sin conexión?' },
+  { id: 'a6', side: 'out', time: '10:48 AM', text: <>No se <PitchStrong>pierde</PitchStrong>. Queda guardado en el teléfono y sale solo cuando vuelve.</> },
 ]
-const THOUGHT_MARKS = ['cubana', 'vende', 'un lío', 'la estafa', 'lejos', 'el pedido', 'el caso']
 
-function highlightLine(line) {
-  const phrase = THOUGHT_MARKS.find((item) => line.includes(item))
-  if (!phrase) return line
-  const index = line.indexOf(phrase)
+function WaChecks() {
   return (
-    <>
-      {line.slice(0, index)}
-      <PitchMark>{phrase}</PitchMark>
-      {line.slice(index + phrase.length)}
-    </>
+    <svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true" className="shrink-0">
+      <path d="M1 6.2l2.6 2.6L9.2 2" fill="none" stroke="#53bdeb" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5.2 6.2l2.6 2.6L14 2" fill="none" stroke="#53bdeb" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 
-function ThoughtBubble({ lines }) {
+function WaWallpaper() {
   return (
-    <>
-      <p className="rounded-[1.4rem] border border-brand-green/15 bg-brand-white px-4 py-2.5 text-center text-lg font-bold leading-snug text-brand-green shadow-[0_8px_18px_rgba(89,128,44,0.12)]">
-        {lines.map((line) => (
-          <span key={line} className="block">{highlightLine(line)}</span>
-        ))}
-      </p>
-      <span className="absolute bottom-2 left-7 h-2.5 w-2.5 rounded-full border border-brand-green/15 bg-brand-white" />
-      <span className="absolute bottom-0 left-4 h-1.5 w-1.5 rounded-full border border-brand-green/15 bg-brand-white" />
-    </>
+    <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+      <defs>
+        <pattern id="pitch-wa-doodle" width="148" height="148" patternUnits="userSpaceOnUse">
+          <g fill="none" stroke="#31424c" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M22 34c8-12 18-12 26 0-8 3-18 3-26 0z" />
+            <path d="M35 34v10" />
+            <path d="M78 24l12 9v16H66V33z" />
+            <path d="M86 24v-7" />
+            <path d="M112 48c10 0 16 9 8 18-10 3-20-5-20-12 0-4 5-6 12-6z" />
+            <path d="M18 92l18-14 16 9 12-16 20 21H18z" />
+            <path d="M104 108c0-10 8-16 8-24 5 8 14 10 14 20 0 8-8 12-14 12s-8-3-8-8z" />
+            <circle cx="52" cy="112" r="8" />
+            <path d="M52 104V94" />
+          </g>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="#0b141a" />
+      <rect width="100%" height="100%" fill="url(#pitch-wa-doodle)" />
+    </svg>
   )
 }
 
-function placeThought(node) {
-  const field = node.offsetParent || node.parentElement
-  const room = Math.max(0, field.clientWidth - node.offsetWidth)
-  node.style.left = `${Math.round(Math.random() * room)}px`
-  node.style.right = 'auto'
-}
-
-const THOUGHT_GAP_MS = 2000
-
-function RisingThought({ lines, onDone }) {
-  const ref = useRef(null)
-  const onDoneRef = useRef(onDone)
-  onDoneRef.current = onDone
-
-  useLayoutEffect(() => {
-    const node = ref.current
-    if (!node) return undefined
-    placeThought(node)
-    const done = (event) => {
-      if (event.target !== node || event.animationName !== 'pitch-thought-rise') return
-      onDoneRef.current()
-    }
-    node.addEventListener('animationend', done)
-    return () => node.removeEventListener('animationend', done)
-  }, [])
-
+function WaTyping({ side }) {
   return (
-    <div ref={ref} className="pitch-thought pitch-thought-rise absolute top-full w-max max-w-[88%] pb-4" aria-hidden="true">
-      <ThoughtBubble lines={lines} />
-    </div>
+    <p
+      aria-hidden="true"
+      className={`pitch-wa-rise flex h-8 items-center gap-1 px-3 ${side === 'out'
+        ? 'mr-auto rounded-lg rounded-tl-sm bg-[#005c4b]'
+        : 'ml-auto rounded-lg rounded-tr-sm bg-[#202c33]'}`}
+    >
+      <span className="pitch-wa-dot" />
+      <span className="pitch-wa-dot" />
+      <span className="pitch-wa-dot" />
+    </p>
   )
 }
 
-function ThoughtField({ playing }) {
+function CubaChat({ playing }) {
   const reduced = useReducedMotion()
-  const [shown, setShown] = useState([])
-  const remove = useCallback((id) => {
-    setShown((current) => current.filter((item) => item.id !== id))
-  }, [])
+  const shellRef = useRef(null)
+  const threadRef = useRef(null)
+  const [count, setCount] = useState(0)
+  const [typing, setTyping] = useState(false)
+  const next = typing ? CUBA_CHAT[count] : null
 
   useEffect(() => {
-    if (reduced || !playing) {
-      setShown([])
+    if (!playing) {
+      setCount(0)
+      setTyping(false)
       return undefined
     }
-    let id = 0
-    let timer = 0
-    setShown([{ id: 0, lines: CUBA_THOUGHTS[0] }])
-    const tick = () => {
-      timer = window.setTimeout(() => {
-        id += 1
-        const nextId = id
-        setShown((current) => [...current, { id: nextId, lines: CUBA_THOUGHTS[nextId % CUBA_THOUGHTS.length] }])
-        tick()
-      }, THOUGHT_GAP_MS)
+    if (reduced) {
+      setCount(CUBA_CHAT.length)
+      setTyping(false)
+      return undefined
     }
-    tick()
-    return () => window.clearTimeout(timer)
-  }, [reduced, playing])
+    let shown = 0
+    let cancelled = false
+    const timers = []
+    const wait = (ms, fn) => {
+      timers.push(window.setTimeout(() => {
+        if (!cancelled) fn()
+      }, ms))
+    }
+    const step = () => {
+      if (shown >= CUBA_CHAT.length) return
+      if (shown === 0) {
+        shown = 1
+        setCount(1)
+        setTyping(false)
+        if (shown < CUBA_CHAT.length) wait(520, step)
+        return
+      }
+      setTyping(true)
+      wait(780, () => {
+        shown += 1
+        setCount(shown)
+        setTyping(false)
+        if (shown < CUBA_CHAT.length) wait(520, step)
+      })
+    }
+    step()
+    return () => {
+      cancelled = true
+      timers.forEach((timer) => window.clearTimeout(timer))
+    }
+  }, [playing, reduced])
 
-  if (reduced) {
-    return (
-      <ul className="flex flex-col items-center gap-5">
-        {CUBA_THOUGHTS.map((lines) => (
-          <li key={lines[0]} className="relative w-fit max-w-full pb-4">
-            <ThoughtBubble lines={lines} />
-          </li>
-        ))}
-      </ul>
-    )
-  }
+  useLayoutEffect(() => {
+    const chat = shellRef.current
+    if (!chat) return undefined
+    if (!playing) {
+      clearCubaChatHeight(chat)
+      return undefined
+    }
+    const fit = () => syncCubaChatHeight(chat)
+    fit()
+    const frame = window.requestAnimationFrame(fit)
+    window.addEventListener('resize', fit)
+    const tip = document.querySelector('[data-pitch-dots-label]')
+    const observers = []
+    if (tip) {
+      const tipObserver = new ResizeObserver(fit)
+      tipObserver.observe(tip)
+      observers.push(tipObserver)
+    }
+    const chatObserver = new ResizeObserver(fit)
+    chatObserver.observe(chat)
+    observers.push(chatObserver)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('resize', fit)
+      observers.forEach((observer) => observer.disconnect())
+    }
+  }, [playing])
+
+  useEffect(() => {
+    const node = threadRef.current
+    if (!node) return undefined
+    const scrollEnd = () => {
+      node.scrollTop = node.scrollHeight
+    }
+    scrollEnd()
+    const frame = window.requestAnimationFrame(scrollEnd)
+    return () => window.cancelAnimationFrame(frame)
+  }, [count, typing])
+
   return (
-    <div className="pitch-thought-field">
-      <ul className="sr-only">
-        {CUBA_THOUGHTS.map((lines) => <li key={lines[0]}>{lines.join('. ')}</li>)}
-      </ul>
-      {shown.map((item) => (
-        <RisingThought key={item.id} lines={item.lines} onDone={() => remove(item.id)} />
-      ))}
+    <div ref={shellRef} className="pitch-cuba-chat relative flex flex-col overflow-hidden rounded-[1.4rem] bg-[#0b141a]">
+      <WaWallpaper />
+      <div className="relative z-10 flex shrink-0 items-center gap-3 bg-[#1f2c34] px-3 py-2.5">
+        <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#1f2c34]">
+          <img
+            src="/images/states/loading.png"
+            alt=""
+            className="absolute left-[51.4%] top-[50.1%] h-[158%] w-auto max-w-none -translate-x-1/2 -translate-y-1/2"
+          />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-[#e9edef]">Pa&apos; La Jaba</span>
+          <span className="block text-[0.7rem] text-[#8696a0]">{next?.side === 'out' ? 'escribiendo...' : 'en línea'}</span>
+        </span>
+      </div>
+      <div
+        ref={threadRef}
+        className="pitch-wa-thread relative z-10 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain"
+        aria-live="polite"
+      >
+        <div className="flex min-h-full flex-col justify-end gap-1.5 px-2.5 py-3">
+          {CUBA_CHAT.slice(0, count).map((line) => (
+            <p
+              key={line.id}
+              className={`pitch-wa-rise max-w-[86%] px-2.5 py-1.5 text-[0.95rem] leading-snug text-[#e9edef] shadow-sm ${line.side === 'out'
+                ? 'mr-auto rounded-lg rounded-tl-sm bg-[#005c4b] [&_strong]:text-[#d9fdd3]'
+                : 'ml-auto rounded-lg rounded-tr-sm bg-[#202c33]'}`}
+            >
+              {line.text}
+              <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap align-middle text-[0.65rem] text-white/60">
+                {line.time}
+                {line.side === 'out' ? <WaChecks /> : null}
+              </span>
+            </p>
+          ))}
+          {next ? <WaTyping side={next.side} /> : null}
+        </div>
+      </div>
     </div>
   )
 }
 
 function cubaBlocks(playing) {
-  return [{ key: 'field', node: <ThoughtField playing={playing} /> }]
+  return [{ key: 'chat', node: <CubaChat playing={playing} /> }]
 }
 
 function jabaBlocks() {
@@ -391,12 +437,21 @@ function jabaBlocks() {
     {
       key: 'see',
       node: (
-        <div className="flex items-start gap-4">
-          <p className="min-w-0 flex-1 text-lg leading-relaxed text-brand-carmelita/90">Tu gente abre la tienda y ve el producto con su <PitchMark>foto</PitchMark>, el <PitchStrong>precio</PitchStrong> y lo que queda.</p>
-          <div inert className="pointer-events-none w-[46%] max-w-[12.5rem] shrink-0">
-            <PitchDrift>
-              <BuyerProductCard product={PRODUCT} compact eager />
-            </PitchDrift>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1 text-lg leading-relaxed text-brand-carmelita/90">
+            <p>Tu gente abre la tienda y ve el producto con</p>
+            <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+              <li>Su <PitchMark>foto</PitchMark>,</li>
+              <li>El <PitchStrong>precio</PitchStrong></li>
+              <li>Sus <PitchStrong>unidades de medidas</PitchStrong></li>
+              <li><PitchMark>Lo que queda</PitchMark>.</li>
+            </ul>
+          </div>
+          <div
+            inert
+            className="pointer-events-none w-[42%] max-w-[10.5rem] shrink-0 [&_article>div>div:first-child]:aspect-[5/4] [&_article_[class*='min-h-9']]:min-h-8 [&_article_[class*='min-h-10']]:min-h-8"
+          >
+            <BuyerProductCard product={PRODUCT} compact eager />
           </div>
         </div>
       ),
@@ -432,18 +487,9 @@ function offlineBlocks() {
   const saved = pitchOrder()
   return [
     { key: 'leave-text', node: <PitchText>José confirma la jaba y <PitchStrong>el pedido sale hacia tu tienda</PitchStrong>: lo que pidió, cuánto suma y si se lo llevan o pasa a recogerlo.</PitchText> },
-    { key: 'hold-text', node: <PitchText>Si se cae la data en ese momento, <PitchStrong>no se pierde</PitchStrong>. Queda <PitchMark>guardado en su teléfono</PitchMark> y sale solo cuando vuelve la conexión.</PitchText> },
-    {
-      key: 'hold',
-      node: (
-        <PitchVisual>
-          <div className="flex flex-col gap-3">
-            <OrderMock order={saved} note="Enviando" />
-            <OrderMock order={saved} note="Guardado en el teléfono" />
-          </div>
-        </PitchVisual>
-      ),
-    },
+    { key: 'sending', node: <PitchVisual><OrderMock order={saved} note="Enviando" /></PitchVisual> },
+    { key: 'hold-text', node: <PitchText>Si se cae la conexión, <PitchStrong>no se pierde</PitchStrong>. Queda <PitchMark>guardado en su teléfono</PitchMark> y sale solo cuando vuelve la conexión.</PitchText> },
+    { key: 'saved', node: <PitchVisual><OrderMock order={saved} note="Guardado en el teléfono" /></PitchVisual> },
     { key: 'notice-text', node: <PitchText>Al llegar <PitchStrong>te avisa</PitchStrong>. Ves el <PitchMark>código</PitchMark>, cuántos productos trae y si pidió domicilio.</PitchText> },
     {
       key: 'notice',
@@ -457,8 +503,6 @@ function offlineBlocks() {
         </PitchVisual>
       ),
     },
-    { key: 'who-text', node: <PitchText>En el pedido está <PitchMark>José</PitchMark>, su teléfono, los productos y el <PitchStrong>total</PitchStrong>.</PitchText> },
-    { key: 'back', node: <PitchVisual><OrderMock order={saved} note="Por confirmar" /></PitchVisual> },
     { key: 'pending-text', node: <PitchText>Queda en <PitchMark>pendientes</PitchMark> hasta que lo confirmes. Desde ahí sigues: se lo llevas, lo recoge o se lo asignas a un <PitchStrong>mensajero</PitchStrong>.</PitchText> },
   ]
 }
@@ -477,22 +521,6 @@ function customerBlocks() {
         </PitchVisual>
       ),
     },
-    { key: 'find-text', node: <PitchText>Lo buscas por el nombre, o filtras por el <PitchMark>municipio</PitchMark>, el <PitchStrong>producto</PitchStrong> y la moneda.</PitchText> },
-    {
-      key: 'find',
-      node: (
-        <PitchVisual>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-2">
-              {['Holguín', 'Malanga', 'CUP'].map((label) => (
-                <span key={label} className="rounded-full bg-brand-green px-3 py-1.5 text-sm font-bold text-brand-white">{label}</span>
-              ))}
-            </div>
-            <CustomerRow name="José" orders={4} phone="+53 5 555 0101" last="ayer" picked />
-          </div>
-        </PitchVisual>
-      ),
-    },
     { key: 'notice-text', node: <PitchText>Le escribes que <PitchMark>llegó la malanga</PitchMark>. El aviso va para él, o para <PitchStrong>todos los que ya te compraron</PitchStrong>.</PitchText> },
     {
       key: 'notice',
@@ -507,7 +535,6 @@ function customerBlocks() {
         </PitchVisual>
       ),
     },
-    { key: 'read-text', node: <PitchText>José lo abre en sus avisos. No empiezas de cero, y ves si <PitchStrong>ya lo leyó</PitchStrong>.</PitchText> },
   ]
 }
 
@@ -577,38 +604,12 @@ function disputeBlocks() {
         </PitchVisual>
       ),
     },
-    { key: 'notice-text', node: <PitchText>José lo ve en sus avisos, con el motivo y las fotos. Si queda algo, el resto <PitchStrong>sigue retenido</PitchStrong>. Si no queda nada, <PitchMark>recibe lo que pagó</PitchMark>.</PitchText> },
-    {
-      key: 'notice',
-      node: (
-        <PitchVisual>
-          <article className={sellerNoticeToastCard}>
-            <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-brand-carmelita/70">La Tienda</p>
-            <p className="mt-1 font-display text-sm font-bold leading-snug text-brand-green">Reembolso de 4.00 USD</p>
-            <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/90">Faltó una libra.</p>
-          </article>
-        </PitchVisual>
-      ),
-    },
   ]
 }
 
 function gestorBlocks() {
   const sold = pitchOrder()
   return [
-    { key: 'user-text', node: <PitchText><PitchStrong>Creas el usuario</PitchStrong>. Camila entra, pone su contraseña y su teléfono.</PitchText> },
-    {
-      key: 'user',
-      node: (
-        <PitchVisual>
-          <article className="rounded-[10px] border border-brand-green/12 bg-brand-white px-5 py-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-brand-carmelita/70">Usuario</p>
-            <p className="mt-2 font-display text-3xl font-bold text-brand-green">@camila</p>
-            <p className="mt-2 text-base text-brand-carmelita/80">Primer ingreso · falta contraseña y teléfono</p>
-          </article>
-        </PitchVisual>
-      ),
-    },
     { key: 'catalog-text', node: <PitchText>Tú eliges qué productos puede ofrecer, siempre con <PitchMark>tu precio</PitchMark>.</PitchText> },
     {
       key: 'catalog',
@@ -622,19 +623,6 @@ function gestorBlocks() {
               </li>
             ))}
           </ul>
-        </PitchVisual>
-      ),
-    },
-    { key: 'link-text', node: <PitchText>Le pasas el enlace. Desde ahí vende <PitchStrong>lo que le habilitaste</PitchStrong>.</PitchText> },
-    {
-      key: 'link',
-      node: (
-        <PitchVisual>
-          <article className="rounded-2xl border border-brand-green/12 bg-brand-green/[0.04] px-4 py-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand-carmelita/80">Enlace de acceso</p>
-            <p className="mt-2 break-all font-display text-lg font-bold text-brand-green">/g/la-tienda/gestor</p>
-            <p className="mt-3 text-base text-brand-carmelita">Malanga · Café</p>
-          </article>
         </PitchVisual>
       ),
     },
@@ -692,29 +680,13 @@ function messengerBlocks() {
         </PitchVisual>
       ),
     },
-    { key: 'ready-text', node: <PitchText>Al entrar pone su contraseña, su <PitchMark>foto</PitchMark> y el <PitchStrong>carro</PitchStrong> con el que va a salir. Así la reconocen la tienda y José.</PitchText> },
-    {
-      key: 'ready',
-      node: (
-        <PitchVisual>
-          <article className="flex items-center gap-4 rounded-[10px] border border-brand-green/12 bg-brand-white px-4 py-4">
-            <img src="/images/pitch/usuario-mensajero.svg?v=2" alt="" className="h-16 w-16 shrink-0 rounded-full object-cover" />
-            <img src="/images/pitch/carro.svg?v=2" alt="" className="h-16 w-16 shrink-0 object-contain" />
-            <span className="min-w-0">
-              <span className="block font-display text-2xl font-bold leading-none text-brand-green">Rocío</span>
-              <span className="mt-1 block text-sm font-semibold text-brand-carmelita">Carro</span>
-            </span>
-          </article>
-        </PitchVisual>
-      ),
-    },
     { key: 'assigned-text', node: <PitchText>Desde el pedido <PitchStrong>se lo asignas</PitchStrong>. Ella lo ve en sus rutas.</PitchText> },
     { key: 'assigned', node: <PitchVisual><OrderMock order={order} note="Asignado a Rocío" /></PitchVisual> },
     { key: 'route-text', node: <PitchText>Desliza para comenzar, con el carro de esa ruta. José <PitchMark>sigue el recorrido</PitchMark> y ve a Rocío acercarse.</PitchText> },
     {
       key: 'map',
       node: (
-        <PitchVisual>
+        <PitchVisual nudge>
           <AppLocationMap
             collapsedHeight="16rem"
             destination={destination}
@@ -730,35 +702,16 @@ function messengerBlocks() {
         </PitchVisual>
       ),
     },
-    { key: 'offline-text', node: <PitchText>Si se cae la data, el recorrido <PitchStrong>no se pierde</PitchStrong>. Los puntos quedan <PitchMark>en su teléfono</PitchMark> y salen cuando vuelve la conexión.</PitchText> },
-    {
-      key: 'offline',
-      node: (
-        <PitchVisual>
-          <article className="rounded-[10px] border border-brand-green/12 bg-brand-white px-5 py-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-brand-green">Sin conexión</p>
-            <p className="mt-2 text-lg leading-relaxed text-brand-carmelita/90">Los puntos salen cuando vuelve la data.</p>
-          </article>
-        </PitchVisual>
-      ),
-    },
-    { key: 'near-text', node: <PitchText>Cuando entra en <PitchMark>un kilómetro</PitchMark>, José recibe el aviso. A la tienda también le llega.</PitchText> },
+    { key: 'near-text', node: <PitchText>Cuando entra en <PitchMark>un kilómetro</PitchMark>, José recibe el aviso.</PitchText> },
     {
       key: 'near',
       node: (
         <PitchVisual>
-          <div className="flex flex-col gap-3">
-            <article className={sellerNoticeToastCard}>
-              <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-brand-carmelita/70">La Tienda</p>
-              <p className="mt-1 font-display text-sm font-bold leading-snug text-brand-green">El mensajero está cerca</p>
-              <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/90">Rocío está próxima a tu ubicación.</p>
-            </article>
-            <article className={sellerNoticeToastCard}>
-              <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-brand-carmelita/70">Para la tienda</p>
-              <p className="mt-1 font-display text-sm font-bold leading-snug text-brand-green">Mensajero cerca del cliente</p>
-              <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/90">El mensajero está próximo a la ubicación de José.</p>
-            </article>
-          </div>
+          <article className={sellerNoticeToastCard}>
+            <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-brand-carmelita/70">La Tienda</p>
+            <p className="mt-1 font-display text-sm font-bold leading-snug text-brand-green">El mensajero está cerca</p>
+            <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/90">Rocío está próxima a tu ubicación.</p>
+          </article>
         </PitchVisual>
       ),
     },
@@ -817,9 +770,9 @@ function PluginPills({ ids }) {
     .map((id) => PLAN_PLUGINS.find((plugin) => plugin.id === id))
     .filter(Boolean)
   return (
-    <ul className="flex flex-wrap gap-2">
+    <ul className="flex list-disc flex-col gap-1.5 pl-5">
       {plugins.map((plugin) => (
-        <li key={plugin.id} className="rounded-full bg-brand-green/10 px-4 py-2 text-lg font-bold text-brand-green">{plugin.label}</li>
+        <li key={plugin.id} className="text-base leading-snug text-brand-carmelita">{plugin.label}</li>
       ))}
     </ul>
   )
@@ -891,14 +844,8 @@ function statsBlocks() {
         </PitchVisual>
       ),
     },
-    { key: 'kpi-text', node: <PitchText>También ves visitantes, lo cobrado y cuántas visitas <PitchMark>se vuelven jaba</PitchMark>.</PitchText> },
-    { key: 'kpis', node: <PitchVisual><SellerStatsKpis kpis={PITCH_KPIS} /></PitchVisual> },
-    { key: 'zone-text', node: <PitchText>Y de qué <PitchStrong>municipio</PitchStrong> te están mirando.</PitchText> },
-    { key: 'zones', node: <PitchVisual><SellerViewsByZone data={VIEWS_BY_ZONE} /></PitchVisual> },
     { key: 'sold-text', node: <PitchText>Y también <PitchMark>lo que más se fue</PitchMark> de la tienda.</PitchText> },
     { key: 'sold', node: <PitchVisual><SellerTopSold data={TOP_SOLD} /></PitchVisual> },
-    { key: 'quiet-text', node: <PitchText>Y qué se mira mucho y todavía <PitchStrong>se vende poco</PitchStrong>.</PitchText> },
-    { key: 'quiet', node: <PitchVisual><SellerHighViewsLowSales data={QUIET_PRODUCTS} /></PitchVisual> },
   ]
 }
 
@@ -921,26 +868,6 @@ function bannerBlocks() {
       ),
     },
     { key: 'turn-text', node: <PitchText>Si hay más de una, se van turnando. <PitchStrong>La que apagas no sale</PitchStrong>.</PitchText> },
-    {
-      key: 'turn',
-      node: (
-        <PitchVisual>
-          <ul className="flex flex-col gap-3">
-            {PITCH_BANNERS.map((banner, index) => (
-              <li key={banner.id} className="flex items-center gap-3 rounded-2xl border border-brand-green/12 bg-brand-white p-2">
-                <img src={banner.image_url} alt="" className="h-16 w-28 rounded-[10px] object-cover" />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-display text-lg font-bold text-brand-green">Foto {index + 1}</span>
-                  <span className={`mt-1 inline-flex rounded-full px-3 py-1 text-sm font-bold ${index === 0 ? 'bg-brand-green/10 text-brand-green' : 'bg-brand-carmelita/10 text-brand-carmelita'}`}>
-                    {index === 0 ? 'En la tienda' : 'Apagada'}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </PitchVisual>
-      ),
-    },
   ]
 }
 
@@ -1002,22 +929,22 @@ function storeBlocks() {
   ]
 }
 
-function CoverLogo({ reduced }) {
+function CoverLogo() {
   return (
-    <div className="flex h-64 w-64 items-center justify-center [perspective:880px] sm:h-80 sm:w-80">
+    <div className="flex h-64 w-64 items-center justify-center sm:h-80 sm:w-80">
       <img
         src={COVER_LOGO}
         alt="Pa' La Jaba"
-        className={`h-[70.7%] w-auto ${reduced ? '' : 'pitch-logo-flip'}`}
+        className="h-[70.7%] w-auto"
       />
     </div>
   )
 }
 
-function Cover({ reduced }) {
+function Cover() {
   return (
     <section className="flex h-full w-full shrink-0 snap-start snap-always flex-col items-center justify-center bg-black px-6 pb-[calc(var(--buyer-nav-space)+6.5rem)] pt-[max(1rem,var(--safe-top))] text-center">
-      <CoverLogo reduced={reduced} />
+      <CoverLogo />
       <h1 className="font-script text-[clamp(3.4rem,8vw,6.5rem)] leading-none text-white">Pa&apos; la jaba, mi socio</h1>
       <p className="mt-4 max-w-md text-base leading-relaxed text-white/80 sm:text-xl">El que quiere <PitchStrong>vender</PitchStrong> vende y el que quiere <PitchMark>comprar</PitchMark> resuelve.</p>
     </section>
@@ -1026,6 +953,8 @@ function Cover({ reduced }) {
 
 function Pitch() {
   const reduced = useReducedMotion()
+  const navigate = useNavigate()
+  const location = useLocation()
   const scrollerRef = useRef(null)
   const tipRef = useRef(null)
   const [index, setIndex] = useState(0)
@@ -1053,31 +982,62 @@ function Pitch() {
     goTo(Math.min(index + 1, slideCount - 1))
   }
 
-  useEffect(() => {
+  function goBack() {
+    if (index > 0) {
+      goTo(index - 1)
+      return
+    }
+    if (location.key !== 'default') navigate(-1)
+    else navigate('/marketplace')
+  }
+
+  useLayoutEffect(() => {
     const tip = tipRef.current
-    if (!tip) return undefined
+    const chat = document.querySelector('.pitch-cuba-chat')
     const place = () => {
-      tip.style.transform = ''
-      const box = tip.getBoundingClientRect()
-      const pad = 16
-      let next = 0
-      if (box.left < pad) next = pad - box.left
-      else if (box.right > window.innerWidth - pad) next = window.innerWidth - pad - box.right
-      tip.style.transform = `translateX(${next}px)`
+      if (tip) {
+        tip.style.transform = ''
+        const box = tip.getBoundingClientRect()
+        const pad = 16
+        let shift = 0
+        if (box.left < pad) shift = pad - box.left
+        else if (box.right > window.innerWidth - pad) shift = window.innerWidth - pad - box.right
+        tip.style.transform = `translateX(${shift}px)`
+      }
+      if (index === CUBA_BEAT_INDEX && chat) syncCubaChatHeight(chat)
+      else if (chat) clearCubaChatHeight(chat)
     }
     place()
     window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    const watched = [tip, chat].filter(Boolean)
+    const observer = watched.length ? new ResizeObserver(place) : null
+    watched.forEach((node) => observer?.observe(node))
+    return () => {
+      window.removeEventListener('resize', place)
+      observer?.disconnect()
+    }
   }, [index])
 
   return (
     <div className="relative h-full overflow-hidden bg-brand-white">
+      {index > 0 ? (
+        <button
+          type="button"
+          onClick={goBack}
+          aria-label="Atrás"
+          className="pointer-events-auto absolute left-5 top-[max(0.75rem,var(--safe-top))] z-30 inline-flex h-10 w-10 items-center justify-center rounded-full text-brand-green transition-colors touch-manipulation active:bg-brand-green/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:hover:bg-brand-green/8"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+      ) : null}
       <div
         ref={scrollerRef}
         onScroll={(event) => syncIndex(event.currentTarget)}
         className="flex h-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <Cover reduced={reduced} />
+        <Cover />
         <Story title="Un proyecto cubano" active={index === 1} reduced={reduced} blocks={cubaBlocks(index === 1)} />
         <Story title="Tu jaba, tu gente" active={index === 2} reduced={reduced} blocks={jabaBlocks()} />
         <Story title="Lo que te llega a ti" active={index === 3} reduced={reduced} blocks={offlineBlocks()} />
@@ -1109,6 +1069,7 @@ function Pitch() {
                   <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2">
                     <span
                       ref={tipRef}
+                      data-pitch-dots-label
                       aria-hidden="true"
                       className="block whitespace-nowrap rounded-lg border border-brand-carmelita/10 bg-white px-2.5 py-1 text-xs font-semibold text-brand-carmelita shadow-[0_8px_18px_rgba(61,43,31,0.16)]"
                     >

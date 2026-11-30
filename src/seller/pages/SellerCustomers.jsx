@@ -3,7 +3,14 @@ import { motion, useReducedMotion } from 'framer-motion'
 import SearchBar from '../../buyer/componentes/SearchBar.jsx'
 import { useNavigate, useOutletContext } from 'react-router-dom'
 import { guardPlugin } from '../../subscriptions/utils/planPluginGate.js'
-import { fetchStoreCustomerNotices, fetchStoreCustomers, sendStoreCustomerNotice, suggestStoreCustomers } from '../../auth/api'
+import {
+  fetchStoreCustomerNotices,
+  fetchStoreCustomers,
+  fetchStoreNoticeSmsBalance,
+  sendStoreCustomerNotice,
+  suggestStoreCustomers,
+} from '../../auth/api'
+import SellerNoticeSmsPurchase from '../componentes/SellerNoticeSmsPurchase.jsx'
 import { getSellerToken } from '../utils/sellerAuth.js'
 import { beginSectionRefresh, endSectionRefresh } from '../../session/sectionStore'
 import { useRegisterSectionRefresh } from '../../session/useSectionRefresh'
@@ -156,9 +163,10 @@ function CustomerOrdersModal({ customer, onClose, onSelectOrder, onLoadMore, loa
   )
 }
 
-function CustomerNoticeModal({ onClose, onSent }) {
+function CustomerNoticeModal({ onClose, onSent, smsCredits = 0, onBuySms }) {
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
+  const [sendSms, setSendSms] = useState(false)
   const [allCustomers, setAllCustomers] = useState(true)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
@@ -225,8 +233,9 @@ function CustomerNoticeModal({ onClose, onSent }) {
         content: content.trim(),
         all_customers: allCustomers,
         customer_ids: allCustomers ? [] : selected.map((item) => item.id),
+        send_sms: sendSms,
       })
-      onSent(result.sent_count ?? 0)
+      onSent(result)
       dismiss()
     } catch (cause) {
       setFormError(getUserFacingMessage(cause, 'No se pudo enviar el aviso.'))
@@ -235,7 +244,7 @@ function CustomerNoticeModal({ onClose, onSent }) {
     }
   }
 
-  const canSend = title.trim().length >= 2 && content.trim().length >= 2 && (allCustomers || selected.length > 0)
+  const canSend = title.trim().length >= 2 && content.trim().length >= 2 && (allCustomers || selected.length > 0) && (!sendSms || smsCredits > 0)
 
   return (
     <SellerModalPortal>
@@ -322,6 +331,32 @@ function CustomerNoticeModal({ onClose, onSent }) {
             Mensaje
             <textarea value={content} maxLength={500} rows={4} onChange={(event) => setContent(event.target.value)} className="mt-1 w-full rounded-xl border border-brand-green/15 bg-white px-3 py-2 font-normal" />
           </label>
+          <div className="mt-4 rounded-xl border border-brand-green/12 bg-brand-green/[0.03] p-3">
+            <p className="text-sm text-brand-carmelita/80">
+              SMS disponibles: <strong className="text-brand-green">{smsCredits}</strong>
+            </p>
+            {smsCredits > 0 ? (
+              <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm text-brand-carmelita">
+                <input
+                  type="checkbox"
+                  checked={sendSms}
+                  onChange={(event) => setSendSms(event.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-brand-green/30 text-brand-green"
+                />
+                <span>
+                  También enviar por SMS (1 crédito por cliente con móvil cubano válido; el aviso en la app se envía igual).
+                </span>
+              </label>
+            ) : (
+              <p className="mt-2 text-sm text-brand-carmelita/65">
+                Sin SMS.
+                {' '}
+                <button type="button" onClick={onBuySms} className="font-semibold text-brand-green underline underline-offset-2">
+                  Comprar SMS
+                </button>
+              </p>
+            )}
+          </div>
           {formError ? <p role="alert" className="mt-3 text-sm text-red-700">{formError}</p> : null}
         </div>
         <div className={sellerModalFooter}>
@@ -347,6 +382,11 @@ export default function SellerCustomers() {
   const [tabDirection, setTabDirection] = useState(1)
   const [tabMotion, setTabMotion] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
+  const [smsPurchaseOpen, setSmsPurchaseOpen] = useState(false)
+  const [smsCredits, setSmsCredits] = useState(0)
+  const [smsUnitPrice, setSmsUnitPrice] = useState(0)
+  const [smsMaxPurchase, setSmsMaxPurchase] = useState(100)
+  const [smsQvapay, setSmsQvapay] = useState(false)
   const [notices, setNotices] = useState(cached?.notices ?? [])
   const [noticesLoading, setNoticesLoading] = useState(false)
   const [noticesHasMore, setNoticesHasMore] = useState(cached?.noticesHasMore ?? false)
@@ -541,6 +581,24 @@ export default function SellerCustomers() {
     return () => { cancelled = true }
   }, [sectionTab, noticesRefresh, noticeDateFrom, noticeDateTo])
 
+  async function refreshSmsBalance() {
+    try {
+      const data = await fetchStoreNoticeSmsBalance(getSellerToken())
+      setSmsCredits(data.sms_credits ?? 0)
+      setSmsUnitPrice(data.unit_price_usd ?? 0)
+      setSmsMaxPurchase(data.max_purchase_quantity ?? 100)
+      setSmsQvapay(Boolean(data.qvapay_available))
+    } catch {
+      // saldo opcional
+    }
+  }
+
+  useEffect(() => {
+    if (sectionTab !== 'notices') return undefined
+    refreshSmsBalance()
+    return undefined
+  }, [sectionTab, noticesRefresh])
+
   async function loadMoreNotices() {
     if (loadingMoreNotices || !noticesHasMore) return
     setLoadingMoreNotices(true)
@@ -613,7 +671,10 @@ export default function SellerCustomers() {
       {sectionTab === 'notices' ? (
         <>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 flex-1">
+          <p className="text-sm text-brand-carmelita/75 sm:order-2 sm:shrink-0">
+            SMS: <strong className="text-brand-green">{smsCredits}</strong>
+          </p>
+          <div className="min-w-0 flex-1 sm:order-1">
             <NoticeDateFilter
               from={noticeDateFrom}
               to={noticeDateTo}
@@ -623,14 +684,24 @@ export default function SellerCustomers() {
               }}
             />
           </div>
-          <button
-            type="button"
-            onClick={() => { if (!guardPlugin(profile, 'customer_notices', navigate)) setNoticeOpen(true) }}
-            disabled={readOnly}
-            className="shrink-0 rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-brand-white disabled:opacity-50"
-          >
-            Enviar aviso
-          </button>
+          <div className="flex shrink-0 flex-wrap gap-2 sm:order-3">
+            <button
+              type="button"
+              onClick={() => { if (!guardPlugin(profile, 'customer_notices', navigate)) setSmsPurchaseOpen(true) }}
+              disabled={readOnly || !smsQvapay}
+              className="rounded-xl border border-brand-green/25 bg-brand-white px-4 py-2 text-sm font-bold text-brand-green disabled:opacity-50"
+            >
+              Comprar SMS
+            </button>
+            <button
+              type="button"
+              onClick={() => { if (!guardPlugin(profile, 'customer_notices', navigate)) setNoticeOpen(true) }}
+              disabled={readOnly}
+              className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-brand-white disabled:opacity-50"
+            >
+              Enviar aviso
+            </button>
+          </div>
         </div>
         {noticesLoading && !notices.length ? <LoadingState message="Cargando avisos…" /> : notices.length ? (
           <>
@@ -734,13 +805,27 @@ export default function SellerCustomers() {
       />
       {noticeOpen ? (
         <CustomerNoticeModal
+          smsCredits={smsCredits}
+          onBuySms={() => {
+            setNoticeOpen(false)
+            setSmsPurchaseOpen(true)
+          }}
           onClose={() => setNoticeOpen(false)}
           onSent={() => {
             setTabDirection(1)
             setTabMotion(true)
             setSectionTab('notices')
+            refreshSmsBalance()
             setNoticesRefresh((current) => current + 1)
           }}
+        />
+      ) : null}
+      {smsPurchaseOpen ? (
+        <SellerNoticeSmsPurchase
+          unitPriceUsd={smsUnitPrice}
+          maxQuantity={smsMaxPurchase}
+          onClose={() => setSmsPurchaseOpen(false)}
+          onPaid={refreshSmsBalance}
         />
       ) : null}
       {selectedCustomer ? (
