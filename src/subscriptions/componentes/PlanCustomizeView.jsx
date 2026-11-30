@@ -9,6 +9,7 @@ import { isSubscriptionCheckoutPaid, subscriptionCheckoutStatusMessage } from '.
 import { PAYMENT_CARD_NUMBER, PAYMENT_PHONE, PAYMENT_QR_IMAGE } from '../utils/payment.js'
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
 import CountingAmount from './CountingAmount.jsx'
+import PlanPurchaseSpecialOffer from './PlanPurchaseSpecialOffer.jsx'
 
 function moneyUsd(value) {
   return `${Number(value || 0).toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
@@ -215,6 +216,7 @@ export default function PlanCustomizeView({
             options={BILLING_PERIOD_OPTIONS}
           />
         </div>
+        <PlanPurchaseSpecialOffer layout="row" className="mt-5 max-w-3xl" title="Oferta especial · junto a tu plan" />
         <div className="mt-5 grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
           <ul className="flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-1 touch-pan-x [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col lg:overflow-visible lg:pb-0">
             {lines.map((plugin) => (

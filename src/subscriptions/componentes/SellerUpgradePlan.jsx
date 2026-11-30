@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import WebsiteGestionOfferCard from './WebsiteGestionOfferCard.jsx'
+import PlanPurchaseSpecialOffer from './PlanPurchaseSpecialOffer.jsx'
 
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
 import CountingAmount from './CountingAmount.jsx'
@@ -147,6 +147,8 @@ export default function SellerUpgradePlan({ profile, onUpdated }) {
         />
       ) : null}
 
+      <PlanPurchaseSpecialOffer layout="row" title="Oferta especial · junto a tu plan" />
+
       {planOptions.length === 0 ? (
         <p className={sellerHint} role="status">No hay planes disponibles para esta cuenta.</p>
       ) : (
@@ -244,8 +246,6 @@ export default function SellerUpgradePlan({ profile, onUpdated }) {
           })}
         </ul>
       )}
-
-      <WebsiteGestionOfferCard layout="row" />
     </div>
   )
 }
