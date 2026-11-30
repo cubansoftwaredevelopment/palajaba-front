@@ -6,6 +6,7 @@ import { guardPlugin } from '../../subscriptions/utils/planPluginGate.js'
 import {
   fetchStoreCustomerNotices,
   fetchStoreCustomers,
+  markStoreNoticeSynced,
   fetchStoreNoticeSmsBalance,
   sendStoreCustomerNotice,
   suggestStoreCustomers,
@@ -44,7 +45,7 @@ const CUSTOMER_TABS = [
 ]
 
 function recipientLabel(notice) {
-  if (notice.all_customers) return `Todos los clientes · ${notice.recipient_count}`
+  if (notice.all_customers) return notice.pending_sync ? 'Todos los clientes' : `Todos los clientes · ${notice.recipient_count}`
   const names = (notice.recipients ?? []).map((item) => item.full_name).filter(Boolean)
   const extra = Math.max(0, (notice.recipient_count ?? 0) - names.length)
   if (!names.length) return `${notice.recipient_count ?? 0} clientes`
@@ -247,7 +248,8 @@ function CustomerNoticeModal({ onClose, onSent, smsCredits = 0, onBuySms }) {
     }
   }
 
-  const canSend = title.trim().length >= 2 && content.trim().length >= 2 && (allCustomers || selected.length > 0) && (!sendSms || smsCredits > 0)
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+  const canSend = title.trim().length >= 2 && content.trim().length >= 2 && (allCustomers || selected.length > 0) && (!sendSms || smsCredits > 0 || offline)
 
   return (
     <SellerModalPortal>
@@ -398,6 +400,7 @@ export default function SellerCustomers() {
   useEffect(() => {
     const onWriteSynced = (event) => {
       if (String(event.detail?.path || '').startsWith('/api/customers/store/notices')) {
+        void markStoreNoticeSynced(getSellerToken(), event.detail?.id)
         setNoticesRefresh((current) => current + 1)
       }
     }
@@ -726,7 +729,7 @@ export default function SellerCustomers() {
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-brand-carmelita/80">{notice.content}</p>
                   <p className="mt-3 text-sm font-semibold text-brand-green">{recipientLabel(notice)}</p>
-                  <p className="mt-1 text-xs text-brand-carmelita/60">Leído por {notice.read_count} de {notice.recipient_count}</p>
+                  <p className="mt-1 text-xs text-brand-carmelita/60">{notice.pending_sync ? 'Los destinatarios y lecturas se confirmarán al sincronizar.' : `Leído por ${notice.read_count} de ${notice.recipient_count}`}</p>
                 </li>
               ))}
             </ul>

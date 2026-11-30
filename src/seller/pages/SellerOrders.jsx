@@ -211,7 +211,10 @@ export default function SellerOrders() {
       setSelectedOrder((current) => current?.id === from ? { ...current, id: to, offline_pending: false } : current)
     }
     const onWriteSynced = (event) => {
-      if (String(event.detail?.path || '').startsWith('/api/auth/me/orders')) void loadOrders({ silent: true })
+      const path = String(event.detail?.path || '')
+      if (path.startsWith('/api/auth/me/orders') || path.startsWith('/api/auth/me/mensajeros/batches') || path.startsWith('/api/auth/me/mensajeros/orders/')) {
+        void loadOrders({ silent: true })
+      }
     }
     window.addEventListener('pala-jaba:offline-id-remapped', remap)
     window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)

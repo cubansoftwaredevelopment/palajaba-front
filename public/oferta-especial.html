@@ -57,6 +57,8 @@
     backdrop-filter: blur(14px);
   }
   .nav { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .nav-brand-group { display: inline-flex; align-items: center; flex: none; gap: 2px; min-width: 0; }
+  .nav-back { display: inline-flex; width: 40px; height: 40px; flex: none; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--green); cursor: pointer; }
   .brand { display: inline-flex; align-items: center; flex: none; }
   .brand-logo { display: block; width: 104px; height: 58px; object-fit: contain; }
   .nav-links { display: none; }
@@ -528,9 +530,12 @@
 <body>
   <header class="topbar">
     <div class="container nav">
-      <a class="brand" href="#inicio" aria-label="Pa' La Jaba, inicio">
-        <img class="brand-logo" src="https://palajaba.com/logo.png" alt="Pa' La Jaba" />
-      </a>
+      <div class="nav-brand-group">
+        <button class="nav-back" id="oferta-back" type="button" aria-label="Atrás"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <a class="brand" href="#inicio" aria-label="Pa' La Jaba, inicio">
+          <img class="brand-logo" src="/logo.png" alt="Pa' La Jaba" />
+        </a>
+      </div>
       <nav class="nav-links" aria-label="Navegación principal">
         <a href="#problemas">El problema</a>
         <a href="#solucion">Tu sitio + panel</a>

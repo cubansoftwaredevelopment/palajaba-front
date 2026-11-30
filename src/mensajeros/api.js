@@ -4,52 +4,150 @@ import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { getCustomerToken } from '../customer/utils/customerAuth.js'
 import { getMensajeroToken } from './utils/session.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../accountSync/store.js'
+import { cachedRead, rememberRead } from '../syncManager/index.js'
 
 function authHeaders(token) {
   return { Authorization: `Bearer ${token}` }
 }
 
-export function fetchSellerMensajeros(token, { search = '', vehicleType = '' } = {}) {
+async function localSellerMensajeros(token, { search = '', vehicleType = '' } = {}) {
+  const accountId = accountIdFromToken(token || getSellerToken())
+  const record = await readAccount('seller', accountId)
+  const items = record?.sections?.mensajeros?.data || await cachedRead('/api/auth/me/mensajeros') || []
+  const needle = String(search || '').trim().toLocaleLowerCase()
+  const filtered = (Array.isArray(items) ? items : []).filter((item) => {
+    const matchesSearch = !needle || [item.first_name, item.last_name, item.phone, item.username].some((value) => String(value || '').toLocaleLowerCase().includes(needle))
+    const matchesVehicle = !vehicleType || (item.vehicle_types || []).includes(vehicleType)
+    return matchesSearch && matchesVehicle
+  })
+  return { items: filtered, has_more: false }
+}
+
+async function saveLocalSellerMensajeros(token, items) {
+  const accountId = accountIdFromToken(token || getSellerToken())
+  if (accountId) {
+    const record = await readAccount('seller', accountId)
+    const sections = { ...(record?.sections || {}) }
+    sections.mensajeros = { ...(sections.mensajeros || {}), data: items }
+    await writeAccount('seller', accountId, sections)
+  }
+  await rememberRead('/api/auth/me/mensajeros', items)
+  return items
+}
+
+async function patchLocalSellerOrders(token, patchOrder) {
+  const paths = ['/api/auth/me/orders?offset=0&limit=15', '/api/auth/me/orders?offset=0&limit=25']
+  const pages = await Promise.all(paths.map((path) => cachedRead(path)))
+  const accountId = accountIdFromToken(token || getSellerToken())
+  const record = await readAccount('seller', accountId)
+  const localPage = record?.sections?.pedidos?.data?.items ? record.sections.pedidos.data : pages.find((page) => page?.items)
+  if (!localPage?.items) return
+  const updated = { ...localPage, items: localPage.items.map(patchOrder) }
+  await Promise.all(paths.map((path, index) => {
+    const page = pages[index]
+    const limit = Number(new URLSearchParams(path.split('?')[1]).get('limit'))
+    const merged = { ...(page || updated), items: updated.items.slice(0, limit), total: updated.total ?? page?.total }
+    return rememberRead(path, merged)
+  }))
+  if (accountId) {
+    const sections = { ...(record?.sections || {}) }
+    sections.pedidos = { ...(sections.pedidos || {}), data: updated }
+    await writeAccount('seller', accountId, sections)
+  }
+}
+
+export async function fetchSellerMensajeros(token, { search = '', vehicleType = '' } = {}) {
   const params = new URLSearchParams()
   if (search) params.set('search', search)
   if (vehicleType) params.set('vehicle_type', vehicleType)
   const query = params.toString()
-  return request(`/api/auth/me/mensajeros${query ? `?${query}` : ''}`, { headers: authHeaders(token) })
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return localSellerMensajeros(token, { search, vehicleType })
+  try {
+    const result = await request(`/api/auth/me/mensajeros${query ? `?${query}` : ''}`, { headers: authHeaders(token) })
+    if (!search && !vehicleType) await saveLocalSellerMensajeros(token, result.items || [])
+    return result
+  } catch (error) {
+    if (error?.code !== 'network_error') throw error
+    const local = await localSellerMensajeros(token, { search, vehicleType })
+    if (local.items.length) return local
+    throw error
+  }
 }
 
-export function createSellerMensajero(token, payload) {
-  return request('/api/auth/me/mensajeros', {
+export async function createSellerMensajero(token, payload) {
+  const localId = `offline-${globalThis.crypto?.randomUUID?.() || Date.now()}`
+  const result = await request('/api/auth/me/mensajeros', {
     method: 'POST',
     headers: authHeaders(token),
     body: JSON.stringify(payload),
     queueOffline: true,
+    clientId: localId,
+    queueMeta: { localId },
   })
+  if (!result?.queuedOffline) return result
+  const messenger = { id: localId, ...payload, vehicle_types: [], open_assignments: 0, pending_sync: true }
+  const current = await localSellerMensajeros(token)
+  await saveLocalSellerMensajeros(token, [messenger, ...current.items.filter((item) => item.id !== localId)])
+  return { ...result, messenger }
 }
 
-export function updateSellerMensajero(token, mensajeroId, payload) {
-  return request(`/api/auth/me/mensajeros/${mensajeroId}`, {
+export async function updateSellerMensajero(token, mensajeroId, payload) {
+  const result = await request(`/api/auth/me/mensajeros/${mensajeroId}`, {
     method: 'PUT',
     headers: authHeaders(token),
     body: JSON.stringify(payload),
     queueOffline: true,
   })
+  if (!result?.queuedOffline) return result
+  const current = await localSellerMensajeros(token)
+  await saveLocalSellerMensajeros(token, current.items.map((item) => String(item.id) === String(mensajeroId) ? { ...item, ...payload, pending_sync: true } : item))
+  return result
 }
 
-export function deleteSellerMensajero(token, mensajeroId) {
-  return request(`/api/auth/me/mensajeros/${mensajeroId}`, {
+export async function deleteSellerMensajero(token, mensajeroId) {
+  const result = await request(`/api/auth/me/mensajeros/${mensajeroId}`, {
     method: 'DELETE',
     queueOffline: true,
     headers: authHeaders(token),
   })
+  if (!result?.queuedOffline) return result
+  const current = await localSellerMensajeros(token)
+  await saveLocalSellerMensajeros(token, current.items.filter((item) => String(item.id) !== String(mensajeroId)))
+  return result
 }
 
 export function assignMensajeroBatch(token, payload) {
+  const clientId = payload.client_id || globalThis.crypto?.randomUUID?.() || `batch-${Date.now()}`
   return request('/api/auth/me/mensajeros/batches', {
     method: 'POST',
     headers: authHeaders(token),
-    body: JSON.stringify({ ...payload, client_id: payload.client_id || crypto.randomUUID() }),
-    clientId: payload.client_id,
+    body: JSON.stringify({ ...payload, client_id: clientId }),
+    clientId,
     queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    const orderSettings = new Map((payload.orders || []).map((item) => [String(item.order_id), item]))
+    await patchLocalSellerOrders(token, (order) => {
+      const fee = orderSettings.get(String(order.id))
+      if (!fee) return order
+      return {
+        ...order,
+        mensajeria: {
+          ...(order.mensajeria || {}),
+          batch_id: `offline-${clientId}`,
+          status: 'assigned',
+          route_started: false,
+          mensajero_id: payload.mensajero_id,
+          pay_via: fee.pay_via,
+          fee_amount: fee.fee_amount,
+          fee_currency: fee.fee_currency,
+          pending_sync: true,
+        },
+        offline_pending: true,
+      }
+    })
+    return result
   })
 }
 
@@ -58,6 +156,9 @@ export function cancelMensajeroAssignment(token, orderId) {
     method: 'DELETE',
     queueOffline: true,
     headers: authHeaders(token),
+  }).then(async (result) => {
+    if (result?.queuedOffline) await patchLocalSellerOrders(token, (order) => String(order.id) === String(orderId) ? { ...order, mensajeria: null, offline_pending: true } : order)
+    return result
   })
 }
 
