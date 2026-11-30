@@ -58,6 +58,29 @@ export async function writeAccount(role, accountId, sections) {
   db.close()
 }
 
+export async function replaceAccountReference(from, to) {
+  if (typeof indexedDB === 'undefined') return
+  const db = await openDb()
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite')
+    const store = tx.objectStore(STORE)
+    const request = store.getAll()
+    const replace = (value) => {
+      if (typeof value === 'string') return value.split(from).join(to)
+      if (Array.isArray(value)) return value.map(replace)
+      if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, replace(child)]))
+      return value
+    }
+    request.onsuccess = () => {
+      for (const row of request.result || []) store.put({ ...row, sections: replace(row.sections) })
+    }
+    request.onerror = () => reject(request.error)
+    tx.oncomplete = resolve
+    tx.onerror = () => reject(tx.error)
+  })
+  db.close()
+}
+
 export function sectionDate(record, name) {
   const value = record?.sections?.[name]?.updatedAt
   return value || null

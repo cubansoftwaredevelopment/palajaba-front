@@ -184,11 +184,14 @@ export default function GestorPanel() {
     setSaving(true)
     try {
       const token = getGestorToken()
-      const updated = await updateGestorSelectedProducts(token, payload.products)
+      const result = await updateGestorSelectedProducts(token, payload.products)
+      const updated = result?.queuedOffline
+        ? { ...gestor, selected_products: payload.products }
+        : result
       setGestor(updated)
       updateGestorProfileCache(updated)
       commit({ gestor: updated, drafts })
-      setSuccessMessage('Productos guardados.')
+      setSuccessMessage(result?.queuedOffline ? 'Cambios guardados. Se sincronizarán al volver la conexión.' : 'Productos guardados.')
     } catch (err) {
       setSaveError(getUserFacingMessage(err, 'No pudimos guardar. Inténtalo de nuevo.'))
     } finally {

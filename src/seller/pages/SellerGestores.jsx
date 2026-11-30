@@ -235,6 +235,26 @@ export default function SellerGestores() {
     loadAll()
   }, [loadAll])
 
+  useEffect(() => {
+    const remap = (event) => {
+      const { from, to } = event.detail || {}
+      if (!from || !to) return
+      setGestores((current) => current.map((item) => item.id === from ? { ...item, id: to, queuedOffline: false } : item))
+      setCheckoutIds((current) => current.map((id) => id === from ? to : id))
+      setSavedCheckoutIds((current) => current.map((id) => id === from ? to : id))
+      setGestorToDelete((current) => current?.id === from ? { ...current, id: to } : current)
+    }
+    const onWriteSynced = (event) => {
+      if (String(event.detail?.path || '').startsWith('/api/auth/me/gestores')) void loadAll()
+    }
+    window.addEventListener('pala-jaba:offline-id-remapped', remap)
+    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    return () => {
+      window.removeEventListener('pala-jaba:offline-id-remapped', remap)
+      window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    }
+  }, [loadAll])
+
   useRegisterSectionRefresh(() => runSectionRefresh('seller', 'gestores', () => loadAll()))
 
   useEffect(() => {

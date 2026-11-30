@@ -192,13 +192,16 @@ function CustomerNoticeModal({ onClose, onSent, smsCredits = 0, onBuySms }) {
   useEffect(() => {
     const text = query.trim()
     if (allCustomers || text.length < 2) {
-      setResults([])
-      setSearching(false)
-      return undefined
+      const timer = window.setTimeout(() => {
+        setResults([])
+        setSearching(false)
+      }, 0)
+      return () => window.clearTimeout(timer)
     }
     let cancelled = false
-    setSearching(true)
     const timer = window.setTimeout(async () => {
+      if (cancelled) return
+      setSearching(true)
       try {
         const data = await suggestStoreCustomers(getSellerToken(), text)
         if (!cancelled) setResults(data.items ?? [])
@@ -392,6 +395,15 @@ export default function SellerCustomers() {
   const [noticesHasMore, setNoticesHasMore] = useState(cached?.noticesHasMore ?? false)
   const [loadingMoreNotices, setLoadingMoreNotices] = useState(false)
   const [noticesRefresh, setNoticesRefresh] = useState(0)
+  useEffect(() => {
+    const onWriteSynced = (event) => {
+      if (String(event.detail?.path || '').startsWith('/api/customers/store/notices')) {
+        setNoticesRefresh((current) => current + 1)
+      }
+    }
+    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    return () => window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+  }, [])
   const [noticeDateFrom, setNoticeDateFrom] = useState(savedQuery.noticeDateFrom ?? '')
   const [noticeDateTo, setNoticeDateTo] = useState(savedQuery.noticeDateTo ?? '')
   const [customers, setCustomers] = useState(cached?.customers ?? [])
@@ -595,8 +607,8 @@ export default function SellerCustomers() {
 
   useEffect(() => {
     if (sectionTab !== 'notices') return undefined
-    refreshSmsBalance()
-    return undefined
+    const timer = window.setTimeout(() => { void refreshSmsBalance() }, 0)
+    return () => window.clearTimeout(timer)
   }, [sectionTab, noticesRefresh])
 
   async function loadMoreNotices() {
@@ -710,7 +722,7 @@ export default function SellerCustomers() {
                 <li key={notice.id} className="rounded-2xl border border-brand-green/10 bg-brand-white p-4 shadow-sm lg:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <h2 className="font-bold text-brand-carmelita lg:text-lg">{notice.title}</h2>
-                    <span className="text-xs text-brand-carmelita/60">{dateLabel(notice.created_at)}</span>
+                    <span className="text-xs text-brand-carmelita/60">{notice.pending_sync ? 'Pendiente de sincronizar' : dateLabel(notice.created_at)}</span>
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-brand-carmelita/80">{notice.content}</p>
                   <p className="mt-3 text-sm font-semibold text-brand-green">{recipientLabel(notice)}</p>
@@ -811,7 +823,10 @@ export default function SellerCustomers() {
             setSmsPurchaseOpen(true)
           }}
           onClose={() => setNoticeOpen(false)}
-          onSent={() => {
+          onSent={(result) => {
+            if (result?.localNotice) {
+              setNotices((current) => [result.localNotice, ...current.filter((item) => item.id !== result.localNotice.id)])
+            }
             setTabDirection(1)
             setTabMotion(true)
             setSectionTab('notices')

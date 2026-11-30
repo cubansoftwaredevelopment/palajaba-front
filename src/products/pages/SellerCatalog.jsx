@@ -35,7 +35,7 @@ import { useRegisterSectionRefresh } from '../../session/useSectionRefresh'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { resolveStoreSlug } from '../../seller/utils/storeShare.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
-import { BACKGROUND_UPLOAD_EVENT, consumeUploadResults, forgetUploadResult, startBackgroundFormUpload } from '../utils/backgroundUpload.js'
+import { BACKGROUND_UPLOAD_EVENT, consumeUploadResults, forgetUploadResult } from '../utils/backgroundUpload.js'
 
 export default function SellerCatalog() {
   const { profile } = useOutletContext()
@@ -101,8 +101,17 @@ export default function SellerCatalog() {
   const { handlers: pullHandlers } = usePullToRefresh(refreshCatalog)
 
   useEffect(() => {
+    const onWriteSynced = (event) => {
+      if (String(event.detail?.path || '').startsWith('/api/auth/me/catalog')) void loadCatalog({ silent: true })
+    }
     window.addEventListener(SELLER_PRODUCTS_REFRESH_EVENT, loadCatalog)
-    return () => window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, loadCatalog)
+    window.addEventListener('pala-jaba:offline-id-remapped', loadCatalog)
+    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    return () => {
+      window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, loadCatalog)
+      window.removeEventListener('pala-jaba:offline-id-remapped', loadCatalog)
+      window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    }
   }, [loadCatalog])
 
   useEffect(() => {
@@ -160,29 +169,8 @@ export default function SellerCatalog() {
     closeProductForm()
     const token = getSellerToken()
     if (!isEditing) {
-      const fields = {}
-      const files = []
-      for (const [key, value] of formData.entries()) {
-        if (value instanceof Blob) files.push({ file: value, fieldName: key })
-        else fields[key] = String(value)
-      }
-      startBackgroundFormUpload({
-        token,
-        path: '/api/auth/me/catalog/products',
-        files,
-        fields,
-        notificationTitle: 'Subiendo producto',
-        kind: 'catalog_product',
-      })
-        .then((started) => {
-          if (started) {
-            setSuccessMessage('El producto se está subiendo. Puedes salir; te avisamos cuando quede guardado.')
-            return
-          }
-          return createCatalogProduct(token, formData).then((saved) =>
-            handleProductSaved(saved, { created: true }),
-          )
-        })
+      createCatalogProduct(token, formData)
+        .then((saved) => handleProductSaved(saved, { created: true }))
         .catch((err) => {
           setSuccessMessage('')
           showProductError(getUserFacingMessage(err, 'No se pudo crear el producto.'))

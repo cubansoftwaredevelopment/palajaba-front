@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { sellerAlertError, sellerBtnPrimary, sellerBtnSecondary, sellerHint, sellerLabel } from './sellerStyles.js'
 import { deleteSellerStoreBanner, updateSellerStoreBanner, uploadSellerStoreBanner } from '../../seller/api.js'
-import { BACKGROUND_UPLOAD_EVENT, consumeUploadResults, forgetUploadResult, startBackgroundFormUpload } from '../../products/utils/backgroundUpload.js'
+import { BACKGROUND_UPLOAD_EVENT, consumeUploadResults, forgetUploadResult } from '../../products/utils/backgroundUpload.js'
 import { fetchSellerProfile } from '../../auth/api'
 import { prepareUploadImage, IMAGE_UPLOAD_HINT } from '../../shared/utils/imageUpload.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
@@ -60,8 +60,20 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
     function onUpload(event) {
       handleResult(event.detail)
     }
+    function onWriteSynced(event) {
+      if (!String(event.detail?.path || '').startsWith('/api/auth/me/store-banners')) return
+      const token = getSellerToken()
+      if (!token) return
+      fetchSellerProfile(token).then(applyProfile).catch((err) => {
+        showError(getUserFacingMessage(err, 'La portada se sincronizó, pero no pudimos actualizar la lista.'))
+      })
+    }
     window.addEventListener(BACKGROUND_UPLOAD_EVENT, onUpload)
-    return () => window.removeEventListener(BACKGROUND_UPLOAD_EVENT, onUpload)
+    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    return () => {
+      window.removeEventListener(BACKGROUND_UPLOAD_EVENT, onUpload)
+      window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    }
   }, [])
 
   async function handleFileChange(event) {
@@ -79,19 +91,11 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
     setNotice('')
     setUploading(true)
     try {
-      const started = await startBackgroundFormUpload({
-        token: getSellerToken(),
-        path: '/api/auth/me/store-banners',
-        files: [{ file: validation.file, fieldName: 'photo' }],
-        notificationTitle: 'Subiendo portada',
-        kind: 'store_banner',
-      })
-      if (started) {
-        setNotice('La portada se está subiendo. Puedes salir de esta pantalla.')
-        return
-      }
-      const updated = await uploadSellerStoreBanner(getSellerToken(), file)
+      const updated = await uploadSellerStoreBanner(getSellerToken(), validation.file)
       applyProfile(updated)
+      setNotice(updated?.queuedOffline
+        ? 'La portada se guardó en este dispositivo y se sincronizará cuando vuelva la conexión.'
+        : 'La portada ya está en tu tienda.')
     } catch (err) {
       showError(getUserFacingMessage(err, 'No pudimos subir la portada.'))
     } finally {

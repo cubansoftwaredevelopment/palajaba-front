@@ -54,7 +54,9 @@ export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
       setUsername(next.username); setSavedUsername(next.username)
       setVerified(next.verified)
       commit(next)
-      setMessage(data.verified
+      setMessage(data.queuedOffline
+        ? 'Guardamos el cambio en este dispositivo. Se verificará y sincronizará cuando vuelva la conexión.'
+        : data.verified
         ? 'Tu cuenta QvaPay fue verificada y guardada.'
         : 'Guardamos el usuario sin verificar. La verificación falló por un problema temporal de nuestro lado; puedes volver a intentarlo más tarde.')
       onUpdated?.()
@@ -70,11 +72,14 @@ export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
   async function remove() {
     setSaving(true); setError(''); setMessage('')
     try {
-      await deleteSellerQvaPayAccount(getSellerToken())
+      const result = await deleteSellerQvaPayAccount(getSellerToken())
       const next = { username: '', verified: false, configured: false, dismissed: Boolean(snapshot?.data?.dismissed) }
       setUsername(''); setSavedUsername(''); setVerified(false); setVerificationUnavailable(false)
       commit(next)
-      setMessage('Cuenta QvaPay eliminada.'); onUpdated?.()
+      setMessage(result?.queuedOffline
+        ? 'Guardamos la eliminación en este dispositivo y se sincronizará cuando vuelva la conexión.'
+        : 'Cuenta QvaPay eliminada.')
+      onUpdated?.()
     } catch (cause) { setError(cause?.message || 'No pudimos eliminar la cuenta.') }
     finally { setSaving(false) }
   }

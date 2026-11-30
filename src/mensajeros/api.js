@@ -22,6 +22,7 @@ export function createSellerMensajero(token, payload) {
     method: 'POST',
     headers: authHeaders(token),
     body: JSON.stringify(payload),
+    queueOffline: true,
   })
 }
 
@@ -30,12 +31,14 @@ export function updateSellerMensajero(token, mensajeroId, payload) {
     method: 'PUT',
     headers: authHeaders(token),
     body: JSON.stringify(payload),
+    queueOffline: true,
   })
 }
 
 export function deleteSellerMensajero(token, mensajeroId) {
   return request(`/api/auth/me/mensajeros/${mensajeroId}`, {
     method: 'DELETE',
+    queueOffline: true,
     headers: authHeaders(token),
   })
 }
@@ -46,12 +49,14 @@ export function assignMensajeroBatch(token, payload) {
     headers: authHeaders(token),
     body: JSON.stringify({ ...payload, client_id: payload.client_id || crypto.randomUUID() }),
     clientId: payload.client_id,
+    queueOffline: true,
   })
 }
 
 export function cancelMensajeroAssignment(token, orderId) {
   return request(`/api/auth/me/mensajeros/orders/${orderId}`, {
     method: 'DELETE',
+    queueOffline: true,
     headers: authHeaders(token),
   })
 }

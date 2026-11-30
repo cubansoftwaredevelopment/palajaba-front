@@ -46,7 +46,11 @@ export function setSellerSession(token, seller) {
 }
 
 export function updateSellerProfileCache(seller) {
-  writeStoredValue(SELLER_KEY, JSON.stringify(seller))
+  try {
+     writeStoredValue(SELLER_KEY, JSON.stringify(seller)) 
+    } catch {
+       /* la copia en IndexedDB conserva los perfiles grandes */ 
+      }
   notifySellerAuthChange()
 }
 

@@ -119,8 +119,8 @@ export default function SellerCompleteProfile() {
       }
       if (location) payload.business_location = location
 
-      await updateSellerProfile(token, payload)
-      await refreshProfile()
+      const updated = await updateSellerProfile(token, payload)
+      if (!updated?.queuedOffline) await refreshProfile()
       navigate('/tienda', { replace: true })
     } catch (err) {
       showError(getUserFacingMessage(err))

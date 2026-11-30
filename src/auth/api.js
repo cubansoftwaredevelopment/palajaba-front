@@ -1,7 +1,34 @@
-import { ApiError, request } from '../api/client.js'
+import { request } from '../api/client.js'
+import { getSellerProfile, getSellerToken, updateSellerProfileCache } from '../seller/utils/sellerAuth.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../accountSync/store.js'
+import { cachedRead, rememberRead } from '../syncManager/index.js'
 
 function authHeaders(token) {
   return { Authorization: `Bearer ${token}` }
+}
+
+async function saveSellerProfileOffline(token, patch) {
+  const current = getSellerProfile() || {}
+  const next = { ...current, ...patch }
+  updateSellerProfileCache(next)
+  await rememberRead('/api/auth/me', next)
+  const accountId = accountIdFromToken(token || getSellerToken())
+  const record = await readAccount('seller', accountId)
+  if (accountId) {
+    const sections = { ...(record?.sections || {}) }
+    sections.perfil = { ...(sections.perfil || {}), data: { ...(sections.perfil?.data || {}), ...next } }
+    await writeAccount('seller', accountId, sections)
+  }
+  return next
+}
+
+function fileDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(reader.error || new Error('No se pudo leer el archivo local.'))
+    reader.readAsDataURL(file)
+  })
 }
 
 export function startPasswordReset(payload) {
@@ -69,6 +96,25 @@ export function sendStoreCustomerNotice(token, payload) {
     method: 'POST',
     headers: customerHeaders(token),
     body: JSON.stringify(payload),
+    queueOffline: true,
+    queueMeta: { localId: `local-notice-${globalThis.crypto?.randomUUID?.() || Date.now()}` },
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    const localNotice = {
+      id: `local-notice-${result.syncId}`,
+      title: payload.title,
+      content: payload.content,
+      created_at: new Date().toISOString(),
+      all_customers: Boolean(payload.all_customers),
+      recipient_count: payload.all_customers ? 0 : (payload.customer_ids || []).length,
+      recipients: [],
+      read_count: 0,
+      pending_sync: true,
+    }
+    const path = '/api/customers/store/notices?offset=0&limit=10'
+    const page = await cachedRead(path)
+    await rememberRead(path, { ...(page || {}), items: [localNotice, ...(page?.items || []).filter((item) => item.id !== localNotice.id)], total: (page?.total || page?.items?.length || 0) + 1 })
+    return { ...result, localNotice }
   })
 }
 
@@ -149,31 +195,70 @@ export function fetchSellerBusinessCategories(token) {
   })
 }
 
-export function updateSellerProfile(token, payload) {
-  return request('/api/auth/me/profile', {
+export async function updateSellerProfile(token, payload) {
+  const result = await request('/api/auth/me/profile', {
     method: 'PATCH',
     headers: authHeaders(token),
     body: JSON.stringify(payload),
+    queueOffline: true,
   })
+  if (!result?.queuedOffline) return result
+
+  const optimistic = { ...(getSellerProfile() || {}), ...payload }
+  if (payload.clear_business_location) optimistic.business_location = null
+  await saveSellerProfileOffline(token, optimistic)
+  return { ...optimistic, queuedOffline: true }
 }
 
 export function fetchSellerQvaPayAccount(token) {
   return request('/api/auth/me/payment-methods/qvapay', { headers: authHeaders(token) })
 }
 
-export function saveSellerQvaPayAccount(token, username, { skipVerification = false } = {}) {
-  return request('/api/auth/me/payment-methods/qvapay', {
+export async function saveSellerQvaPayAccount(token, username, { skipVerification = false } = {}) {
+  const result = await request('/api/auth/me/payment-methods/qvapay', {
     method: 'PUT', headers: authHeaders(token),
     body: JSON.stringify({ username, skip_verification: skipVerification }),
+    queueOffline: true,
   })
+  if (!result?.queuedOffline) return result
+  const local = { username, verified: false, configured: Boolean(String(username || '').trim()), pending_sync: true }
+  const accountId = accountIdFromToken(token || getSellerToken())
+  const record = await readAccount('seller', accountId)
+  if (accountId) {
+    const sections = { ...(record?.sections || {}) }
+    sections['profile-qvapay'] = { ...(sections['profile-qvapay'] || {}), data: { ...(sections['profile-qvapay']?.data || {}), ...local } }
+    await writeAccount('seller', accountId, sections)
+  }
+  await rememberRead('/api/auth/me/payment-methods/qvapay', local)
+  return { ...local, queuedOffline: true }
 }
 
-export function deleteSellerQvaPayAccount(token) {
-  return request('/api/auth/me/payment-methods/qvapay', { method: 'DELETE', headers: authHeaders(token) })
+export async function deleteSellerQvaPayAccount(token) {
+  const result = await request('/api/auth/me/payment-methods/qvapay', { method: 'DELETE', headers: authHeaders(token), queueOffline: true })
+  if (!result?.queuedOffline) return result
+  const local = { username: '', verified: false, configured: false, pending_sync: true }
+  const accountId = accountIdFromToken(token || getSellerToken())
+  const record = await readAccount('seller', accountId)
+  if (accountId) {
+    const sections = { ...(record?.sections || {}) }
+    sections['profile-qvapay'] = { ...(sections['profile-qvapay'] || {}), data: { ...(sections['profile-qvapay']?.data || {}), ...local } }
+    await writeAccount('seller', accountId, sections)
+  }
+  await rememberRead('/api/auth/me/payment-methods/qvapay', local)
+  return { ...local, queuedOffline: true }
 }
 
-export function dismissSellerQvaPayPrompt(token) {
-  return request('/api/auth/me/payment-methods/qvapay/dismiss', { method: 'POST', headers: authHeaders(token) })
+export async function dismissSellerQvaPayPrompt(token) {
+  const result = await request('/api/auth/me/payment-methods/qvapay/dismiss', { method: 'POST', headers: authHeaders(token), queueOffline: true })
+  if (!result?.queuedOffline) return result
+  const accountId = accountIdFromToken(token || getSellerToken())
+  const record = await readAccount('seller', accountId)
+  if (accountId) {
+    const sections = { ...(record?.sections || {}) }
+    sections['profile-qvapay'] = { ...(sections['profile-qvapay'] || {}), data: { ...(sections['profile-qvapay']?.data || {}), dismissed: true, pending_sync: true } }
+    await writeAccount('seller', accountId, sections)
+  }
+  return { dismissed: true, queuedOffline: true }
 }
 
 export function acceptSellerQvaPayOrder(token, orderId, payload = {}) {
@@ -267,6 +352,10 @@ export function updateSellerStoreName(token, storeName) {
     method: 'PATCH',
     headers: authHeaders(token),
     body: JSON.stringify({ store_name: storeName }),
+    queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    return { ...(await saveSellerProfileOffline(token, { store_name: storeName })), queuedOffline: true }
   })
 }
 
@@ -275,27 +364,42 @@ export function updateSellerStorePage(token, page, content) {
     method: 'PATCH',
     headers: authHeaders(token),
     body: JSON.stringify({ page, content }),
+    queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    const profile = getSellerProfile() || {}
+    const storePages = { ...(profile.store_pages || {}), [page]: content }
+    return { ...(await saveSellerProfileOffline(token, { store_pages: storePages })), queuedOffline: true }
   })
 }
 
-export function uploadSellerStorePageImage(token, file) {
+export async function uploadSellerStorePageImage(token, file) {
   const body = new FormData()
   body.append('photo', file)
-  return request('/api/auth/me/store-pages/images', {
+  const localUrl = await fileDataUrl(file)
+  const result = await request('/api/auth/me/store-pages/images', {
     method: 'POST',
     headers: authHeaders(token),
     body,
+    queueOffline: true,
+    queueMeta: { localId: localUrl, resolveWith: 'url' },
   })
+  return result?.queuedOffline ? { url: localUrl, queuedOffline: true } : result
 }
 
-export function uploadSellerProfilePhoto(token, file) {
+export async function uploadSellerProfilePhoto(token, file) {
   const formData = new FormData()
   formData.append('photo', file)
-  return request('/api/auth/me/profile-photo', {
+  const localUrl = await fileDataUrl(file)
+  const result = await request('/api/auth/me/profile-photo', {
     method: 'POST',
     headers: authHeaders(token),
     body: formData,
+    queueOffline: true,
+    queueMeta: { localId: localUrl, resolveWith: 'profile_photo_url' },
   })
+  if (!result?.queuedOffline) return result
+  return { ...(await saveSellerProfileOffline(token, { profile_photo_url: localUrl })), queuedOffline: true }
 }
 
 export function fetchDiscountCodesAvailability() {

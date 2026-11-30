@@ -1,4 +1,69 @@
 import { request } from '../api/client.js'
+import { cachedRead, rememberRead } from '../syncManager/index.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../accountSync/store.js'
+import { getSellerToken } from '../seller/utils/sellerAuth.js'
+
+const SELLER_CATALOG_PATH = '/api/auth/me/catalog'
+
+async function changeCachedCatalog(change) {
+  let catalog = await cachedRead(SELLER_CATALOG_PATH)
+  const token = getSellerToken()
+  const accountId = accountIdFromToken(token)
+  let record = await readAccount('seller', accountId)
+  catalog ||= record?.sections?.catalogo?.data
+  if (!catalog?.categories) return
+  const updated = change(catalog)
+  await rememberRead(SELLER_CATALOG_PATH, updated)
+  if (accountId) {
+    record ||= { sections: {} }
+    record.sections = { ...(record.sections || {}), catalogo: { ...(record.sections?.catalogo || {}), data: updated } }
+    await writeAccount('seller', accountId, record.sections)
+  }
+  return updated
+}
+
+function formValues(formData, localPreview = '') {
+  const values = Object.fromEntries([...formData.entries()].filter(([, value]) => typeof value === 'string'))
+  const bool = (key, fallback = false) => values[key] == null ? fallback : values[key] === 'true'
+  const number = (key, fallback = 0) => values[key] == null || values[key] === '' ? fallback : Number(values[key])
+  let acceptedCurrencies = []
+  let salesAreas = []
+  try { acceptedCurrencies = JSON.parse(values.accepted_currencies || '[]') } catch { /* draft remains visible */ }
+  try { salesAreas = JSON.parse(values.sales_areas || '[]') } catch { /* draft remains visible */ }
+  return {
+    name: values.name || 'Producto pendiente',
+    description: values.description || null,
+    category_id: values.category_id || '',
+    global_category_id: values.global_category_id || 'otros',
+    base_price: number('base_price'),
+    base_currency: values.base_currency || 'CUP',
+    discount_percent: number('discount_percent') || null,
+    accepted_currencies: acceptedCurrencies,
+    offers_delivery: bool('offers_delivery'),
+    view_only: bool('view_only'),
+    is_available: bool('is_available', true),
+    sales_areas: salesAreas,
+    stock_quantity: number('stock_quantity', 100),
+    stock_unit: values.stock_unit || 'U',
+    unit_amount: number('unit_amount') || null,
+    image_url: localPreview,
+    images: localPreview ? [{ id: 'local-image', image_url: localPreview, is_frontal: true }] : [],
+    popularity: 0,
+  }
+}
+
+async function frontalPreview(formData) {
+  const photos = formData.getAll('photos').filter((file) => file instanceof Blob && file.size > 0)
+  if (!photos.length) return ''
+  const index = Number(formData.get('frontal_index') ?? formData.get('frontal_new_index') ?? 0)
+  const file = photos[index] || photos[0]
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(reader.error || new Error('No se pudo leer la foto local.'))
+    reader.readAsDataURL(file)
+  })
+}
 
 function authHeaders(token) {
   return { Authorization: `Bearer ${token}` }
@@ -49,17 +114,37 @@ export function searchSellerOrderedProducts(token, query = '') {
 }
 
 export function createCatalogCategory(token, payload) {
+  const localId = `local-${globalThis.crypto?.randomUUID?.() || Date.now()}`
   return request('/api/auth/me/catalog/categories', {
     method: 'POST',
     headers: authHeaders(token),
     body: JSON.stringify(payload),
+    queueOffline: true,
+    queueMeta: { localId },
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    const category = { id: localId, name: payload.name, product_count: 0, product_sort_mode: 'popularity', products: [], queuedOffline: true }
+    await changeCachedCatalog((catalog) => ({ ...catalog, categories: [...catalog.categories, category] }))
+    return category
   })
 }
 
 export function deleteCatalogCategory(token, categoryId) {
-  return request(`/api/auth/me/catalog/categories/${categoryId}`, {
+  return request(`/api/auth/me/catalog/categories/${encodeURIComponent(categoryId)}`, {
     method: 'DELETE',
+    queueOffline: true,
     headers: authHeaders(token),
+  }).then(async (result) => {
+    if (result?.queuedOffline) await changeCachedCatalog((catalog) => {
+      const category = catalog.categories.find((item) => item.id === categoryId)
+      const removedProducts = category?.product_count ?? category?.products?.length ?? 0
+      return {
+        ...catalog,
+        total_products: Math.max(0, (catalog.total_products || 0) - removedProducts),
+        categories: catalog.categories.filter((item) => item.id !== categoryId),
+      }
+    })
+    return result
   })
 }
 
@@ -68,6 +153,16 @@ export function reorderCatalogCategories(token, categoryIds) {
     method: 'PUT',
     headers: authHeaders(token),
     body: JSON.stringify({ category_ids: categoryIds }),
+    queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    let updated
+    await changeCachedCatalog((catalog) => {
+      const byId = new Map(catalog.categories.map((item) => [item.id, item]))
+      updated = { ...catalog, categories: categoryIds.map((id, sort_order) => ({ ...byId.get(id), sort_order })).filter((item) => item.id) }
+      return updated
+    })
+    return { ...(updated || {}), queuedOffline: true }
   })
 }
 
@@ -78,8 +173,17 @@ export function updateCatalogCategoryProductSort(token, categoryId, productSortM
       method: 'PATCH',
       headers: authHeaders(token),
       body: JSON.stringify({ product_sort_mode: productSortMode }),
+      queueOffline: true,
     },
-  )
+  ).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    let updated
+    await changeCachedCatalog((catalog) => {
+      updated = { ...catalog, categories: catalog.categories.map((item) => item.id === categoryId ? { ...item, product_sort_mode: productSortMode } : item) }
+      return updated
+    })
+    return { ...(updated || {}), queuedOffline: true }
+  })
 }
 
 export function reorderCatalogProducts(token, categoryId, productIds) {
@@ -89,8 +193,22 @@ export function reorderCatalogProducts(token, categoryId, productIds) {
       method: 'PUT',
       headers: authHeaders(token),
       body: JSON.stringify({ product_ids: productIds }),
+      queueOffline: true,
     },
-  )
+  ).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    let updated
+    await changeCachedCatalog((catalog) => {
+      updated = { ...catalog, categories: catalog.categories.map((item) => {
+      if (item.id !== categoryId) return item
+      const byId = new Map((item.products || []).map((product) => [product.id, product]))
+      const products = productIds.map((id, sort_order) => ({ ...byId.get(id), sort_order })).filter((product) => product.id)
+      return { ...item, products }
+      }) }
+      return updated
+    })
+    return { ...(updated || {}), queuedOffline: true }
+  })
 }
 
 export function updateCatalogTheme(token, catalogTheme, catalogPalette) {
@@ -101,6 +219,14 @@ export function updateCatalogTheme(token, catalogTheme, catalogPalette) {
       catalog_theme: catalogTheme,
       ...(catalogPalette ? { catalog_palette: catalogPalette } : {}),
     }),
+    queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    const profile = await cachedRead('/api/auth/me')
+    const next = { ...(profile || {}), catalog_theme: catalogTheme, catalog_palette: catalogPalette || profile?.catalog_palette }
+    await rememberRead('/api/auth/me', next)
+    await changeCachedCatalog((catalog) => ({ ...catalog, catalog_theme: catalogTheme, catalog_palette: catalogPalette || catalog.catalog_palette }))
+    return { catalog_theme: catalogTheme, catalog_palette: catalogPalette || profile?.catalog_palette, queuedOffline: true }
   })
 }
 
@@ -110,26 +236,61 @@ export function fetchCatalogCurrencies(token) {
   })
 }
 
-export function createCatalogProduct(token, formData) {
-  return request('/api/auth/me/catalog/products', {
+export async function createCatalogProduct(token, formData) {
+  const localId = `local-${globalThis.crypto?.randomUUID?.() || Date.now()}`
+  const localPreview = await frontalPreview(formData)
+  const result = await request('/api/auth/me/catalog/products', {
     method: 'POST',
     headers: authHeaders(token),
     body: formData,
+    queueOffline: true,
+    queueMeta: { localId, ...(localPreview ? { localPreview } : {}) },
   })
+  if (!result?.queuedOffline) return result
+  const product = { id: localId, ...formValues(formData, localPreview), sort_order: 0, queuedOffline: true }
+  await changeCachedCatalog((catalog) => ({ ...catalog, total_products: (catalog.total_products || 0) + 1, categories: catalog.categories.map((category) => category.id === product.category_id ? { ...category, product_count: (category.product_count || 0) + 1, products: [...(category.products || []), product] } : category) }))
+  return product
 }
 
-export function updateCatalogProduct(token, productId, formData) {
-  return request(`/api/auth/me/catalog/products/${productId}`, {
+export async function updateCatalogProduct(token, productId, formData) {
+  const localPreview = await frontalPreview(formData)
+  const result = await request(`/api/auth/me/catalog/products/${productId}`, {
     method: 'PATCH',
     headers: authHeaders(token),
     body: formData,
+    queueOffline: true,
+    ...(localPreview ? { queueMeta: { localPreview } } : {}),
   })
+  if (!result?.queuedOffline) return result
+  const patch = formValues(formData, localPreview)
+  let product = { id: productId, ...patch, queuedOffline: true }
+  await changeCachedCatalog((catalog) => ({ ...catalog, categories: catalog.categories.map((category) => ({ ...category, products: (category.products || []).map((item) => {
+    if (item.id !== productId) return item
+    product = { ...item, ...patch, image_url: localPreview || item.image_url, images: localPreview ? patch.images : item.images, id: productId, queuedOffline: true }
+    return product
+  }) })) }))
+  return product
 }
 
 export function deleteCatalogProduct(token, productId) {
   return request(`/api/auth/me/catalog/products/${productId}`, {
     method: 'DELETE',
+    queueOffline: true,
     headers: authHeaders(token),
+  }).then(async (result) => {
+    if (result?.queuedOffline) await changeCachedCatalog((catalog) => {
+      let removed = false
+      const categories = catalog.categories.map((category) => {
+        const products = (category.products || []).filter((item) => {
+          if (item.id !== productId) return true
+          removed = true
+          return false
+        })
+        return { ...category, products, product_count: Math.max(0, (category.product_count || products.length) - (products.length !== (category.products || []).length ? 1 : 0)) }
+      })
+      return { ...catalog, categories, total_products: Math.max(0, (catalog.total_products || 0) - (removed ? 1 : 0)) }
+    })
+    return result
   })
 }
 

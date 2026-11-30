@@ -1,5 +1,6 @@
 import { getUserFacingMessage } from '../shared/utils/userFacingError.js'
-import { cachedRead, dropSend, enqueueSend, holdSend, releaseHold, rememberRead } from '../syncManager/index.js'
+import { cachedRead, deferSend, dropSend, enqueueSend, holdSend, notifyOfflineChangeQueued, releaseHold, rememberRead } from '../syncManager/index.js'
+import { accountIdFromToken } from '../accountSync/store.js'
 
 /** En dev usa rutas relativas → proxy de Vite. En prod usa VITE_API_URL. */
 export function getApiBase() {
@@ -108,7 +109,7 @@ export async function parseApiError(response) {
 }
 
 export async function request(path, options = {}) {
-  const { clientId, syncSkip, ...fetchOptions } = options;
+  const { clientId, syncSkip, queueOffline = false, queueMeta, ...fetchOptions } = options;
   const headers = { ...fetchOptions.headers };
   const hasBody = fetchOptions.body != null && fetchOptions.body !== "";
   if (
@@ -122,10 +123,20 @@ export async function request(path, options = {}) {
   const method = String(fetchOptions.method || "GET").toUpperCase();
   const tracked = !syncSkip;
   let syncId = null;
-  if (tracked && method !== "GET") {
+  if (tracked && queueOffline && method !== "GET") {
     syncId = clientId || (globalThis.crypto?.randomUUID?.() ?? `sync-${Date.now()}`);
-    await enqueueSend({ id: syncId, path, method, headers, body: fetchOptions.body });
+    headers['Idempotency-Key'] = syncId
+    const isSellerWrite = path.startsWith('/api/auth/me/') || path.startsWith('/api/customers/store/')
+    const token = String(headers.Authorization || headers.authorization || '').replace(/^Bearer\s+/i, '')
+    const meta = isSellerWrite ? { role: 'seller', accountId: accountIdFromToken(token), ...(queueMeta || {}) } : queueMeta
+    await enqueueSend({ id: syncId, path, method, headers, body: fetchOptions.body, queueMeta: meta });
     holdSend(syncId);
+  }
+
+  const offlineBeforeRequest = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (queueOffline && tracked && method !== "GET" && offlineBeforeRequest) {
+    releaseHold(syncId);
+    return { queuedOffline: true, syncId };
   }
 
   let response;
@@ -136,7 +147,11 @@ export async function request(path, options = {}) {
       headers,
     });
   } catch {
-    releaseHold();
+    releaseHold(syncId);
+    if (queueOffline && syncId) {
+      if (!offlineBeforeRequest) await notifyOfflineChangeQueued();
+      return { queuedOffline: true, syncId };
+    }
     if (tracked && method === "GET") {
       const cached = await cachedRead(path);
       if (cached !== undefined) return cached;
@@ -145,8 +160,12 @@ export async function request(path, options = {}) {
   }
 
   if (!response.ok) {
+    releaseHold(syncId);
+    if (syncId && queueOffline && response.status >= 500) {
+      await deferSend(syncId, response.status)
+      return { queuedOffline: true, syncId, retrying: true }
+    }
     if (syncId) await dropSend(syncId);
-    releaseHold();
     const data = await response.json().catch(() => ({}));
     const parsed = parseApiErrorDetail(data.detail);
     const fallback =
@@ -167,7 +186,7 @@ export async function request(path, options = {}) {
   }
 
   if (syncId) await dropSend(syncId);
-  releaseHold();
+  releaseHold(syncId);
 
   if (response.status === 204) {
     return null;

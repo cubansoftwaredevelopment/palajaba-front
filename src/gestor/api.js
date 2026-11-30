@@ -44,5 +44,6 @@ export function updateGestorSelectedProducts(token, products) {
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ products }),
+    queueOffline: true,
   });
 }

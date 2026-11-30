@@ -204,6 +204,24 @@ export default function SellerOrders() {
   }, [loadOrders])
 
   useEffect(() => {
+    const remap = (event) => {
+      const { from, to } = event.detail || {}
+      if (!from || !to) return
+      setOrders((current) => current.map((item) => item.id === from ? { ...item, id: to, offline_pending: false } : item))
+      setSelectedOrder((current) => current?.id === from ? { ...current, id: to, offline_pending: false } : current)
+    }
+    const onWriteSynced = (event) => {
+      if (String(event.detail?.path || '').startsWith('/api/auth/me/orders')) void loadOrders({ silent: true })
+    }
+    window.addEventListener('pala-jaba:offline-id-remapped', remap)
+    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    return () => {
+      window.removeEventListener('pala-jaba:offline-id-remapped', remap)
+      window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    }
+  }, [loadOrders])
+
+  useEffect(() => {
     if (loading && orders.length === 0) return
     commit({
       items: orders,
@@ -255,16 +273,19 @@ export default function SellerOrders() {
   useEffect(() => {
     if (loading || tabInitialized || error) return
     if (orderSearchTarget && ordersHasMore && !orders.some((order) => orderIdentifier(order).toLocaleLowerCase('es') === orderSearchTarget.toLocaleLowerCase('es'))) {
-      loadMoreOrders()
-      return
+      const timer = window.setTimeout(() => { void loadMoreOrders() }, 0)
+      return () => window.clearTimeout(timer)
     }
     const targetOrder = orderSearchTarget
       ? orders.find((order) => orderIdentifier(order).toLocaleLowerCase('es') === orderSearchTarget.toLocaleLowerCase('es'))
       : null
-    setActiveTab(targetOrder
-      ? (targetOrder.status === 'completed' || targetOrder.status === 'cancelled' ? 'completed' : 'pending')
-      : pendingOrders.length > 0 ? 'pending' : 'completed')
-    setTabInitialized(true)
+    const timer = window.setTimeout(() => {
+      setActiveTab(targetOrder
+        ? (targetOrder.status === 'completed' || targetOrder.status === 'cancelled' ? 'completed' : 'pending')
+        : pendingOrders.length > 0 ? 'pending' : 'completed')
+      setTabInitialized(true)
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [loading, tabInitialized, pendingOrders.length, orders, orderSearchTarget, ordersHasMore, loadMoreOrders, error])
 
   const visibleOrders = useMemo(() => {
@@ -375,7 +396,8 @@ export default function SellerOrders() {
 
     try {
       const token = getSellerToken()
-      const updated = await updateSellerOrder(token, selectedOrder.id, payload)
+      const response = await updateSellerOrder(token, selectedOrder.id, payload)
+      const updated = response?.queuedOffline ? { ...selectedOrder, ...response } : response
       setOrders((current) => current.map((item) => (item.id === updated.id ? updated : item)))
       setSelectedOrder(updated)
 
@@ -400,13 +422,38 @@ export default function SellerOrders() {
     try {
       const token = getSellerToken()
       const created = await createSellerManualOrder(token, payload)
-      setOrders((current) => [created, ...current])
+      const order = created?.queuedOffline
+        ? (created.localOrder || (() => {
+            const now = new Date().toISOString()
+            const totals = new Map()
+            for (const item of payload.items || []) {
+              totals.set(item.currency, (totals.get(item.currency) || 0) + Number(item.unit_price || 0) * Number(item.quantity || 0))
+            }
+            return {
+              id: `offline-${created.syncId}`,
+              status: 'completed',
+              origin: 'manual',
+              buyer_name: 'Venta registrada sin conexión',
+              items: payload.items || [],
+              subtotals: [...totals].map(([currency, amount]) => ({ currency, amount })),
+              payment_currency: totals.size === 1 ? [...totals.keys()][0] : null,
+              delivery_requested: Boolean(payload.delivery),
+              delivery: payload.delivery || null,
+              created_at: now,
+              completed_at: now,
+              updated_at: now,
+              offline_pending: true,
+            }
+          })())
+        : created
+      if (!order) return
+      setOrders((current) => [order, ...current])
       loadedOrdersCount.current += 1
-      setOrderStatusCounts((current) => ({ ...current, pending: current.pending + 1 }))
-      selectTab('pending')
-      setSelectedOrder(created)
+      setOrderStatusCounts((current) => ({ ...current, completed: current.completed + 1 }))
+      selectTab('completed')
+      if (!created?.queuedOffline) setSelectedOrder(order)
     } catch (err) {
-      throw new Error(getUserFacingMessage(err, 'No pudimos registrar el pedido.'))
+      throw new Error(getUserFacingMessage(err, 'No pudimos registrar el pedido.'), { cause: err })
     }
   }
 

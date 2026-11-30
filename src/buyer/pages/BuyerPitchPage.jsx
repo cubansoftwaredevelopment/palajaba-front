@@ -4,7 +4,6 @@ import { useReducedMotion } from 'framer-motion'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
 import BuyerProductCard from '../componentes/BuyerProductCard.jsx'
 import BuyerStoreProfileHeader from '../componentes/BuyerStoreProfileHeader.jsx'
-import BuyerStoreBannerCover from '../componentes/BuyerStoreBannerCover.jsx'
 import { isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
 import SellerOrderItem from '../../seller/componentes/SellerOrderItem.jsx'
 import { isSellerAuthenticated } from '../../seller/utils/sellerAuth.js'
@@ -63,7 +62,6 @@ const BEATS = [
   'El dinero espera a que reciba',
   'Si no cuadra, se revisa',
   'Cómo va la tienda',
-  'Las fotos detrás del nombre',
   'Reels, posts e historias',
   'Tu tienda, con tu cara',
   'El plan lo armas tú',
@@ -840,28 +838,6 @@ function statsBlocks() {
   ]
 }
 
-const PITCH_BANNERS = [
-  { id: 'pitch-banner-1', image_url: PINAR?.imageUrl, is_active: true },
-  { id: 'pitch-banner-2', image_url: HOLGUIN?.imageUrl, is_active: true },
-].filter((banner) => banner.image_url)
-
-function bannerBlocks() {
-  return [
-    { key: 'cover-text', node: <PitchText>Subes las fotos que se ven <PitchMark>detrás del nombre</PitchMark> de la tienda.</PitchText> },
-    {
-      key: 'cover',
-      node: (
-        <PitchVisual>
-          <div className="overflow-hidden rounded-[10px]">
-            <BuyerStoreBannerCover banners={PITCH_BANNERS} />
-          </div>
-        </PitchVisual>
-      ),
-    },
-    { key: 'turn-text', node: <PitchText>Si hay más de una, se van turnando. <PitchStrong>La que apagas no sale</PitchStrong>.</PitchText> },
-  ]
-}
-
 function adBlocks() {
   return [
     { key: 'days-text', node: <PitchText>Eliges los días para que la tienda se vea <PitchStrong>fuera de la app</PitchStrong>.</PitchText> },
@@ -1040,10 +1016,9 @@ function Pitch() {
         <Story title="QvaPay" active={index === 7} reduced={reduced} blocks={qvapayBlocks()} />
         <Story title="Disputas y reembolsos" active={index === 8} reduced={reduced} blocks={disputeBlocks()} />
         <Story title="Estadísticas" active={index === 9} reduced={reduced} blocks={statsBlocks()} />
-        <Story title="Portadas" active={index === 10} reduced={reduced} blocks={bannerBlocks()} />
-        <Story title="Que te vean" active={index === 11} reduced={reduced} blocks={adBlocks()} />
-        <Story title="Tu tienda, con tu cara" active={index === 12} reduced={reduced} blocks={storeBlocks()} />
-        <Story title="El plan lo armas tú" active={index === 13} reduced={reduced} blocks={planBlocks()} />
+        <Story title="Que te vean" active={index === 10} reduced={reduced} blocks={adBlocks()} />
+        <Story title="Tu tienda, con tu cara" active={index === 11} reduced={reduced} blocks={storeBlocks()} />
+        <Story title="El plan lo armas tú" active={index === 12} reduced={reduced} blocks={planBlocks()} />
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--buyer-nav-space)+0.5rem)] z-20 px-5">
         <div className="mb-2.5 flex items-center justify-center gap-0.5" aria-label="Diapositivas">

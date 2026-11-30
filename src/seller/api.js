@@ -1,5 +1,53 @@
 import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { ApiError, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
+import { getSellerProfile, getSellerToken, updateSellerProfileCache } from './utils/sellerAuth.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../accountSync/store.js'
+import { cachedRead, rememberRead } from '../syncManager/index.js'
+
+async function patchLocalSellerProfile(patch) {
+  const profile = { ...(getSellerProfile() || {}), ...patch }
+  updateSellerProfileCache(profile)
+  await rememberRead('/api/auth/me', profile)
+  const accountId = accountIdFromToken(getSellerToken())
+  const record = await readAccount('seller', accountId)
+  if (accountId) {
+    record.sections = { ...(record?.sections || {}), perfil: { ...(record?.sections?.perfil || {}), data: { ...(record?.sections?.perfil?.data || {}), ...profile } } }
+    if (patch.store_banners) record.sections.banners = { ...(record.sections.banners || {}), data: patch.store_banners }
+    await writeAccount('seller', accountId, record.sections)
+  }
+  return profile
+}
+
+async function patchLocalGestores(token, change) {
+  const accountId = accountIdFromToken(token)
+  const record = await readAccount('seller', accountId)
+  const current = record?.sections?.gestores?.data || { list: [], products: [], access: null, checkoutIds: [], includeStore: true }
+  const next = change(current)
+  if (accountId) {
+    record.sections = { ...(record?.sections || {}), gestores: { ...(record?.sections?.gestores || {}), data: next } }
+    await writeAccount('seller', accountId, record.sections)
+  }
+  await rememberRead('/api/auth/me/gestores', next.list || [])
+  if (next.access) await rememberRead('/api/auth/me/gestores/catalog-access', next.access)
+  await rememberRead('/api/auth/me/gestores/checkout-phones', { gestor_ids: next.checkoutIds || [], include_store_phone: next.includeStore !== false })
+  await rememberRead('/api/auth/me/gestores/network-products', next.products || [])
+  return next
+}
+
+async function patchLocalOrders(token, change) {
+  const path = '/api/auth/me/orders?offset=0&limit=25'
+  const page = await cachedRead(path)
+  const updatedPage = page?.items ? change(page) : null
+  if (updatedPage) await rememberRead(path, updatedPage)
+  const accountId = accountIdFromToken(token)
+  const record = await readAccount('seller', accountId)
+  const localPage = record?.sections?.pedidos?.data?.items ? record.sections.pedidos.data : page
+  if (accountId && localPage?.items) {
+    record.sections = { ...(record?.sections || {}), pedidos: { ...(record?.sections?.pedidos || {}), data: change(localPage) } }
+    await writeAccount('seller', accountId, record.sections)
+  }
+  return updatedPage
+}
 
 export function updateSellerStoreBanner(token, bannerId, isActive) {
   return request(`/api/auth/me/store-banners/${encodeURIComponent(bannerId)}`, {
@@ -8,7 +56,12 @@ export function updateSellerStoreBanner(token, bannerId, isActive) {
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ is_active: isActive }),
-  });
+    queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    const profile = getSellerProfile() || {}
+    return patchLocalSellerProfile({ store_banners: (profile.store_banners || []).map((banner) => banner.id === bannerId ? { ...banner, is_active: isActive } : banner) }).then((updated) => ({ ...updated, queuedOffline: true }))
+  })
 }
 
 export function deleteSellerStoreBanner(token, bannerId) {
@@ -17,31 +70,38 @@ export function deleteSellerStoreBanner(token, bannerId) {
     headers: {
       Authorization: `Bearer ${token}`,
     },
-  });
+    queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    const profile = getSellerProfile() || {}
+    const updated = await patchLocalSellerProfile({ store_banners: (profile.store_banners || []).filter((banner) => banner.id !== bannerId) })
+    return { ...updated, queuedOffline: true }
+  })
 }
 
 export async function uploadSellerStoreBanner(token, file) {
   const formData = new FormData();
   formData.append("photo", file);
-
-  const response = await fetch(`${getApiBase()}/api/auth/me/store-banners`, {
+  const localId = `local-banner-${globalThis.crypto?.randomUUID?.() || Date.now()}`
+  const previewUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(reader.error || new Error('No se pudo leer la portada local.'))
+    reader.readAsDataURL(file)
+  })
+  const result = await request('/api/auth/me/store-banners', {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
     },
     body: formData,
+    queueOffline: true,
+    queueMeta: { localId, resolveWith: 'store_banners', localPreview: previewUrl },
   });
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    const parsed = parseApiErrorDetail(data.detail);
-    throw new ApiError(parsed.message, {
-      code: parsed.code,
-      data: parsed.data,
-    });
-  }
-
-  return response.json();
+  if (!result?.queuedOffline) return result
+  const profile = getSellerProfile() || {}
+  const updated = await patchLocalSellerProfile({ store_banners: [...(profile.store_banners || []), { id: localId, image_url: previewUrl, is_active: true, queuedOffline: true }] })
+  return { ...updated, queuedOffline: true }
 }
 
 export function fetchSellerNotifications(token, { dateFrom = '', dateTo = '', offset = 0, limit = 10, paged = false } = {}) {
@@ -74,6 +134,7 @@ export function markSellerNotificationRead(token, notificationId) {
     headers: {
       Authorization: `Bearer ${token}`,
     },
+    queueOffline: true,
   });
 }
 
@@ -83,6 +144,7 @@ export function markSellerSystemNotificationsRead(token) {
     headers: {
       Authorization: `Bearer ${token}`,
     },
+    queueOffline: true,
   });
 }
 
@@ -147,13 +209,31 @@ export function fetchSellerOrders(token, { offset = 0, limit = 25 } = {}) {
 }
 
 export function createSellerManualOrder(token, payload) {
+  const clientId = globalThis.crypto?.randomUUID?.() ?? `sync-${Date.now()}`
+  const localId = `offline-${clientId}`
   return request("/api/auth/me/orders", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
-  });
+    queueOffline: true,
+    clientId,
+    queueMeta: { localId },
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    const totals = new Map()
+    for (const item of payload.items || []) totals.set(item.currency, (totals.get(item.currency) || 0) + Number(item.unit_price || 0) * Number(item.quantity || 0))
+    const order = {
+      id: localId, status: 'completed', origin: 'manual', buyer_name: 'Venta registrada sin conexión',
+      items: payload.items || [], subtotals: [...totals].map(([currency, amount]) => ({ currency, amount })),
+      payment_currency: totals.size === 1 ? [...totals.keys()][0] : null, delivery_requested: Boolean(payload.delivery),
+      delivery: payload.delivery || null, created_at: new Date().toISOString(), completed_at: new Date().toISOString(),
+      offline_pending: true,
+    }
+    await patchLocalOrders(token, (page) => ({ ...page, items: [order, ...page.items], total: (page.total || page.items.length) + 1 }))
+    return { ...result, localOrder: order }
+  })
 }
 
 export function updateSellerOrder(token, orderId, payload) {
@@ -163,6 +243,16 @@ export function updateSellerOrder(token, orderId, payload) {
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
+    queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    let updated
+    await patchLocalOrders(token, (page) => ({ ...page, items: page.items.map((item) => {
+      if (item.id !== orderId) return item
+      updated = { ...item, ...payload, updated_at: new Date().toISOString(), offline_pending: true }
+      return updated
+    }) }))
+    return { ...(updated || { id: orderId }), ...payload, offline_pending: true, queuedOffline: true }
   });
 }
 
@@ -172,6 +262,10 @@ export function deleteSellerOrder(token, orderId) {
     headers: {
       Authorization: `Bearer ${token}`,
     },
+    queueOffline: true,
+  }).then(async (result) => {
+    if (result?.queuedOffline) await patchLocalOrders(token, (page) => ({ ...page, items: page.items.filter((item) => item.id !== orderId), total: Math.max(0, (page.total || page.items.length) - 1) }))
+    return result
   });
 }
 
@@ -252,22 +346,34 @@ export function fetchSellerGestores(token) {
 }
 
 export function createSellerGestor(token, username) {
+  const localId = `local-gestor-${globalThis.crypto?.randomUUID?.() || Date.now()}`
   return request("/api/auth/me/gestores", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ username }),
-  });
+    queueOffline: true,
+    queueMeta: { localId },
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    const gestor = { id: localId, username, queuedOffline: true }
+    await patchLocalGestores(token, (data) => ({ ...data, list: [...(data.list || []), gestor] }))
+    return gestor
+  })
 }
 
 export function deleteSellerGestor(token, gestorId) {
   return request(`/api/auth/me/gestores/${encodeURIComponent(gestorId)}`, {
     method: "DELETE",
+    queueOffline: true,
     headers: {
       Authorization: `Bearer ${token}`,
     },
-  });
+  }).then(async (result) => {
+    if (result?.queuedOffline) await patchLocalGestores(token, (data) => ({ ...data, list: (data.list || []).filter((item) => item.id !== gestorId), checkoutIds: (data.checkoutIds || []).filter((id) => id !== String(gestorId)) }))
+    return result
+  })
 }
 
 export function fetchSellerGestorCatalogAccess(token) {
@@ -285,7 +391,12 @@ export function updateSellerGestorCatalogAccess(token, payload) {
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
-  });
+    queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    await patchLocalGestores(token, (data) => ({ ...data, access: payload }))
+    return { ...payload, queuedOffline: true }
+  })
 }
 
 export function fetchSellerGestorCheckoutPhones(token) {
@@ -293,7 +404,7 @@ export function fetchSellerGestorCheckoutPhones(token) {
     headers: {
       Authorization: `Bearer ${token}`,
     },
-  });
+  })
 }
 
 export function updateSellerGestorCheckoutPhones(token, payload) {
@@ -307,7 +418,12 @@ export function updateSellerGestorCheckoutPhones(token, payload) {
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(body),
-  });
+    queueOffline: true,
+  }).then(async (result) => {
+    if (!result?.queuedOffline) return result
+    await patchLocalGestores(token, (data) => ({ ...data, checkoutIds: body.gestor_ids || [], includeStore: body.include_store_phone !== false }))
+    return { ...body, queuedOffline: true }
+  })
 }
 
 export function fetchSellerGestorNetworkProducts(token) {

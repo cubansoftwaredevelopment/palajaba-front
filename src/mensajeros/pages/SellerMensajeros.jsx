@@ -72,7 +72,7 @@ function CreateMensajeroModal({ messenger = null, onClose: requestClose, onCreat
     setSaving(true)
     showError('')
     try {
-      await (editing
+      const result = await (editing
         ? updateSellerMensajero(getSellerToken(), messenger.id, {
           first_name: firstName,
           last_name: lastName,
@@ -85,7 +85,12 @@ function CreateMensajeroModal({ messenger = null, onClose: requestClose, onCreat
           phone: form.phone,
           username: form.username,
         }))
-      onCreated()
+      onCreated({
+        queuedOffline: Boolean(result?.queuedOffline),
+        messenger: editing
+          ? { ...messenger, first_name: firstName, last_name: lastName, phone: form.phone, username: form.username }
+          : { id: `offline-${result?.syncId || Date.now()}`, first_name: firstName, last_name: lastName, phone: form.phone, username: form.username, vehicle_types: [], open_assignments: 0 },
+      })
     } catch (err) {
       showError(getUserFacingMessage(err, editing ? 'No se pudo guardar el mensajero.' : 'No se pudo crear el mensajero.'))
     } finally {
@@ -176,9 +181,15 @@ export default function SellerMensajeros() {
     setDeleting(true)
     setError('')
     try {
-      await deleteSellerMensajero(getSellerToken(), toDelete.id)
+      const result = await deleteSellerMensajero(getSellerToken(), toDelete.id)
       setToDelete(null)
-      await load()
+      if (result?.queuedOffline) {
+        const next = items.filter((item) => item.id !== toDelete.id)
+        setItems(next)
+        commit(next, { search, vehicleType })
+      } else {
+        await load()
+      }
     } catch (err) {
       setError(getUserFacingMessage(err, 'No se pudo eliminar el mensajero.'))
       setToDelete(null)
@@ -249,9 +260,13 @@ export default function SellerMensajeros() {
       {open ? (
         <CreateMensajeroModal
           onClose={() => setOpen(false)}
-          onCreated={() => {
+          onCreated={({ queuedOffline, messenger }) => {
             setOpen(false)
-            load().catch((err) => setError(err.message))
+            if (queuedOffline) {
+              const next = [messenger, ...items]
+              setItems(next)
+              commit(next, { search, vehicleType })
+            } else load().catch((err) => setError(err.message))
           }}
         />
       ) : null}
@@ -259,9 +274,13 @@ export default function SellerMensajeros() {
         <CreateMensajeroModal
           messenger={editing}
           onClose={() => setEditing(null)}
-          onCreated={() => {
+          onCreated={({ queuedOffline, messenger }) => {
             setEditing(null)
-            load().catch((err) => setError(err.message))
+            if (queuedOffline) {
+              const next = items.map((item) => item.id === messenger.id ? messenger : item)
+              setItems(next)
+              commit(next, { search, vehicleType })
+            } else load().catch((err) => setError(err.message))
           }}
         />
       ) : null}

@@ -1,9 +1,10 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import { hasPendingSends } from '../syncManager/index.js'
 
 const NOTICE_ID = 41042
 const CHANNEL_ID = 'account-sync'
 const SYNC_EVENT = 'pala-jaba:sync-notice'
-const RETRY_MS = 60_000
+const RETRY_MS = 30_000
 
 const AccountSync = registerPlugin('AccountSync')
 
@@ -72,7 +73,7 @@ export async function showSyncFailedNotice() {
   const changed = visible !== 'failed'
   visible = 'failed'
   const title = 'La sincronización falló'
-  const body = 'Volveremos a intentarlo en un minuto.'
+  const body = 'Volveremos a intentarlo en 30 segundos.'
   emit({ id: 'failed', title, content: body, tone: 'error' })
   if (changed) await systemNotice(title, body)
   await nativeService(true)
@@ -84,17 +85,22 @@ export async function showSyncFailedNotice() {
   }
 }
 
+export async function startQueuedWriteRetries() {
+  await nativeService(true)
+}
+
+export async function stopQueuedWriteRetries() {
+  if (await hasPendingSends()) return
+  if (!Capacitor.isNativePlatform()) return
+  try { await AccountSync.stop() } catch { /* service ya detenido */ }
+}
+
 export async function clearSyncNotice() {
   visible = null
   window.clearTimeout(retryTimer)
   emit(null)
   await clearSystemNotice()
-  if (!Capacitor.isNativePlatform()) return
-  try {
-    await AccountSync.stop()
-  } catch {
-    /* el servicio ya estaba detenido */
-  }
+  await stopQueuedWriteRetries()
 }
 
 export const SYNC_NOTICE_EVENT = SYNC_EVENT

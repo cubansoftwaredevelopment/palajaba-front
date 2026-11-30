@@ -355,8 +355,8 @@ export default function SellerProfile() {
       }
       if (location) payload.business_location = location
 
-      await updateSellerProfile(token, payload)
-      await refreshProfile()
+      const updated = await updateSellerProfile(token, payload)
+      if (!updated?.queuedOffline) await refreshProfile()
       setSaved(true)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (err) {

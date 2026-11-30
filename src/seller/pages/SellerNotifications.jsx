@@ -212,7 +212,10 @@ export default function SellerNotifications() {
     if (!token) return
     try {
       const updated = await markSellerNotificationRead(token, notificationId)
-      const next = notifications.map((item) => (item.id === updated.id ? updated : item))
+      const readAt = new Date().toISOString()
+      const next = notifications.map((item) => (item.id === (updated?.id || notificationId)
+        ? (updated?.queuedOffline ? { ...item, read_at: readAt, queuedOffline: true } : updated)
+        : item))
       setNotifications(next)
       commit({ items: next, hasMore }, { dateFrom, dateTo })
       notifyChanged()
@@ -226,8 +229,15 @@ export default function SellerNotifications() {
     if (!token || unreadSystemCount === 0 || markingAll) return
     setMarkingAll(true)
     try {
-      await markSellerSystemNotificationsRead(token)
-      await loadNotifications()
+      const result = await markSellerSystemNotificationsRead(token)
+      if (result?.queuedOffline) {
+        const readAt = new Date().toISOString()
+        const next = notifications.map((item) => !item.from_admin ? { ...item, read_at: item.read_at || readAt, queuedOffline: true } : item)
+        setNotifications(next)
+        commit({ items: next, hasMore }, { dateFrom, dateTo })
+      } else {
+        await loadNotifications()
+      }
       notifyChanged()
     } catch {
       notifyChanged()
