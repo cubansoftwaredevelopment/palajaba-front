@@ -1107,8 +1107,7 @@ function Pitch() {
 }
 
 export default function BuyerPitchPage() {
-  if (isCustomerAuthenticated() || isSellerAuthenticated()) {
-    return <Navigate to="/comprar" replace />
-  }
+  if (isSellerAuthenticated()) return <Navigate to="/tienda" replace />
+  if (isCustomerAuthenticated()) return <Navigate to="/comprar" replace />
   return <Pitch />
 }

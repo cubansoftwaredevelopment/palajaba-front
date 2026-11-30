@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom'
 import RouteMotion, { isBuyerMotionPath } from './motion/RouteMotion'
 import { useHorizontalSwipeNav } from './motion/useHorizontalSwipeNav.js'
@@ -8,6 +8,7 @@ import CustomerNoticeToasts from './buyer/componentes/CustomerNoticeToasts.jsx'
 import AdminAuthenticatedLayout from './admin/componentes/AdminAuthenticatedLayout.jsx'
 import RouteError from './shared/componentes/RouteError.jsx'
 import SellerRoute from './seller/componentes/SellerRoute.jsx'
+import { isSellerAuthenticated, SELLER_AUTH_CHANGE_EVENT } from './seller/utils/sellerAuth.js'
 import SellerLayout from './seller/componentes/SellerLayout.jsx'
 import WelcomeGate from './onboarding/pages/WelcomeGate.jsx'
 import Login from './auth/pages/Login'
@@ -100,10 +101,21 @@ if (typeof window !== 'undefined' && new URLSearchParams(window.location.search)
   document.documentElement.classList.add('buyer-preview-static')
 }
 
+function sellerStaysInStore(pathname) {
+  return pathname === '/tienda' || pathname.startsWith('/tienda/')
+}
+
 function RootLayout() {
   const location = useLocation()
+  const [sellerSignedIn, setSellerSignedIn] = useState(() => isSellerAuthenticated())
   const motionPath = isBuyerMotionPath(location.pathname)
   useHorizontalSwipeNav()
+
+  useEffect(() => {
+    const syncSeller = () => setSellerSignedIn(isSellerAuthenticated())
+    window.addEventListener(SELLER_AUTH_CHANGE_EVENT, syncSeller)
+    return () => window.removeEventListener(SELLER_AUTH_CHANGE_EVENT, syncSeller)
+  }, [])
 
   useEffect(() => {
     const waitsForOffers =
@@ -119,7 +131,13 @@ function RootLayout() {
     <>
       <BootSplash />
       <NativeDeepLinkBridge />
-      {motionPath ? <RouteMotion /> : <Outlet />}
+      {sellerSignedIn && !sellerStaysInStore(location.pathname) ? (
+        <Navigate to="/tienda" replace />
+      ) : motionPath ? (
+        <RouteMotion />
+      ) : (
+        <Outlet />
+      )}
       <AppReleasePromptGate />
       <CustomerNoticeToasts />
       <ScrollToTopButton />

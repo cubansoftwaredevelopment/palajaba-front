@@ -4,6 +4,11 @@ const buckets = Object.fromEntries(roles.map((role) => [role, new Map()]))
 const refreshing = Object.fromEntries(roles.map((role) => [role, new Map()]))
 const listeners = new Map()
 const refreshListeners = new Map()
+let afterCommit = null
+
+export function setSectionCommitListener(listener) {
+  afterCommit = listener
+}
 
 function listenerKey(role, key) {
   return `${role}:${key}`
@@ -17,6 +22,7 @@ export function commitSection(role, key, data, query = null) {
   const snapshot = { data, query }
   buckets[role]?.set(key, snapshot)
   listeners.get(listenerKey(role, key))?.forEach((listener) => listener(snapshot))
+  afterCommit?.(role, key, data, query)
   return snapshot
 }
 

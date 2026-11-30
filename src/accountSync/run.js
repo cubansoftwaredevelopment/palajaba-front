@@ -6,8 +6,16 @@ import { accountIdFromToken, readAccount, sectionDate, writeAccount } from './st
 let active = null
 let running = false
 
-function remember(record, name, updatedAt, data) {
-  record.sections[name] = { updatedAt: updatedAt || record.sections[name]?.updatedAt || null, data }
+function remember(record, name, updatedAt, data, query) {
+  const previous = record.sections[name] || {}
+  const next = { updatedAt: updatedAt || previous.updatedAt || null, data }
+  const savedQuery = query === undefined ? previous.query : query
+  if (savedQuery) next.query = savedQuery
+  record.sections[name] = next
+}
+
+const KEEP_LOCAL = {
+  seller: new Set(['pedidos', 'clientes', 'avisos', 'estadisticas', 'gestores', 'mensajeros', 'banners', 'descuentos']),
 }
 
 function mergedSection(local, saved) {
@@ -44,9 +52,13 @@ export async function syncAccount({ role, token, onAccount }) {
     const verdict = verdicts?.[name]
     const local = record.sections[name]
     if (verdict === true && local?.data != null) {
+      if (KEEP_LOCAL[role]?.has(name)) {
+        remember(record, name, local.updatedAt, local.data, local.query)
+        continue
+      }
       try {
         const saved = await pushSection(role, token, name, local.updatedAt, pushData(role, name, local))
-        remember(record, name, saved?.updated_at || local.updatedAt, mergedSection(local, saved))
+        remember(record, name, saved?.updated_at || local.updatedAt, mergedSection(local, saved), local.query)
       } catch (error) {
         if (error?.status === 404) {
           remember(record, name, local.updatedAt, local.data)
@@ -59,9 +71,9 @@ export async function syncAccount({ role, token, onAccount }) {
     if (verdict === false || (verdict == null && local?.data == null)) {
       try {
         const pulled = await pullSection(role, token, name, bag)
-        remember(record, name, pulled?.updatedAt, pulled?.data)
+        remember(record, name, pulled?.updatedAt, pulled?.data, pulled?.query)
         for (const [sibling, value] of Object.entries(pulled?.siblings || {})) {
-          if (sibling !== name) remember(record, sibling, value?.updatedAt, value?.data)
+          if (sibling !== name) remember(record, sibling, value?.updatedAt, value?.data, value?.query)
         }
       } catch (error) {
         if (!error?.status || error.status >= 500 || error.status === 401) throw error

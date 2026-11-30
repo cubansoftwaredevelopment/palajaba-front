@@ -2,7 +2,19 @@ import { request } from '../api/client.js'
 import { fetchRegistrations } from '../auth/api.js'
 import { fetchSellerProfile } from '../auth/api.js'
 import { fetchSellerCatalog } from '../products/api.js'
-import { fetchSellerNotifications, fetchSellerOrders, fetchSellerStatsSummary } from '../seller/api.js'
+import {
+  fetchSellerGestorCatalogAccess,
+  fetchSellerGestorCheckoutPhones,
+  fetchSellerGestorNetworkProducts,
+  fetchSellerGestores,
+  fetchSellerNotifications,
+  fetchSellerOrders,
+  fetchSellerProductsSoldChart,
+  fetchSellerRevenueChart,
+  fetchSellerStatsSummary,
+  fetchSellerTopProducts,
+} from '../seller/api.js'
+import { fetchSellerMensajeros } from '../mensajeros/api.js'
 import { fetchStoreCustomers } from '../auth/api.js'
 import { fetchAdminSettings } from '../admin/api.js'
 import { fetchCustomerOrders, fetchCustomerPaymentNotifications, fetchCustomerProfile } from '../customer/api.js'
@@ -12,7 +24,7 @@ import { latestIso } from './store.js'
 
 export const ROLE_SECTIONS = {
   customer: ['perfil', 'direcciones', 'favoritos', 'pedidos', 'avisos'],
-  seller: ['perfil', 'catalogo', 'pedidos', 'clientes', 'avisos', 'estadisticas'],
+  seller: ['perfil', 'catalogo', 'pedidos', 'clientes', 'avisos', 'estadisticas', 'gestores', 'mensajeros', 'banners', 'descuentos'],
   gestor: ['perfil', 'productos', 'permitidos'],
   mensajero: ['perfil', 'vehiculos', 'rutas'],
   admin: ['ajustes', 'estadisticas', 'aprobaciones', 'cuentas'],
@@ -76,31 +88,115 @@ async function pullCustomer(token, name, bag) {
   return { updatedAt: latestIso(items.map((item) => item.read_at || item.created_at)), data: items }
 }
 
+async function collectPages(load) {
+  const items = []
+  let last = null
+  let offset = 0
+  for (let page = 0; page < 500; page += 1) {
+    last = await load(offset)
+    const batch = Array.isArray(last?.items) ? last.items : []
+    items.push(...batch)
+    if (!last?.has_more || batch.length === 0) {
+      return { ...(last || {}), items, has_more: false }
+    }
+    offset += batch.length
+  }
+  return { ...(last || {}), items, has_more: Boolean(last?.has_more) }
+}
+
+async function optionalPull(task) {
+  try {
+    return await task()
+  } catch (error) {
+    if (error?.status === 401) throw error
+    return null
+  }
+}
+
+export function discountsFromCatalog(catalog) {
+  const categories = Array.isArray(catalog?.categories) ? catalog.categories : []
+  const products = []
+  for (const category of categories) {
+    for (const product of category.products || []) {
+      if (Number(product?.discount_percent) > 0) products.push(product)
+    }
+  }
+  return products
+}
+
 async function pullSeller(token, name, bag) {
-  if (name === 'perfil' || name === 'estadisticas' || name === 'catalogo' || name === 'avisos') {
-    bag.seller ||= await fetchSellerProfile(token)
+  bag.seller ||= await fetchSellerProfile(token)
+  if (name === 'catalogo' || name === 'descuentos') {
+    bag.catalog ||= await fetchSellerCatalog(token)
   }
   const dates = bag.seller?.section_updated_at || {}
   if (name === 'perfil') return { updatedAt: dates.perfil || bag.seller?.updated_at || null, data: bag.seller }
   if (name === 'catalogo') {
-    const catalog = await fetchSellerCatalog(token)
-    return { updatedAt: dates.catalogo || latestIso((catalog?.items || catalog || []).map?.((item) => item.updated_at) || []), data: catalog }
+    const catalog = bag.catalog
+    return { updatedAt: dates.catalogo || latestIso((catalog?.categories || []).flatMap((category) => (category.products || []).map((item) => item.updated_at))), data: catalog }
   }
   if (name === 'pedidos') {
-    const page = await fetchSellerOrders(token, { offset: 0, limit: 25 })
-    return { updatedAt: dates.pedidos || latestIso((page?.items || []).map((item) => item.updated_at)), data: page }
+    const page = await collectPages((offset) => fetchSellerOrders(token, { offset, limit: 100 }))
+    return { updatedAt: dates.pedidos || latestIso((page.items || []).map((item) => item.updated_at)), data: page }
   }
   if (name === 'clientes') {
-    const page = await fetchStoreCustomers(token, {})
+    const page = await collectPages((offset) => fetchStoreCustomers(token, { offset, limit: 100 }))
     return { updatedAt: dates.clientes || null, data: page }
   }
   if (name === 'avisos') {
-    const page = await fetchSellerNotifications(token, { paged: true, offset: 0, limit: 10 })
-    const items = page?.items || page || []
+    const page = await collectPages((offset) => fetchSellerNotifications(token, { paged: true, offset, limit: 50 }))
+    const items = page.items || []
     return { updatedAt: dates.avisos || latestIso(items.map((item) => item.created_at)), data: page }
   }
-  const summary = await fetchSellerStatsSummary(token, {})
-  return { updatedAt: dates.estadisticas || null, data: summary }
+  if (name === 'gestores') {
+    const [list, access, products, checkout] = await Promise.all([
+      optionalPull(() => fetchSellerGestores(token)),
+      optionalPull(() => fetchSellerGestorCatalogAccess(token)),
+      optionalPull(() => fetchSellerGestorNetworkProducts(token)),
+      optionalPull(() => fetchSellerGestorCheckoutPhones(token)),
+    ])
+    return {
+      updatedAt: dates.gestores || latestIso((list || []).map((item) => item.updated_at)),
+      data: {
+        list: list || [],
+        products: products || [],
+        access: access || null,
+        checkoutIds: Array.isArray(checkout?.gestor_ids) ? checkout.gestor_ids.map(String) : [],
+        includeStore: checkout?.include_store_phone !== false,
+      },
+    }
+  }
+  if (name === 'mensajeros') {
+    const page = await optionalPull(() => fetchSellerMensajeros(token))
+    const items = page?.items || []
+    return { updatedAt: dates.mensajeros || latestIso(items.map((item) => item.updated_at)), data: items }
+  }
+  if (name === 'banners') {
+    return { updatedAt: dates.banners || bag.seller?.updated_at || null, data: bag.seller?.store_banners || [] }
+  }
+  if (name === 'descuentos') {
+    const products = discountsFromCatalog(bag.catalog)
+    return { updatedAt: dates.descuentos || latestIso(products.map((item) => item.updated_at)), data: products }
+  }
+  const summary = await optionalPull(() => fetchSellerStatsSummary(token, {}))
+  if (!summary) return { updatedAt: dates.estadisticas || null, data: null }
+  const year = summary.year
+  const month = summary.month
+  const [revenueChart, productsSoldChart, topProducts] = await Promise.all([
+    optionalPull(() => fetchSellerRevenueChart(token, { granularity: 'daily', year, month })),
+    optionalPull(() => fetchSellerProductsSoldChart(token, { granularity: 'daily', year, month })),
+    optionalPull(() => fetchSellerTopProducts(token)),
+  ])
+  return {
+    updatedAt: dates.estadisticas || null,
+    data: { stats: summary, revenueChart, productsSoldChart, topProducts },
+    query: {
+      selectedYear: year ?? null,
+      selectedMonth: month ?? null,
+      revenueGranularity: 'daily',
+      productsSoldGranularity: 'daily',
+    },
+  }
 }
 
 async function pullGestor(token, name, bag) {

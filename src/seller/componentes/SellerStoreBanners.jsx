@@ -6,6 +6,7 @@ import { BACKGROUND_UPLOAD_EVENT, consumeUploadResults, forgetUploadResult, star
 import { fetchSellerProfile } from '../../auth/api'
 import { prepareUploadImage, IMAGE_UPLOAD_HINT } from '../../shared/utils/imageUpload.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
+import { rememberSellerSnapshot } from '../utils/sellerAccountCache.js'
 import { getSellerToken, updateSellerProfileCache } from '../utils/sellerAuth.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
@@ -28,8 +29,10 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
   const { showError, toastNode } = useFormErrorToast({ aboveNav: true })
 
   function applyProfile(updated) {
-    setBanners(updated?.store_banners ?? [])
+    const banners = updated?.store_banners ?? []
+    setBanners(banners)
     updateSellerProfileCache(updated)
+    rememberSellerSnapshot('banners', banners)
     onUpdated?.(updated)
   }
 
