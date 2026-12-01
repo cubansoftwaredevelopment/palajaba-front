@@ -1,4 +1,4 @@
-export const PLATFORM_PRIVACY_VERSION = '2026-03-13-b'
+export const PLATFORM_PRIVACY_VERSION = '2026-12-01-a'
 export const PLATFORM_PRIVACY_PATH = '/privacidad'
 export const PLATFORM_PRIVACY_DELETE_HASH = 'eliminar-cuenta'
 
@@ -83,6 +83,14 @@ export const PLATFORM_PRIVACY_SECTIONS = [
       {
         type: 'p',
         text: 'Estos terceros solo deben tratar los datos para las finalidades encargadas y conforme a sus propios términos cuando resulten aplicables. La utilización de terceros no exime a Palajaba de las obligaciones que legalmente le correspondan frente al usuario.',
+      },
+      {
+        type: 'p',
+        text: 'Para entender cómo navegan los usuarios y mejorar la experiencia de navegación, Palajaba utiliza Microsoft Clarity, un servicio de analítica de Microsoft. Clarity puede recopilar información sobre las páginas visitadas y las interacciones con ellas, como clics y desplazamientos, además de datos técnicos del navegador y del dispositivo. También puede usar cookies o identificadores similares para relacionar páginas de una misma sesión y generar mapas de calor y reproducciones de navegación.',
+      },
+      {
+        type: 'p',
+        text: 'Palajaba envía a Clarity una etiqueta general del tipo de usuario (cliente, gestor, mensajero, tienda o invitado) para analizar la navegación por separado. No enviamos a Clarity el nombre ni el identificador de la cuenta como parte de esta etiqueta. Clarity enmascara por defecto el contenido de campos de entrada; aun así, evita incluir información sensible en áreas de la plataforma que puedan aparecer en una reproducción. Microsoft trata los datos de acuerdo con sus propias condiciones y su Política de Privacidad.',
       },
     ],
   },
