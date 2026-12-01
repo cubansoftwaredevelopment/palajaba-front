@@ -91,6 +91,7 @@ import { disableBuyerLocationPersistence } from './buyer/utils/buyerLocation.js'
 import { markFrontendReady } from './shared/utils/frontendReady.js'
 import { startAnonymousNativePush } from './live/utils'
 import { isInNativeApp } from './appReleases/utils/releases.js'
+import ClarityTracking from './analytics/ClarityTracking.jsx'
 
 if (typeof window !== 'undefined' && isInNativeApp()) {
   document.documentElement.classList.add('native-app')
@@ -131,6 +132,7 @@ function RootLayout() {
     <>
       <BootSplash />
       <NativeDeepLinkBridge />
+      <ClarityTracking />
       {sellerSignedIn && !sellerStaysInStore(location.pathname) ? (
         <Navigate to="/tienda" replace />
       ) : motionPath ? (
