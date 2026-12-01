@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { matchPath, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { fetchMarketplaceFeed } from '../api.js'
-import { fetchRenewalContactPhone } from '../../subscriptions/api.js'
 import { readSection } from '../../session/sectionStore'
 import { readMatchingSnapshot } from '../../session/useSectionSnapshot'
 import { isAdminAuthenticated } from '../../admin/utils/adminAuth.js'
@@ -17,7 +16,7 @@ import StoreMark from './StoreMark.jsx'
 import { buyerProductDetailBody, buyerProductDetailModal, buyerProductDetailOverlay } from './buyerStyles.js'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
-import { buildWhatsAppUrl } from '../../orders/utils/whatsappOrder.js'
+import { buildWhatsAppContactUrl } from '../../orders/utils/whatsappOrder.js'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
 import { useDismissibleModal } from './useOrderModalPresence.js'
 import { setHelpFabPresent, setOptionsFabPresent } from '../../shared/utils/optionsFabVisibility.js'
@@ -27,7 +26,6 @@ import { CUSTOMER_ORDERS_CHANGED_EVENT, isBuyerOrderProcessing } from '../../cus
 
 export const MARKETPLACE_CATEGORY_EVENT = 'pala-jaba-marketplace-category'
 
-const HELP_MESSAGE = 'Hola tengo un problema'
 const HELP_JUMP_MS = 420
 
 function WhatsAppMark({ jumping = false, size = 20 }) {
@@ -178,6 +176,7 @@ export default function BuyerMarketplaceNav({
   gestorUsername = null,
   storePhotoUrl = '',
   storeName = '',
+  storePhone = '',
   orderAttention = false,
 }) {
   const route = useLocation()
@@ -187,11 +186,11 @@ export default function BuyerMarketplaceNav({
   const provinceId = location?.province?.id ?? ''
   const municipalityId = location?.municipality?.id ?? ''
   const isCatalog = catalogCategories !== undefined
+  const storeWhatsApp = isCatalog ? buildWhatsAppContactUrl(storePhone) : null
   const [categoryOpen, setCategoryOpen] = useState(false)
   const [categories, setCategories] = useState([])
   const [categoriesLoading, setCategoriesLoading] = useState(false)
   const [selectedCategoryId, setSelectedCategoryId] = useState('')
-  const [helpPhone, setHelpPhone] = useState('')
   const [helpJumping, setHelpJumping] = useState(false)
   const helpTimerRef = useRef(0)
   const [authTick, refreshAuthState] = useState(0)
@@ -222,9 +221,9 @@ export default function BuyerMarketplaceNav({
   }, [])
 
   useEffect(() => {
-    setHelpFabPresent(isCustomerAuthenticated())
+    setHelpFabPresent(Boolean(storeWhatsApp))
     return () => setHelpFabPresent(false)
-  }, [authTick])
+  }, [storeWhatsApp])
 
   useEffect(() => {
     if (!isCustomerAuthenticated()) {
@@ -371,19 +370,9 @@ export default function BuyerMarketplaceNav({
 
   useEffect(() => () => window.clearTimeout(helpTimerRef.current), [])
 
-  async function openHelp() {
+  function openHelp() {
     if (helpJumping) return
-    let phone = helpPhone
-    if (!phone) {
-      try {
-        const data = await fetchRenewalContactPhone()
-        phone = data?.renewal_contact_phone || ''
-        setHelpPhone(phone)
-      } catch {
-        return
-      }
-    }
-    const url = buildWhatsAppUrl(phone, HELP_MESSAGE)
+    const url = storeWhatsApp
     if (!url) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced) {
@@ -463,13 +452,7 @@ export default function BuyerMarketplaceNav({
                 </>
               }
             />
-          )) : (
-            <BarItem
-              label="Ayuda"
-              onClick={openHelp}
-              icon={<WhatsAppMark jumping={helpJumping} />}
-            />
-          )}
+          )) : null}
           {accountSignedIn && !customerSignedIn && !sellerSignedIn ? (
             <BarItem active={false} label="Cuenta" disabled icon={accountIcon} />
           ) : (
@@ -483,12 +466,13 @@ export default function BuyerMarketplaceNav({
           )}
         </div>
       </nav>
-      {customerSignedIn ? (
+      {storeWhatsApp ? (
         <button
           type="button"
           onClick={openHelp}
-          aria-label="Ayuda"
-          className="fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-[0_8px_24px_rgba(89,128,44,0.28)] touch-manipulation disabled:opacity-40"
+          aria-label="Escribir a la tienda por WhatsApp"
+          title="Escribir a la tienda"
+          className="fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-[0_8px_24px_rgba(89,128,44,0.28)] touch-manipulation disabled:opacity-40 motion-safe:animate-float motion-reduce:animate-none"
           style={{ bottom: 'calc(var(--buyer-nav-space) + 0.65rem)' }}
         >
           <WhatsAppMark jumping={helpJumping} size={26} />

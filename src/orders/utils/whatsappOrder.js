@@ -106,10 +106,10 @@ export function buildWhatsAppUrl(phone, message) {
   return `https://wa.me/${id}?text=${encodeURIComponent(message)}`
 }
 
-export function buildWhatsAppContactUrl(phone) {
+export function buildWhatsAppContactUrl(phone, message = "Hola, vengo desde Pa' La Jaba, tengo una pregunta") {
   const id = phoneToWhatsAppId(phone)
   if (!id) return null
-  return `https://wa.me/${id}`
+  return `https://wa.me/${id}?text=${encodeURIComponent(message)}`
 }
 
 export function openWhatsAppCheckout({

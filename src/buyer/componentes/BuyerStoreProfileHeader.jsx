@@ -3,7 +3,6 @@ import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
 import { buildStoreShareMessage, buildStoreShareUrl } from '../utils/buyerShare.js'
 import SellerLocationPreview from '../../seller/componentes/SellerLocationPreview.jsx'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
-import { buildWhatsAppContactUrl } from '../../orders/utils/whatsappOrder.js'
 import PhotoLightbox from '../../shared/componentes/PhotoLightbox.jsx'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import { useOrderModalPresence, useSwipeDownSheet } from './useOrderModalPresence.js'
@@ -35,14 +34,6 @@ function MapPinIcon() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
       <path d="M12 21s7-4.5 7-11a7 7 0 1 0-14 0c0 6.5 7 11 7 11Z" />
       <circle cx="12" cy="10" r="2.5" />
-    </svg>
-  )
-}
-
-function WhatsAppIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden className="shrink-0">
-      <path d="M12.04 2C6.58 2 2.15 6.4 2.15 11.82c0 1.96.52 3.8 1.44 5.4L2 22l4.95-1.55a9.9 9.9 0 0 0 5.09 1.38h.01c5.46 0 9.89-4.4 9.89-9.82S17.5 2 12.04 2zm5.78 13.95c-.24.67-1.4 1.23-1.93 1.3-.5.08-1.13.11-1.82-.11-.42-.14-.96-.31-1.66-.61-2.92-1.26-4.82-4.2-4.97-4.4-.14-.19-1.18-1.57-1.18-3 0-1.42.74-2.12 1-2.41.26-.29.57-.36.76-.36h.55c.18 0 .41-.07.64.49.24.58.81 2 .88 2.14.07.15.12.32.02.51-.1.19-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.02 1.12.99 2.06 1.3 2.35 1.45.29.15.46.12.63-.07.17-.19.73-.85.93-1.14.19-.29.39-.24.66-.14.26.1 1.67.79 1.96.93.29.15.48.22.55.34.07.12.07.7-.17 1.37z" />
     </svg>
   )
 }
@@ -88,7 +79,6 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
   const socialLinks = socialLinksFromProfile(catalog)
     .map((link) => ({ ...link, href: socialLinkUrl(link), name: socialLinkLabel(link) }))
     .filter((link) => link.href)
-  const whatsapp = buildWhatsAppContactUrl(store.phone)
   const hasMap = Boolean(catalog.business_location)
   const banners = Array.isArray(catalog.banners) ? catalog.banners : []
   const hasCoverPhoto = storeHasCoverPhoto(banners)
@@ -175,19 +165,8 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
                 <span>{initials}</span>
               </div>
             )}
-            {canShare || whatsapp || hasMap ? (
+            {canShare || hasMap ? (
               <div className="mb-1 flex shrink-0 items-center gap-2">
-                {whatsapp ? (
-                  <a
-                    href={whatsapp}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white text-brand-green shadow-sm touch-manipulation active:bg-zinc-50"
-                    aria-label="WhatsApp"
-                  >
-                    <WhatsAppIcon />
-                  </a>
-                ) : null}
                 {hasMap ? (
                   <button
                     type="button"
