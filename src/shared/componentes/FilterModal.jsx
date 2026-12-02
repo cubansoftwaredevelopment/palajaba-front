@@ -120,15 +120,22 @@ export default function FilterModal({
           </header>
           <div className={`grid flex-1 gap-4 overflow-y-auto p-5 ${columns === 2 ? 'sm:grid-cols-2' : ''}`}>
             {fields.map((field) => (
-              <SellerFilterDropdown
-                key={field.key}
-                label={field.label}
-                placeholder={field.placeholder}
-                options={field.options}
-                value={current[field.key]}
-                onChange={(value) => update({ [field.key]: value })}
-                multiple={Boolean(field.multiple)}
-              />
+              field.render ? (
+                <div key={field.key}>
+                  <p className="mb-2 text-xs font-semibold text-brand-green">{field.label}</p>
+                  {field.render(current[field.key], (value) => update({ [field.key]: value }))}
+                </div>
+              ) : (
+                <SellerFilterDropdown
+                  key={field.key}
+                  label={field.label}
+                  placeholder={field.placeholder}
+                  options={field.options}
+                  value={current[field.key]}
+                  onChange={(value) => update({ [field.key]: value })}
+                  multiple={Boolean(field.multiple)}
+                />
+              )
             ))}
             {dateLabel ? (
               <div className={columns === 2 ? 'sm:col-span-2' : 'border-t border-brand-green/10 pt-4'}>

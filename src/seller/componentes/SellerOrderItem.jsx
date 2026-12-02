@@ -35,6 +35,7 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
   const totalLabel = formatSubtotals(order.subtotals, order.payment_currency)
   const buyerName = order.buyer_name || order.delivery?.recipient_name || 'Comprador'
   const buyerPhone = order.buyer_phone || order.delivery?.phone_primary
+  const courierName = order.mensajeria?.mensajero_name
 
   function handleActivate() {
     if (selecting) {
@@ -126,6 +127,11 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
             </span>
             {buyerPhone ? (
               <span className="mt-0.5 block text-xs text-brand-green">{buyerPhone}</span>
+            ) : null}
+            {courierName ? (
+              <span className="mt-1 block truncate text-[0.68rem] font-semibold text-brand-green/80">
+                Mensajero: {courierName}{order.mensajeria?.status === 'cancelled' ? ' · asignación cancelada' : ''}
+              </span>
             ) : null}
           </span>
 

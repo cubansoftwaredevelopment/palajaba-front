@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import SlideOffcanvas from '../../shared/componentes/SlideOffcanvas.jsx'
 import { usePaneScroller } from '../../shared/componentes/usePaneScroller.js'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -9,7 +10,7 @@ import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSecti
 import { useSectionRefresh } from '../../session/useSectionRefresh'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
 import { sellerMain, sellerMainWithNav } from './sellerStyles.js'
-import { SELLER_NAV } from '../utils/sellerNav.js'
+import { SELLER_PANES } from '../utils/sellerNav.js'
 import { SellerPanelContext } from './sellerPanel.js'
 import SellerGestores from '../pages/SellerGestores.jsx'
 import SellerOrders from '../pages/SellerOrders.jsx'
@@ -18,6 +19,7 @@ import SellerCustomers from '../pages/SellerCustomers.jsx'
 import SellerNotifications from '../pages/SellerNotifications.jsx'
 import SellerCatalog from '../../products/pages/SellerCatalog.jsx'
 import SellerCatalogPreview from '../../products/pages/SellerCatalogPreview.jsx'
+import SellerCatalogThemePanel from '../../products/componentes/SellerCatalogThemePanel.jsx'
 import SellerStats from '../../SellerStatistics/pages/SellerStats.jsx'
 import SellerProfile from '../pages/SellerProfile.jsx'
 import SellerPlanCustomize from '../pages/SellerPlanCustomize.jsx'
@@ -58,22 +60,24 @@ import { seedSellerSections } from '../utils/sellerAccountCache.js'
 
 const PANE_SECTION = {
   pedidos: 'orders',
-  mensajeros: 'mensajeros',
+  catalogo: 'catalog',
   clientes: 'customers',
   avisos: 'notifications',
 }
 
 const SCREEN_SECTION = {
-  catalogo: 'catalog',
+  temas: 'catalog',
   estadisticas: 'stats',
   gestores: 'gestores',
+  mensajeros: 'mensajeros',
   perfil: 'profile',
 }
 
 const SCREEN_TITLE = {
-  catalogo: 'Catálogo',
+  temas: 'Temas del catálogo',
   estadisticas: 'Estadísticas',
   gestores: 'Gestores',
+  mensajeros: 'Mensajeros',
   perfil: 'Perfil',
 }
 
@@ -99,12 +103,13 @@ function SellerPane({ id, quiet = false, children }) {
   )
 }
 
-function SellerOffcanvas({ title, onBack, fill = false, refreshing = false, leaving = false, onExited, children }) {
+function SellerOffcanvas({ title, onBack, showBack = true, fill = false, refreshing = false, leaving = false, onExited, children }) {
   const refresh = useSectionRefresh()
   return (
     <SlideOffcanvas
       title={title}
       onBack={onBack}
+      showBack={showBack}
       fill={fill}
       refreshing={refreshing}
       leaving={leaving}
@@ -133,6 +138,7 @@ function sellerNoticeToast(notification) {
 export default function SellerLayout() {
   const navigate = useNavigate()
   const location = useLocation()
+  const reducedMotion = useReducedMotion()
   const { snapshot: shellSnapshot, commit: commitShell } = useSectionSnapshot('seller', 'shell')
   const rememberedProfile = shellSnapshot?.data?.profile ?? getSellerProfile()
   const [profile, setProfile] = useState(rememberedProfile)
@@ -143,12 +149,13 @@ export default function SellerLayout() {
   const [liveToasts, setLiveToasts] = useState([])
   const [notificationCount, setNotificationCount] = useState(shellSnapshot?.data?.notificationCount ?? 0)
   const [pendingOrderCount, setPendingOrderCount] = useState(shellSnapshot?.data?.pendingOrderCount ?? 0)
-  const [activeId, setActiveId] = useState(SELLER_NAV[0].id)
-  const [settledId, setSettledId] = useState(SELLER_NAV[0].id)
+  const [activeId, setActiveId] = useState(SELLER_PANES[0].id)
+  const [settledId, setSettledId] = useState(SELLER_PANES[0].id)
   const [configOpen, setConfigOpen] = useState(false)
   const [screen, setScreen] = useState(null)
   const [presentedScreen, setPresentedScreen] = useState(null)
   const [offcanvasLeaving, setOffcanvasLeaving] = useState(false)
+  const [profileHasSubsection, setProfileHasSubsection] = useState(false)
   const screenRef = useRef(null)
   const [catalogPreview, setCatalogPreview] = useState(false)
   const [planCustomize, setPlanCustomize] = useState(false)
@@ -156,7 +163,7 @@ export default function SellerLayout() {
   const [profileRequest, setProfileRequest] = useState(null)
   const [appliedRoute, setAppliedRoute] = useState('')
   const previousNotificationCountRef = useRef(null)
-  const { scrollerRef, scrollingToRef, scrollToPane } = usePaneScroller(SELLER_NAV, {
+  const { scrollerRef, scrollingToRef, scrollToPane } = usePaneScroller(SELLER_PANES, {
     onStart: setActiveId,
     onArrive: setSettledId,
   })
@@ -205,6 +212,7 @@ export default function SellerLayout() {
     }
     setCatalogPreview(false)
     setPlanCustomize(false)
+    setProfileHasSubsection(false)
     setScreen(id)
   }, [])
 
@@ -212,6 +220,7 @@ export default function SellerLayout() {
     setScreen(null)
     setCatalogPreview(false)
     setPlanCustomize(false)
+    setProfileHasSubsection(false)
   }, [])
 
   const openOrders = useCallback((target = '') => {
@@ -227,7 +236,7 @@ export default function SellerLayout() {
   const clearOrderSearch = useCallback(() => setOrderSearch(null), [])
   const clearProfileRequest = useCallback(() => setProfileRequest(null), [])
   const openCatalogPreview = useCallback(() => {
-    setScreen('catalogo')
+    setPlanCustomize(false)
     setCatalogPreview(true)
   }, [])
   const closeCatalogPreview = useCallback(() => setCatalogPreview(false), [])
@@ -426,7 +435,7 @@ export default function SellerLayout() {
   if (routeStamp && appliedRoute !== routeStamp) {
     setAppliedRoute(routeStamp)
     if (routeState.sellerCatalogPreview) {
-      setScreen('catalogo')
+      setScreen(null)
       setCatalogPreview(true)
       setPlanCustomize(false)
     }
@@ -488,8 +497,8 @@ export default function SellerLayout() {
   function syncPane(element) {
     if (scrollingToRef.current) return
     const width = element.clientWidth || 1
-    const index = Math.min(SELLER_NAV.length - 1, Math.max(0, Math.round(element.scrollLeft / width)))
-    const next = SELLER_NAV[index]?.id
+    const index = Math.min(SELLER_PANES.length - 1, Math.max(0, Math.round(element.scrollLeft / width)))
+    const next = SELLER_PANES[index]?.id
     if (!next) return
     if (Math.abs(element.scrollLeft - width * index) > 2) return
     setActiveId((current) => (current === next ? current : next))
@@ -549,7 +558,9 @@ export default function SellerLayout() {
             <SellerPane id="pedidos" quiet={navCovered || settledId !== 'pedidos'}><SellerOrders /></SellerPane>
           </SectionRefreshProvider>
           <SectionRefreshProvider>
-            <SellerPane id="mensajeros" quiet={navCovered || settledId !== 'mensajeros'}><SellerMensajeros /></SellerPane>
+            <SellerPane id="catalogo" quiet={navCovered || settledId !== 'catalogo'}>
+              {settledId === 'catalogo' && !screen ? <SellerCatalog /> : null}
+            </SellerPane>
           </SectionRefreshProvider>
           <SectionRefreshProvider>
             <SellerPane id="clientes" quiet={navCovered || settledId !== 'clientes'}><SellerCustomers /></SellerPane>
@@ -571,7 +582,7 @@ export default function SellerLayout() {
             <SellerOffcanvas
               title={SCREEN_TITLE[presentedScreen]}
               onBack={closeScreen}
-              fill={presentedScreen === 'catalogo'}
+              showBack={presentedScreen !== 'perfil' || !profileHasSubsection}
               refreshing={sectionRefreshing}
               leaving={offcanvasLeaving}
               onExited={() => {
@@ -580,17 +591,27 @@ export default function SellerLayout() {
                 setOffcanvasLeaving(false)
               }}
             >
-              {presentedScreen === 'catalogo' ? <SellerCatalog /> : null}
+              {presentedScreen === 'temas' ? <SellerCatalogThemePanel onClose={closeScreen} /> : null}
               {presentedScreen === 'estadisticas' ? <SellerStats /> : null}
               {presentedScreen === 'gestores' ? <SellerGestores /> : null}
-              {presentedScreen === 'perfil' ? <SellerProfile /> : null}
+              {presentedScreen === 'mensajeros' ? <SellerMensajeros /> : null}
+              {presentedScreen === 'perfil' ? <SellerProfile onSubsectionChange={setProfileHasSubsection} /> : null}
             </SellerOffcanvas>
           ) : null}
-          {catalogPreview ? (
-            <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-brand-white">
-              <SellerCatalogPreview />
-            </div>
-          ) : null}
+          <AnimatePresence>
+            {catalogPreview ? (
+              <motion.div
+                key="seller-catalog-preview"
+                initial={reducedMotion ? { x: 0 } : { x: '100%' }}
+                animate={{ x: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { x: '100%' }}
+                transition={{ duration: reducedMotion ? 0 : 0.32, ease: 'easeInOut' }}
+                className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-brand-white"
+              >
+                <SellerCatalogPreview />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
           {planCustomize ? (
             <div className="fixed inset-0 z-50 overflow-y-auto bg-brand-white">
               <SellerPlanCustomize onBack={closePlanCustomize} />

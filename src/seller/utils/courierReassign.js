@@ -3,7 +3,8 @@ export function unpaidQvaPayOrder(order) {
 }
 
 export function isAssignableOrder(order) {
-  return Boolean(order?.delivery_requested) && order.status !== 'cancelled' && !order.mensajeria
+  const hasActiveCourier = order?.mensajeria && order.mensajeria.status !== 'cancelled'
+  return Boolean(order?.delivery_requested) && order.status !== 'cancelled' && !hasActiveCourier
 }
 
 export function orderCanBeReassigned(order) {

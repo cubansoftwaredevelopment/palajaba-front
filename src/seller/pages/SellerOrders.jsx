@@ -39,6 +39,8 @@ import { sellerHasMensajeros } from '../../subscriptions/utils/constants.js'
 import { guardPlugin } from '../../subscriptions/utils/planPluginGate.js'
 import { clearedDateFilter, countActiveFilters } from '../../shared/componentes/filterState.js'
 import { isAssignableOrder, orderCanBeReassigned, unpaidQvaPayOrder } from '../utils/courierReassign.js'
+import SellerSelect from '../componentes/SellerSelect.jsx'
+import { fetchSellerMensajeros } from '../../mensajeros/api.js'
 
 const SELLER_ORDERS_PAGE_SIZE = 15
 
@@ -154,6 +156,8 @@ export default function SellerOrders() {
   const [productFilters, setProductFilters] = useState([])
   const [currencyFilter, setCurrencyFilter] = useState('')
   const [deliveryFilter, setDeliveryFilter] = useState('')
+  const [mensajeroFilter, setMensajeroFilter] = useState('')
+  const [mensajeros, setMensajeros] = useState([])
   const [datePeriod, setDatePeriod] = useState('daily')
   const [dateRange, setDateRange] = useState(() => rangeForPeriod('daily'))
   const [dateFilterEnabled, setDateFilterEnabled] = useState(false)
@@ -162,6 +166,18 @@ export default function SellerOrders() {
   const [selectedOrderIds, setSelectedOrderIds] = useState([])
   const [assignOpen, setAssignOpen] = useState(false)
   const [assignNotice, setAssignNotice] = useState('')
+
+  useEffect(() => {
+    let active = true
+    fetchSellerMensajeros(getSellerToken())
+      .then((data) => {
+        if (active) setMensajeros(data.items || [])
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const loadOrders = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -329,11 +345,12 @@ export default function SellerOrders() {
       if (currencyFilter && order.payment_currency !== currencyFilter) return false
       if (deliveryFilter === 'yes' && !order.delivery_requested) return false
       if (deliveryFilter === 'no' && order.delivery_requested) return false
+      if (mensajeroFilter && String(order.mensajeria?.mensajero_id ?? '') !== String(mensajeroFilter)) return false
       if (activeTab === 'completed' && resultFilter && order.status !== resultFilter) return false
       const exactOrderMatch = orderIdentifier(order).toLocaleLowerCase('es') === query
       return exactOrderMatch || !dateFilterEnabled || isInRange(order, activeTab, dateRange)
     })
-  }, [activeTab, pendingOrders, completedOrders, shownSearch, clientFilter, productFilters, currencyFilter, deliveryFilter, dateRange, dateFilterEnabled, resultFilter])
+  }, [activeTab, pendingOrders, completedOrders, shownSearch, clientFilter, productFilters, currencyFilter, deliveryFilter, mensajeroFilter, dateRange, dateFilterEnabled, resultFilter])
 
   const tabRemaining = Math.max(
     0,
@@ -343,12 +360,28 @@ export default function SellerOrders() {
 
   const filterOptions = useMemo(() => {
     const allOrders = [...pendingOrders, ...completedOrders]
+    const messengerOptions = new Map(mensajeros
+      .filter((item) => item.id != null)
+      .map((item) => [String(item.id), {
+        value: String(item.id),
+        label: `${item.first_name || ''} ${item.last_name || ''}`.trim() || item.username || 'Mensajero',
+      }]))
+    allOrders.forEach((order) => {
+      const assignment = order.mensajeria
+      const id = String(assignment?.mensajero_id ?? '')
+      const label = String(assignment?.mensajero_name || '').trim()
+      if (id && label && !messengerOptions.has(id)) messengerOptions.set(id, { value: id, label })
+    })
     return {
       clients: [...new Map(allOrders.flatMap(getOrderClientLabels).map((label) => [normalizeClientLabel(label), label])).values()].sort((a, b) => a.localeCompare(b, 'es')),
       products: [...new Set(allOrders.flatMap((order) => (order.items || []).map((item) => item.name).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'es')),
       currencies: [...new Set(allOrders.map((order) => order.payment_currency).filter(Boolean))].sort(),
+      mensajeros: [
+        { value: '', label: 'Todos los mensajeros' },
+        ...[...messengerOptions.values()].sort((a, b) => a.label.localeCompare(b.label, 'es')),
+      ],
     }
-  }, [pendingOrders, completedOrders])
+  }, [pendingOrders, completedOrders, mensajeros])
 
   if (pendingOrderSearch) {
     const knownTab = tabForOrderStatus(orderSearchStatus)
@@ -361,6 +394,7 @@ export default function SellerOrders() {
     setProductFilters([])
     setCurrencyFilter('')
     setDeliveryFilter('')
+    setMensajeroFilter('')
     setDateFilterEnabled(false)
     if (nextTab) {
       setActiveTab(nextTab)
@@ -383,6 +417,7 @@ export default function SellerOrders() {
     products: productFilters,
     currency: currencyFilter,
     delivery: deliveryFilter,
+    mensajero: mensajeroFilter,
     datePeriod,
     dateRange,
     dateEnabled: dateFilterEnabled,
@@ -392,6 +427,7 @@ export default function SellerOrders() {
     products: [],
     currency: '',
     delivery: '',
+    mensajero: '',
     ...clearedDateFilter(),
   }
 
@@ -400,6 +436,7 @@ export default function SellerOrders() {
     setProductFilters(next.products)
     setCurrencyFilter(next.currency)
     setDeliveryFilter(next.delivery)
+    setMensajeroFilter(next.mensajero)
     setDatePeriod(next.datePeriod)
     setDateRange(next.dateRange)
     setDateFilterEnabled(next.dateEnabled)
@@ -652,7 +689,7 @@ export default function SellerOrders() {
               label="Buscar pedidos"
               phrases={ORDER_SEARCH_HINTS}
               filter={{
-                count: countActiveFilters(orderFilterValues, ['client', 'products', 'currency', 'delivery']),
+                count: countActiveFilters(orderFilterValues, ['client', 'products', 'currency', 'delivery', 'mensajero']),
                 label: 'Filtrar pedidos',
                 expanded: filtersOpen,
                 onClick: () => setFiltersOpen(true),
@@ -799,6 +836,19 @@ export default function SellerOrders() {
               { key: 'products', label: 'Productos · selección múltiple', placeholder: 'Todos los productos', options: filterOptions.products, multiple: true },
               { key: 'currency', label: 'Moneda', placeholder: 'Todas las monedas', options: filterOptions.currencies },
               { key: 'delivery', label: 'Domicilio', placeholder: 'Todos', options: [{ value: 'yes', label: 'Sí' }, { value: 'no', label: 'No' }] },
+              {
+                key: 'mensajero',
+                label: 'Mensajero',
+                render: (value, onChange) => (
+                  <SellerSelect
+                    value={value}
+                    onChange={onChange}
+                    options={filterOptions.mensajeros}
+                    modal
+                    ariaLabel="Filtrar por mensajero"
+                  />
+                ),
+              },
             ]}
             values={orderFilterValues}
             onValuesChange={updateOrderFilters}

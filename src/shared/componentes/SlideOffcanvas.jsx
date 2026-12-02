@@ -5,6 +5,7 @@ import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
 export default function SlideOffcanvas({
   title,
   onBack,
+  showBack = true,
   leaving = false,
   blockWhileLeaving = false,
   onExited,
@@ -34,16 +35,18 @@ export default function SlideOffcanvas({
       }}
     >
       <header className="z-20 flex shrink-0 items-center gap-2 border-b border-brand-green/8 bg-brand-white/95 px-3 pt-[max(0.75rem,var(--safe-top))] pb-3 backdrop-blur-md">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Atrás"
-          className={`inline-flex h-10 w-10 items-center justify-center rounded-full text-brand-green touch-manipulation active:bg-brand-green/8 ${sellerFocusRing}`}
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-        </button>
+        {showBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Atrás"
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full text-brand-green touch-manipulation active:bg-brand-green/8 ${sellerFocusRing}`}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+        ) : null}
         <h1 className="font-display text-lg font-bold text-brand-green">{title}</h1>
       </header>
       <div

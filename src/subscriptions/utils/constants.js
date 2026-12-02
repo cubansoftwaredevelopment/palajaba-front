@@ -53,6 +53,7 @@ export const PLAN_TIERS = {
       'Catálogos a tu medida',
       'Pedidos directos a Whatsapp',
       'Control total de tus ganancias',
+      'Clientes y avisos',
       QVAPAY_ESCROW_FEATURE,
       PLAN_GESTOR_FEATURES.standard,
     ],

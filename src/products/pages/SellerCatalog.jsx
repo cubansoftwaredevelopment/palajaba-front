@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useSellerPanel } from '../../seller/componentes/sellerPanel.js'
 
 import CatalogProductDetailModal from '../componentes/CatalogProductDetailModal.jsx'
@@ -34,11 +35,13 @@ import { runSectionRefresh } from '../../session/sectionStore'
 import { useRegisterSectionRefresh } from '../../session/useSectionRefresh'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { resolveStoreSlug } from '../../seller/utils/storeShare.js'
+import { guardPlugin } from '../../subscriptions/utils/planPluginGate.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { BACKGROUND_UPLOAD_EVENT, consumeUploadResults, forgetUploadResult } from '../utils/backgroundUpload.js'
 
 export default function SellerCatalog() {
-  const { profile, openCatalogPreview } = useSellerPanel()
+  const { profile, openScreen } = useSellerPanel()
+  const navigate = useNavigate()
   const readOnly = useSellerReadOnly()
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'catalog')
   const [summary, setSummary] = useState(snapshot?.data ?? null)
@@ -395,7 +398,9 @@ export default function SellerCatalog() {
           canChangeTheme={canChangeTheme}
           onReorderCategories={() => setShowReorderCategories(true)}
           onShareCatalog={() => setShowShareCatalog(true)}
-          onChangeTheme={openCatalogPreview}
+          onChangeTheme={() => {
+            if (!guardPlugin(profile, 'catalog_palette', navigate)) openScreen('temas')
+          }}
         />
       ) : null}
     </section>

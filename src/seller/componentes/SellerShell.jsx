@@ -124,6 +124,8 @@ export default function SellerShell({
                     items={showConfigSections ? SELLER_CONFIG : []}
                     onChoose={onChooseConfig}
                     onLogout={onConfigLogout}
+                    lockedIds={lockedNavIds}
+                    onLocked={onLockedNav}
                   />
                 ) : null}
               </div>

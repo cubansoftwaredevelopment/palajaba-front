@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useSellerPanel } from '../componentes/sellerPanel.js'
@@ -14,7 +14,6 @@ import SellerAdvertisingPlans from '../componentes/SellerAdvertisingPlans.jsx'
 import SellerStoreBanners from '../componentes/SellerStoreBanners.jsx'
 import SellerStorePages from '../componentes/SellerStorePages.jsx'
 import SellerUpgradePlan from '../../subscriptions/componentes/SellerUpgradePlan.jsx'
-import SellerPluginAddons from '../../subscriptions/componentes/SellerPluginAddons.jsx'
 import SellerQvaPaySettings from '../componentes/SellerQvaPaySettings.jsx'
 import { useSellerReadOnly } from '../componentes/sellerReadOnly.js'
 import ConfirmModal from '../../shared/componentes/ConfirmModal.jsx'
@@ -117,10 +116,15 @@ function releaseSellerScroll(scroller) {
   scroller?.scrollTo({ top: 0 })
 }
 
-export default function SellerProfile() {
+export default function SellerProfile({ onSubsectionChange }) {
   const { profile, refreshProfile, profileRequest } = useSellerPanel()
-  const { reduced, shift } = useStepShift()
-  const stepClass = reduced ? '' : 'screen-step'
+  const { reduced } = useStepShift()
+  const subsectionEnter = reduced
+    ? { duration: 0 }
+    : { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
+  const subsectionExit = reduced
+    ? { duration: 0 }
+    : { duration: 0.26, ease: [0.4, 0, 1, 1] }
   const readOnly = useSellerReadOnly()
   const fileInputRef = useRef(null)
   const menuSections = useMemo(() => getProfileMenuSections(profile), [profile])
@@ -180,6 +184,12 @@ export default function SellerProfile() {
   useEffect(() => {
     commitPanel(activePanel)
   }, [activePanel, commitPanel])
+
+  useLayoutEffect(() => {
+    onSubsectionChange?.(Boolean(activePanel))
+  }, [activePanel, onSubsectionChange])
+
+  useEffect(() => () => onSubsectionChange?.(false), [onSubsectionChange])
 
   const qvaReadyRef = useRef(Boolean(cachedQva))
   useEffect(() => {
@@ -703,7 +713,10 @@ export default function SellerProfile() {
 
         <AnimatePresence mode="popLayout" initial={false}>
         {!activePanel ? (
-          <motion.div key="hub" className={`-mx-4 -mt-4 w-[calc(100%+2rem)] sm:-mx-5 sm:w-[calc(100%+2.5rem)] lg:-mx-8 lg:-mt-8 lg:w-[calc(100%+4rem)] ${stepClass}`} {...shift}>
+          <div
+            key="hub"
+            className="-mx-4 -mt-4 w-[calc(100%+2rem)] sm:-mx-5 sm:w-[calc(100%+2.5rem)] lg:-mx-8 lg:-mt-8 lg:w-[calc(100%+4rem)]"
+          >
             <header className="relative overflow-hidden bg-brand-green px-4 pb-16 pt-5 sm:px-5 sm:pt-6 lg:px-8">
               <div
                 className="pointer-events-none absolute -right-10 -top-8 h-36 w-36 rounded-full bg-brand-yellow/20 blur-2xl"
@@ -740,16 +753,18 @@ export default function SellerProfile() {
               />
 
               <div className="mt-5">
-                <SellerPluginAddons />
-              </div>
-
-              <div className="mt-5">
                 <SellerProfileMenuList sections={menuSections} onSelect={handleMenuSelect} />
               </div>
             </div>
-          </motion.div>
+          </div>
         ) : (
-          <motion.div key={activePanel} className={`${sellerSectionGap} ${stepClass}`} {...shift}>
+          <motion.div
+            key={activePanel}
+            className={sellerSectionGap}
+            initial={{ x: reduced ? 0 : '100%' }}
+            animate={{ x: 0, transition: { x: subsectionEnter } }}
+            exit={{ x: reduced ? 0 : '100%', transition: { x: subsectionExit } }}
+          >
             <div className="flex flex-col gap-2">
               <BackToHubButton onClick={goToHub} />
               <div className="text-center">

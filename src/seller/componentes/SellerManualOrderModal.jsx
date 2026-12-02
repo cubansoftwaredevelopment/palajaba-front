@@ -113,7 +113,7 @@ function QuantityStepper({ value, onChange, max = 99 }) {
 }
 
 export default function SellerManualOrderModal({ onClose: requestClose, onCreated }) {
-  const { openScreen } = useSellerPanel()
+  const { openPane } = useSellerPanel()
   const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
   const [searchLoading, setSearchLoading] = useState(true)
   const [searchError, setSearchError] = useState('')
@@ -455,7 +455,7 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
                     className={`${sellerBtnPrimary} mt-3`}
                     onClick={() => {
                       onClose()
-                      openScreen('catalogo')
+                      openPane('catalogo')
                     }}
                   >
                     Ir al catálogo

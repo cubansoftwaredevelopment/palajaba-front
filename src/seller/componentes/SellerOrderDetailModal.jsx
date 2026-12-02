@@ -675,6 +675,12 @@ export default function SellerOrderDetailModal({
                   <span className="font-semibold text-brand-green">Contacto:</span> {order.delivery.phone_primary}
                   {order.delivery.phone_secondary ? `, ${order.delivery.phone_secondary}` : ''}
                 </div>
+                {order.mensajeria?.mensajero_name ? (
+                  <div>
+                    <span className="font-semibold text-brand-green">Mensajero:</span> {order.mensajeria.mensajero_name}
+                    {order.mensajeria.status === 'cancelled' ? ' · asignación cancelada' : ''}
+                  </div>
+                ) : null}
                 <div className="pt-2">
                   <p className="mb-1.5 font-semibold text-brand-green">Ruta del pedido</p>
                   <OrderRouteMap orderId={order.id} role="seller" fullscreen />

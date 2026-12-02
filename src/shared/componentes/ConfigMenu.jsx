@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
 import { prefersReducedMotion } from './usePaneScroller.js'
 
-export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoose, onLogout }) {
+export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoose, onLogout, lockedIds = [], onLocked }) {
   const buttonRef = useRef(null)
   const menuRef = useRef(null)
   const openRef = useRef(open)
@@ -84,10 +84,21 @@ export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoo
           key={item.id}
           type="button"
           role="menuitem"
-          onClick={() => onChoose?.(item.id)}
-          className={`block w-full whitespace-nowrap py-2 pl-3 pr-5 text-left text-xs font-semibold text-brand-carmelita touch-manipulation active:bg-brand-green/8 ${sellerFocusRing}`}
+          title={lockedIds.includes(item.id) ? 'Disponible con un plan superior' : undefined}
+          onClick={() => {
+            onClose?.()
+            if (lockedIds.includes(item.id)) onLocked?.(item)
+            else onChoose?.(item.id)
+          }}
+          className={`flex w-full items-center justify-between gap-5 whitespace-nowrap py-2 pl-3 pr-3 text-left text-xs font-semibold touch-manipulation active:bg-brand-green/8 ${sellerFocusRing} ${lockedIds.includes(item.id) ? 'text-zinc-400' : 'text-brand-carmelita'}`}
         >
           {item.label}
+          {lockedIds.includes(item.id) ? (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <rect x="4" y="10" width="16" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+            </svg>
+          ) : null}
         </button>
       ))}
       <button

@@ -61,18 +61,31 @@ const SELLER_NAV_ICONS = {
   ),
 }
 
-function bottomLinkClass(isActive) {
+function bottomLinkClass(isActive, isLocked) {
   return `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-0 bg-transparent py-1.5 text-[0.625rem] font-semibold leading-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/30 sm:text-xs ${sellerFocusRing} ${
-    isActive ? 'text-brand-green' : 'text-brand-carmelita/65 active:text-brand-green'
+    isLocked ? 'text-zinc-400 active:text-zinc-500' : isActive ? 'text-brand-green' : 'text-brand-carmelita/65 active:text-brand-green'
   }`
 }
 
-function sideLinkClass(isActive) {
+function sideLinkClass(isActive, isLocked) {
   return `flex w-full items-center gap-3 rounded-xl border-0 px-3 py-2.5 text-left text-sm font-semibold transition-colors ${sellerFocusRing} ${
-    isActive
+    isLocked
+      ? 'bg-transparent text-zinc-400 hover:bg-zinc-100'
+      : isActive
       ? 'bg-brand-green text-brand-white'
       : 'bg-transparent text-brand-carmelita/80 hover:bg-brand-green/8 hover:text-brand-green'
   }`
+}
+
+function LockMark({ className = '' }) {
+  return (
+    <span className={`absolute flex h-4 w-4 items-center justify-center rounded-full bg-brand-white text-zinc-500 shadow-sm ${className}`} aria-hidden="true">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <rect x="4" y="10" width="16" height="11" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      </svg>
+    </span>
+  )
 }
 
 function PendingOrderMark() {
@@ -128,27 +141,31 @@ export function SellerBottomNav({
       <div className="flex w-full items-stretch px-1">
         {items.map((item) => {
           const isActive = item.id === activeId
+          const isLocked = lockedIds.includes(item.id)
           const showStorePhoto = item.id === 'perfil' && Boolean(profilePhotoUrl)
           return (
             <button
               key={item.id}
               type="button"
               aria-current={isActive ? 'page' : undefined}
-              className={bottomLinkClass(isActive)}
+              aria-label={isLocked ? `${item.label}, disponible con un plan superior` : undefined}
+              title={isLocked ? 'Disponible con un plan superior' : undefined}
+              className={bottomLinkClass(isActive, isLocked)}
               onClick={() => selectItem(item, lockedIds, onLocked, onSelect)}
             >
               <span
                 className={`relative flex h-8 w-8 shrink-0 items-center justify-center sm:h-9 sm:w-9 ${
                   showStorePhoto
                     ? `overflow-hidden rounded-full ${isActive ? 'ring-2 ring-brand-green' : 'ring-1 ring-brand-green/25'}`
-                    : `rounded-lg sm:rounded-xl ${isActive ? 'bg-brand-green text-brand-white' : 'text-current'}`
+                    : `rounded-lg sm:rounded-xl ${isLocked ? 'bg-zinc-100 text-zinc-400' : isActive ? 'bg-brand-green text-brand-white' : 'text-current'}`
                 }`}
               >
                 <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
                 {item.id === 'pedidos' && pendingOrderCount > 0 ? <PendingOrderMark /> : null}
                 {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
+                {isLocked ? <LockMark className="-right-1 -top-1" /> : null}
               </span>
-              <span className="w-full truncate px-0.5 text-center">{item.label}</span>
+              <span className={`w-full truncate px-0.5 text-center ${isLocked ? 'text-zinc-400' : ''}`}>{item.label}</span>
             </button>
           )
         })}
@@ -172,15 +189,25 @@ export function SellerSidebarNav({
     <nav className={`hidden lg:flex lg:flex-col lg:gap-1 ${covered ? 'lg:invisible' : ''}`} aria-label="Secciones de tu tienda" inert={covered || undefined}>
       {items.map((item) => {
         const isActive = item.id === activeId
+        const isLocked = lockedIds.includes(item.id)
         const showStorePhoto = item.id === 'perfil' && Boolean(profilePhotoUrl)
         return (
-        <button key={item.id} type="button" aria-current={isActive ? 'page' : undefined} className={sideLinkClass(isActive)} onClick={() => selectItem(item, lockedIds, onLocked, onSelect)}>
-          <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center ${showStorePhoto ? 'overflow-hidden rounded-full ring-2 ring-brand-white/80' : 'rounded-lg bg-current/10'}`}>
+        <button
+          key={item.id}
+          type="button"
+          aria-current={isActive ? 'page' : undefined}
+          aria-label={isLocked ? `${item.label}, disponible con un plan superior` : undefined}
+          title={isLocked ? 'Disponible con un plan superior' : undefined}
+          className={sideLinkClass(isActive, isLocked)}
+          onClick={() => selectItem(item, lockedIds, onLocked, onSelect)}
+        >
+          <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center ${showStorePhoto ? 'overflow-hidden rounded-full ring-2 ring-brand-white/80' : `rounded-lg ${isLocked ? 'bg-zinc-100' : 'bg-current/10'}`}`}>
             <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
             {item.id === 'pedidos' && pendingOrderCount > 0 ? <PendingOrderMark /> : null}
             {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
+            {isLocked ? <LockMark className="-right-1 -top-1" /> : null}
           </span>
-          {item.label}
+          <span className="flex-1">{item.label}</span>
         </button>
         )
       })}
