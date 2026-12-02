@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
 import DevicePermissions from './DevicePermissions.jsx'
-import { getNativePlatformKey } from '../../appReleases/utils/releases.js'
-import { readLocationPermission, readNotificationPermission } from '../utils/devicePermissions.js'
+import { isInNativeApp } from '../../appReleases/utils/releases.js'
+import {
+  enableLocationPermission,
+  enableNotificationPermission,
+  readLocationPermission,
+  readNotificationPermission,
+} from '../utils/devicePermissions.js'
 import { resumeNativePush } from '../../live/utils.js'
 
-const PROMPT_SEEN_KEY = 'pala-jaba-device-permission-prompt-seen-v1'
+const PROMPT_SEEN_KEY = 'pala-jaba-device-permission-prompt-seen-v2'
 
 export default function DevicePermissionPromptGate() {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
-    const platform = getNativePlatformKey()
-    if (platform !== 'ios' && platform !== 'android') return undefined
-
     try {
       if (window.localStorage.getItem(PROMPT_SEEN_KEY) === '1') return undefined
     } catch {
@@ -20,17 +22,34 @@ export default function DevicePermissionPromptGate() {
     }
 
     let cancelled = false
-    Promise.all([readLocationPermission(), readNotificationPermission()]).then(([location, notifications]) => {
+    async function requestMissingPermissions() {
+      const [location, notifications] = await Promise.all([
+        readLocationPermission(),
+        readNotificationPermission(),
+      ])
       if (cancelled) return
       try {
         window.localStorage.setItem(PROMPT_SEEN_KEY, '1')
       } catch {
         // El aviso permanece limitado al montaje actual.
       }
+
+      if (isInNativeApp()) {
+        if (location !== 'granted' && location !== 'unsupported') await enableLocationPermission()
+        if (cancelled) return
+        if (notifications !== 'granted' && notifications !== 'unsupported') {
+          const next = await enableNotificationPermission()
+          if (next === 'granted') await resumeNativePush()
+        }
+        return
+      }
+
       const locationNeedsAttention = location !== 'granted' && location !== 'unsupported'
       const notificationsNeedAttention = notifications !== 'granted' && notifications !== 'unsupported'
       if (locationNeedsAttention || notificationsNeedAttention) setOpen(true)
-    })
+    }
+
+    void requestMissingPermissions().catch(() => {})
 
     return () => {
       cancelled = true
