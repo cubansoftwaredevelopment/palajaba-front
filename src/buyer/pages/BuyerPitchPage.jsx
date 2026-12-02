@@ -7,6 +7,7 @@ import BuyerStoreProfileHeader from '../componentes/BuyerStoreProfileHeader.jsx'
 import { isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
 import SellerOrderItem from '../../seller/componentes/SellerOrderItem.jsx'
 import { isSellerAuthenticated } from '../../seller/utils/sellerAuth.js'
+import { markPitchSeen } from '../../onboarding/utils/welcomeOnboarding.js'
 import { CUBA_PROVINCES } from '../../shared/utils/cubaLocations.js'
 import SellerStatGrid from '../../seller/componentes/SellerStatGrid.jsx'
 import SellerSeriesChart from '../../SellerStatistics/componentes/SellerSeriesChart.jsx'
@@ -942,6 +943,10 @@ function Pitch() {
   const [index, setIndex] = useState(0)
   const slideCount = BEATS.length
   const last = index >= slideCount - 1
+
+  useEffect(() => {
+    markPitchSeen()
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement

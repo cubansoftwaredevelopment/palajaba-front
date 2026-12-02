@@ -9,6 +9,8 @@ import MensajeroQvaPaySettings from './MensajeroQvaPaySettings.jsx'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { VEHICLE_TYPES, vehicleLabel } from '../utils/constants.js'
 import { updateMensajeroProfile } from '../utils/session.js'
+import DevicePermissions from '../../shared/componentes/DevicePermissions.jsx'
+import { startMensajeroPush } from '../../live/utils.js'
 
 function savedVehiclePhotos(vehicle) {
   const urls = (vehicle.photo_urls || []).filter(Boolean)
@@ -289,6 +291,9 @@ export default function MensajeroProfile({ profile, onChange }) {
         />
       ) : null}
       <MensajeroQvaPaySettings profile={profile} onChange={onChange} />
+      <div className="rounded-2xl border border-brand-green/12 bg-brand-white p-3">
+        <DevicePermissions onNotificationGranted={() => startMensajeroPush()} />
+      </div>
       {message ? <p className="text-sm font-semibold text-brand-green">{message}</p> : null}
       {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
     </div>

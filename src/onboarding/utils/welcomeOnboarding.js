@@ -1,6 +1,6 @@
-const STORAGE_KEY = 'pala-jaba-welcome-onboarding-done'
+const STORAGE_KEY = 'pala_jaba_pitch_seen'
 
-export function hasCompletedWelcomeOnboarding() {
+export function hasSeenPitch() {
   try {
     return localStorage.getItem(STORAGE_KEY) === '1'
   } catch {
@@ -8,7 +8,7 @@ export function hasCompletedWelcomeOnboarding() {
   }
 }
 
-export function markWelcomeOnboardingComplete() {
+export function markPitchSeen() {
   try {
     localStorage.setItem(STORAGE_KEY, '1')
   } catch {

@@ -4,8 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  // .env.development es la API del APK de prueba. El servidor de Vite
-  // reenvía /api a la URL de .env, el backend local.
+  // El servidor de Vite reenvía /api a VITE_API_URL del .env activo.
   const localEnv = loadEnv('', process.cwd(), '')
   const apiTarget = command === 'serve'
     ? (localEnv.VITE_API_URL || 'http://127.0.0.1:8081')

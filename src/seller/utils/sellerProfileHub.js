@@ -11,6 +11,7 @@ export const PROFILE_PANEL_IDS = Object.freeze({
   advertising: 'advertising',
   plan: 'plan',
   payments: 'payments',
+  permissions: 'permissions',
 })
 
 /** Paneles que editan el formulario principal (Guardar cambios). */
@@ -92,6 +93,13 @@ const PANELS = Object.freeze({
     kind: 'panel',
     icon: 'payments',
   },
+  [PROFILE_PANEL_IDS.permissions]: {
+    id: PROFILE_PANEL_IDS.permissions,
+    label: 'Permisos',
+    description: 'Notificaciones y ubicación de este dispositivo',
+    kind: 'panel',
+    icon: 'permissions',
+  },
 })
 
 export const PROFILE_MENU_SECTIONS = Object.freeze([
@@ -122,6 +130,7 @@ export const PROFILE_MENU_SECTIONS = Object.freeze([
     title: 'Cuenta',
     itemIds: [
       PROFILE_PANEL_IDS.advanced,
+      PROFILE_PANEL_IDS.permissions,
     ],
   },
 ])

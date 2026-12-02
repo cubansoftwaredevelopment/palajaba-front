@@ -1,6 +1,6 @@
 # Genera el bundle web, sincroniza Capacitator y deja el APK de prueba.
 # IMPORTANTE: no usar -Version (lo consume powershell.exe). Usar -AppVersion.
-# Entorno: -Prod / -Dev  (o -Env prod|dev). Copia .env.production / .env.development → .env
+# Entorno: -Prod / -Dev  (o -Env prod|dev). Copia .env.prod / .env.dev → .env
 param(
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^[0-9A-Za-z][0-9A-Za-z._+-]*$')]
@@ -102,7 +102,8 @@ function Resolve-ViteMode {
 function Use-FrontEnvFile {
     param([string]$Mode)
 
-    $sourceName = ".env.$Mode"
+    $environmentKey = if ($Mode -in @('dev', 'development')) { 'dev' } else { 'prod' }
+    $sourceName = ".env.$environmentKey"
     $sourcePath = Join-Path $FrontRoot $sourceName
     $activePath = Join-Path $FrontRoot ".env"
     if (-not (Test-Path $sourcePath)) {
@@ -111,6 +112,8 @@ function Use-FrontEnvFile {
     }
 
     Copy-Item $sourcePath $activePath -Force
+
+    Get-ChildItem Env: | Where-Object { $_.Name -like 'VITE_*' } | Remove-Item
 
     Get-Content $sourcePath | ForEach-Object {
         $line = $_.Trim()

@@ -5,7 +5,7 @@ export function resolveStoreSlug(profile) {
   return profile?.store_slug || storeNameToSlug(profile?.store_name)
 }
 
-/** Origen público (VITE_SITE_URL). En la app nativa window.location.origin es localhost. */
+/** Origen público de enlaces compartidos; evita usar el origin local de la app. */
 export function getPublicSiteOrigin() {
   const raw = String(import.meta.env.VITE_SITE_URL || '').trim()
   if (raw) {
@@ -15,7 +15,6 @@ export function getPublicSiteOrigin() {
       return raw.replace(/\/+$/, '')
     }
   }
-  if (typeof window !== 'undefined' && window.location?.origin) return window.location.origin
   return ''
 }
 

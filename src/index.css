@@ -2,19 +2,19 @@
 @import 'react-day-picker/style.css';
 
 @font-face {
-  font-family: 'Shree Devanagari 714';
+  font-family: 'Shree Devanagari 414';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: local('Shree Devanagari 714'), local('Shree714'), local('Shree-Devanagari-714');
+  src: local('Shree Devanagari 414'), local('Shree714'), local('Shree-Devanagari-714');
 }
 
 @font-face {
-  font-family: 'Shree Devanagari 714';
+  font-family: 'Shree Devanagari 414';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: local('Shree Devanagari 714'), local('Shree714'), local('Shree-Devanagari-714');
+  src: local('Shree Devanagari 414'), local('Shree714'), local('Shree-Devanagari-714');
 }
 
 :root {
@@ -57,8 +57,8 @@ html.native-app .app-modal-panel {
 }
 
 @theme {
-  --font-sans: 'Shree Devanagari 714', Georgia, 'Times New Roman', serif;
-  --font-display: 'Shree Devanagari 714', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Shree Devanagari 414', Georgia, 'Times New Roman', serif;
+  --font-display: 'Shree Devanagari 414', Georgia, 'Times New Roman', serif;
   --font-script: 'Great Vibes', cursive;
 
   --color-brand-green: #59802c;

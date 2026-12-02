@@ -10,8 +10,8 @@ La versión que ve el usuario y que compara el aviso de actualización es el **`
 
 | Archivo | Uso |
 | --- | --- |
-| `.env.development` | API/local o staging (ver `.env.development.example`) |
-| `.env.production` | API de producción (ver `.env.production.example`) |
+| `.env.dev` | API/local o staging (ver `.env.dev.example`) |
+| `.env.prod` | API de producción (ver `.env.prod.example`) |
 
 Al generar el APK se copia el archivo del entorno a `.env` y Vite construye con ese modo.
 
@@ -20,10 +20,10 @@ Al generar el APK se copia el archivo del entorno a `.env` y Vite construye con 
 Desde `palajaba-front` (Windows / PowerShell), con Node 22 y Java (Android Studio):
 
 ```powershell
-# Producción (.env.production)
+# Producción (.env.prod)
 npm run apk:prod -- -AppVersion 1.0.7
 
-# Desarrollo (.env.development)
+# Desarrollo (.env.dev)
 npm run apk:dev -- -AppVersion 1.0.7
 ```
 
@@ -36,7 +36,7 @@ npm run apk -- -Dev -AppVersion 1.0.7
 
 Ese comando:
 
-1. Activa `.env.production` o `.env.development`
+1. Activa `.env.prod` o `.env.dev`
 2. Reescribe el host de deep links en `AndroidManifest.xml` y `App.entitlements` con el hostname de `VITE_SITE_URL`
 3. Escribe `versionName` y sube `versionCode` en `android/app/build.gradle`
 4. Hace `vite build --mode …`, `npx cap sync` y `assembleDebug`
@@ -82,7 +82,7 @@ Cualquier URL bajo **`VITE_SITE_URL`** (SITE_URL del front) puede abrir la app n
 
 | Pieza | Dónde |
 | --- | --- |
-| Base de enlaces | `VITE_SITE_URL` (prod: `.env.production` / Render) |
+| Base de enlaces | `VITE_SITE_URL` (prod: `.env.prod` / Render) |
 | Android intent-filter | `android/app/src/main/AndroidManifest.xml` → `apk:dev` / `apk:prod` escriben el host de `VITE_SITE_URL` |
 | iOS Associated Domains | `ios/App/App/App.entitlements` → `applinks:<host>` del mismo `VITE_SITE_URL` |
 | Android association | `public/.well-known/assetlinks.json` → se sirve en `{SITE_URL}/.well-known/assetlinks.json` |

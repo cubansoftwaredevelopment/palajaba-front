@@ -67,6 +67,8 @@ import {
   resolveProfileMenuAction,
 } from '../utils/sellerProfileHub.js'
 import { getSellerToken, updateSellerProfileCache } from '../utils/sellerAuth.js'
+import DevicePermissions from '../../shared/componentes/DevicePermissions.jsx'
+import { startSellerPush } from '../../live/utils.js'
 import { storePageHasContent } from '../utils/storePages.js'
 import Button from '../../shared/componentes/Button.jsx'
 
@@ -600,6 +602,13 @@ export default function SellerProfile() {
         return <SellerStorePages profile={profile} onUpdated={refreshProfile} readOnly={readOnly} />
       case PROFILE_PANEL_IDS.payments:
         return <SellerQvaPaySettings onUpdated={refreshProfile} readOnly={readOnly} />
+      case PROFILE_PANEL_IDS.permissions:
+        return (
+          <DevicePermissions
+            heading={false}
+            onNotificationGranted={() => startSellerPush(getSellerToken())}
+          />
+        )
       default:
         return null
     }

@@ -6,6 +6,7 @@ import {
   androidDownloadFallbackHref,
   isInNativeApp,
   loadMainAppReleases,
+  getNativePlatformKey,
   releaseFileHref,
   startAppReleaseDownload,
 } from '../utils/releases.js'
@@ -98,6 +99,7 @@ function PlatformBadge({ mains }) {
 export default function DownloadAppPage() {
   const [mains, setMains] = useState(null)
   const [busy, setBusy] = useState('')
+  const isIosDevice = getNativePlatformKey() === 'ios'
 
   useEffect(() => {
     let cancelled = false
@@ -200,10 +202,10 @@ export default function DownloadAppPage() {
             <DownloadButtons mains={mains} busy={busy} onDownload={handleDownload} />
           </div>
 
-          <details className="group mt-6 w-full text-left">
+          <details className="group mt-6 w-full text-left" open={isIosDevice || undefined}>
             <summary className="cursor-pointer list-none rounded-2xl border border-brand-green/10 bg-brand-white/80 px-4 py-3 text-sm font-semibold text-brand-carmelita/90 touch-manipulation marker:content-none [&::-webkit-details-marker]:hidden">
               <span className="flex items-center justify-between gap-2">
-                ¿Primera vez instalando?
+                {isIosDevice ? 'Añadir Pa’ La Jaba a tu pantalla de inicio' : '¿Primera vez instalando?'}
                 <svg
                   className="h-4 w-4 shrink-0 text-brand-green transition-transform group-open:rotate-180"
                   viewBox="0 0 24 24"
@@ -216,9 +218,22 @@ export default function DownloadAppPage() {
                 </svg>
               </span>
             </summary>
-            <p className="mt-2 rounded-2xl border border-brand-green/8 bg-brand-green/[0.03] px-4 py-3 text-xs leading-relaxed text-brand-carmelita/85">
-              {APP_INSTALL_HINT}
-            </p>
+            {isIosDevice ? (
+              <div className="mt-2 rounded-2xl border border-brand-green/8 bg-brand-green/[0.03] px-4 py-3 text-xs leading-relaxed text-brand-carmelita/85">
+                <p className="mb-2">En iPhone o iPad puedes abrir esta web como una app desde Safari:</p>
+                <ol className="list-inside list-decimal space-y-1">
+                  <li>Abre esta página en Safari.</li>
+                  <li>Toca <strong>Compartir</strong>.</li>
+                  <li>Elige <strong>Añadir a pantalla de inicio</strong>.</li>
+                  <li>Activa <strong>Abrir como app web</strong> si aparece y toca <strong>Añadir</strong>.</li>
+                </ol>
+                <p className="mt-2">Esto crea un acceso web en tu pantalla de inicio; no instala un WebView nativo.</p>
+              </div>
+            ) : (
+              <p className="mt-2 rounded-2xl border border-brand-green/8 bg-brand-green/[0.03] px-4 py-3 text-xs leading-relaxed text-brand-carmelita/85">
+                {APP_INSTALL_HINT}
+              </p>
+            )}
           </details>
 
           <Link
