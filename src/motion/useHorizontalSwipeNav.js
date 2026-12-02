@@ -73,6 +73,17 @@ function sectionsFor(pathname) {
   }
   if (pathname.startsWith('/cliente/registro') || pathname.startsWith('/cliente/recuperar')) return null
   if (
+    isCustomerAuthenticated()
+    && (
+      pathname === '/comprar'
+      || pathname.startsWith('/comprar/')
+      || pathname === '/cliente'
+      || pathname.startsWith('/cliente/')
+    )
+  ) {
+    return null
+  }
+  if (
     pathname === '/comprar'
     || pathname.startsWith('/comprar/')
     || pathname === '/login'

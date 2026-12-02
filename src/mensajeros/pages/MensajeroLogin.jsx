@@ -12,6 +12,7 @@ import {
   mensajeroSetupPath,
   setMensajeroSession,
   setMensajeroSetup,
+  takeMensajeroRevokedNotice,
 } from '../utils/session.js'
 
 export default function MensajeroLogin() {
@@ -21,7 +22,12 @@ export default function MensajeroLogin() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [ready, setReady] = useState(false)
+  const [revokedNotice] = useState(() => takeMensajeroRevokedNotice())
   const { showError, toastNode } = useFormErrorToast({ aboveNav: true, layerClassName: '!z-[260]' })
+
+  useEffect(() => {
+    if (revokedNotice) showError(revokedNotice)
+  }, [revokedNotice, showError])
 
   useEffect(() => {
     if (isMensajeroAuthenticated()) {

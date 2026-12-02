@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { monthPageShift } from '../../motion/presets'
 import { useMessengerSwipe } from '../../motion/useHorizontalSwipeNav.js'
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
@@ -18,7 +18,7 @@ import OrderCourierCost from '../componentes/OrderCourierCost.jsx'
 import MensajeroProfile from '../componentes/MensajeroProfile.jsx'
 import MensajeroRouteView from '../componentes/MensajeroRouteView.jsx'
 import MensajeroOnboardingSheet from '../componentes/MensajeroOnboardingSheet.jsx'
-import { clearMensajeroOnboarding, clearMensajeroSession, getMensajeroProfile, getMensajeroToken, needsMensajeroOnboarding, updateMensajeroProfile } from '../utils/session.js'
+import { clearMensajeroOnboarding, clearMensajeroSession, getMensajeroProfile, getMensajeroToken, MENSAJERO_REVOKED_EVENT, mensajeroLoginPath, needsMensajeroOnboarding, revokeMensajeroSession, updateMensajeroProfile } from '../utils/session.js'
 import { useRouteTelemetry } from '../utils/useRouteTelemetry.js'
 import { startMensajeroPush } from '../../live/utils'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
@@ -82,6 +82,7 @@ function moneyLine(amounts) {
 
 export default function MensajeroPanel() {
   const navigate = useNavigate()
+  const { alias } = useParams()
   const [logoutOpen, setLogoutOpen] = useState(false)
   const [profile, setProfile] = useState(getMensajeroProfile() || {})
   const [welcomeOpen, setWelcomeOpen] = useState(() => needsMensajeroOnboarding(getMensajeroProfile()?.id))
@@ -112,9 +113,21 @@ export default function MensajeroPanel() {
       commit(summary, { from, to })
       setError('')
     } catch (err) {
+      if (err?.status === 401) {
+        revokeMensajeroSession()
+        return
+      }
       setError(err.message)
     }
   }, [from, to, commit])
+
+  useEffect(() => {
+    function onRevoked() {
+      navigate(mensajeroLoginPath(alias || getMensajeroProfile()?.username || ''), { replace: true })
+    }
+    window.addEventListener(MENSAJERO_REVOKED_EVENT, onRevoked)
+    return () => window.removeEventListener(MENSAJERO_REVOKED_EVENT, onRevoked)
+  }, [alias, navigate])
 
   useEffect(() => {
     const token = getMensajeroToken()
@@ -164,6 +177,10 @@ export default function MensajeroPanel() {
         updateMensajeroProfile(next)
         setError('')
       } catch (err) {
+        if (err?.status === 401) {
+          revokeMensajeroSession()
+          return
+        }
         setError(err.message)
       }
     }),

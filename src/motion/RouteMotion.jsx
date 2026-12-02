@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useOutlet, useLocation } from 'react-router-dom'
+import { getCustomerProfile } from '../customer/utils/customerAuth.js'
 import { stepShift } from './presets'
 
 const RESERVED = new Set([
@@ -25,12 +26,14 @@ export function isBuyerMotionPath(pathname) {
 
 export function isCustomerAccountPath(pathname) {
   if (pathname === '/cliente') return true
-  if (!pathname.startsWith('/cliente/')) return false
-  return !pathname.startsWith('/cliente/registro') && !pathname.startsWith('/cliente/recuperar')
+  if (pathname.startsWith('/cliente/') && !pathname.startsWith('/cliente/registro') && !pathname.startsWith('/cliente/recuperar')) return true
+  const id = String(getCustomerProfile()?.id || '').trim()
+  if (!id) return false
+  return pathname === `/${id}` || pathname === `/${id}/`
 }
 
 function motionFrameKey(pathname) {
-  if (isCustomerAccountPath(pathname)) return '/cliente'
+  if (isCustomerAccountPath(pathname)) return '/cuenta'
   return pathname
 }
 
@@ -47,7 +50,7 @@ export default function RouteMotion() {
   const reduced = useReducedMotion()
   const shift = reduced ? reducedShift : stepShift
   const frameKey = motionFrameKey(location.pathname)
-  const accountActive = frameKey === '/cliente'
+  const accountActive = frameKey === '/cuenta'
   const accountPane = useRef(null)
   if (accountActive) accountPane.current = outlet
 

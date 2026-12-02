@@ -10,10 +10,7 @@ let initialized = false
 function getUserType(pathname) {
   if (pathname.startsWith('/g/') && pathname.includes('/gestor')) return 'gestor'
   if (pathname.startsWith('/mensajero/')) return 'mensajero'
-  if (pathname === '/tienda' || pathname.startsWith('/tienda/')) {
-    return isSellerAuthenticated() ? 'tienda' : 'invitado'
-  }
-  if (pathname === '/cliente' || pathname.startsWith('/cliente/')) return 'cliente'
+  if (isSellerAuthenticated()) return 'tienda'
   if (getCustomerToken()) return 'cliente'
   return 'invitado'
 }

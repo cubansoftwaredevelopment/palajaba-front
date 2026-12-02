@@ -1,5 +1,7 @@
 import { clearRoleSections } from '../../session/sectionStore'
 
+export const MENSAJERO_REVOKED_EVENT = 'pala-jaba-mensajero-revoked'
+const REVOKED_NOTICE_KEY = 'pala_jaba_mensajero_revoked_notice'
 const TOKEN_KEY = 'pala_jaba_mensajero_token'
 const PROFILE_KEY = 'pala_jaba_mensajero_profile'
 const SETUP_KEY = 'pala_jaba_mensajero_setup'
@@ -45,6 +47,26 @@ export function clearMensajeroSession() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(PROFILE_KEY)
   clearRoleSections('mensajero')
+}
+
+export function revokeMensajeroSession(notice = 'La tienda eliminó tu cuenta. Los pedidos que no cerraste se pueden asignar a otro mensajero.') {
+  try {
+    sessionStorage.setItem(REVOKED_NOTICE_KEY, notice)
+  } catch {
+    /* el aviso sigue en el cierre de sesión */
+  }
+  clearMensajeroSession()
+  window.dispatchEvent(new Event(MENSAJERO_REVOKED_EVENT))
+}
+
+export function takeMensajeroRevokedNotice() {
+  try {
+    const notice = sessionStorage.getItem(REVOKED_NOTICE_KEY) || ''
+    sessionStorage.removeItem(REVOKED_NOTICE_KEY)
+    return notice
+  } catch {
+    return ''
+  }
 }
 
 export function isMensajeroAuthenticated() {

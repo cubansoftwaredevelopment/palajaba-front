@@ -2,6 +2,7 @@ import { drainOutbox, enqueueAccountSync, setAccountSyncRunner } from '../syncMa
 import { clearSyncNotice, showSyncFailedNotice, showSyncingNotice } from './notify.js'
 import { compareSectionDates, pullSection, pushData, pushSection, ROLE_SECTIONS } from './sections.js'
 import { accountIdFromToken, readAccount, sectionDate, writeAccount } from './store.js'
+import { revokeMensajeroSession } from '../mensajeros/utils/session.js'
 
 let active = null
 let running = false
@@ -95,7 +96,11 @@ async function runQueuedAccountSync(row) {
   try {
     await syncAccount(job)
     return 'done'
-  } catch {
+  } catch (error) {
+    if (error?.status === 401 && job.role === 'mensajero') {
+      revokeMensajeroSession()
+      return 'done'
+    }
     await showSyncFailedNotice()
     job.onError?.()
     return 'retry'

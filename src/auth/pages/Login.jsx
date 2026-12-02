@@ -15,8 +15,8 @@ import { addCustomerFavorite, customerLogin } from '../../buyer/api.js'
 import { setAdminToken } from '../../admin/utils/adminAuth.js'
 import { setSellerSession } from '../../seller/utils/sellerAuth.js'
 import { setCustomerSession, updateCustomerProfile } from '../../customer/utils/customerAuth.js'
+import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
 import { requestAppReleasePromptOnLogin } from '../../appReleases/utils/prompt.js'
-import { resolveBuyerEntryPath } from '../../buyer/utils/buyerLocation.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
 const ACCOUNT_TYPES = [
@@ -62,7 +62,7 @@ export default function Login() {
             sessionStorage.removeItem('pala_jaba_pending_favorite')
           }
         } catch { /* account sign-in succeeds even if saving a favorite temporarily fails */ }
-        navigate(resolveBuyerEntryPath(), { replace: true })
+        navigate(customerAccountPath(data.customer), { replace: true, state: { pane: 'marketplace' } })
       } else {
         const normalizedIdentifier = identifier.trim()
         const phoneDigits = normalizedIdentifier.replace(/\D/g, '')

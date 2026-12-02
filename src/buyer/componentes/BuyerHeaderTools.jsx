@@ -4,6 +4,7 @@ import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.j
 import { fetchCustomerPaymentNotifications } from '../../customer/api.js'
 import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
 import { CUSTOMER_AUTH_CHANGE_EVENT, getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
+import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
 import BuyerJabaButton from './BuyerJabaButton.jsx'
 
 export const CUSTOMER_NOTICES_EVENT = 'pala-jaba:customer-notices'
@@ -104,7 +105,8 @@ function BuyerCustomerNotices() {
 
   return (
     <NavLink
-      to="/cliente/avisos"
+      to={customerAccountPath()}
+      state={{ pane: 'avisos' }}
       aria-label={unread ? `Avisos, ${unread} sin leer` : 'Avisos'}
       title="Avisos"
       className={({ isActive }) => `relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand-carmelita/70 touch-manipulation active:bg-brand-green/8 active:text-brand-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/35 ${isActive ? 'bg-brand-green/8 text-brand-green' : ''}`}

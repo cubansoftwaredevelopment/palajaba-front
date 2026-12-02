@@ -11,6 +11,8 @@ import Button from '../../shared/componentes/Button.jsx'
 import { inputClass, labelClass } from '../../auth/componentes/formStyles.js'
 import { addCustomerFavorite, confirmCustomerRegistration, resendCustomerRegistration, startCustomerRegistration } from '../api.js'
 import { setCustomerSession, updateCustomerProfile } from '../../customer/utils/customerAuth.js'
+import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
+import { isReservedStoreSlug } from '../../seller/utils/storeSlug.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 
@@ -101,7 +103,11 @@ export default function CustomerRegister() {
         sessionStorage.removeItem('pala_jaba_pending_favorite')
       }
     } catch { /* account creation succeeds even if saving a favorite temporarily fails */ }
-    navigate(backTo, { replace: true })
+    const account = customerAccountPath(result.customer)
+    const path = String(backTo || '').split(/[?#]/)[0]
+    const slug = decodeURIComponent(path.split('/').filter(Boolean)[0] || '')
+    const storeBack = path.startsWith('/') && slug && !path.startsWith('/cliente') && !isReservedStoreSlug(slug)
+    navigate(account, { replace: true, state: storeBack ? { storePath: path } : { pane: 'marketplace' } })
   }
 
   async function resend(channel) {

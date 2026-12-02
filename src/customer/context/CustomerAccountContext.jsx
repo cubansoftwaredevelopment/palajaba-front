@@ -1,14 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { fetchCustomerOrders, fetchCustomerProfile, fetchCustomerPaymentNotifications, markCustomerPaymentNotificationRead, markAllCustomerPaymentNotificationsRead } from '../api.js'
-import { getCustomerToken, updateCustomerProfile } from '../utils/customerAuth.js'
+import { getCustomerProfile, getCustomerToken, updateCustomerProfile } from '../utils/customerAuth.js'
+import { customerAccountPath } from '../utils/customerAccountPath.js'
+import { requestCustomerNoticePermission, showCustomerBrowserNotice } from '../utils/customerNotices.js'
 import { startAccountSync } from '../../accountSync/run.js'
 import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
 import { fetchMarketplaceProduct } from '../../buyer/api.js'
 import { CUSTOMER_NOTICES_EVENT } from '../../buyer/componentes/BuyerHeaderTools.jsx'
 import { needsBuyerOrderAttention } from '../utils/constants.js'
 import { getBuyerLocation } from '../../buyer/utils/buyerLocation.js'
-import { customerAccountSection } from '../componentes/customerNav.jsx'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
@@ -22,14 +23,43 @@ import {
 
 const CUSTOMER_ORDER_PAGE = 10
 const CUSTOMER_NOTICE_PAGE = 10
+const CUSTOMER_PANES = new Set(['marketplace', 'pedidos', 'favoritos', 'avisos'])
+
+function routeIntentKey(location) {
+  const state = location.state
+  if (!state || typeof state !== 'object') return ''
+  if (state.pane || state.screen || state.storePath || state.focusQvaPay) return location.key
+  return ''
+}
+
+function applyCustomerRouteState(state, api) {
+  if (CUSTOMER_PANES.has(state?.pane)) api.setPane(state.pane)
+  if (state?.focusQvaPay) {
+    api.setScreen('perfil')
+    api.setFocusQvaPay(true)
+  } else if (state?.screen === 'direcciones' || state?.screen === 'perfil') {
+    api.setScreen(state.screen)
+  } else {
+    api.setScreen(null)
+  }
+  if (typeof state?.storePath === 'string' && state.storePath.startsWith('/')) {
+    api.setStorePath(state.storePath)
+  }
+}
 
 const CustomerAccountContext = createContext(null)
 
 export function CustomerAccountProvider({ children }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const section = customerAccountSection(location.pathname)
   const token = getCustomerToken()
+  const [pane, setPane] = useState('marketplace')
+  const [screen, setScreen] = useState(null)
+  const [storePath, setStorePath] = useState('')
+  const [focusQvaPay, setFocusQvaPay] = useState(false)
+  const [appliedRoute, setAppliedRoute] = useState('')
+  const section = screen === 'direcciones' ? 'direcciones' : pane
+  const routeStamp = routeIntentKey(location)
   const { snapshot, commit } = useSectionSnapshot('customer', 'account')
   const cachedAccount = snapshot?.data
   const cachedProfile = cachedAccount?.profile ?? null
@@ -197,13 +227,24 @@ export function CustomerAccountProvider({ children }) {
   useEffect(() => {
     if (!token) return undefined
     void startCustomerPush(token)
+    void requestCustomerNoticePermission()
     return () => { void stopCustomerPush(token) }
   }, [token])
 
   useEffect(() => {
+    if (!routeStamp) return undefined
+    navigate(location.pathname, { replace: true, state: null })
+    return undefined
+  }, [routeStamp, navigate, location.pathname])
+
+  useEffect(() => {
     if (!token) return undefined
     function onOpenFromPush() {
-      navigate('/cliente/avisos')
+      setPane('avisos')
+      setScreen(null)
+      setStorePath('')
+      const target = customerAccountPath(getCustomerProfile())
+      if (window.location.pathname !== target) navigate(target)
     }
     window.addEventListener(OPEN_CUSTOMER_AVISOS_EVENT, onOpenFromPush)
     return () => window.removeEventListener(OPEN_CUSTOMER_AVISOS_EVENT, onOpenFromPush)
@@ -212,9 +253,11 @@ export function CustomerAccountProvider({ children }) {
   useEffect(() => {
     if (!token) return undefined
     return connectCustomerEvents(token, (notification) => {
-      setPaymentNotifications((current) => current.some((item) => item.id === notification.id)
-        ? current
-        : [notification, ...current])
+      setPaymentNotifications((current) => {
+        if (current.some((item) => item.id === notification.id)) return current
+        queueMicrotask(() => showCustomerBrowserNotice(notification))
+        return [notification, ...current]
+      })
       if (!isCustomerAccountPath(window.location.pathname)) return
       void refreshCustomerOrders()
     }, () => {
@@ -285,9 +328,22 @@ export function CustomerAccountProvider({ children }) {
 
   const hasOrderWarning = ordersAttention || orders.some(needsBuyerOrderAttention)
 
+  if (routeStamp && routeStamp !== appliedRoute) {
+    setAppliedRoute(routeStamp)
+    applyCustomerRouteState(location.state, { setPane, setScreen, setStorePath, setFocusQvaPay })
+  }
+
   const value = {
     token,
     section,
+    pane,
+    setPane,
+    screen,
+    setScreen,
+    storePath,
+    setStorePath,
+    focusQvaPay,
+    setFocusQvaPay,
     profile,
     setProfile,
     loading,

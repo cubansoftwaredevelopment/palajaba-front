@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { matchPath, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { fetchMarketplaceFeed } from '../api.js'
 import { readSection } from '../../session/sectionStore'
@@ -22,6 +22,8 @@ import { useDismissibleModal } from './useOrderModalPresence.js'
 import { setHelpFabPresent, setOptionsFabPresent } from '../../shared/utils/optionsFabVisibility.js'
 import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
 import { CUSTOMER_NAV } from '../../customer/componentes/customerNav.jsx'
+import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
+import { BuyerEmbeddedContext } from './buyerEmbeddedContext.js'
 import { CUSTOMER_ORDERS_CHANGED_EVENT, isBuyerOrderProcessing } from '../../customer/utils/constants.js'
 
 export const MARKETPLACE_CATEGORY_EVENT = 'pala-jaba-marketplace-category'
@@ -54,12 +56,11 @@ function stockedCategories(sections) {
 }
 
 const FEED_ACCOUNT_LINKS = [
-  { id: 'pedidos', label: 'Pedido' },
-  { id: 'favoritos', label: 'Guardados' },
-  { id: 'direcciones', label: 'Direcciones' },
+  { id: 'pedidos', label: 'Pedido', pane: 'pedidos' },
+  { id: 'favoritos', label: 'Guardados', pane: 'favoritos' },
 ].map((item) => {
   const nav = CUSTOMER_NAV.find((entry) => entry.id === item.id)
-  return { ...item, path: nav.path, icon: nav.icon }
+  return { ...item, icon: nav.icon }
 })
 
 function barItemClass(active) {
@@ -181,6 +182,7 @@ export default function BuyerMarketplaceNav({
 }) {
   const route = useLocation()
   const navigate = useNavigate()
+  const embedded = useContext(BuyerEmbeddedContext)
   const location = getBuyerLocation()
   const { currencies } = useBuyerDisplayCurrency()
   const provinceId = location?.province?.id ?? ''
@@ -216,14 +218,16 @@ export default function BuyerMarketplaceNav({
   }, [catalogCategories, catalogCategoriesLoading, isCatalog])
 
   useEffect(() => {
+    if (embedded) return undefined
     setOptionsFabPresent(true)
     return () => setOptionsFabPresent(false)
-  }, [])
+  }, [embedded])
 
   useEffect(() => {
+    if (embedded) return undefined
     setHelpFabPresent(Boolean(storeWhatsApp))
     return () => setHelpFabPresent(false)
-  }, [storeWhatsApp])
+  }, [embedded, storeWhatsApp])
 
   useEffect(() => {
     if (!isCustomerAuthenticated()) {
@@ -392,10 +396,10 @@ export default function BuyerMarketplaceNav({
   const signedInProfile = customerSignedIn ? getCustomerProfile() : sellerSignedIn ? getSellerProfile() : null
   const profileImageUrl = resolveMediaUrl(signedInProfile?.profile_photo_url)
   const activeCategoryId = isCatalog ? selectedCatalogCategoryId : selectedCategoryId
-  const accountTo = customerSignedIn ? '/cliente' : sellerSignedIn ? '/tienda' : '/login'
+  const accountTo = customerSignedIn ? customerAccountPath(signedInProfile) : sellerSignedIn ? '/tienda' : '/login'
   const accountLabel = sellerSignedIn && !customerSignedIn ? 'Mi tienda' : 'Cuenta'
   const accountActive = customerSignedIn
-    ? route.pathname.startsWith('/cliente') && !FEED_ACCOUNT_LINKS.some((item) => item.path === route.pathname)
+    ? route.pathname === customerAccountPath(signedInProfile)
     : sellerSignedIn && route.pathname.startsWith('/tienda')
   const accountIcon = profileImageUrl ? (
     <img
@@ -436,8 +440,9 @@ export default function BuyerMarketplaceNav({
           {customerSignedIn ? FEED_ACCOUNT_LINKS.map((item) => (
             <BarItem
               key={item.id}
-              to={item.path}
-              active={route.pathname === item.path}
+              to={accountTo}
+              state={{ pane: item.pane }}
+              active={false}
               label={item.label}
               icon={
                 <>
@@ -497,5 +502,20 @@ export default function BuyerMarketplaceNav({
     </>
   )
 
+  if (embedded) {
+    if (!storeWhatsApp) return null
+    return (
+      <button
+        type="button"
+        onClick={openHelp}
+        aria-label="Escribir a la tienda por WhatsApp"
+        title="Escribir a la tienda"
+        className="fixed right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-[0_8px_24px_rgba(89,128,44,0.28)] touch-manipulation motion-safe:animate-float motion-reduce:animate-none"
+        style={{ bottom: 'calc(var(--buyer-nav-space) + 0.65rem)' }}
+      >
+        <WhatsAppMark jumping={helpJumping} size={26} />
+      </button>
+    )
+  }
   return menu
 }

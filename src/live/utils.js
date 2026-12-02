@@ -9,6 +9,7 @@ import {
   unregisterSellerDevice,
 } from './api'
 import { registerCustomerDevice, unregisterCustomerDevice } from '../buyer/api.js'
+import { revokeMensajeroSession } from '../mensajeros/utils/session.js'
 
 export function isNativeApp() {
   return Capacitor.isNativePlatform()
@@ -153,6 +154,10 @@ function dispatchPushNavigation(data) {
     )
     return
   }
+  if (screen === 'mensajero_removed') {
+    revokeMensajeroSession()
+    return
+  }
   if (screen === 'mensajero_panel') {
     const alias = String(data.alias || '').trim()
     if (alias && !window.location.pathname.startsWith(`/mensajero/${alias}`)) {
@@ -213,7 +218,8 @@ async function ensurePushListeners(PushNotifications) {
   })
   await PushNotifications.addListener('pushNotificationReceived', (notification) => {
     const data = readPushData(notification)
-    if (String(data.screen || '').trim() === 'app_update') {
+    const screen = String(data.screen || '').trim()
+    if (screen === 'app_update' || screen === 'mensajero_removed') {
       dispatchPushNavigation(data)
     }
   })

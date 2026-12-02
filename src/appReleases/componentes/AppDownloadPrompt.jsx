@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import BuyerModalPortal from '../../buyer/componentes/BuyerModalPortal.jsx'
 import {
   buyerProductDetailBody,
@@ -193,8 +193,11 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload }) {
   )
 }
 
-export default function AppDownloadPrompt({ variant = 'header' }) {
-  const [open, setOpen] = useState(false)
+export default function AppDownloadPrompt({ variant = 'header', open: openProp = false, onClose }) {
+  const navigate = useNavigate()
+  const controlled = variant === 'dialog'
+  const [openState, setOpenState] = useState(false)
+  const open = controlled ? openProp : openState
   const [mains, setMains] = useState(null)
   const [bouncePlatform, setBouncePlatform] = useState('')
   const visible = shouldShowDownloadPrompt() && !isInNativeApp()
@@ -203,7 +206,7 @@ export default function AppDownloadPrompt({ variant = 'header' }) {
   const hasAnyBuild = showAndroid || showIos
 
   useEffect(() => {
-    if (!visible) return undefined
+    if (!visible && !controlled) return undefined
     let cancelled = false
     loadMainAppReleases().then((data) => {
       if (!cancelled) setMains(data)
@@ -211,7 +214,14 @@ export default function AppDownloadPrompt({ variant = 'header' }) {
     return () => {
       cancelled = true
     }
-  }, [visible])
+  }, [controlled, visible])
+
+  useEffect(() => {
+    if (!controlled || !open || mains === null || hasAnyBuild) return undefined
+    onClose?.()
+    navigate('/aplicacion')
+    return undefined
+  }, [controlled, hasAnyBuild, mains, navigate, onClose, open])
 
   useEffect(() => {
     if (!bouncePlatform) return undefined
@@ -219,11 +229,14 @@ export default function AppDownloadPrompt({ variant = 'header' }) {
     return () => window.clearTimeout(timer)
   }, [bouncePlatform])
 
-  if (!visible || mains === null || !hasAnyBuild) return null
+  if (controlled) {
+    if (!open || mains === null || !hasAnyBuild) return null
+  } else if (!visible || mains === null || !hasAnyBuild) return null
 
   function handleClose() {
     rememberDownloadPromptDismissed()
-    setOpen(false)
+    if (controlled) onClose?.()
+    else setOpenState(false)
   }
 
   function handleDownload(platform, release, fallbackHref) {
@@ -274,12 +287,14 @@ export default function AppDownloadPrompt({ variant = 'header' }) {
     />
   ) : null
 
+  if (controlled) return modal
+
   if (variant === 'bar') {
     return (
       <>
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => setOpenState(true)}
           className="min-w-0 flex-1"
           aria-label="Descargar la app"
           aria-haspopup="dialog"
@@ -303,7 +318,7 @@ export default function AppDownloadPrompt({ variant = 'header' }) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setOpenState(true)}
         className="inline-flex h-11 min-w-[3.25rem] items-center justify-center gap-1 rounded-full px-1.5 text-brand-green/40 transition-colors touch-manipulation active:bg-brand-green/10 active:text-brand-green/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:hover:bg-brand-green/8 sm:hover:text-brand-green/60 lg:h-12 lg:min-w-[3.5rem]"
         aria-label="Descargar la app"
         aria-haspopup="dialog"

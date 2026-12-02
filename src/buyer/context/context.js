@@ -53,6 +53,7 @@ import BuyerJabaSyncAlert from '../componentes/BuyerJabaSyncAlert.jsx'
 import BuyerJabaToast from '../componentes/BuyerJabaToast.jsx'
 import BuyerCustomerLoginModal from '../componentes/BuyerCustomerLoginModal.jsx'
 import { clearCustomerSession, CUSTOMER_PURCHASE_REVOKED_MESSAGE, getCustomerProfile, getCustomerToken, isCustomerPurchaseRevoked, updateCustomerProfile } from '../../customer/utils/customerAuth.js'
+import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
 import { CUSTOMER_ORDERS_CHANGED_EVENT } from '../../customer/utils/constants.js'
 import CustomerQvaPayPrompt from '../../customer/componentes/CustomerQvaPayPrompt.jsx'
 import { dismissCustomerQvaPayPrompt } from '../../customer/api.js'
@@ -691,7 +692,7 @@ export function BuyerJabaProvider({ children }) {
       open: qvaPayPromptOpen,
       onAddUser: () => {
         setQvaPayPromptOpen(false)
-        navigate('/cliente/perfil', { state: { focusQvaPay: true } })
+        navigate(customerAccountPath(getCustomerProfile()), { state: { screen: 'perfil', focusQvaPay: true } })
       },
       onDone: (dismissForever) => {
         setQvaPayPromptOpen(false)

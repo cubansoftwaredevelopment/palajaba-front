@@ -46,7 +46,6 @@ import AdminFinance from './admin/pages/AdminFinance.jsx'
 import RejectSellerMarketplace from './buyer/componentes/RejectSellerMarketplace.jsx'
 import BuyerJabaLayout from './layouts/BuyerJabaLayout'
 import BuyerCartPage from './buyer/componentes/BuyerJabaPanel.jsx'
-import { BuyerDisplayCurrencyProvider, BuyerJabaProvider } from './buyer/context/context.js'
 import BuyerMarketplaceLayout from './layouts/BuyerMarketplaceLayout'
 import BuyerHome from './buyer/pages/BuyerHome'
 import BuyerPitchPage from './buyer/pages/BuyerPitchPage.jsx'
@@ -57,14 +56,8 @@ import { BUYER_BUSINESSES_SECTION_ENABLED } from './buyer/utils/constants.js'
 import BuyerSelectMunicipality from './buyer/pages/BuyerSelectMunicipality'
 import BuyerSelectProvince from './buyer/pages/BuyerSelectProvince'
 import CustomerRegister from './buyer/pages/CustomerRegister'
-import CustomerAccountLayout from './customer/pages/CustomerAccountLayout'
-import CustomerProfilePage from './customer/pages/CustomerProfilePage'
-import CustomerOrdersPage from './customer/pages/CustomerOrdersPage'
-import CustomerFavoritesPage from './customer/pages/CustomerFavoritesPage'
-import CustomerAddressesPage from './customer/pages/CustomerAddressesPage'
-import CustomerNoticesPage from './customer/pages/CustomerNoticesPage'
 import CustomerPasswordReset from './buyer/pages/CustomerPasswordReset'
-import CustomerRoute from './buyer/componentes/CustomerRoute.jsx'
+import { LegacyCustomerRedirect, RedirectSignedInCustomer, StoreOrCustomerGate } from './customer/componentes/CustomerAccountRoutes.jsx'
 import PublicStoreRoute from './buyer/componentes/PublicStoreRoute.jsx'
 import RedirectLegacyStoreRoute from './buyer/componentes/RedirectLegacyStoreRoute.jsx'
 import DownloadAppPage from './appReleases/pages/DownloadAppPage'
@@ -149,9 +142,11 @@ const router = createBrowserRouter([
       {
         path: 'comprar',
         element: (
-          <RejectSellerMarketplace>
-            <BuyerJabaLayout />
-          </RejectSellerMarketplace>
+          <RedirectSignedInCustomer>
+            <RejectSellerMarketplace>
+              <BuyerJabaLayout />
+            </RejectSellerMarketplace>
+          </RedirectSignedInCustomer>
         ),
         children: [
           { path: 'provincia', element: <BuyerSelectProvince /> },
@@ -183,27 +178,7 @@ const router = createBrowserRouter([
       { path: 'login', element: <Login /> },
       { path: 'cliente/registro', element: <CustomerRegister /> },
       { path: 'cliente/recuperar', element: <CustomerPasswordReset /> },
-      {
-        path: 'cliente',
-        element: (
-          <CustomerRoute>
-            <BuyerDisplayCurrencyProvider>
-              <BuyerJabaProvider>
-                <CustomerAccountLayout />
-              </BuyerJabaProvider>
-            </BuyerDisplayCurrencyProvider>
-          </CustomerRoute>
-        ),
-        children: [
-          { index: true, element: <CustomerProfilePage /> },
-          { path: 'perfil', element: <CustomerProfilePage /> },
-          { path: 'pedidos', element: <CustomerOrdersPage /> },
-          { path: 'favoritos', element: <CustomerFavoritesPage /> },
-          { path: 'direcciones', element: <CustomerAddressesPage /> },
-          { path: 'avisos', element: <CustomerNoticesPage /> },
-          { path: '*', element: <Navigate to="/cliente/perfil" replace /> },
-        ],
-      },
+      { path: 'cliente/*', element: <LegacyCustomerRedirect /> },
       { path: 'recuperar', element: <ForgotPassword /> },
       { path: 'recuperar/codigo', element: <ForgotPasswordOtp /> },
       { path: 'recuperar/nueva', element: <ForgotPasswordNew /> },
@@ -290,7 +265,7 @@ const router = createBrowserRouter([
       },
       {
         path: ':storeSlug',
-        element: <BuyerJabaLayout />,
+        element: <StoreOrCustomerGate />,
         children: [
           { index: true, element: <PublicStoreRoute /> },
           { path: ':gestorUsername', element: <PublicStoreRoute /> },

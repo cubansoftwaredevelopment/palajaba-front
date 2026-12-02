@@ -297,7 +297,7 @@ export default function SellerMensajeros() {
       {toDelete ? (
         <ConfirmModal
           title={`¿Eliminar a ${toDelete.first_name} ${toDelete.last_name}?`}
-          description={toDelete.open_assignments ? 'Se liberan los pedidos que todavía tiene asignados y su enlace deja de servir.' : 'Su enlace deja de servir. Los pedidos ya cerrados se conservan.'}
+          description={toDelete.open_assignments ? 'Se le avisa y su acceso deja de servir, aunque tenga una ruta abierta. Los pedidos que no cerró se pueden volver a asignar.' : 'Se le avisa y su acceso deja de servir. Los pedidos ya cerrados se conservan.'}
           confirmLabel={deleting ? 'Eliminando…' : 'Sí, eliminar'}
           confirmVariant="tertiary"
           onClose={() => { if (!deleting) setToDelete(null) }}

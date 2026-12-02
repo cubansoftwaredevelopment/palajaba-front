@@ -8,7 +8,6 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import { IMAGE_TOO_LARGE_MESSAGE, prepareUploadImage } from '../../shared/utils/imageUpload.js'
 import AccountDeleteModal from '../../shared/componentes/AccountDeleteModal.jsx'
-import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import CustomerQvaPayPrompt from '../componentes/CustomerQvaPayPrompt.jsx'
 import CustomerQvaPaySettings from '../componentes/CustomerQvaPaySettings.jsx'
 import { useCustomerAccount } from '../context/CustomerAccountContext.jsx'
@@ -50,8 +49,8 @@ function revealAccountSection(id) {
 export default function CustomerProfilePage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { token, profile, setProfile, setError } = useCustomerAccount()
-  const [qvaPayPromptHeld, setQvaPayPromptHeld] = useState(() => Boolean(location.state?.focusQvaPay))
+  const { token, profile, setProfile, setError, focusQvaPay } = useCustomerAccount()
+  const [qvaPayPromptHeld, setQvaPayPromptHeld] = useState(() => Boolean(location.state?.focusQvaPay) || Boolean(focusQvaPay))
   const [contactDraft, setContactDraft] = useState(() => contactDraftFromProfile(profile))
   const [contactChallenge, setContactChallenge] = useState(null)
   const [contactCode, setContactCode] = useState('')
@@ -60,7 +59,6 @@ export default function CustomerProfilePage() {
   const [profileError, setProfileError] = useState('')
   const [photoUploading, setPhotoUploading] = useState(false)
   const { showError, toastNode } = useFormErrorToast()
-  const [logoutOpen, setLogoutOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -83,10 +81,10 @@ export default function CustomerProfilePage() {
   }, [profile])
 
   useEffect(() => {
-    if (!location.state?.focusQvaPay) return undefined
+    if (!focusQvaPay && !location.state?.focusQvaPay) return undefined
     revealAccountSection('cuenta-qvapay')
     return undefined
-  }, [location.state])
+  }, [focusQvaPay, location.state])
 
   const showQvaPayPrompt = Boolean(profile) && !profile.qvapay_username && !profile.qvapay_prompt_dismissed && !qvaPayPromptHeld
 
@@ -183,11 +181,6 @@ export default function CustomerProfilePage() {
     } catch (cause) {
       setProfileError(getUserFacingMessage(cause, 'No pudimos actualizar el carnet.'))
     } finally { setContactLoading(false) }
-  }
-
-  function logout() {
-    clearCustomerSession()
-    navigate('/', { replace: true })
   }
 
   async function confirmDeleteAccount() {
@@ -323,12 +316,8 @@ export default function CustomerProfilePage() {
         <button type="button" onClick={() => { setDeleteError(''); setDeleteOpen(true) }} className="min-h-11 rounded-xl bg-red-700 px-4 font-bold text-white">
           Eliminar cuenta
         </button>
-        <button type="button" onClick={() => setLogoutOpen(true)} className="min-h-11 rounded-xl border border-brand-green/20 bg-brand-white px-4 font-bold text-brand-green">
-          Cerrar sesión
-        </button>
       </div>
 
-      {logoutOpen ? <SellerLogoutModal onClose={() => setLogoutOpen(false)} onConfirm={logout} /> : null}
       {deleteOpen ? (
         <AccountDeleteModal
           onClose={() => { if (!deleteLoading) setDeleteOpen(false) }}

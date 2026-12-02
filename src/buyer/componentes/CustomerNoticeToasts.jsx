@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import SellerNotificationToast from '../../seller/componentes/SellerNotificationToast.jsx'
 import { BRAND_NAME } from '../../shared/utils/branding.js'
-import { CUSTOMER_AUTH_CHANGE_EVENT, getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
+import { CUSTOMER_AUTH_CHANGE_EVENT, getCustomerProfile, getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
+import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
 import { isBuyerMotionPath } from '../../motion/RouteMotion'
 import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
 
@@ -54,7 +55,7 @@ export default function CustomerNoticeToasts() {
       onDone={(id) => setToasts((current) => current.filter((item) => item.id !== id))}
       onOpen={() => {
         setToasts([])
-        navigate('/cliente/avisos')
+        navigate(customerAccountPath(getCustomerProfile()), { state: { pane: 'avisos' } })
       }}
     />
   )

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { NETWORK_ERROR_CODE } from '../../api/client.js'
 import { pushMensajeroPoint } from '../api'
-import { getMensajeroToken } from './session.js'
+import { getMensajeroToken, revokeMensajeroSession } from './session.js'
 import { clearOfflineLocationNotice, showOfflineLocationNotice } from './offlineLocationNotice.js'
 import {
   acceptPoint,
@@ -88,6 +88,12 @@ export function useRouteTelemetry(batchId, active, { onFix, onPending, onClosed 
             publish()
             await clearOfflineLocationNotice()
           } catch (error) {
+            if (error?.status === 401) {
+              stopped = true
+              background?.stop?.().catch(() => {})
+              revokeMensajeroSession()
+              break
+            }
             if (error?.status === 409) {
               clearBatch(batchId)
               publish()

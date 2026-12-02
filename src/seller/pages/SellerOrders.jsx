@@ -38,12 +38,9 @@ import AssignCourierModal from '../../mensajeros/componentes/AssignCourierModal.
 import { sellerHasMensajeros } from '../../subscriptions/utils/constants.js'
 import { guardPlugin } from '../../subscriptions/utils/planPluginGate.js'
 import { clearedDateFilter, countActiveFilters } from '../../shared/componentes/filterState.js'
+import { isAssignableOrder, orderCanBeReassigned, unpaidQvaPayOrder } from '../utils/courierReassign.js'
 
 const SELLER_ORDERS_PAGE_SIZE = 15
-
-function isAssignableOrder(order) {
-  return Boolean(order?.delivery_requested) && order.status !== 'cancelled' && !order.mensajeria
-}
 
 const ORDER_SEARCH_HINTS = [
   'buscar por cliente',
@@ -703,7 +700,7 @@ export default function SellerOrders() {
                     setAssignNotice('Presiona sobre un pedido con domicilio para seleccionarlo.')
                     return
                   }
-                  const unpaid = selected.some((order) => order.payment_method === 'qvapay' && order.qvapay?.payment_status !== 'paid')
+                  const unpaid = selected.some(unpaidQvaPayOrder)
                   if (unpaid) {
                     setAssignNotice('El cliente todavía no pagó este pedido por QvaPay.')
                     return
@@ -753,11 +750,11 @@ export default function SellerOrders() {
                     guardPlugin(profile, 'mensajeros', navigate)
                     return
                   }
-                  if (item.payment_method === 'qvapay' && item.qvapay?.payment_status !== 'paid') {
+                  if (unpaidQvaPayOrder(item)) {
                     setAssignNotice('El cliente todavía no pagó este pedido por QvaPay.')
                     return
                   }
-                  if (activeTab !== 'pending' || !item.delivery_requested || item.status === 'cancelled' || item.mensajeria) return
+                  if (activeTab !== 'pending' || !orderCanBeReassigned(item)) return
                   setAssignNotice('')
                   setSelectingOrders(true)
                   setSelectedOrderIds((current) => current.includes(item.id) ? current : [...current, item.id])
@@ -767,11 +764,11 @@ export default function SellerOrders() {
                     guardPlugin(profile, 'mensajeros', navigate)
                     return
                   }
-                  if (item.payment_method === 'qvapay' && item.qvapay?.payment_status !== 'paid') {
+                  if (unpaidQvaPayOrder(item)) {
                     setAssignNotice('El cliente todavía no pagó este pedido por QvaPay.')
                     return
                   }
-                  if (!item.delivery_requested || item.status === 'cancelled' || item.mensajeria) return
+                  if (!orderCanBeReassigned(item)) return
                   setAssignNotice('')
                   setSelectedOrderIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])
                 }}

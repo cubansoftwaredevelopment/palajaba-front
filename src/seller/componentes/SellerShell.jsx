@@ -5,7 +5,7 @@ import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.
 import Logo, { TIGHT_HEADER_LOGO, TIGHT_SIDEBAR_LOGO } from '../../shared/componentes/Logo.jsx'
 import { SELLER_CONFIG } from '../utils/sellerNav.js'
 import { SellerBottomNav, SellerSidebarNav } from './SellerNav.jsx'
-import { readSellerDark, writeSellerDark } from './sellerTheme.js'
+import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerDark } from './sellerTheme.js'
 import {
   sellerContent,
   sellerFocusRing,
@@ -202,12 +202,19 @@ export default function SellerShell({
   const [dark, setDark] = useState(readSellerDark)
   const useFixedViewport = catalogLayout || showBottomNav
 
+  useEffect(() => {
+    function sync() { setDark(readSellerDark()) }
+    window.addEventListener(SELLER_THEME_EVENT, sync)
+    return () => window.removeEventListener(SELLER_THEME_EVENT, sync)
+  }, [])
+
   useLayoutEffect(() => {
     const root = document.documentElement
     root.classList.add('seller-app')
-    root.classList.toggle('seller-dark', dark)
+    const release = retainSellerDarkClass(dark)
     return () => {
-      root.classList.remove('seller-app', 'seller-dark')
+      root.classList.remove('seller-app')
+      release()
     }
   }, [dark])
 
