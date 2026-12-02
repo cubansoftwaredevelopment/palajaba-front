@@ -1,0 +1,127 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
+import { prefersReducedMotion } from './usePaneScroller.js'
+
+export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoose, onLogout }) {
+  const buttonRef = useRef(null)
+  const menuRef = useRef(null)
+  const openRef = useRef(open)
+  const [place, setPlace] = useState(null)
+  const [shown, setShown] = useState(open)
+  const [leaving, setLeaving] = useState(false)
+
+  useEffect(() => {
+    openRef.current = open
+  }, [open])
+
+  useLayoutEffect(() => {
+    if (!open) return undefined
+    function placeMenu() {
+      const button = buttonRef.current
+      if (!button) return
+      const rect = button.getBoundingClientRect()
+      setPlace({ top: rect.bottom + 6, right: 1 })
+    }
+    placeMenu()
+    window.addEventListener('resize', placeMenu)
+    return () => window.removeEventListener('resize', placeMenu)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return undefined
+    function onPointer(event) {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return
+      onClose()
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, onClose])
+
+  if (open) {
+    if (!shown || leaving) {
+      setShown(true)
+      setLeaving(false)
+    }
+  } else if (shown && !leaving) {
+    if (prefersReducedMotion()) setShown(false)
+    else setLeaving(true)
+  }
+
+  function finishLeave(event) {
+    if (event.target !== event.currentTarget) return
+    if (event.animationName !== 'seller-config-menu-out') return
+    if (openRef.current) return
+    setShown(false)
+    setLeaving(false)
+  }
+
+  const menu = shown && place ? createPortal(
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label="Configuración"
+      aria-hidden={leaving || undefined}
+      style={{ top: place.top, right: place.right }}
+      onAnimationEnd={finishLeave}
+      className={`fixed z-[80] w-max origin-top overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white py-1 shadow-[0_16px_40px_rgba(89,128,44,0.18)] ${
+        leaving
+          ? 'pointer-events-none motion-safe:animate-seller-config-menu-out'
+          : 'motion-safe:animate-seller-config-menu-in'
+      }`}
+    >
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="menuitem"
+          onClick={() => onChoose?.(item.id)}
+          className={`block w-full whitespace-nowrap py-2 pl-3 pr-5 text-left text-xs font-semibold text-brand-carmelita touch-manipulation active:bg-brand-green/8 ${sellerFocusRing}`}
+        >
+          {item.label}
+        </button>
+      ))}
+      <button
+        type="button"
+        role="menuitem"
+        onClick={onLogout}
+        className={`block w-full whitespace-nowrap py-2 pl-3 pr-5 text-left text-xs font-semibold text-brand-carmelita touch-manipulation active:bg-brand-green/8 ${sellerFocusRing}`}
+      >
+        Cerrar sesión
+      </button>
+    </div>,
+    document.body,
+  ) : null
+
+  return (
+    <div className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={onToggle}
+        className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors touch-manipulation active:bg-brand-green/8 active:text-brand-green ${sellerFocusRing} ${
+          open ? 'bg-brand-green/10 text-brand-green' : 'text-brand-carmelita/70'
+        }`}
+        aria-label="Configuración"
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="5" r="1.6" />
+          <circle cx="12" cy="12" r="1.6" />
+          <circle cx="12" cy="19" r="1.6" />
+        </svg>
+      </button>
+      {menu}
+    </div>
+  )
+}

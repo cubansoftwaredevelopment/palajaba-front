@@ -137,20 +137,6 @@ function sectionStep(pathname, direction) {
   return items[next].path
 }
 
-const messengerSwipeRef = { current: null }
-
-/** El panel del mensajero no cambia de ruta: el gesto mueve sus propias secciones. */
-export function useMessengerSwipe(onSwipe) {
-  const onSwipeRef = useRef(onSwipe)
-  onSwipeRef.current = onSwipe
-  useEffect(() => {
-    messengerSwipeRef.current = (direction) => onSwipeRef.current(direction)
-    return () => {
-      messengerSwipeRef.current = null
-    }
-  }, [])
-}
-
 /** Desplazamiento horizontal: entre secciones, o por el historial si la pantalla no es una sección. */
 export function useHorizontalSwipeNav() {
   const navigate = useNavigate()
@@ -186,17 +172,6 @@ export function useHorizontalSwipeNav() {
     if (Math.abs(mx) <= Math.abs(my)) return
     if (Math.abs(mx) < SWIPE_DISTANCE && vx < SWIPE_FLICK) return
     const direction = mx > 0 ? -1 : 1
-    if (messengerSwipeRef.current) {
-      if (!messengerSwipeRef.current(direction)) return
-      const stopMessengerClick = (clickEvent) => {
-        clickEvent.preventDefault()
-        clickEvent.stopPropagation()
-        document.removeEventListener('click', stopMessengerClick, true)
-      }
-      document.addEventListener('click', stopMessengerClick, true)
-      window.setTimeout(() => document.removeEventListener('click', stopMessengerClick, true), 400)
-      return
-    }
     const pathname = pathRef.current
     const items = sectionsFor(pathname)
     const index = items ? locateSection(pathname, items) : -1

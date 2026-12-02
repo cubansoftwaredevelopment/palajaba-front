@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import SlideOffcanvas from '../../shared/componentes/SlideOffcanvas.jsx'
+import { usePaneScroller } from '../../shared/componentes/usePaneScroller.js'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import SellerPageMotion from '../../motion/SellerPageMotion'
 import { SectionRefreshProvider } from '../../session/SectionRefresh'
@@ -6,8 +8,7 @@ import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { useSectionRefresh } from '../../session/useSectionRefresh'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
-import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
-import { sellerFocusRing, sellerMain, sellerMainWithNav } from './sellerStyles.js'
+import { sellerMain, sellerMainWithNav } from './sellerStyles.js'
 import { SELLER_NAV } from '../utils/sellerNav.js'
 import { SellerPanelContext } from './sellerPanel.js'
 import SellerGestores from '../pages/SellerGestores.jsx'
@@ -100,43 +101,19 @@ function SellerPane({ id, quiet = false, children }) {
 
 function SellerOffcanvas({ title, onBack, fill = false, refreshing = false, leaving = false, onExited, children }) {
   const refresh = useSectionRefresh()
-  const { handlers } = usePullToRefresh(fill ? null : refresh)
   return (
-    <div
-      className={`fixed inset-0 z-40 flex flex-col bg-brand-white shadow-[-16px_0_40px_rgba(89,128,44,0.14)] ${
-        leaving ? 'motion-safe:animate-seller-offcanvas-out' : 'motion-safe:animate-seller-offcanvas-in'
-      }`}
-      role="dialog"
-      aria-modal={leaving ? undefined : true}
-      aria-hidden={leaving || undefined}
-      aria-label={title}
-      onAnimationEnd={(event) => {
-        if (event.target !== event.currentTarget) return
-        if (event.animationName !== 'seller-offcanvas-out') return
-        onExited?.()
-      }}
+    <SlideOffcanvas
+      title={title}
+      onBack={onBack}
+      fill={fill}
+      refreshing={refreshing}
+      leaving={leaving}
+      onExited={onExited}
+      onRefresh={refresh}
+      contentClassName={sellerMain}
     >
-      <header className="z-20 flex shrink-0 items-center gap-2 border-b border-brand-green/8 bg-brand-white/95 px-3 pt-[max(0.75rem,var(--safe-top))] pb-3 backdrop-blur-md">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Atrás"
-          className={`inline-flex h-10 w-10 items-center justify-center rounded-full text-brand-green touch-manipulation active:bg-brand-green/8 ${sellerFocusRing}`}
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-        </button>
-        <h1 className="font-display text-lg font-bold text-brand-green">{title}</h1>
-      </header>
-      <div
-        className={fill ? 'relative flex min-h-0 flex-1 flex-col overflow-hidden' : 'relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain'}
-        {...(fill ? {} : handlers)}
-      >
-        <SectionRefreshMascot active={refreshing} />
-        {fill ? children : <div className={sellerMain}>{children}</div>}
-      </div>
-    </div>
+      {children}
+    </SlideOffcanvas>
   )
 }
 
@@ -179,11 +156,10 @@ export default function SellerLayout() {
   const [profileRequest, setProfileRequest] = useState(null)
   const [appliedRoute, setAppliedRoute] = useState('')
   const previousNotificationCountRef = useRef(null)
-  const scrollerRef = useRef(null)
-  const scrollingToRef = useRef('')
-  const slideFrameRef = useRef(0)
-
-  useEffect(() => () => cancelAnimationFrame(slideFrameRef.current), [])
+  const { scrollerRef, scrollingToRef, scrollToPane } = usePaneScroller(SELLER_NAV, {
+    onStart: setActiveId,
+    onArrive: setSettledId,
+  })
 
   const refreshProfile = useCallback(async () => {
     const token = getSellerToken()
@@ -217,51 +193,6 @@ export default function SellerLayout() {
       previousNotificationCountRef.current = 0
       setNotificationCount(0)
     }
-  }, [])
-
-  const scrollToPane = useCallback((id) => {
-    const scroller = scrollerRef.current
-    const index = SELLER_NAV.findIndex((item) => item.id === id)
-    if (!scroller || index < 0) return
-    const width = scroller.clientWidth || 1
-    const left = width * index
-    const from = scroller.scrollLeft
-    cancelAnimationFrame(slideFrameRef.current)
-    setActiveId(id)
-    if (Math.abs(from - left) <= 2) {
-      scrollingToRef.current = ''
-      delete scroller.dataset.sliding
-      setSettledId(id)
-      return
-    }
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduced) {
-      scrollingToRef.current = ''
-      delete scroller.dataset.sliding
-      scroller.scrollLeft = left
-      setSettledId(id)
-      return
-    }
-    const distance = Math.abs(index - Math.round(from / width))
-    const duration = Math.min(520, 280 + Math.max(0, distance - 1) * 80)
-    const start = performance.now()
-    scrollingToRef.current = id
-    scroller.dataset.sliding = '1'
-    const step = (now) => {
-      if (scrollingToRef.current !== id) return
-      const progress = Math.min(1, (now - start) / duration)
-      const eased = 1 - (1 - progress) ** 3
-      scroller.scrollLeft = from + (left - from) * eased
-      if (progress < 1) {
-        slideFrameRef.current = requestAnimationFrame(step)
-        return
-      }
-      scroller.scrollLeft = left
-      delete scroller.dataset.sliding
-      scrollingToRef.current = ''
-      setSettledId(id)
-    }
-    slideFrameRef.current = requestAnimationFrame(step)
   }, [])
 
   const openScreen = useCallback((id, options = {}) => {
