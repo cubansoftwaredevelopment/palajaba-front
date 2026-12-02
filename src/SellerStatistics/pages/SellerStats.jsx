@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useSellerPanel } from '../../seller/componentes/sellerPanel.js'
 
 import SellerPageHeader from '../../seller/componentes/SellerPageHeader.jsx'
 import AdminDateRangeControls from '../../admin/componentes/AdminDateRangeControls.jsx'
 import SellerStatsPremiumPreview from '../../seller/componentes/SellerStatsPremiumPreview.jsx'
 import { sellerHasStatistics } from '../../subscriptions/utils/constants.js'
-import { PROFILE_PANEL_IDS } from '../../seller/utils/sellerProfileHub.js'
+import { openPlanPanel } from '../../subscriptions/utils/planPluginGate.js'
 import { sellerAlertError, sellerPageWrap, sellerSectionGap } from '../../seller/componentes/sellerStyles.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
 import { beginSectionRefresh, endSectionRefresh } from '../../session/sectionStore'
@@ -46,7 +47,7 @@ const EMPTY_BUNDLE = {
 
 export default function SellerStats() {
   const navigate = useNavigate()
-  const { profile: seller } = useOutletContext()
+  const { profile: seller } = useSellerPanel()
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'stats')
   const [period, setPeriod] = useState(snapshot?.query?.period ?? 'daily')
   const [range, setRange] = useState(() => snapshot?.query?.range ?? rangeForPeriod('daily'))
@@ -146,9 +147,7 @@ export default function SellerStats() {
       {!hasStatistics ? (
         <SellerStatsPremiumPreview
           storeName={seller.store_name}
-          onUpgradeClick={() =>
-            navigate('/tienda/perfil', { state: { panel: PROFILE_PANEL_IDS.plan } })
-          }
+          onUpgradeClick={() => openPlanPanel(navigate)}
         />
       ) : null}
 

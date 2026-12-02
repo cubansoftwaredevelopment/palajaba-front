@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSellerPanel } from '../componentes/sellerPanel.js'
 import SearchBar from '../../buyer/componentes/SearchBar.jsx'
 import { monthPageShift } from '../../motion/presets'
 import SellerEmptyState from '../componentes/SellerEmptyState.jsx'
@@ -78,6 +79,20 @@ function orderIdentifier(order) {
   return String(order?.id ?? '').slice(-6).toUpperCase()
 }
 
+function orderMatchesQuery(order, query) {
+  const needle = String(query || '').trim().toLocaleLowerCase('es')
+  if (!needle) return false
+  const code = orderIdentifier(order).toLocaleLowerCase('es')
+  const id = String(order?.id || '').toLocaleLowerCase('es')
+  return code === needle || id === needle || id.endsWith(needle)
+}
+
+function tabForOrderStatus(status) {
+  if (status === 'completed' || status === 'cancelled') return 'completed'
+  if (status) return 'pending'
+  return ''
+}
+
 function getOrderClientLabels(order) {
   return [...new Set([
     order.buyer_name,
@@ -108,12 +123,12 @@ const EmptyOrdersIcon = (
 )
 
 export default function SellerOrders() {
-  const { profile } = useOutletContext()
+  const { profile, orderSearch, orderSearchStatus = '', orderSearchToken, clearOrderSearch } = useSellerPanel()
   const navigate = useNavigate()
   const canAssignCouriers = sellerHasMensajeros(profile)
   const readOnly = useSellerReadOnly()
   const [searchParams, setSearchParams] = useSearchParams()
-  const orderSearchTarget = searchParams.get('search')?.trim() ?? ''
+  const orderSearchTarget = (orderSearch || searchParams.get('search') || '').trim()
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'orders')
   const cachedOrders = snapshot?.data
   const [orders, setOrders] = useState(cachedOrders?.items ?? [])
@@ -136,6 +151,7 @@ export default function SellerOrders() {
   const [notice, setNotice] = useState(null)
   const [manualOrderOpen, setManualOrderOpen] = useState(false)
   const [search, setSearch] = useState(() => orderSearchTarget)
+  const [seenSearchToken, setSeenSearchToken] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [clientFilter, setClientFilter] = useState('')
   const [productFilters, setProductFilters] = useState([])
@@ -273,27 +289,39 @@ export default function SellerOrders() {
     return { pendingOrders: pending, completedOrders: completed }
   }, [orders])
 
+  const pendingOrderSearch = Boolean(orderSearchToken) && seenSearchToken !== orderSearchToken
+  const shownSearch = pendingOrderSearch ? orderSearch : search
+
   useEffect(() => {
-    if (loading || tabInitialized || error) return
-    if (orderSearchTarget && ordersHasMore && !orders.some((order) => orderIdentifier(order).toLocaleLowerCase('es') === orderSearchTarget.toLocaleLowerCase('es'))) {
-      const timer = window.setTimeout(() => { void loadMoreOrders() }, 0)
+    if (loading || error || !orderSearchTarget) return undefined
+    if (orders.some((order) => orderMatchesQuery(order, orderSearchTarget)) || !ordersHasMore) return undefined
+    const timer = window.setTimeout(() => { void loadMoreOrders() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [loading, error, orderSearchTarget, orders, ordersHasMore, loadMoreOrders])
+
+  useEffect(() => {
+    if (loading || tabInitialized || error) return undefined
+    if (orderSearchTarget) {
+      const targetOrder = orders.find((order) => orderMatchesQuery(order, orderSearchTarget))
+      if (!targetOrder) return undefined
+      const tab = tabForOrderStatus(targetOrder.status)
+      const timer = window.setTimeout(() => {
+        setActiveTab(tab || 'pending')
+        setResultFilter(targetOrder.status === 'cancelled' ? 'cancelled' : targetOrder.status === 'completed' ? 'completed' : '')
+        setTabInitialized(true)
+      }, 0)
       return () => window.clearTimeout(timer)
     }
-    const targetOrder = orderSearchTarget
-      ? orders.find((order) => orderIdentifier(order).toLocaleLowerCase('es') === orderSearchTarget.toLocaleLowerCase('es'))
-      : null
     const timer = window.setTimeout(() => {
-      setActiveTab(targetOrder
-        ? (targetOrder.status === 'completed' || targetOrder.status === 'cancelled' ? 'completed' : 'pending')
-        : pendingOrders.length > 0 ? 'pending' : 'completed')
+      setActiveTab(pendingOrders.length > 0 ? 'pending' : 'completed')
       setTabInitialized(true)
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [loading, tabInitialized, pendingOrders.length, orders, orderSearchTarget, ordersHasMore, loadMoreOrders, error])
+  }, [loading, tabInitialized, pendingOrders.length, orders, orderSearchTarget, error])
 
   const visibleOrders = useMemo(() => {
     const tabOrders = activeTab === 'pending' ? pendingOrders : completedOrders
-    const query = search.trim().toLocaleLowerCase('es')
+    const query = shownSearch.trim().toLocaleLowerCase('es')
     return tabOrders.filter((order) => {
       const clientLabels = getOrderClientLabels(order)
       const searchable = [...clientLabels, order.buyer_email, orderIdentifier(order)]
@@ -308,7 +336,7 @@ export default function SellerOrders() {
       const exactOrderMatch = orderIdentifier(order).toLocaleLowerCase('es') === query
       return exactOrderMatch || !dateFilterEnabled || isInRange(order, activeTab, dateRange)
     })
-  }, [activeTab, pendingOrders, completedOrders, search, clientFilter, productFilters, currencyFilter, deliveryFilter, dateRange, dateFilterEnabled, resultFilter])
+  }, [activeTab, pendingOrders, completedOrders, shownSearch, clientFilter, productFilters, currencyFilter, deliveryFilter, dateRange, dateFilterEnabled, resultFilter])
 
   const tabRemaining = Math.max(
     0,
@@ -324,6 +352,34 @@ export default function SellerOrders() {
       currencies: [...new Set(allOrders.map((order) => order.payment_currency).filter(Boolean))].sort(),
     }
   }, [pendingOrders, completedOrders])
+
+  if (pendingOrderSearch) {
+    const knownTab = tabForOrderStatus(orderSearchStatus)
+    const loadedOrder = orders.find((order) => orderMatchesQuery(order, orderSearch))
+    const loadedTab = loadedOrder ? tabForOrderStatus(loadedOrder.status) : ''
+    const nextTab = knownTab || loadedTab
+    setSeenSearchToken(orderSearchToken)
+    setSearch(orderSearch)
+    setClientFilter('')
+    setProductFilters([])
+    setCurrencyFilter('')
+    setDeliveryFilter('')
+    setDateFilterEnabled(false)
+    if (nextTab) {
+      setActiveTab(nextTab)
+      setResultFilter(
+        (orderSearchStatus || loadedOrder?.status) === 'cancelled'
+          ? 'cancelled'
+          : (orderSearchStatus || loadedOrder?.status) === 'completed'
+            ? 'completed'
+            : '',
+      )
+      setTabInitialized(true)
+    } else {
+      setResultFilter('')
+      setTabInitialized(false)
+    }
+  }
 
   const orderFilterValues = {
     client: clientFilter,
@@ -585,10 +641,11 @@ export default function SellerOrders() {
           <div className="mb-3">
             <SearchBar
               id="seller-orders-search"
-              value={search}
+              value={shownSearch}
               onChange={(event) => setSearch(event.target.value)}
               onClear={() => {
                 setSearch('')
+                clearOrderSearch()
                 if (searchParams.has('search')) {
                   const nextParams = new URLSearchParams(searchParams)
                   nextParams.delete('search')
@@ -606,7 +663,7 @@ export default function SellerOrders() {
             />
           </div>
 
-          <div className="relative overflow-x-clip">
+          <div className="relative min-w-0">
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div key={activeTab} className={tabMotion && !reducedMotion ? 'screen-step' : ''} {...tabShift}>
           {activeTab === 'completed' ? (

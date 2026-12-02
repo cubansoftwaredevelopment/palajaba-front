@@ -16,21 +16,10 @@ import CreateAccount from './auth/pages/CreateAccount'
 import ForgotPassword from './auth/pages/ForgotPassword'
 import ForgotPasswordOtp from './auth/pages/ForgotPasswordOtp'
 import ForgotPasswordNew from './auth/pages/ForgotPasswordNew'
-import SellerGeneral from './seller/pages/SellerGeneral.jsx'
-import SellerStats from './SellerStatistics/pages/SellerStats'
-import SellerCatalog from './products/pages/SellerCatalog'
-import SellerCatalogPreview from './products/pages/SellerCatalogPreview'
-import SellerOrders from './seller/pages/SellerOrders.jsx'
-import SellerCustomers from './seller/pages/SellerCustomers.jsx'
-import SellerNotifications from './seller/pages/SellerNotifications.jsx'
-import SellerGestores from './seller/pages/SellerGestores.jsx'
-import SellerMensajeros from './mensajeros/pages/SellerMensajeros.jsx'
 import MensajeroLogin from './mensajeros/pages/MensajeroLogin.jsx'
 import MensajeroSetup from './mensajeros/pages/MensajeroSetup.jsx'
 import MensajeroPanel from './mensajeros/pages/MensajeroPanel.jsx'
 import MensajeroRouteGuard from './mensajeros/componentes/MensajeroRouteGuard.jsx'
-import SellerProfile from './seller/pages/SellerProfile.jsx'
-import SellerPlanCustomize from './seller/pages/SellerPlanCustomize.jsx'
 import GestorRoute from './gestor/componentes/GestorRoute.jsx'
 import GestorLogin from './gestor/pages/GestorLogin.jsx'
 import GestorSetup from './gestor/pages/GestorSetup.jsx'
@@ -225,20 +214,11 @@ const router = createBrowserRouter([
           {
             element: <SellerLayout />,
             children: [
-              { index: true, element: <SellerGeneral /> },
-              { path: 'catalogo', element: <SellerCatalog /> },
-              { path: 'catalogo/vista-previa', element: <SellerCatalogPreview /> },
-              { path: 'gestores', element: <SellerGestores /> },
-              { path: 'mensajeros', element: <SellerMensajeros /> },
-              { path: 'pedidos', element: <SellerOrders /> },
-              { path: 'notificaciones', element: <SellerNotifications /> },
-              { path: 'clientes', element: <SellerCustomers /> },
-              { path: 'estadisticas', element: <SellerStats /> },
-              { path: 'perfil', element: <SellerProfile /> },
+              { index: true, element: <></> },
               { path: 'completar-perfil', element: <SellerCompleteProfile /> },
+              { path: '*', element: <Navigate to="/tienda" replace /> },
             ],
           },
-          { path: 'perfil/personalizacion', element: <SellerPlanCustomize /> },
         ],
       },
       { path: 'registro', element: <RegisterEntry /> },

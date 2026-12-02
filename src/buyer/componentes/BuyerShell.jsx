@@ -15,6 +15,7 @@ import { isSellerBrowsingMarketplace } from '../../seller/utils/sellerMarketplac
 export default function BuyerShell({
   mode = 'default',
   backTo,
+  backState = null,
   backLabel = 'Volver',
   onBack = null,
   headerStart = null,
@@ -80,6 +81,7 @@ export default function BuyerShell({
               ) : (
                 <Link
                   to={backTo}
+                  state={backState}
                   aria-label={backLabel ? undefined : 'Volver'}
                   className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-brand-green transition-colors touch-manipulation active:bg-brand-green/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:hover:bg-brand-green/8 ${!stacked && headerSearch && backLabel ? 'min-w-0 max-w-[38%] shrink' : 'shrink-0'}`}
                 >

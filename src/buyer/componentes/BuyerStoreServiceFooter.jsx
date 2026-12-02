@@ -131,7 +131,7 @@ export default function BuyerStoreServiceFooter({
             <h2 className="py-1 font-script text-3xl leading-[1.35] text-brand-carmelita">Otros</h2>
             <ul className="mt-3">
               <li>
-                <FooterLink to={home}>Inicio</FooterLink>
+                <FooterLink to={home} state={linkState}>Inicio</FooterLink>
               </li>
               <li>
                 <FooterLink to={CATALOG_PATH} state={termsState}>Crear un catálogo</FooterLink>

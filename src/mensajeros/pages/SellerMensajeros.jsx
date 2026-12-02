@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useSellerPanel } from '../../seller/componentes/sellerPanel.js'
 import ConfirmModal from '../../shared/componentes/ConfirmModal.jsx'
 import SearchBar from '../../buyer/componentes/SearchBar.jsx'
 import FilterModal from '../../shared/componentes/FilterModal.jsx'
@@ -144,7 +145,7 @@ function CreateMensajeroModal({ messenger = null, onClose: requestClose, onCreat
 }
 
 export default function SellerMensajeros() {
-  const { profile } = useOutletContext()
+  const { profile } = useSellerPanel()
   const navigate = useNavigate()
   const enabled = sellerHasMensajeros(profile)
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'mensajeros')
@@ -254,10 +255,9 @@ export default function SellerMensajeros() {
                 </button>
                 <button
                   type="button"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl text-brand-carmelita/70 touch-manipulation active:bg-brand-carmelita/10 disabled:opacity-40"
-                  aria-label={item.open_assignments ? `${item.first_name} tiene pedidos asignados` : `Eliminar a ${item.first_name}`}
-                  title={item.open_assignments ? 'Tiene pedidos asignados' : 'Eliminar'}
-                  disabled={Boolean(item.open_assignments)}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-brand-carmelita/70 touch-manipulation active:bg-brand-carmelita/10"
+                  aria-label={`Eliminar a ${item.first_name}`}
+                  title="Eliminar"
                   onClick={() => setToDelete(item)}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /></svg>
@@ -297,7 +297,7 @@ export default function SellerMensajeros() {
       {toDelete ? (
         <ConfirmModal
           title={`¿Eliminar a ${toDelete.first_name} ${toDelete.last_name}?`}
-          description="Su enlace deja de servir. Los pedidos ya cerrados se conservan."
+          description={toDelete.open_assignments ? 'Se liberan los pedidos que todavía tiene asignados y su enlace deja de servir.' : 'Su enlace deja de servir. Los pedidos ya cerrados se conservan.'}
           confirmLabel={deleting ? 'Eliminando…' : 'Sí, eliminar'}
           confirmVariant="tertiary"
           onClose={() => { if (!deleting) setToDelete(null) }}

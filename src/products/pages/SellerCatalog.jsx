@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { useSellerPanel } from '../../seller/componentes/sellerPanel.js'
 
 import CatalogProductDetailModal from '../componentes/CatalogProductDetailModal.jsx'
 import CreateCatalogCategoryModal from '../componentes/CreateCatalogCategoryModal.jsx'
@@ -38,9 +38,8 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { BACKGROUND_UPLOAD_EVENT, consumeUploadResults, forgetUploadResult } from '../utils/backgroundUpload.js'
 
 export default function SellerCatalog() {
-  const { profile } = useOutletContext()
+  const { profile, openCatalogPreview } = useSellerPanel()
   const readOnly = useSellerReadOnly()
-  const navigate = useNavigate()
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'catalog')
   const [summary, setSummary] = useState(snapshot?.data ?? null)
   const [loading, setLoading] = useState(!snapshot?.data)
@@ -396,7 +395,7 @@ export default function SellerCatalog() {
           canChangeTheme={canChangeTheme}
           onReorderCategories={() => setShowReorderCategories(true)}
           onShareCatalog={() => setShowShareCatalog(true)}
-          onChangeTheme={() => navigate('/tienda/catalogo/vista-previa')}
+          onChangeTheme={openCatalogPreview}
         />
       ) : null}
     </section>

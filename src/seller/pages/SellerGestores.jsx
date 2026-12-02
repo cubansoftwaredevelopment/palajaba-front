@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useSellerPanel } from '../componentes/sellerPanel.js'
 import { openPlanPanel, pluginCap } from '../../subscriptions/utils/planPluginGate.js'
 import ConfirmModal from '../../shared/componentes/ConfirmModal.jsx'
 import SellerPageHeader from '../componentes/SellerPageHeader.jsx'
@@ -135,7 +136,7 @@ const PeopleIcon = (
 
 export default function SellerGestores() {
   const readOnly = useSellerReadOnly()
-  const { profile } = useOutletContext()
+  const { profile } = useSellerPanel()
   const navigate = useNavigate()
   const storeSlug = resolveStoreSlug(profile)
   const loginUrl = storeSlug

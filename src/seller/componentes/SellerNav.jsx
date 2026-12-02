@@ -1,5 +1,3 @@
-import { useLayoutEffect, useRef } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
 import { SELLER_NAV } from '../utils/sellerNav.js'
 import { sellerFocusRing } from './sellerStyles.js'
 
@@ -55,24 +53,39 @@ const SELLER_NAV_ICONS = {
       <path d="M4 20c0-3.3 3.6-6 8-6s8 2.7 8 6" />
     </svg>
   ),
+  avisos: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  ),
 }
 
 function bottomLinkClass(isActive) {
-  return `flex w-[4.6rem] shrink-0 snap-start flex-col items-center justify-center gap-0.5 py-1.5 text-[0.625rem] font-semibold leading-none transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/30 sm:text-xs ${sellerFocusRing} ${
+  return `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-0 bg-transparent py-1.5 text-[0.625rem] font-semibold leading-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/30 sm:text-xs ${sellerFocusRing} ${
     isActive ? 'text-brand-green' : 'text-brand-carmelita/65 active:text-brand-green'
   }`
 }
 
 function sideLinkClass(isActive) {
-  return `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${sellerFocusRing} ${
+  return `flex w-full items-center gap-3 rounded-xl border-0 px-3 py-2.5 text-left text-sm font-semibold transition-colors ${sellerFocusRing} ${
     isActive
       ? 'bg-brand-green text-brand-white'
-      : 'text-brand-carmelita/80 hover:bg-brand-green/8 hover:text-brand-green'
+      : 'bg-transparent text-brand-carmelita/80 hover:bg-brand-green/8 hover:text-brand-green'
   }`
 }
 
 function PendingOrderMark() {
   return <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[0.65rem] font-extrabold leading-none text-white ring-2 ring-brand-white" aria-label="Pedidos que requieren atención" title="Pedidos que requieren atención">!</span>
+}
+
+function CountMark({ count, label }) {
+  if (!count) return null
+  return (
+    <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-carmelita px-1 text-[0.6rem] font-bold leading-none text-white ring-2 ring-brand-white" aria-label={label}>
+      {count > 9 ? '9+' : count}
+    </span>
+  )
 }
 
 function NavGlyph({ id, profilePhotoUrl }) {
@@ -82,82 +95,93 @@ function NavGlyph({ id, profilePhotoUrl }) {
   return SELLER_NAV_ICONS[id]
 }
 
-function guardClick(event, item, lockedIds, onLocked) {
-  if (!lockedIds?.includes(item.id)) return
-  event.preventDefault()
-  onLocked?.(item)
+function selectItem(item, lockedIds, onLocked, onSelect) {
+  if (lockedIds?.includes(item.id)) {
+    onLocked?.(item)
+    return
+  }
+  onSelect?.(item.id)
 }
 
-function revealActiveSection(scroller) {
-  const active = scroller.querySelector('[aria-current="page"]')
-  if (!(active instanceof HTMLElement)) return
-  const scrollerRect = scroller.getBoundingClientRect()
-  const itemRect = active.getBoundingClientRect()
-  const padding = 8
-  if (itemRect.left >= scrollerRect.left + padding && itemRect.right <= scrollerRect.right - padding) return
-  const delta = itemRect.left - scrollerRect.left - (scrollerRect.width - itemRect.width) / 2
-  scroller.scrollTo({ left: Math.max(0, scroller.scrollLeft + delta), behavior: 'smooth' })
+export function SellerNavIcon({ id, profilePhotoUrl = '' }) {
+  return <NavGlyph id={id} profilePhotoUrl={profilePhotoUrl} />
 }
 
-export function SellerBottomNav({ items = SELLER_NAV, pendingOrderCount = 0, profilePhotoUrl = '', lockedIds = [], onLocked }) {
-  const scrollerRef = useRef(null)
-  const { pathname } = useLocation()
-
-  useLayoutEffect(() => {
-    const scroller = scrollerRef.current
-    if (!scroller) return undefined
-    revealActiveSection(scroller)
-    const frame = window.requestAnimationFrame(() => revealActiveSection(scroller))
-    return () => window.cancelAnimationFrame(frame)
-  }, [pathname, items])
-
+export function SellerBottomNav({
+  items = SELLER_NAV,
+  activeId = '',
+  onSelect,
+  pendingOrderCount = 0,
+  notificationCount = 0,
+  profilePhotoUrl = '',
+  lockedIds = [],
+  onLocked,
+  covered = false,
+}) {
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-30 w-full max-w-[100dvw] border-t border-brand-green/10 bg-brand-white/95 shadow-[0_-4px_24px_rgba(89,128,44,0.08)] backdrop-blur-md lg:hidden"
+      className={`fixed bottom-0 left-0 right-0 z-30 w-full max-w-[100dvw] border-t border-brand-green/10 bg-brand-white/95 shadow-[0_-4px_24px_rgba(89,128,44,0.08)] backdrop-blur-md lg:hidden ${covered ? 'invisible' : ''}`}
       style={{ paddingBottom: 'max(0.375rem, var(--safe-bottom))' }}
       aria-label="Secciones de tu tienda"
+      inert={covered || undefined}
     >
-      <div ref={scrollerRef} className="mx-auto flex w-full min-w-0 max-w-md snap-x items-stretch overflow-x-auto px-0.5 [-ms-overflow-style:none] [scrollbar-width:none] sm:px-1 [&::-webkit-scrollbar]:hidden">
-        {items.map((item) => (
-          <NavLink key={item.id} to={item.path} end={item.end} className={({ isActive }) => bottomLinkClass(isActive)} onClick={(event) => guardClick(event, item, lockedIds, onLocked)}>
-            {({ isActive }) => {
-              const showStorePhoto = item.id === 'perfil' && Boolean(profilePhotoUrl)
-              return (
-              <>
-                <span
-                  className={`relative flex h-8 w-8 shrink-0 items-center justify-center transition-colors sm:h-9 sm:w-9 ${
-                    showStorePhoto
-                      ? `overflow-hidden rounded-full ${isActive ? 'ring-2 ring-brand-green' : 'ring-1 ring-brand-green/25'}`
-                      : `rounded-lg sm:rounded-xl ${isActive ? 'bg-brand-green text-brand-white' : 'text-current'}`
-                  }`}
-                >
-                  <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
-                  {item.id === 'pedidos' && pendingOrderCount > 0 ? <PendingOrderMark /> : null}
-                </span>
-                <span className="w-full truncate px-0.5 text-center">{item.label}</span>
-              </>
-              )
-            }}
-          </NavLink>
-        ))}
+      <div className="flex w-full items-stretch px-1">
+        {items.map((item) => {
+          const isActive = item.id === activeId
+          const showStorePhoto = item.id === 'perfil' && Boolean(profilePhotoUrl)
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={isActive ? 'page' : undefined}
+              className={bottomLinkClass(isActive)}
+              onClick={() => selectItem(item, lockedIds, onLocked, onSelect)}
+            >
+              <span
+                className={`relative flex h-8 w-8 shrink-0 items-center justify-center sm:h-9 sm:w-9 ${
+                  showStorePhoto
+                    ? `overflow-hidden rounded-full ${isActive ? 'ring-2 ring-brand-green' : 'ring-1 ring-brand-green/25'}`
+                    : `rounded-lg sm:rounded-xl ${isActive ? 'bg-brand-green text-brand-white' : 'text-current'}`
+                }`}
+              >
+                <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
+                {item.id === 'pedidos' && pendingOrderCount > 0 ? <PendingOrderMark /> : null}
+                {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
+              </span>
+              <span className="w-full truncate px-0.5 text-center">{item.label}</span>
+            </button>
+          )
+        })}
       </div>
     </nav>
   )
 }
 
-export function SellerSidebarNav({ items = SELLER_NAV, pendingOrderCount = 0, profilePhotoUrl = '', lockedIds = [], onLocked }) {
+export function SellerSidebarNav({
+  items = SELLER_NAV,
+  activeId = '',
+  onSelect,
+  pendingOrderCount = 0,
+  notificationCount = 0,
+  profilePhotoUrl = '',
+  lockedIds = [],
+  onLocked,
+  covered = false,
+}) {
   return (
-    <nav className="hidden lg:flex lg:flex-col lg:gap-1" aria-label="Secciones de tu tienda">
+    <nav className={`hidden lg:flex lg:flex-col lg:gap-1 ${covered ? 'lg:invisible' : ''}`} aria-label="Secciones de tu tienda" inert={covered || undefined}>
       {items.map((item) => {
+        const isActive = item.id === activeId
         const showStorePhoto = item.id === 'perfil' && Boolean(profilePhotoUrl)
         return (
-        <NavLink key={item.id} to={item.path} end={item.end} className={({ isActive }) => sideLinkClass(isActive)} onClick={(event) => guardClick(event, item, lockedIds, onLocked)}>
+        <button key={item.id} type="button" aria-current={isActive ? 'page' : undefined} className={sideLinkClass(isActive)} onClick={() => selectItem(item, lockedIds, onLocked, onSelect)}>
           <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center ${showStorePhoto ? 'overflow-hidden rounded-full ring-2 ring-brand-white/80' : 'rounded-lg bg-current/10'}`}>
             <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
             {item.id === 'pedidos' && pendingOrderCount > 0 ? <PendingOrderMark /> : null}
+            {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
           </span>
           {item.label}
-        </NavLink>
+        </button>
         )
       })}
     </nav>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useOutletContext } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useSellerPanel } from '../../seller/componentes/sellerPanel.js'
 
 import CatalogThemePickerModal from '../componentes/CatalogThemePickerModal.jsx'
 import CatalogThemeScope from '../componentes/CatalogThemeScope.jsx'
@@ -69,7 +70,7 @@ export default function SellerCatalogPreview() {
 }
 
 function SellerCatalogPreviewContent() {
-  const { profile, refreshProfile } = useOutletContext()
+  const { profile, refreshProfile, openScreen, closeCatalogPreview } = useSellerPanel()
   const navigate = useNavigate()
   const readOnly = useSellerReadOnly()
   const { currencies } = useBuyerDisplayCurrency()
@@ -265,7 +266,7 @@ function SellerCatalogPreviewContent() {
       <BuyerShell
         flushBottom
         mode="seller-preview"
-        backTo="/tienda/catalogo"
+        onBack={closeCatalogPreview}
         backLabel="Volver"
         headerEnd={header}
         onPullRefresh={() => runSectionRefresh('seller', 'catalog-preview', () => loadCatalog({ silent: true }))}
@@ -282,12 +283,16 @@ function SellerCatalogPreviewContent() {
         title="Vista previa no disponible"
         message="Completa el nombre de tu tienda y tu área de negocio en el perfil para previsualizar el catálogo."
       >
-        <Link
-          to="/tienda/perfil"
+        <button
+          type="button"
+          onClick={() => {
+            closeCatalogPreview()
+            openScreen('perfil')
+          }}
           className={`mt-4 inline-flex min-h-10 items-center justify-center rounded-full border border-brand-green/15 bg-brand-white px-4 py-2 text-sm font-semibold text-brand-green ${sellerFocusRing}`}
         >
           Ir al perfil
-        </Link>
+        </button>
       </StatePanel>,
       { header: readOnly ? null : <CatalogPreviewThemeButton onClick={() => { if (!guardPlugin(profile, 'catalog_palette', navigate)) setShowThemePicker(true) }} /> },
     )
@@ -353,8 +358,8 @@ function SellerCatalogPreviewContent() {
                 provinceName={catalog.business_area?.province_name}
                 offersDelivery={catalog.offers_delivery}
                 pages={catalog.store_pages}
-                homeTo="/tienda/catalogo/vista-previa"
-                linkState={{ fromSellerCatalog: true }}
+                homeTo="/tienda"
+                linkState={{ sellerCatalogPreview: true }}
               />
             </div>
           ) : null}

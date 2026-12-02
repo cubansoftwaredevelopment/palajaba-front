@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import SearchBar from '../../buyer/componentes/SearchBar.jsx'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useSellerPanel } from '../componentes/sellerPanel.js'
 import { guardPlugin } from '../../subscriptions/utils/planPluginGate.js'
 import {
   fetchStoreCustomerNotices,
@@ -376,7 +377,7 @@ function CustomerNoticeModal({ onClose, onSent, smsCredits = 0, onBuySms }) {
 
 export default function SellerCustomers() {
   const navigate = useNavigate()
-  const { profile } = useOutletContext()
+  const { profile, openOrders } = useSellerPanel()
   const readOnly = useSellerReadOnly()
   const reducedMotion = useReducedMotion()
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'customers')
@@ -638,7 +639,7 @@ export default function SellerCustomers() {
   }
 
   function openOrder(order) {
-    navigate(`/tienda/pedidos?search=${encodeURIComponent(orderIdentifier(order))}`)
+    openOrders(orderIdentifier(order))
   }
 
   const tabShift = monthPageShift(tabDirection, reducedMotion || !tabMotion)

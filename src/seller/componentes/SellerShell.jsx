@@ -1,7 +1,11 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import AppVersionBadge from '../../appReleases/componentes/AppVersionBadge.jsx'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
 import Logo, { TIGHT_HEADER_LOGO, TIGHT_SIDEBAR_LOGO } from '../../shared/componentes/Logo.jsx'
+import { SELLER_CONFIG } from '../utils/sellerNav.js'
 import { SellerBottomNav, SellerSidebarNav } from './SellerNav.jsx'
+import { readSellerDark, writeSellerDark } from './sellerTheme.js'
 import {
   sellerContent,
   sellerFocusRing,
@@ -13,16 +17,18 @@ import {
   sellerSidebarLogoWrap,
 } from './sellerStyles.js'
 
-function HeaderIconButton({ onClick, ariaLabel, children, badge = 0, active = false }) {
+function HeaderIconButton({ onClick, ariaLabel, children, badge = 0, active = false, buttonRef = null, expanded = false }) {
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onClick}
       className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors touch-manipulation active:bg-brand-green/8 active:text-brand-green ${sellerFocusRing} ${
         active ? 'bg-brand-green/10 text-brand-green' : 'text-brand-carmelita/70'
       }`}
       aria-label={ariaLabel}
-      aria-current={active ? 'page' : undefined}
+      aria-haspopup="menu"
+      aria-expanded={expanded}
     >
       {children}
       {badge > 0 && (
@@ -34,42 +40,135 @@ function HeaderIconButton({ onClick, ariaLabel, children, badge = 0, active = fa
   )
 }
 
-function NotificationsButton({ onClick, unreadCount = 0, active = false }) {
+function DarkModeSwitch({ on, onToggle }) {
   return (
-    <HeaderIconButton onClick={onClick} ariaLabel="Notificaciones" badge={unreadCount} active={active}>
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Modo oscuro"
+      onClick={onToggle}
+      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors touch-manipulation ${on ? 'bg-[#59802c]' : 'bg-[#7b4c38]/25'}`}
+    >
+      <span
         aria-hidden="true"
-      >
-        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-      </svg>
-    </HeaderIconButton>
+        className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-[#fdfbf2] shadow-sm transition-transform ${on ? 'translate-x-4' : 'translate-x-0'}`}
+      />
+    </button>
   )
 }
 
-function LogoutButton({ onClick }) {
-  return (
-    <HeaderIconButton onClick={onClick} ariaLabel="Cerrar sesión">
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        aria-hidden="true"
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function ConfigureMenu({ open, onToggle, onClose, showSections = true, onChoose, onLogout }) {
+  const buttonRef = useRef(null)
+  const menuRef = useRef(null)
+  const openRef = useRef(open)
+  const [place, setPlace] = useState(null)
+  const [shown, setShown] = useState(open)
+  const [leaving, setLeaving] = useState(false)
+  openRef.current = open
+
+  if (open) {
+    if (!shown || leaving) {
+      setShown(true)
+      setLeaving(false)
+    }
+  } else if (shown && !leaving) {
+    if (prefersReducedMotion()) setShown(false)
+    else setLeaving(true)
+  }
+
+  useLayoutEffect(() => {
+    if (!open) return undefined
+    function placeMenu() {
+      const button = buttonRef.current
+      if (!button) return
+      const rect = button.getBoundingClientRect()
+      setPlace({ top: rect.bottom + 6, right: 1 })
+    }
+    placeMenu()
+    window.addEventListener('resize', placeMenu)
+    return () => window.removeEventListener('resize', placeMenu)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return undefined
+    function onPointer(event) {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return
+      onClose()
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, onClose])
+
+  function finishLeave(event) {
+    if (event.target !== event.currentTarget) return
+    if (event.animationName !== 'seller-config-menu-out') return
+    if (openRef.current) return
+    setShown(false)
+    setLeaving(false)
+  }
+
+  const menu = shown && place ? createPortal(
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label="Configuración"
+      aria-hidden={leaving || undefined}
+      style={{ top: place.top, right: place.right }}
+      onAnimationEnd={finishLeave}
+      className={`fixed z-[80] w-max origin-top overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white py-1 shadow-[0_16px_40px_rgba(89,128,44,0.18)] ${
+        leaving
+          ? 'pointer-events-none motion-safe:animate-seller-config-menu-out'
+          : 'motion-safe:animate-seller-config-menu-in'
+      }`}
+    >
+      {showSections ? SELLER_CONFIG.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="menuitem"
+          onClick={() => onChoose?.(item.id)}
+          className={`block w-full whitespace-nowrap py-2 pl-3 pr-5 text-left text-xs font-semibold text-brand-carmelita touch-manipulation active:bg-brand-green/8 ${sellerFocusRing}`}
+        >
+          {item.label}
+        </button>
+      )) : null}
+      <button
+        type="button"
+        role="menuitem"
+        onClick={onLogout}
+        className={`block w-full whitespace-nowrap py-2 pl-3 pr-5 text-left text-xs font-semibold text-brand-carmelita touch-manipulation active:bg-brand-green/8 ${sellerFocusRing}`}
       >
-        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-        <polyline points="16 17 21 12 16 7" />
-        <line x1="21" x2="9" y1="12" y2="12" />
-      </svg>
-    </HeaderIconButton>
+        Cerrar sesión
+      </button>
+    </div>,
+    document.body,
+  ) : null
+
+  return (
+    <div className="relative">
+      <HeaderIconButton onClick={onToggle} ariaLabel="Configuración" active={open} expanded={open} buttonRef={buttonRef}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="5" r="1.6" />
+          <circle cx="12" cy="12" r="1.6" />
+          <circle cx="12" cy="19" r="1.6" />
+        </svg>
+      </HeaderIconButton>
+      {menu}
+    </div>
   )
 }
 
@@ -78,9 +177,12 @@ export default function SellerShell({
   billingLabel = '',
   subscriptionActive = true,
   subscriptionNotice = '',
-  onLogout,
-  onNotifications,
-  notificationsActive = false,
+  onConfigure,
+  configOpen = false,
+  showConfigSections = true,
+  onConfigClose,
+  onChooseConfig,
+  onConfigLogout,
   notificationCount = 0,
   pendingOrderCount = 0,
   showBottomNav = false,
@@ -91,10 +193,29 @@ export default function SellerShell({
   onLockedNav,
   profilePhotoUrl = '',
   refreshing = false,
+  activeId = '',
+  onSelectNav,
+  navCovered = false,
   children,
   footer,
 }) {
+  const [dark, setDark] = useState(readSellerDark)
   const useFixedViewport = catalogLayout || showBottomNav
+
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.classList.add('seller-app')
+    root.classList.toggle('seller-dark', dark)
+    return () => {
+      root.classList.remove('seller-app', 'seller-dark')
+    }
+  }, [dark])
+
+  function toggleDark() {
+    const next = !dark
+    writeSellerDark(next)
+    setDark(next)
+  }
   const shellClassName = useFixedViewport
     ? `${sellerShell} seller-shell-viewport h-dvh max-h-dvh overflow-hidden`
     : `${sellerShell} overflow-x-hidden`
@@ -119,7 +240,7 @@ export default function SellerShell({
               <Logo tight priority className={TIGHT_SIDEBAR_LOGO} />
               <AppVersionBadge />
             </div>
-            <SellerSidebarNav items={navItems} pendingOrderCount={pendingOrderCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} onLocked={onLockedNav} />
+            <SellerSidebarNav items={navItems} activeId={activeId} onSelect={onSelectNav} pendingOrderCount={pendingOrderCount} notificationCount={notificationCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} onLocked={onLockedNav} covered={navCovered} />
           </aside>
         )}
 
@@ -141,9 +262,18 @@ export default function SellerShell({
                   </span>
                 </div>
               </div>
-              <div className="ml-auto flex shrink-0 items-center">
-                <NotificationsButton onClick={onNotifications} unreadCount={notificationCount} active={notificationsActive} />
-                {onLogout && <LogoutButton onClick={onLogout} />}
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <DarkModeSwitch on={dark} onToggle={toggleDark} />
+                {onConfigure ? (
+                  <ConfigureMenu
+                    open={configOpen}
+                    onToggle={onConfigure}
+                    onClose={onConfigClose}
+                    showSections={showConfigSections}
+                    onChoose={onChooseConfig}
+                    onLogout={onConfigLogout}
+                  />
+                ) : null}
               </div>
             </div>
           </header>
@@ -171,7 +301,19 @@ export default function SellerShell({
         </div>
       </div>
 
-      {showBottomNav && <SellerBottomNav items={navItems} pendingOrderCount={pendingOrderCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} onLocked={onLockedNav} />}
+      {showBottomNav && (
+        <SellerBottomNav
+          items={navItems}
+          activeId={activeId}
+          onSelect={onSelectNav}
+          pendingOrderCount={pendingOrderCount}
+          notificationCount={notificationCount}
+          profilePhotoUrl={profilePhotoUrl}
+          lockedIds={lockedNavIds}
+          onLocked={onLockedNav}
+          covered={navCovered}
+        />
+      )}
     </>
   )
 }

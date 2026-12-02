@@ -13,8 +13,22 @@ export function pluginLocked(profile, key) {
   return cap != null && cap <= 0
 }
 
+let planOpener = null
+
+/** El panel registra esto para abrir Perfil sin cambiar de ruta. */
+export function bindPlanOpener(opener) {
+  planOpener = opener
+  return () => {
+    if (planOpener === opener) planOpener = null
+  }
+}
+
 export function openPlanPanel(navigate, message = PLAN_PLUGIN_LOCKED_MESSAGE) {
-  navigate('/tienda/perfil', {
+  if (planOpener) {
+    planOpener(message)
+    return
+  }
+  navigate('/tienda', {
     state: { panel: PROFILE_PANEL_IDS.plan, planWarning: message },
   })
 }

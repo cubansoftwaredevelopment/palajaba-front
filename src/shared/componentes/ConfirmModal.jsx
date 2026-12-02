@@ -34,7 +34,7 @@ export default function ConfirmModal({
       sheetProps={sheetProps}
       variant="dialog"
       labelledBy="confirm-modal-title"
-      overlayClassName="fixed inset-0 z-[100] flex items-end justify-center bg-brand-green/25 p-4 backdrop-blur-sm sm:items-center"
+      overlayClassName="fixed inset-0 z-[100] flex items-end justify-center bg-brand-green/25 px-4 pt-[max(1rem,var(--safe-top))] pb-[max(1rem,calc(var(--safe-bottom)+0.5rem))] backdrop-blur-sm sm:items-center sm:py-4"
       panelClassName="relative w-full max-w-sm overflow-hidden rounded-3xl border border-brand-green/15 bg-brand-white p-6 shadow-[0_24px_60px_rgba(89,128,44,0.22)]"
     >
         <div

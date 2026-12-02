@@ -11,7 +11,7 @@ import { isSellerAuthenticated } from './sellerAuth.js'
 const RETURN_PATH_KEY = 'pala-jaba-seller-return-path'
 const DEFAULT_SELLER_RETURN_PATH = '/tienda'
 
-export function markSellerMarketplaceVisit(returnPath = '/tienda/perfil') {
+export function markSellerMarketplaceVisit(returnPath = '/tienda') {
   sessionStorage.setItem(RETURN_PATH_KEY, returnPath)
 }
 
@@ -46,7 +46,7 @@ export function seedBuyerLocationFromSellerProfile(profile) {
   return true
 }
 
-export function beginSellerMarketplaceVisit(profile, returnPath = '/tienda/perfil') {
+export function beginSellerMarketplaceVisit(profile, returnPath = '/tienda') {
   markSellerMarketplaceVisit(returnPath)
   seedBuyerLocationFromSellerProfile(profile)
   return resolveBuyerEntryPath()

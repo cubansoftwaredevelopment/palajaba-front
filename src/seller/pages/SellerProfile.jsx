@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { useSellerPanel } from '../componentes/sellerPanel.js'
 import { useStepShift } from '../../motion/SellerPageMotion'
 import LocationMapModal from '../componentes/LocationMapModal.jsx'
 import SellerBusinessAreaFields, {
@@ -116,11 +116,9 @@ function releaseSellerScroll(scroller) {
 }
 
 export default function SellerProfile() {
-  const navigate = useNavigate()
-  const routeLocation = useLocation()
+  const { profile, refreshProfile, profileRequest } = useSellerPanel()
   const { reduced, shift } = useStepShift()
   const stepClass = reduced ? '' : 'screen-step'
-  const { profile, refreshProfile } = useOutletContext()
   const readOnly = useSellerReadOnly()
   const fileInputRef = useRef(null)
   const menuSections = useMemo(() => getProfileMenuSections(profile), [profile])
@@ -145,6 +143,7 @@ export default function SellerProfile() {
   const [gestoresEnabled, setGestoresEnabled] = useState(Boolean(profile?.gestores_enabled))
   const [loading, setLoading] = useState(false)
   const [errorToast, setErrorToast] = useState(null)
+  const [seenProfileRequest, setSeenProfileRequest] = useState(0)
   const [saved, setSaved] = useState(false)
   const [setupNotices, setSetupNotices] = useState([])
   const [qvapayConfigured, setQvapayConfigured] = useState(Boolean(cachedQva?.configured))
@@ -156,6 +155,20 @@ export default function SellerProfile() {
   const missingStorePolicies = Boolean(profile)
     && !storePageHasContent(profile.store_pages?.delivery_policy)
     && !storePageHasContent(profile.store_pages?.terms)
+  if (profileRequest && seenProfileRequest !== profileRequest.id) {
+    setSeenProfileRequest(profileRequest.id)
+    if (profileRequest.planWarning) {
+      setErrorToast({
+        id: `${profileRequest.id}`,
+        tone: 'warning',
+        title: 'Función no incluida',
+        content: profileRequest.planWarning,
+      })
+    }
+    if (profileRequest.panel && isProfileHubPanel(profileRequest.panel)) {
+      setActivePanel(openProfilePanel(null, profileRequest.panel))
+    }
+  }
   if ((!qvapayConfigured || !missingStorePolicies) && policyWarningDismissed) {
     setPolicyWarningDismissed(false)
   }
@@ -256,25 +269,6 @@ export default function SellerProfile() {
     const resolved = resolveUserFacingError(err)
     showFormError(resolved.message, resolved.title || 'Algo salió mal')
   }
-
-  useEffect(() => {
-    const requested = routeLocation?.state?.panel
-    const planWarning = routeLocation?.state?.planWarning
-    if (planWarning) {
-      setErrorToast({
-        id: `${Date.now()}`,
-        tone: 'warning',
-        title: 'Función no incluida',
-        content: planWarning,
-      })
-    }
-    if (!requested || !isProfileHubPanel(requested)) {
-      if (planWarning) navigate('.', { replace: true, state: null })
-      return
-    }
-    setActivePanel(openProfilePanel(null, requested))
-    navigate('.', { replace: true, state: null })
-  }, [routeLocation, navigate])
 
   function markDirty() {
     setSaved(false)

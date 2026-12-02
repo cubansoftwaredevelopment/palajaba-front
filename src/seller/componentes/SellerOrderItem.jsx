@@ -67,7 +67,7 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
       onClick={handleActivate}
       onPointerDown={handlePointerDown}
       onKeyDown={handleKeyDown}
-      className={`group flex w-full cursor-pointer text-left transition-colors [touch-action:pan-y] active:bg-black/[0.03] ${sellerFocusRing}`}
+      className={`group flex w-full min-w-0 cursor-pointer text-left transition-colors active:bg-black/[0.03] ${sellerFocusRing}`}
     >
       <span className="flex min-w-0 flex-1 flex-col py-3.5">
         <span className="flex items-start justify-between gap-3">

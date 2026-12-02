@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useSellerPanel } from '../componentes/sellerPanel.js'
 import LocationMapModal from '../componentes/LocationMapModal.jsx'
 import SellerBusinessAreaFields, {
   getBusinessAreaFromSelection,
@@ -39,7 +40,7 @@ import { useSellerReadOnly } from '../componentes/sellerReadOnly.js'
 
 export default function SellerCompleteProfile() {
   const navigate = useNavigate()
-  const { profile, refreshProfile } = useOutletContext()
+  const { profile, refreshProfile } = useSellerPanel()
   const readOnly = useSellerReadOnly()
   const fileInputRef = useRef(null)
 

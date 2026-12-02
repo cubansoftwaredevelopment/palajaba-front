@@ -69,7 +69,8 @@ export default function BuyerStoreContentPage({ pageSlug }) {
       <BuyerShell
         mode={fromSellerCatalog ? 'seller-preview' : 'default'}
         flushBottom
-        backTo={fromSellerCatalog ? '/tienda/catalogo/vista-previa' : storePublicPath(storeSlug)}
+        backTo={fromSellerCatalog ? '/tienda' : storePublicPath(storeSlug)}
+        backState={fromSellerCatalog ? { sellerCatalogPreview: true } : null}
         backLabel={fromSellerCatalog ? 'Volver al catálogo' : 'Volver a la tienda'}
       >
         <div className="flex min-h-full flex-1 flex-col">
@@ -98,8 +99,8 @@ export default function BuyerStoreContentPage({ pageSlug }) {
               provinceName={page.province_name || store?.business_area?.province_name}
               offersDelivery={page.offers_delivery}
               pages={page.store_pages}
-              homeTo={fromSellerCatalog ? '/tienda/catalogo/vista-previa' : storePublicPath(page.store_slug || storeSlug)}
-              linkState={fromSellerCatalog ? { fromSellerCatalog: true } : null}
+              homeTo={fromSellerCatalog ? '/tienda' : storePublicPath(page.store_slug || storeSlug)}
+              linkState={fromSellerCatalog ? { sellerCatalogPreview: true } : null}
             />
           ) : null}
         </div>

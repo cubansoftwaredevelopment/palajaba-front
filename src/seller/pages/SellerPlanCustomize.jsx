@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useSellerPanel } from '../componentes/sellerPanel.js'
 import Button from '../../shared/componentes/Button.jsx'
 import PlanCustomizeView from '../../subscriptions/componentes/PlanCustomizeView.jsx'
 import { createPluginAddonCheckout, fetchSubscriptionQvaPayCheckout } from '../../subscriptions/api.js'
@@ -34,10 +35,10 @@ function formatDate(value) {
   return date.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
-export default function SellerPlanCustomize() {
+export default function SellerPlanCustomize({ onBack }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { refreshProfile } = useOutletContext() || {}
+  const { refreshProfile } = useSellerPanel()
   const { showError, toastNode } = useFormErrorToast({ aboveNav: true })
   const [profile, setProfile] = useState(() => getSellerProfile())
   const [statusMessage, setStatusMessage] = useState('')
@@ -63,11 +64,15 @@ export default function SellerPlanCustomize() {
   const billing = normalizeBillingPeriod(profile?.billing_period)
 
   function goBack() {
+    if (onBack) {
+      onBack()
+      return
+    }
     if (location.key !== 'default') {
       navigate(-1)
       return
     }
-    navigate('/tienda/perfil')
+    navigate('/tienda')
   }
 
   return (

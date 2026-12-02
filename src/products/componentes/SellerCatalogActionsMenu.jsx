@@ -70,7 +70,7 @@ export default function SellerCatalogActionsMenu(props) {
 
   return createPortal(
     <div
-      className="fixed inset-x-3 z-40 bottom-[calc(4.75rem+var(--safe-bottom)+0.45rem)] lg:bottom-6 lg:left-[calc(14rem+1.5rem)] lg:right-8 xl:left-[calc(15rem+1.5rem)]"
+      className="fixed inset-x-3 z-40 bottom-[max(0.6rem,calc(var(--safe-bottom)+0.35rem))] lg:bottom-6 lg:left-[calc(14rem+1.5rem)] lg:right-8 xl:left-[calc(15rem+1.5rem)]"
       role="toolbar"
       aria-label="Acciones del catálogo"
     >

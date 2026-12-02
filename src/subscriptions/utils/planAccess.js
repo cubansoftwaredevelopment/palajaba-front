@@ -9,5 +9,5 @@ export function getSellerNavItems() {
 }
 
 export function getSellerDefaultPath() {
-  return '/tienda/catalogo'
+  return '/tienda'
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { useSellerPanel } from '../componentes/sellerPanel.js'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import RenewPlanButton from '../componentes/RenewPlanButton.jsx'
 import SellerPageHeader from '../componentes/SellerPageHeader.jsx'
@@ -31,6 +31,13 @@ import {
 const NOTIFICATION_KIND_EXPIRING = 'subscription_expiring'
 const NOTIFICATION_KIND_NEW_ORDER = 'new_order'
 const ACTION_VIEW_ORDERS = 'view_orders'
+
+function orderCodeFromNotification(notification) {
+  const id = String(notification?.order_id || '').trim()
+  if (id) return id.slice(-6).toUpperCase()
+  const match = String(notification?.content || '').match(/#([A-Fa-f0-9]{6})\b/)
+  return match ? match[1].toUpperCase() : ''
+}
 
 function notifyChanged() {
   window.dispatchEvent(new CustomEvent(SELLER_NOTIFICATIONS_CHANGED_EVENT))
@@ -70,7 +77,7 @@ function NotificationIcon({ kind }) {
   )
 }
 
-function NotificationCard({ notification, onMarkRead, storeName = '' }) {
+function NotificationCard({ notification, onMarkRead, storeName = '', onOpenOrders }) {
   const unread = !notification.read_at
   const hasViewOrdersAction =
     notification.action_label && notification.action_type === ACTION_VIEW_ORDERS
@@ -104,13 +111,16 @@ function NotificationCard({ notification, onMarkRead, storeName = '' }) {
           {(hasViewOrdersAction || hasRenewAction) && (
             <div className="mt-3 flex flex-wrap gap-2">
               {hasViewOrdersAction ? (
-                <Link
-                  to="/tienda/pedidos"
-                  onClick={handleOpen}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleOpen()
+                    onOpenOrders()
+                  }}
                   className={`${sellerBtnPrimary} !min-h-9 !w-auto !px-4 !py-2 !text-xs`}
                 >
                   {notification.action_label}
-                </Link>
+                </button>
               ) : null}
               {hasRenewAction ? (
                 <RenewPlanButton
@@ -137,7 +147,7 @@ function NotificationCard({ notification, onMarkRead, storeName = '' }) {
 }
 
 export default function SellerNotifications() {
-  const { profile } = useOutletContext()
+  const { profile, openOrders } = useSellerPanel()
   const storeName = profile?.store_name || ''
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'notifications')
   const cachedNotes = snapshot?.data
@@ -249,7 +259,7 @@ export default function SellerNotifications() {
   return (
     <div className={`${sellerPageWrap} ${sellerSectionGap}`}>
       <SellerPageHeader
-        title="Notificaciones"
+        title="Avisos"
         subtitle="Pedidos nuevos, pagos y avisos de tu tienda."
         align="start"
         action={unreadCount > 0 ? (
@@ -312,6 +322,10 @@ export default function SellerNotifications() {
                 notification={notification}
                 onMarkRead={handleMarkRead}
                 storeName={storeName}
+                onOpenOrders={() => openOrders({
+                  query: orderCodeFromNotification(notification),
+                  status: notification.order_status || '',
+                })}
               />
             </li>
           ))}

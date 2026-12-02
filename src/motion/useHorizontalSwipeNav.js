@@ -3,7 +3,6 @@ import { useDrag } from '@use-gesture/react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { ADMIN_NAV } from '../admin/utils/adminNav.js'
 import { isCustomerAuthenticated } from '../customer/utils/customerAuth.js'
-import { SELLER_NAV } from '../seller/utils/sellerNav.js'
 
 const SWIPE_MEDIA = '(max-width: 1023px)'
 const SWIPE_DISTANCE = 80
@@ -69,9 +68,6 @@ function buyerSections() {
 }
 
 function sectionsFor(pathname) {
-  if (pathname.startsWith('/tienda')) {
-    return SELLER_NAV.map((item) => ({ path: item.path, end: Boolean(item.end) }))
-  }
   if (pathname.startsWith('/admin/') || pathname === '/admin') {
     return ADMIN_NAV.map((item) => ({ path: item.path, end: true }))
   }
