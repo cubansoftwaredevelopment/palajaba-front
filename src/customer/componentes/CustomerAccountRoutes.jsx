@@ -55,11 +55,22 @@ export function LegacyCustomerRedirect() {
   )
 }
 
+function livePathSlug(pathname) {
+  const segment = pathname.split('/').filter(Boolean)[0] || ''
+  try { return decodeURIComponent(segment) } catch { return segment }
+}
+
 export function StoreOrCustomerGate() {
   const { storeSlug = '' } = useParams()
   const { pathname, search, hash } = useLocation()
   const profile = signedInCustomer()
   if (!profile) return <BuyerJabaLayout />
+
+  // La cuenta sigue montada al salir. Su ruta conserva el slug anterior
+  // mientras useLocation ya muestra la URL nueva. Si no coinciden, esta
+  // copia no debe redirigir: la ruta viva es la que abre la tienda.
+  const liveSlug = livePathSlug(pathname)
+  if (storeSlug && liveSlug && storeSlug.toLowerCase() !== liveSlug.toLowerCase()) return null
 
   const prefix = `/${storeSlug}`
   const rest = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : ''

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import CatalogThemeScope from '../../products/componentes/CatalogThemeScope.jsx'
 import BuyerStoreServiceFooter from '../componentes/BuyerStoreServiceFooter.jsx'
@@ -7,10 +7,12 @@ import { BuyerStoreIdentity } from '../componentes/BuyerStoreHeader.jsx'
 import BuyerMarketplaceNav from '../componentes/BuyerMarketplaceNav.jsx'
 import BuyerProductCard from '../componentes/BuyerProductCard.jsx'
 import BuyerShell from '../componentes/BuyerShell.jsx'
+import { BuyerEmbeddedContext } from '../componentes/buyerEmbeddedContext.js'
 import {
   buyerCategorySectionTitle,
   buyerHomeSections,
   buyerProductGrid,
+  buyerStoreFrameClass,
 } from '../componentes/buyerStyles.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
@@ -69,6 +71,7 @@ export default function BuyerStoreCategoryPage({
 }
 
 function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername = null }) {
+  const embedded = useContext(BuyerEmbeddedContext)
   const { storeSlug } = useParams()
   const route = useLocation()
   const navigate = useNavigate()
@@ -286,7 +289,7 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
   }
 
   return (
-    <CatalogThemeScope theme={catalogTheme} palette={catalogPalette} className="flex min-h-dvh flex-col">
+    <CatalogThemeScope theme={catalogTheme} palette={catalogPalette} className={buyerStoreFrameClass(embedded)}>
       <BuyerDisplayedLocationProvider location={location}>
         <BuyerShell
           flushBottom

@@ -264,6 +264,8 @@ function CustomerAccountFrame() {
   const [logoutOpen, setLogoutOpen] = useState(false)
   const [dark, setDark] = useState(readSellerDark)
   const [iosHint, setIosHint] = useState(shouldSuggestIosHomeScreen)
+  const [shownStore, setShownStore] = useState(storePath)
+  const [storeLeaving, setStoreLeaving] = useState(false)
   const navCovered = Boolean(screen)
 
   useEffect(() => {
@@ -324,6 +326,15 @@ function CustomerAccountFrame() {
     setTrackedPane(pane)
     setSettledId(pane)
   }
+  if (storePath) {
+    if (shownStore !== storePath || storeLeaving) {
+      setShownStore(storePath)
+      setStoreLeaving(false)
+    }
+  } else if (shownStore && !storeLeaving) {
+    if (prefersReducedMotion()) setShownStore('')
+    else setStoreLeaving(true)
+  }
 
   useEffect(() => {
     if (!panesReady) return undefined
@@ -332,6 +343,133 @@ function CustomerAccountFrame() {
   }, [pane, panesReady, scrollToPane])
 
   useEffect(() => () => cancelAnimationFrame(slideFrameRef.current), [])
+
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    if (!scroller) return undefined
+    let startX = 0
+    let startY = 0
+    let lastX = 0
+    let mode = ''
+
+    let origin = -1
+    let idleTimer = 0
+
+    function canScrollX(node) {
+      while (node && node !== scroller) {
+        if (node instanceof HTMLElement && !node.classList.contains('page-scroll') && !node.dataset.customerPane) {
+          const style = getComputedStyle(node)
+          const overflowX = style.overflowX
+          const scrollsX = (overflowX === 'auto' || overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 1
+          const overflowY = style.overflowY
+          const scrollsY = (overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1
+          if (scrollsX && !scrollsY) return true
+        }
+        node = node.parentElement
+      }
+      return false
+    }
+
+    function blocked(target) {
+      return target instanceof Element && Boolean(target.closest('[role="dialog"], [role="menu"]'))
+    }
+
+    function axisDelta(event, axis) {
+      const raw = axis === 'x' ? event.deltaX : event.deltaY
+      if (event.deltaMode === 1) return raw * 16
+      if (event.deltaMode === 2) return raw * (scroller.clientWidth || 1)
+      return raw
+    }
+
+    function beginGesture() {
+      if (scroller.dataset.gesture === '1') return
+      const width = scroller.clientWidth || 1
+      origin = Math.round(scroller.scrollLeft / width)
+      scroller.dataset.gesture = '1'
+      void scroller.offsetWidth
+    }
+
+    function finishGesture() {
+      window.clearTimeout(idleTimer)
+      if (scroller.dataset.gesture !== '1' || origin < 0) return
+      const width = scroller.clientWidth || 1
+      const moved = scroller.scrollLeft - origin * width
+      let index = origin
+      if (moved > 48) index = Math.min(CUSTOMER_PANES.length - 1, origin + 1)
+      else if (moved < -48) index = Math.max(0, origin - 1)
+      const id = CUSTOMER_PANES[index]?.id
+      if (id) {
+        scrollToPane(id)
+        setPane(id)
+      }
+      delete scroller.dataset.gesture
+      origin = -1
+    }
+
+    function onWheel(event) {
+      if (scroller.dataset.sliding || blocked(event.target)) return
+      let deltaX = axisDelta(event, 'x')
+      let deltaY = axisDelta(event, 'y')
+      if (event.shiftKey && deltaX === 0) {
+        deltaX = deltaY
+        deltaY = 0
+      }
+      if (Math.abs(deltaX) <= Math.abs(deltaY)) return
+      if (canScrollX(event.target)) return
+      event.preventDefault()
+      beginGesture()
+      scroller.scrollLeft += deltaX
+      window.clearTimeout(idleTimer)
+      idleTimer = window.setTimeout(finishGesture, 140)
+    }
+
+    function onStart(event) {
+      if (event.touches.length !== 1 || blocked(event.target)) {
+        mode = 'row'
+        return
+      }
+      const touch = event.touches[0]
+      startX = lastX = touch.clientX
+      startY = touch.clientY
+      mode = canScrollX(event.target) ? 'row' : ''
+    }
+
+    function onMove(event) {
+      if (mode === 'row' || event.touches.length !== 1 || scroller.dataset.sliding) return
+      const touch = event.touches[0]
+      const dx = touch.clientX - startX
+      const dy = touch.clientY - startY
+      if (!mode) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+        mode = Math.abs(dx) > Math.abs(dy) ? 'pane' : 'vertical'
+      }
+      if (mode !== 'pane') return
+      event.preventDefault()
+      beginGesture()
+      const step = lastX - touch.clientX
+      scroller.scrollLeft += step
+      lastX = touch.clientX
+    }
+
+    function onEnd() {
+      if (mode === 'pane') finishGesture()
+      mode = ''
+    }
+
+    scroller.addEventListener('wheel', onWheel, { passive: false, capture: true })
+    scroller.addEventListener('touchstart', onStart, { passive: true, capture: true })
+    scroller.addEventListener('touchmove', onMove, { passive: false, capture: true })
+    scroller.addEventListener('touchend', onEnd, { capture: true })
+    scroller.addEventListener('touchcancel', onEnd, { capture: true })
+    return () => {
+      window.clearTimeout(idleTimer)
+      scroller.removeEventListener('wheel', onWheel, { capture: true })
+      scroller.removeEventListener('touchstart', onStart, { capture: true })
+      scroller.removeEventListener('touchmove', onMove, { capture: true })
+      scroller.removeEventListener('touchend', onEnd, { capture: true })
+      scroller.removeEventListener('touchcancel', onEnd, { capture: true })
+    }
+  }, [])
 
   function syncPane(element) {
     if (scrollingToRef.current) return
@@ -411,21 +549,29 @@ function CustomerAccountFrame() {
 
   return (
     <BuyerEmbeddedContext.Provider value={true}>
-      <BuyerAccountChromeContext.Provider value={onMarketplace ? accountTools : null}>
+      <BuyerAccountChromeContext.Provider value={onMarketplace && !shownStore ? accountTools : null}>
       <div className="flex h-full min-h-0 flex-col overflow-hidden bg-brand-green/[0.035] text-brand-carmelita">
-        {onMarketplace ? null : (
-          <header className="z-20 shrink-0 border-b border-brand-green/8 bg-brand-white/95 px-4 pt-[max(0.75rem,var(--safe-top))] pb-3 backdrop-blur-md sm:px-5">
-            <div className="mx-auto flex w-full max-w-md items-center gap-2.5 lg:max-w-none">
-              <div className="flex shrink-0 flex-col items-center gap-px">
-                <Logo tight className={TIGHT_HEADER_LOGO} />
-                <AppVersionBadge />
-              </div>
-              <div className="ml-auto flex shrink-0 items-center gap-2">
-                {accountTools}
-              </div>
+        <div
+          aria-hidden={onMarketplace || undefined}
+          inert={onMarketplace || undefined}
+          className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${onMarketplace ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${onMarketplace ? '-translate-y-full' : 'translate-y-0'}`}>
+              <header className="z-20 shrink-0 border-b border-brand-green/8 bg-brand-white/95 px-4 pt-[max(0.75rem,var(--safe-top))] pb-3 backdrop-blur-md sm:px-5">
+                <div className="mx-auto flex w-full max-w-md items-center gap-2.5 lg:max-w-none">
+                  <div className="flex shrink-0 flex-col items-center gap-px">
+                    <Logo tight className={TIGHT_HEADER_LOGO} />
+                    <AppVersionBadge />
+                  </div>
+                  <div className="ml-auto flex shrink-0 items-center gap-2">
+                    {onMarketplace ? null : accountTools}
+                  </div>
+                </div>
+              </header>
             </div>
-          </header>
-        )}
+          </div>
+        </div>
         {iosHint ? (
           <div className="z-20 flex items-start gap-3 border-b border-brand-green/10 bg-brand-yellow/25 px-4 py-2.5 text-sm text-brand-carmelita">
             <p className="min-w-0 flex-1">Para recibir avisos en este iPhone, añade Pala Jaba a la pantalla de inicio desde el menú del navegador.</p>
@@ -443,7 +589,7 @@ function CustomerAccountFrame() {
         {error ? (
           <p role="alert" className="mx-4 mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 sm:mx-6">{error}</p>
         ) : null}
-        <div className="relative min-h-0 flex-1">
+        <div className="relative min-h-0 flex-1 overflow-hidden">
           {loading && !profile ? (
             <div className="absolute inset-0 z-10 bg-brand-white">
               <LoadingState message="Cargando tu cuenta…" />
@@ -458,7 +604,7 @@ function CustomerAccountFrame() {
                 data-customer-pane="marketplace"
                 aria-hidden={quiet('marketplace') ? true : undefined}
                 inert={quiet('marketplace') || undefined}
-                className="h-full w-full shrink-0 snap-start snap-always overflow-hidden"
+                className="h-full w-full shrink-0 snap-start snap-always overflow-x-clip overflow-y-hidden"
               >
                 <CustomerMarketplacePane onOpenStore={openStore} onLeave={leaveEmbedded} />
               </section>
@@ -481,8 +627,20 @@ function CustomerAccountFrame() {
                 </div>
               </AccountPane>
             </div>
-          {storePath ? (
-            <CustomerStoreSheet path={storePath} onClose={() => setStorePath('')} onLeave={leaveEmbedded} />
+          {shownStore ? (
+            <BuyerAccountChromeContext.Provider value={accountTools}>
+              <CustomerStoreSheet
+                path={shownStore}
+                leaving={storeLeaving}
+                onClose={() => setStorePath('')}
+                onLeave={leaveEmbedded}
+                onExited={() => {
+                  if (storePath) return
+                  setShownStore('')
+                  setStoreLeaving(false)
+                }}
+              />
+            </BuyerAccountChromeContext.Provider>
           ) : null}
         </div>
         <nav

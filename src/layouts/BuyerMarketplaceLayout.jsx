@@ -14,6 +14,7 @@ export default function BuyerMarketplaceLayout() {
 
   useEffect(() => {
     if (preview || !hasCompleteBuyerLocation()) return undefined
+    if (location.pathname === '/comprar/provincia' || location.pathname === '/comprar/municipio') return undefined
     try {
       window.localStorage.setItem(
         LAST_MARKETPLACE_LOCATION_KEY,

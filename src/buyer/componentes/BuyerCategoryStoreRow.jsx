@@ -139,6 +139,7 @@ export default function BuyerCategoryStoreRow({ section }) {
       <div
         ref={scrollRef}
         className={`${buyerProductRow} ${canScrollLeft ? 'lg:pl-12' : ''} ${canScrollRight ? 'pr-12' : ''}`}
+        style={canScrollLeft || canScrollRight ? undefined : { overflowX: 'clip', overscrollBehaviorX: 'auto' }}
       >
         {stores.map((business) => (
           <div key={business.store?.id || business.store?.store_slug} data-store-item className={buyerProductRowItem}>

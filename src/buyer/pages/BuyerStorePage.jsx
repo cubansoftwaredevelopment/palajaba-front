@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import CatalogThemeScope from "../../products/componentes/CatalogThemeScope.jsx";
 import BuyerCategoryProductRow from "../componentes/BuyerCategoryProductRow.jsx";
@@ -6,6 +6,8 @@ import BuyerHeaderSearch from "../componentes/BuyerHeaderSearch.jsx";
 import { BuyerStoreIdentity } from "../componentes/BuyerStoreHeader.jsx";
 import BuyerMarketplaceNav from "../componentes/BuyerMarketplaceNav.jsx";
 import BuyerShell from "../componentes/BuyerShell.jsx";
+import { BuyerEmbeddedContext } from "../componentes/buyerEmbeddedContext.js";
+import { buyerStoreFrameClass } from "../componentes/buyerStyles.js";
 import BuyerStoreProfileHeader from "../componentes/BuyerStoreProfileHeader.jsx";
 import BuyerStoreServiceFooter from "../componentes/BuyerStoreServiceFooter.jsx";
 import StatePanel from "../../shared/componentes/StatePanel.jsx";
@@ -50,6 +52,7 @@ function emptyCatalogMessage(currencies, isGestorCatalog) {
 }
 
 export default function BuyerStorePage() {
+  const embedded = useContext(BuyerEmbeddedContext);
   const { storeSlug, gestorUsername } = useParams();
   const { location, resolvingLocation, locationError } =
     usePublicStoreLocation(storeSlug);
@@ -87,13 +90,14 @@ export default function BuyerStorePage() {
 
   return (
     <BuyerStorePageContent
+      embedded={embedded}
       location={location}
       gestorUsername={gestorCheck.ok ? gestorCheck.username : null}
     />
   );
 }
 
-function BuyerStorePageContent({ location, gestorUsername = null }) {
+function BuyerStorePageContent({ embedded = false, location, gestorUsername = null }) {
   const { storeSlug } = useParams();
   const { currencies } = useBuyerDisplayCurrency();
   const [additionalMunicipalityIds] = useState(() =>
@@ -247,7 +251,7 @@ function BuyerStorePageContent({ location, gestorUsername = null }) {
     : "";
 
   return (
-    <CatalogThemeScope theme={catalogTheme} palette={catalogPalette} className="flex min-h-dvh flex-col">
+    <CatalogThemeScope theme={catalogTheme} palette={catalogPalette} className={buyerStoreFrameClass(embedded)}>
       <BuyerDisplayedLocationProvider location={location}>
         <BuyerShell
           flushBottom

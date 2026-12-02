@@ -227,6 +227,7 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
         <div
           ref={scrollRef}
           className={`${buyerProductRow} ${showScrollLeft ? 'lg:pl-12' : ''} ${showScrollRight ? 'pr-12' : ''}`}
+          style={showScrollLeft || showScrollRight ? undefined : { overflowX: 'clip', overscrollBehaviorX: 'auto' }}
         >
           {visibleProducts.map((product, index) => (
             <div key={product.id} data-product-item className={buyerProductRowItem}>
@@ -291,7 +292,7 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
         ) : null}
       </div>
 
-      <BuyerCategoryStoreRow section={section} />
+      {storeName || storePhotoUrl ? null : <BuyerCategoryStoreRow section={section} />}
 
       {error ? (
         <div className="mt-2 flex items-center gap-3">

@@ -632,6 +632,21 @@ html.native-app .app-modal-panel {
     color: var(--color-brand-green);
   }
 
+  html.seller-dark .store-service-footer {
+    background: transparent;
+    color: #e7c3b0;
+  }
+
+  html.seller-dark .store-service-footer a,
+  html.seller-dark .store-service-footer button {
+    color: #e7c3b0;
+  }
+
+  html.seller-dark .store-service-footer a:hover,
+  html.seller-dark .store-service-footer button:hover {
+    color: #c5e39a;
+  }
+
   button {
     @apply cursor-pointer font-[inherit] [-webkit-tap-highlight-color:transparent];
   }
@@ -856,7 +871,8 @@ html.native-app .app-modal-panel {
     max-height: 100dvh;
   }
 
-  .seller-pane-scroller[data-sliding='1'] {
+  .seller-pane-scroller[data-sliding='1'],
+  .seller-pane-scroller[data-gesture='1'] {
     scroll-snap-type: none;
   }
 
@@ -1210,6 +1226,33 @@ html.seller-dark {
   --color-brand-carmelita: #e7c3b0;
   --color-brand-yellow: #f5c71a;
   --color-white: #221f18;
+}
+
+html.seller-dark .catalog-theme-scope {
+  --color-brand-green: #c5e39a !important;
+  --color-brand-white: #14120e !important;
+  --color-brand-yellow: #f5c71a !important;
+  --color-brand-carmelita: #e7c3b0 !important;
+  --color-white: #1c1914 !important;
+  --color-zinc-50: #1c1914 !important;
+  --color-zinc-100: #26221b !important;
+  --color-zinc-200: #3a342b !important;
+  --color-zinc-300: #4e463c !important;
+  --color-zinc-400: #a89484 !important;
+  --color-zinc-500: #c4b0a0 !important;
+  --color-zinc-600: #e7c3b0 !important;
+  --color-zinc-700: #f0d9cc !important;
+  --color-zinc-800: #f6e7de !important;
+  --color-zinc-900: #faf3ee !important;
+  --color-zinc-950: #fffdfb !important;
+}
+
+html.seller-dark .catalog-theme-scope .leaflet-container {
+  background: #14120e;
+}
+
+html.seller-dark .catalog-theme-scope .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.95);
 }
 
 @keyframes pitch-thought-rise {

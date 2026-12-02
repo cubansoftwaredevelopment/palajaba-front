@@ -54,7 +54,7 @@ export default function BuyerShell({
     : 'pb-[max(2rem,var(--safe-bottom))] lg:pb-10'
 
   return (
-    <main className={`relative flex flex-col overflow-hidden bg-brand-white ${embedded || isSellerPreview ? 'h-full min-h-0' : 'h-dvh'}`}>
+    <main className={`relative flex flex-col bg-brand-white ${embedded || isSellerPreview ? 'h-full min-h-0 overflow-x-clip overflow-y-hidden' : 'h-dvh overflow-hidden'}`}>
       <div
         className="pointer-events-none absolute -right-16 top-0 h-56 w-56 rounded-full bg-brand-yellow/20 blur-3xl lg:h-72 lg:w-72"
         aria-hidden="true"
@@ -114,7 +114,7 @@ export default function BuyerShell({
       {showCurrencyTag && !flushTop ? <BuyerCurrencyTag /> : null}
 
       <div className="relative z-0 min-h-0 flex-1">
-      <div className={`page-scroll buyer-scroll h-full overflow-y-auto overscroll-y-contain ${embedded ? '' : 'touch-pan-y'}`} {...(onPullRefresh ? pullHandlers : {})}>
+      <div className={`page-scroll buyer-scroll h-full min-h-0 overscroll-y-contain ${embedded ? 'overflow-x-clip overflow-y-auto' : 'overflow-y-auto touch-pan-y'}`} {...(onPullRefresh ? pullHandlers : {})}>
         <div className={`mx-auto w-full max-w-md px-5 sm:px-6 lg:max-w-5xl lg:px-10 ${flushTop ? 'pt-0' : 'pt-4 lg:pt-8'} ${flushBottom || pageFooter ? 'flex min-h-full flex-col' : ''} ${scrollPaddingClass}`}>
           {children}
           {pageFooter ? <div className={`mt-auto ${footerPaddingClass}`}>{footer}</div> : null}

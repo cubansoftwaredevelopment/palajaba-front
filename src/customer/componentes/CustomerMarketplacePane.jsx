@@ -1,14 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import IsolatedMemoryRouter from './IsolatedMemoryRouter.jsx'
-import BuyerHome from '../../buyer/pages/BuyerHome.jsx'
-import BuyerCategoryPage from '../../buyer/pages/BuyerCategoryPage.jsx'
-import BuyerBusinessesPage from '../../buyer/pages/BuyerBusinessesPage.jsx'
-import BuyerSelectMunicipality from '../../buyer/pages/BuyerSelectMunicipality.jsx'
-import BuyerSelectProvince from '../../buyer/pages/BuyerSelectProvince.jsx'
-import RedirectLegacyStoreRoute from '../../buyer/componentes/RedirectLegacyStoreRoute.jsx'
-import BuyerMarketplaceLayout from '../../layouts/BuyerMarketplaceLayout.jsx'
-import { BUYER_BUSINESSES_SECTION_ENABLED } from '../../buyer/utils/constants.js'
+import BuyerMarketplaceStage from '../../layouts/BuyerMarketplaceStage.jsx'
 import { resolveBuyerEntryPath } from '../../buyer/utils/buyerLocation.js'
 import { isReservedStoreSlug } from '../../seller/utils/storeSlug.js'
 
@@ -20,6 +13,7 @@ function MarketplaceBridge({ onOpenStore, onLeave }) {
   useEffect(() => {
     const path = location.pathname
     const full = `${path}${location.search}${location.hash}`
+    if (path === '/comprar/provincia' || path === '/comprar/municipio') return
     if (path === '/comprar' || path.startsWith('/comprar/')) {
       lastMarket.current = full
       return
@@ -34,21 +28,7 @@ function MarketplaceBridge({ onOpenStore, onLeave }) {
     navigate(lastMarket.current, { replace: true })
   }, [location.hash, location.pathname, location.search, navigate, onLeave, onOpenStore])
 
-  return (
-    <Routes>
-      <Route path="comprar/provincia" element={<BuyerSelectProvince />} />
-      <Route path="comprar/municipio" element={<BuyerSelectMunicipality />} />
-      <Route path="comprar/tienda/:storeSlug" element={<RedirectLegacyStoreRoute />} />
-      <Route path="comprar" element={<BuyerMarketplaceLayout />}>
-        <Route index element={<BuyerHome />} />
-        <Route
-          path="negocios"
-          element={BUYER_BUSINESSES_SECTION_ENABLED ? <BuyerBusinessesPage /> : <Navigate to="/comprar" replace />}
-        />
-        <Route path=":categorySlug" element={<BuyerCategoryPage />} />
-      </Route>
-    </Routes>
-  )
+  return <BuyerMarketplaceStage rooted />
 }
 
 export default function CustomerMarketplacePane({ onOpenStore, onLeave }) {

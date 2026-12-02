@@ -46,20 +46,13 @@ import AdminFinance from './admin/pages/AdminFinance.jsx'
 import RejectSellerMarketplace from './buyer/componentes/RejectSellerMarketplace.jsx'
 import BuyerJabaLayout from './layouts/BuyerJabaLayout'
 import BuyerCartPage from './buyer/componentes/BuyerJabaPanel.jsx'
-import BuyerMarketplaceLayout from './layouts/BuyerMarketplaceLayout'
-import BuyerHome from './buyer/pages/BuyerHome'
+import BuyerMarketplaceStage from './layouts/BuyerMarketplaceStage.jsx'
 import BuyerPitchPage from './buyer/pages/BuyerPitchPage.jsx'
 import OfertaEspecialPage from './buyer/pages/OfertaEspecialPage.jsx'
-import BuyerCategoryPage from './buyer/pages/BuyerCategoryPage'
-import BuyerBusinessesPage from './buyer/pages/BuyerBusinessesPage'
-import { BUYER_BUSINESSES_SECTION_ENABLED } from './buyer/utils/constants.js'
-import BuyerSelectMunicipality from './buyer/pages/BuyerSelectMunicipality'
-import BuyerSelectProvince from './buyer/pages/BuyerSelectProvince'
 import CustomerRegister from './buyer/pages/CustomerRegister'
 import CustomerPasswordReset from './buyer/pages/CustomerPasswordReset'
 import { LegacyCustomerRedirect, RedirectSignedInCustomer, StoreOrCustomerGate } from './customer/componentes/CustomerAccountRoutes.jsx'
 import PublicStoreRoute from './buyer/componentes/PublicStoreRoute.jsx'
-import RedirectLegacyStoreRoute from './buyer/componentes/RedirectLegacyStoreRoute.jsx'
 import DownloadAppPage from './appReleases/pages/DownloadAppPage'
 import PlatformFaq from './platform/pages/PlatformFaq.jsx'
 import PlatformPrivacy from './platform/pages/PlatformPrivacy.jsx'
@@ -140,35 +133,16 @@ const router = createBrowserRouter([
       { path: 'success', element: <QvaPayReturn result="success" /> },
       { path: 'cancel', element: <QvaPayReturn result="cancel" /> },
       {
-        path: 'comprar',
+        path: 'comprar/*',
         element: (
           <RedirectSignedInCustomer>
             <RejectSellerMarketplace>
-              <BuyerJabaLayout />
+              <BuyerJabaLayout>
+                <BuyerMarketplaceStage />
+              </BuyerJabaLayout>
             </RejectSellerMarketplace>
           </RedirectSignedInCustomer>
         ),
-        children: [
-          { path: 'provincia', element: <BuyerSelectProvince /> },
-          { path: 'municipio', element: <BuyerSelectMunicipality /> },
-          { path: 'tienda/:storeSlug', element: <RedirectLegacyStoreRoute /> },
-          {
-            element: <BuyerMarketplaceLayout />,
-            children: [
-              { index: true, element: <BuyerHome /> },
-              {
-                path: 'negocios',
-                // Página conservada; el flag solo oculta la sección temporalmente.
-                element: BUYER_BUSINESSES_SECTION_ENABLED ? (
-                  <BuyerBusinessesPage />
-                ) : (
-                  <Navigate to="/comprar" replace />
-                ),
-              },
-              { path: ':categorySlug', element: <BuyerCategoryPage /> },
-            ],
-          },
-        ],
       },
       {
         path: 'cart',

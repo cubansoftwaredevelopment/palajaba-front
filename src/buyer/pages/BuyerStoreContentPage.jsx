@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import BuyerShell from '../componentes/BuyerShell.jsx'
 import BuyerStoreServiceFooter from '../componentes/BuyerStoreServiceFooter.jsx'
 import RichDocContent from '../componentes/RichDocContent.jsx'
 import CatalogThemeScope from '../../products/componentes/CatalogThemeScope.jsx'
+import { BuyerEmbeddedContext } from '../componentes/buyerEmbeddedContext.js'
+import { buyerStoreFrameClass } from '../componentes/buyerStyles.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import { fetchMarketplaceStore } from '../api.js'
@@ -15,6 +17,7 @@ import { storePublicPath } from '../../seller/utils/storeSlug.js'
 import { resolveUserFacingError } from '../../shared/utils/userFacingError.js'
 
 export default function BuyerStoreContentPage({ pageSlug }) {
+  const embedded = useContext(BuyerEmbeddedContext)
   const { storeSlug } = useParams()
   const location = useLocation()
   const fromSellerCatalog = Boolean(location.state?.fromSellerCatalog) && isSellerAuthenticated()
@@ -65,7 +68,7 @@ export default function BuyerStoreContentPage({ pageSlug }) {
   const catalogPalette = page?.catalog_palette ?? null
 
   return (
-    <CatalogThemeScope theme={catalogTheme} palette={catalogPalette} className="flex min-h-dvh flex-col">
+    <CatalogThemeScope theme={catalogTheme} palette={catalogPalette} className={buyerStoreFrameClass(embedded)}>
       <BuyerShell
         mode={fromSellerCatalog ? 'seller-preview' : 'default'}
         flushBottom

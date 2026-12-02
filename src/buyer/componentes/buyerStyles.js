@@ -1,5 +1,9 @@
 /** Estilos del área comprador (onboarding de ubicación y marketplace) */
 
+export function buyerStoreFrameClass(embedded) {
+  return embedded ? 'flex h-full min-h-0 flex-col overflow-hidden' : 'flex min-h-dvh flex-col'
+}
+
 export const buyerPageIntro =
   'mb-6 lg:mb-8 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end lg:gap-10'
 
@@ -70,7 +74,7 @@ export const buyerHomeSections = 'flex min-w-0 flex-col gap-7 sm:gap-8'
 export const buyerCategorySectionTitle =
   'font-display text-lg font-bold text-brand-green sm:text-xl'
 
-export const buyerProductRowWrap = 'relative min-w-0 overflow-hidden'
+export const buyerProductRowWrap = 'relative min-w-0 overflow-x-clip'
 
 export const buyerProductRow =
   'flex items-stretch touch-manipulation gap-3 overflow-x-auto overscroll-x-contain py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
