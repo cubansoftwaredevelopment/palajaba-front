@@ -25,6 +25,10 @@ function CustomerAccountRoute() {
 
 export function RedirectSignedInCustomer({ children }) {
   const profile = signedInCustomer()
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  const hasSharedBuyerEntry = Boolean(params.get('producto') || params.get('jaba'))
+  if (hasSharedBuyerEntry) return children
   if (!profile) return children
   return <Navigate to={customerAccountPath(profile)} replace state={{ pane: 'marketplace' }} />
 }

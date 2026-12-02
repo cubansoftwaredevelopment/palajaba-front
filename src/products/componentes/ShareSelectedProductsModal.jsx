@@ -2,23 +2,21 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { BRAND_NAME } from '../../shared/utils/branding.js'
 import {
-  buildJabaShareUrl,
+  buildJabaShareUrlForLocations,
   buildSellerCheckoutShareMessage,
   canUseSystemShare,
   locationFromBusinessArea,
   shareWithSystem,
+  zoneLabel,
 } from '../../buyer/utils/buyerShare.js'
-import { storeServiceAreas } from '../../shared/utils/businessArea.js'
+import { areaKey, storeServiceAreas } from '../../shared/utils/businessArea.js'
 import { getPublicShareUrl } from '../../seller/utils/storeShare.js'
-import { getBusinessAreaFromSelection } from '../../seller/componentes/SellerBusinessAreaFields.jsx'
-import SellerBusinessAreaFields from '../../seller/componentes/SellerBusinessAreaFields.jsx'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
 import {
   sellerAlertError,
   sellerAlertSuccess,
   sellerFocusRing,
-  sellerHint,
   sellerModalBody,
   sellerModalFooter,
   sellerModalTitle,
@@ -36,11 +34,7 @@ export default function ShareSelectedProductsModal({
   onClose: requestClose,
 }) {
   const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
-  const allowedAreas = useMemo(() => storeServiceAreas(profile), [profile])
-  const [provinceId, setProvinceId] = useState(profile?.business_area?.province_id || allowedAreas[0]?.province_id || '')
-  const [municipalityId, setMunicipalityId] = useState(
-    profile?.business_area?.municipality_id || allowedAreas[0]?.municipality_id || '',
-  )
+  const fallbackAreas = useMemo(() => storeServiceAreas(profile), [profile])
   const [copyStatus, setCopyStatus] = useState('')
   const [copyError, setCopyError] = useState('')
 
@@ -48,24 +42,44 @@ export default function ShareSelectedProductsModal({
     () => (products ?? []).filter((product) => product?.id).map((product) => ({ id: product.id, quantity: 1 })),
     [products],
   )
-  const area = useMemo(
-    () => getBusinessAreaFromSelection(provinceId, municipalityId),
-    [municipalityId, provinceId],
-  )
-  const locationAllowed = allowedAreas.some(
-    (item) => item.province_id === provinceId && item.municipality_id === municipalityId,
-  )
-  const location = useMemo(
-    () => (locationAllowed ? locationFromBusinessArea(area) : null),
-    [area, locationAllowed],
-  )
-  const checkoutReady = Boolean(location && items.length)
-  const checkoutUrl = checkoutReady ? buildJabaShareUrl(items, location) : ''
+  const locations = useMemo(() => {
+    const selectedProducts = (products ?? []).filter((product) => product?.id)
+    if (!selectedProducts.length) return []
+
+    const areasByProduct = selectedProducts.map((product) =>
+      Array.isArray(product?.sales_areas) && product.sales_areas.length
+        ? product.sales_areas
+        : fallbackAreas,
+    )
+    const commonKeys = new Set(areasByProduct[0].map(areaKey).filter(Boolean))
+    for (const areas of areasByProduct.slice(1)) {
+      const productKeys = new Set(areas.map(areaKey).filter(Boolean))
+      for (const key of commonKeys) {
+        if (!productKeys.has(key)) commonKeys.delete(key)
+      }
+    }
+
+    const seen = new Set()
+    return areasByProduct[0].flatMap((area) => {
+      const key = areaKey(area)
+      if (!commonKeys.has(key) || seen.has(key)) return []
+      const location = locationFromBusinessArea(area)
+      if (!location) return []
+      seen.add(key)
+      return [location]
+    })
+  }, [fallbackAreas, products])
+  const locationsKey = locations.map((location) => areaKey({
+    province_id: location.province.id,
+    municipality_id: location.municipality.id,
+  })).join(',')
+  const checkoutReady = Boolean(locations.length && items.length)
+  const checkoutUrl = checkoutReady ? buildJabaShareUrlForLocations(items, locations) : ''
   const shareMessage = checkoutReady
     ? buildSellerCheckoutShareMessage({
         storeName: profile?.store_name,
         items,
-        location,
+        location: locations,
       })
     : ''
 
@@ -84,7 +98,7 @@ export default function ShareSelectedProductsModal({
   useEffect(() => {
     setCopyStatus('')
     setCopyError('')
-  }, [provinceId, municipalityId])
+  }, [locationsKey, items.length])
 
   async function handleCopyLink() {
     if (!checkoutReady) return
@@ -135,7 +149,7 @@ export default function ShareSelectedProductsModal({
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/85">
                 {items.length} producto{items.length === 1 ? '' : 's'} de {categoryName || 'esta categoría'}.
-                Elige una zona permitida de tu tienda.
+                El enlace incluirá las ubicaciones de venta comunes a todos los productos seleccionados.
               </p>
             </div>
             <button
@@ -151,22 +165,19 @@ export default function ShareSelectedProductsModal({
           </div>
 
           <div className={sellerModalBody}>
-            {allowedAreas.length === 0 ? (
+            {locations.length === 0 ? (
               <p className={sellerAlertError} role="alert">
-                Completa la ubicación de tu tienda para compartir un checkout.
+                Los productos seleccionados no comparten una ubicación de venta.
               </p>
             ) : (
-              <SellerBusinessAreaFields
-                provinceId={provinceId}
-                municipalityId={municipalityId}
-                onProvinceChange={setProvinceId}
-                onMunicipalityChange={setMunicipalityId}
-                provinceInputId="share-products-province"
-                municipalityInputId="share-products-municipality"
-                municipalityHint="Solo aparecen las zonas donde opera tu tienda."
-                dropdownZIndex={240}
-                allowedAreas={allowedAreas}
-              />
+              <div className="rounded-2xl border border-brand-green/10 bg-brand-green/[0.03] px-3.5 py-3">
+                <p className="text-xs font-semibold text-brand-green">
+                  {locations.length === 1 ? 'Ubicación incluida' : `${locations.length} ubicaciones incluidas`}
+                </p>
+                <p className="mt-1 max-h-24 overflow-y-auto text-xs leading-relaxed text-brand-carmelita/80">
+                  {locations.map(zoneLabel).join(' · ')}
+                </p>
+              </div>
             )}
 
             {copyStatus ? (
@@ -201,9 +212,6 @@ export default function ShareSelectedProductsModal({
                   Enviar por…
                 </button>
               </div>
-              {!checkoutReady && allowedAreas.length > 0 ? (
-                <p className={sellerHint}>Elige provincia y municipio para copiar o enviar el enlace.</p>
-              ) : null}
             </div>
           </div>
       </SellerMotionSheet>

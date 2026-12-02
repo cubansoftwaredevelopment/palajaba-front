@@ -126,15 +126,25 @@ export function fetchMarketplaceSearch({
   return request(`/api/marketplace/search?${params}`)
 }
 
-export function fetchMarketplaceProduct({ productId, provinceId, municipalityId, additionalMunicipalityIds = [] }) {
+export function fetchMarketplaceProduct({ productId, provinceId, municipalityId, additionalMunicipalityIds = [], locations = [] }) {
   const params = new URLSearchParams({ province_id: provinceId, municipality_id: municipalityId })
   appendAdditionalMunicipalities(params, additionalMunicipalityIds)
+  for (const location of locations) {
+    if (location?.provinceId && location?.municipalityId) {
+      params.append('ubicacion', `${location.provinceId}:${location.municipalityId}`)
+    }
+  }
   return request(`/api/marketplace/products/${encodeURIComponent(productId)}?${params}`)
 }
 
-export function fetchMarketplaceSharedProducts({ provinceId, municipalityId, additionalMunicipalityIds = [], items }) {
+export function fetchMarketplaceSharedProducts({ provinceId, municipalityId, additionalMunicipalityIds = [], locations = [], items }) {
   const params = new URLSearchParams({ province_id: provinceId, municipality_id: municipalityId })
   appendAdditionalMunicipalities(params, additionalMunicipalityIds)
+  for (const location of locations) {
+    if (location?.provinceId && location?.municipalityId) {
+      params.append('ubicacion', `${location.provinceId}:${location.municipalityId}`)
+    }
+  }
   for (const item of items ?? []) {
     if (item) params.append('item', item)
   }

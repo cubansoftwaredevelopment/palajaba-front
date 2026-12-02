@@ -26,14 +26,22 @@ function zoneQuery(location, extra = {}) {
   for (const [key, value] of Object.entries(extra)) {
     if (value) params.set(key, String(value))
   }
+  const selectedLocations = [{
+    provinceId: location.province.id,
+    municipalityId: location.municipality.id,
+  }]
   const additionalMunicipalities = getAdditionalMunicipalities(location.province.id)
     .filter((id) => id !== location.municipality.id)
   if (additionalMunicipalities.length) {
     for (const municipalityId of additionalMunicipalities) {
       params.append('municipios_adicionales', municipalityId)
+      selectedLocations.push({ provinceId: location.province.id, municipalityId })
     }
   } else {
     params.append('municipios_adicionales', '')
+  }
+  for (const selectedLocation of selectedLocations) {
+    params.append('ubicacion', `${selectedLocation.provinceId}:${selectedLocation.municipalityId}`)
   }
   return params.toString()
 }
@@ -74,6 +82,41 @@ export function buildJabaShareUrl(items, location) {
   return absoluteUrl(`/comprar?${zoneQuery(location, { jaba: encodeSharedJabaItems(items) })}`)
 }
 
+export function buildJabaShareUrlForLocations(items, locations) {
+  const uniqueLocations = []
+  const seen = new Set()
+  for (const location of locations ?? []) {
+    const provinceId = location?.province?.id
+    const municipalityId = location?.municipality?.id
+    if (!provinceId || !municipalityId) continue
+    const key = `${provinceId}:${municipalityId}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    uniqueLocations.push(location)
+  }
+  const primary = uniqueLocations[0]
+  if (!primary) return ''
+
+  const params = new URLSearchParams({
+    provincia: primary.province.id,
+    municipio: primary.municipality.id,
+    jaba: encodeSharedJabaItems(items),
+  })
+  const additionalMunicipalities = uniqueLocations
+    .filter((location) => location.province.id === primary.province.id)
+    .map((location) => location.municipality.id)
+    .filter((municipalityId) => municipalityId !== primary.municipality.id)
+  for (const municipalityId of additionalMunicipalities) {
+    params.append('municipios_adicionales', municipalityId)
+  }
+  if (!additionalMunicipalities.length) params.append('municipios_adicionales', '')
+  for (const location of uniqueLocations) {
+    params.append('ubicacion', `${location.province.id}:${location.municipality.id}`)
+  }
+
+  return absoluteUrl(`/comprar?${params.toString()}`)
+}
+
 export function buildProductShareMessage(product, location) {
   const place = zoneLabel(location)
   const name = product?.name?.trim() || 'este producto'
@@ -103,9 +146,15 @@ export function locationFromBusinessArea(area) {
 }
 
 export function buildSellerCheckoutShareMessage({ storeName, items, location }) {
-  const place = zoneLabel(location)
+  const place = Array.isArray(location)
+    ? location.length === 1
+      ? zoneLabel(location[0])
+      : `${location.length} ubicaciones`
+    : zoneLabel(location)
   const count = items?.length ?? 0
-  const url = buildJabaShareUrl(items, location)
+  const url = Array.isArray(location)
+    ? buildJabaShareUrlForLocations(items, location)
+    : buildJabaShareUrl(items, location)
   const name = storeName?.trim() || 'esta tienda'
   const productLabel = count === 1 ? 'un producto' : `${count} productos`
   return `Te compartí ${productLabel} de ${name} en ${place} en ${BRAND_NAME}: ${url}`

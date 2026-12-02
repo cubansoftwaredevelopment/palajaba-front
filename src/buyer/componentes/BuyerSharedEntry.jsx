@@ -8,8 +8,9 @@ import BuyerProductDetailModal from './BuyerProductDetailModal.jsx'
 
 const sharedLoads = new Map()
 
-function loadSharedEntry({ productId, jaba, provinceId, municipalityId, additionalMunicipalityIds }) {
-  const key = `${provinceId}|${municipalityId}|${additionalMunicipalityIds.join(',')}|${productId || ''}|${jaba || ''}`
+function loadSharedEntry({ productId, jaba, provinceId, municipalityId, additionalMunicipalityIds, locations }) {
+  const locationsKey = locations.map((location) => `${location.provinceId}:${location.municipalityId}`).join(',')
+  const key = `${provinceId}|${municipalityId}|${additionalMunicipalityIds.join(',')}|${locationsKey}|${productId || ''}|${jaba || ''}`
   if (!sharedLoads.has(key)) {
     sharedLoads.set(
       key,
@@ -20,7 +21,13 @@ function loadSharedEntry({ productId, jaba, provinceId, municipalityId, addition
         let unavailable = []
         if (productId) {
           try {
-            product = await fetchMarketplaceProduct({ productId, provinceId, municipalityId, additionalMunicipalityIds })
+            product = await fetchMarketplaceProduct({
+              productId,
+              provinceId,
+              municipalityId,
+              additionalMunicipalityIds,
+              locations,
+            })
           } catch {
             productMissing = true
           }
@@ -31,6 +38,7 @@ function loadSharedEntry({ productId, jaba, provinceId, municipalityId, addition
             provinceId,
             municipalityId,
             additionalMunicipalityIds,
+            locations,
             items: entries.map((entry) => `${entry.id}.${entry.quantity}`),
           })
           sharedProducts = data?.products ?? []
@@ -46,7 +54,7 @@ function loadSharedEntry({ productId, jaba, provinceId, municipalityId, addition
 export default function BuyerSharedEntry({ location }) {
   const routeLocation = useLocation()
   const navigate = useNavigate()
-  const { importSharedProducts, addProduct, buyProduct, isInJaba } = useBuyerJaba()
+  const { importSharedProducts, addProduct, buyProduct, isInJaba, showNotice } = useBuyerJaba()
   const [product, setProduct] = useState(null)
   const [notice, setNotice] = useState('')
 
@@ -57,8 +65,13 @@ export default function BuyerSharedEntry({ location }) {
     const jaba = params.get('jaba')
     if (!productId && !jaba) return undefined
     if (!location?.province?.id || !location?.municipality?.id) return undefined
+    setNotice('')
     applySharedZoneFromSearch(search)
     const additionalMunicipalityIds = params.getAll('municipios_adicionales').filter(Boolean)
+    const locations = params.getAll('ubicacion').flatMap((value) => {
+      const [provinceId, municipalityId] = value.split(':', 2)
+      return provinceId && municipalityId ? [{ provinceId, municipalityId }] : []
+    })
 
     let cancelled = false
     loadSharedEntry({
@@ -67,6 +80,7 @@ export default function BuyerSharedEntry({ location }) {
       provinceId: location.province.id,
       municipalityId: location.municipality.id,
       additionalMunicipalityIds,
+      locations,
     })
       .then((result) => {
         if (cancelled) return
@@ -87,20 +101,28 @@ export default function BuyerSharedEntry({ location }) {
         const parts = []
         if (result.productMissing) parts.push('Este producto ya no está disponible en esta zona.')
         if (skipped.length) parts.push(`No se pudieron agregar: ${skipped.join(', ')}.`)
-        if (parts.length) setNotice(parts.join(' '))
-        navigate(jaba ? '/cart' : '/comprar', { replace: true })
+        if (parts.length) {
+          if (jaba) showNotice(parts.join(' '), 'warning')
+          else setNotice(parts.join(' '))
+        }
+        if (jaba) navigate('/cart', { replace: true })
       })
       .catch(() => {
         if (!cancelled) {
-          setNotice('No se pudo abrir lo que te compartieron.')
-          navigate(jaba ? '/cart' : '/comprar', { replace: true })
+          const message = 'No se pudo abrir lo que te compartieron.'
+          if (jaba) {
+            showNotice(message, 'warning')
+            navigate('/cart', { replace: true })
+          } else {
+            setNotice(message)
+          }
         }
       })
 
     return () => {
       cancelled = true
     }
-  }, [importSharedProducts, location?.municipality?.id, location?.province?.id, navigate, routeLocation.search])
+  }, [importSharedProducts, location?.municipality?.id, location?.province?.id, navigate, routeLocation.search, showNotice])
 
   return (
     <>
