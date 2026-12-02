@@ -4,6 +4,7 @@ import { fetchCustomerOrders, fetchCustomerProfile, fetchCustomerPaymentNotifica
 import { getCustomerProfile, getCustomerToken, updateCustomerProfile } from '../utils/customerAuth.js'
 import { customerAccountPath } from '../utils/customerAccountPath.js'
 import { requestCustomerNoticePermission, showCustomerBrowserNotice } from '../utils/customerNotices.js'
+import { getNativePlatformKey } from '../../appReleases/utils/releases.js'
 import { startAccountSync } from '../../accountSync/run.js'
 import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
 import { fetchMarketplaceProduct } from '../../buyer/api.js'
@@ -227,7 +228,8 @@ export function CustomerAccountProvider({ children }) {
   useEffect(() => {
     if (!token) return undefined
     void startCustomerPush(token)
-    void requestCustomerNoticePermission()
+    const platform = getNativePlatformKey()
+    if (platform !== 'ios' && platform !== 'android') void requestCustomerNoticePermission()
     return () => { void stopCustomerPush(token) }
   }, [token])
 

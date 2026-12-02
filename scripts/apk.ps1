@@ -103,12 +103,12 @@ function Use-FrontEnvFile {
     param([string]$Mode)
 
     $environmentKey = if ($Mode -in @('dev', 'development')) { 'dev' } else { 'prod' }
-    $sourceName = ".env.$environmentKey"
+    $sourceName = "env_$environmentKey"
     $sourcePath = Join-Path $FrontRoot $sourceName
     $activePath = Join-Path $FrontRoot ".env"
     if (-not (Test-Path $sourcePath)) {
         $example = Join-Path $FrontRoot "$sourceName.example"
-        throw "No existe $sourceName. Copia $sourceName.example a $sourceName y ajústalo."
+        throw "No existe $sourceName. Copia $sourceName.example a $sourceName y ajustalo."
     }
 
     Copy-Item $sourcePath $activePath -Force

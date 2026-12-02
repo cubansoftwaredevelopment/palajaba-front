@@ -127,14 +127,6 @@ export default function RegisterPlan() {
         </p>
 
         <div className="mt-3 grid items-stretch gap-3 sm:gap-4 md:grid-cols-2 lg:max-w-5xl">
-          <Link
-            to="/registro/planes/personalizar"
-            className="flex h-full flex-col rounded-2xl border border-brand-green/12 bg-brand-white p-5 text-left transition hover:border-brand-green/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
-          >
-            <img src={LOGO.png} alt="" className="h-12 w-12 object-contain" />
-            <span className="mt-3 block font-display text-2xl font-bold text-brand-green">Personalización de plan</span>
-            <span className="mt-2 block text-sm leading-relaxed text-brand-carmelita/85">Arma tu plan eligiendo solo lo que tu tienda va a usar.</span>
-          </Link>
           {Object.values(PLAN_TIERS).map((plan) => {
             const selected = planTier === plan.id
             const price = getPlanPrice(plan.id, billing)
@@ -179,6 +171,14 @@ export default function RegisterPlan() {
               </button>
             )
           })}
+          <Link
+            to="/registro/planes/personalizar"
+            className="flex h-full flex-col rounded-2xl border border-brand-green/12 bg-brand-white p-5 text-left transition hover:border-brand-green/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
+          >
+            <img src={LOGO.png} alt="" className="h-12 w-12 object-contain" />
+            <span className="mt-3 block font-display text-2xl font-bold text-brand-green">Personalización de plan</span>
+            <span className="mt-2 block text-sm leading-relaxed text-brand-carmelita/85">Arma tu plan eligiendo solo lo que tu tienda va a usar.</span>
+          </Link>
         </div>
 
         <PlanPurchaseSpecialOffer layout="row" className="mt-6 lg:max-w-5xl" title="Oferta especial · al mismo tiempo que tu plan" />

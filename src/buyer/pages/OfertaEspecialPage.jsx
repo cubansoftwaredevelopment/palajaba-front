@@ -5,7 +5,7 @@ import { buildWhatsAppUrl } from '../../orders/utils/whatsappOrder.js'
 import { fetchRenewalContactPhone } from '../../subscriptions/api.js'
 
 const SUPPORT_MESSAGE =
-  'Hola, vendo por WhatsApp y me interesa el sistema de tienda y gestión (como BanderaExpress). Quiero saber precios.'
+  'Hola, vendo por WhatsApp y me interesa el sistema de gestión, quiero saber precios'
 
 export default function OfertaEspecialPage() {
   const navigate = useNavigate()

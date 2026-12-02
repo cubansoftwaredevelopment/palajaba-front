@@ -59,6 +59,7 @@ import PlatformPrivacy from './platform/pages/PlatformPrivacy.jsx'
 import PlatformTerms from './platform/pages/PlatformTerms.jsx'
 import QvaPayReturn from './subscriptions/pages/QvaPayReturn.jsx'
 import AppReleasePromptGate from './appReleases/componentes/AppReleasePromptGate.jsx'
+import DevicePermissionPromptGate from './shared/componentes/DevicePermissionPromptGate.jsx'
 import AppDevicePresence from './appReleases/componentes/AppDevicePresence.jsx'
 import SyncNoticeHost from './accountSync/SyncNoticeHost.jsx'
 import { NativeDeepLinkBridge } from './appReleases/utils/nativeDeepLinks.js'
@@ -116,6 +117,7 @@ function RootLayout() {
         <Outlet />
       )}
       <AppReleasePromptGate />
+      <DevicePermissionPromptGate />
       <CustomerNoticeToasts />
       <ScrollToTopButton />
     </>

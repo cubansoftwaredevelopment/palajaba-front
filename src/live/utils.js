@@ -228,11 +228,16 @@ async function ensurePushListeners(PushNotifications) {
 async function registerNativePush() {
   if (!isNativeApp()) return
   const { PushNotifications } = await import('@capacitor/push-notifications')
-  const permission = await PushNotifications.requestPermissions()
+  const permission = await PushNotifications.checkPermissions()
   if (permission.receive !== 'granted') return
   await ensureAndroidPushChannel(PushNotifications)
   await ensurePushListeners(PushNotifications)
   await PushNotifications.register()
+}
+
+/** Registra el token después de que el usuario conceda el permiso en ajustes. */
+export async function resumeNativePush() {
+  await registerNativePush()
 }
 
 /** Push de actualización: no requiere cuenta. */
