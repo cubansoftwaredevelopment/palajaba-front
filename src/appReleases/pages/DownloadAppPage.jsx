@@ -45,13 +45,13 @@ function FeatureIcon({ name }) {
   )
 }
 
-function DownloadButtons({ mains, busy, onDownload }) {
+function DownloadButtons({ mains, busy, onDownload, platform = null }) {
   const android = mains?.android || null
   const ios = mains?.ios || null
   const androidHref = androidDownloadFallbackHref(mains)
   const iosHref = releaseFileHref(ios)
-  const showAndroid = Boolean(android && androidHref)
-  const showIos = Boolean(ios && iosHref)
+  const showAndroid = Boolean(android && androidHref && (!platform || platform === 'android'))
+  const showIos = Boolean(ios && iosHref && !platform)
 
   if (!showAndroid && !showIos) return null
 
@@ -99,7 +99,8 @@ function PlatformBadge({ mains }) {
 export default function DownloadAppPage() {
   const [mains, setMains] = useState(null)
   const [busy, setBusy] = useState('')
-  const isIosDevice = getNativePlatformKey() === 'ios'
+  const platform = getNativePlatformKey()
+  const isIosDevice = platform === 'ios'
 
   useEffect(() => {
     let cancelled = false
@@ -199,7 +200,7 @@ export default function DownloadAppPage() {
           </ul>
 
           <div className="mt-8 hidden w-full sm:block">
-            <DownloadButtons mains={mains} busy={busy} onDownload={handleDownload} />
+            <DownloadButtons mains={mains} busy={busy} onDownload={handleDownload} platform={platform} />
           </div>
 
           <details className="group mt-6 w-full text-left" open={isIosDevice || undefined}>
@@ -246,7 +247,7 @@ export default function DownloadAppPage() {
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-brand-green/10 bg-brand-white/95 px-5 py-3 backdrop-blur-md pb-[max(0.75rem,var(--safe-bottom))] sm:hidden">
-        <DownloadButtons mains={mains} busy={busy} onDownload={handleDownload} />
+        <DownloadButtons mains={mains} busy={busy} onDownload={handleDownload} platform={platform} />
         <p className="mt-2 text-center text-[0.65rem] text-brand-carmelita/70">{BRAND_NAME}</p>
       </div>
     </div>

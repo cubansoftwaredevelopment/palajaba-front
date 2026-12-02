@@ -23,7 +23,7 @@ import {
   startAppReleaseDownload,
   syncNativeInstalledVersion,
 } from '../utils/releases.js'
-import { DownloadModal } from './AppDownloadPrompt.jsx'
+import { DownloadModal, IosInstallInstructionsModal } from './AppDownloadPrompt.jsx'
 import { UpdateModal } from './AppUpdatePrompt.jsx'
 
 function isPreviewPath() {
@@ -37,6 +37,7 @@ export default function AppReleasePromptGate() {
   const location = useLocation()
   const onComprarHome = Boolean(useMatch({ path: '/comprar', end: true }))
   const [downloadOpen, setDownloadOpen] = useState(false)
+  const [iosInstructionsOpen, setIosInstructionsOpen] = useState(false)
   const [updateOpen, setUpdateOpen] = useState(false)
   const [mains, setMains] = useState(null)
   const [nativeVersion, setNativeVersion] = useState(null)
@@ -57,7 +58,10 @@ export default function AppReleasePromptGate() {
       if (release?.version) {
         const inNative = isInNativeApp()
         const currentPlatform = getNativePlatformKey()
-        if (inNative && release.platform && currentPlatform && release.platform !== currentPlatform) return
+        if (
+          (!inNative && (!currentPlatform || (release.platform && release.platform !== currentPlatform))) ||
+          (inNative && release.platform && currentPlatform && release.platform !== currentPlatform)
+        ) return
         if (inNative) {
           void getNativeAppVersion().then((version) => {
             if (!version || !shouldShowUpdatePrompt(version, release.version)) return
@@ -70,9 +74,16 @@ export default function AppReleasePromptGate() {
           })
           return
         }
+        if (currentPlatform === 'ios') {
+          if (wasDownloadPromptDismissed()) return
+          setIosInstructionsOpen(true)
+          setDownloadOpen(false)
+          setUpdateOpen(false)
+          return
+        }
         setMains((current) => ({
-          android: release.platform === 'android' ? release : current?.android ?? null,
-          ios: release.platform === 'ios' ? release : current?.ios ?? null,
+          android: release.platform === 'android' || !release.platform ? release : current?.android ?? null,
+          ios: null,
         }))
         setUpdateOpen(false)
         setDownloadOpen(true)
@@ -84,6 +95,13 @@ export default function AppReleasePromptGate() {
         currentPlatform &&
         detail.platform !== currentPlatform
       ) {
+        return
+      }
+      if (!isInNativeApp() && currentPlatform === 'ios') {
+        if (wasDownloadPromptDismissed()) return
+        setIosInstructionsOpen(true)
+        setDownloadOpen(false)
+        setUpdateOpen(false)
         return
       }
       clearUpdatePromptDismissed()
@@ -108,7 +126,28 @@ export default function AppReleasePromptGate() {
       if (!consider) return
 
       const inNative = isInNativeApp()
-      const platform = inNative ? getNativePlatformKey() : null
+      const platform = getNativePlatformKey()
+      if (!inNative && platform === 'ios') {
+        if (wasDownloadPromptDismissed()) {
+          if (pending) consumeAppReleasePromptPending()
+          setIosInstructionsOpen(false)
+          return
+        }
+        if (pending) consumeAppReleasePromptPending()
+        setDownloadOpen(false)
+        setUpdateOpen(false)
+        setIosInstructionsOpen(true)
+        if (forceUpdateCheck) setForceUpdateCheck(false)
+        return
+      }
+      if (!inNative && platform !== 'android') {
+        if (pending) consumeAppReleasePromptPending()
+        setDownloadOpen(false)
+        setIosInstructionsOpen(false)
+        setUpdateOpen(false)
+        if (forceUpdateCheck) setForceUpdateCheck(false)
+        return
+      }
       // Guest descargó e instaló → al iniciar sesión (o al abrir home con sesión)
       // publica la versionName para el usuario y el contador del build.
       if (inNative) {
@@ -175,6 +214,11 @@ export default function AppReleasePromptGate() {
       }
 
       if (action === 'download') {
+        if (!resolvedMains?.android) {
+          if (pending) consumeAppReleasePromptPending()
+          setDownloadOpen(false)
+          return
+        }
         if (wasDownloadPromptDismissed()) {
           if (pending) consumeAppReleasePromptPending()
           setDownloadOpen(false)
@@ -183,6 +227,7 @@ export default function AppReleasePromptGate() {
         if (pending) consumeAppReleasePromptPending()
         setMains(resolvedMains)
         setUpdateOpen(false)
+        setIosInstructionsOpen(false)
         setDownloadOpen(true)
         return
       }
@@ -206,6 +251,11 @@ export default function AppReleasePromptGate() {
   function handleDownloadClose() {
     rememberDownloadPromptDismissed()
     setDownloadOpen(false)
+  }
+
+  function handleIosInstructionsClose() {
+    rememberDownloadPromptDismissed()
+    setIosInstructionsOpen(false)
   }
 
   function handleUpdateClose() {
@@ -241,8 +291,10 @@ export default function AppReleasePromptGate() {
           mains={mains}
           bouncePlatform={bouncePlatform}
           onDownload={handleDownload}
+          platform="android"
         />
       ) : null}
+      {iosInstructionsOpen ? <IosInstallInstructionsModal onClose={handleIosInstructionsClose} /> : null}
       {updateOpen && mainRelease ? (
         <UpdateModal
           onClose={handleUpdateClose}

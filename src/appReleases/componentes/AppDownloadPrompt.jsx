@@ -17,8 +17,8 @@ import {
   androidDownloadFallbackHref,
   isInNativeApp,
   loadMainAppReleases,
+  getNativePlatformKey,
   releaseFileHref,
-  shouldShowDownloadPrompt,
   startAppReleaseDownload,
 } from '../utils/releases.js'
 
@@ -65,7 +65,7 @@ function PlatformDownloadButton({ label, version, bouncing, onClick, icon, ariaL
   )
 }
 
-export function DownloadModal({ onClose, mains, bouncePlatform, onDownload }) {
+export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, platform = null }) {
   const titleId = useId()
   const exitMs = useSheetExitMs()
   const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
@@ -74,8 +74,8 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload }) {
   const ios = mains?.ios || null
   const androidHref = androidDownloadFallbackHref(mains)
   const iosHref = releaseFileHref(ios)
-  const showAndroid = Boolean(android && androidHref)
-  const showIos = Boolean(ios && iosHref)
+  const showAndroid = Boolean(android && androidHref && (!platform || platform === 'android'))
+  const showIos = Boolean(ios && iosHref && (!platform || platform === 'ios'))
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -193,6 +193,91 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload }) {
   )
 }
 
+export function IosInstallInstructionsModal({ onClose }) {
+  const titleId = useId()
+  const exitMs = useSheetExitMs()
+  const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
+
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (event.key === 'Escape') dismiss()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = ''
+    }
+  }, [dismiss])
+
+  return (
+    <BuyerModalPortal>
+      <BuyerMotionFrame
+        closing={closing}
+        sheetProps={sheetProps}
+        overlayClassName={`${buyerProductDetailOverlay} z-[110]`}
+        panelClassName={`${buyerProductDetailModal} max-h-[min(92dvh,32rem)]`}
+        overlayProps={{
+          role: 'presentation',
+          onMouseDown: (event) => {
+            if (event.target === event.currentTarget) dismiss()
+          },
+        }}
+        panelProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': titleId }}
+      >
+        <div className="shrink-0 px-5 pt-3">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-brand-green/15 sm:hidden" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-3">
+            <span className="rounded-full bg-brand-green/8 px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-[0.06em] text-brand-green">
+              iPhone · Safari
+            </span>
+            <button
+              type="button"
+              onClick={dismiss}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-brand-carmelita touch-manipulation active:bg-brand-green/8"
+              aria-label="Cerrar instrucciones"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div className={buyerProductDetailBody}>
+          <div className="px-5 pb-5 pt-2">
+            <h2 id={titleId} className={`${buyerProductDetailName} !mt-0`}>
+              Añade Pa&apos; La Jaba a tu pantalla de inicio
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-brand-carmelita/90">
+              En iPhone, puedes usar la tienda como una app web desde Safari:
+            </p>
+            <ol className="mt-4 list-inside list-decimal space-y-2 text-sm leading-relaxed text-brand-carmelita/90">
+              <li>Abre esta página en Safari.</li>
+              <li>Toca <strong>Compartir</strong>.</li>
+              <li>Elige <strong>Añadir a pantalla de inicio</strong>.</li>
+              <li>Activa <strong>Abrir como app web</strong> si aparece y toca <strong>Añadir</strong>.</li>
+            </ol>
+            <p className="mt-4 rounded-2xl border border-brand-green/10 bg-brand-green/[0.04] px-3.5 py-3 text-xs leading-relaxed text-brand-carmelita/80">
+              Esto crea un acceso web en tu pantalla de inicio; no instala una app nativa.
+            </p>
+          </div>
+        </div>
+
+        <div className={buyerProductDetailStickyBar}>
+          <button
+            type="button"
+            onClick={dismiss}
+            className="min-h-12 w-full rounded-full bg-brand-green px-5 text-sm font-semibold text-brand-white touch-manipulation active:scale-[0.98]"
+          >
+            Seguir navegando
+          </button>
+        </div>
+      </BuyerMotionFrame>
+    </BuyerModalPortal>
+  )
+}
+
 export default function AppDownloadPrompt({ variant = 'header', open: openProp = false, onClose }) {
   const navigate = useNavigate()
   const controlled = variant === 'dialog'
@@ -200,13 +285,17 @@ export default function AppDownloadPrompt({ variant = 'header', open: openProp =
   const open = controlled ? openProp : openState
   const [mains, setMains] = useState(null)
   const [bouncePlatform, setBouncePlatform] = useState('')
-  const visible = shouldShowDownloadPrompt() && !isInNativeApp()
-  const showAndroid = Boolean(mains?.android)
-  const showIos = Boolean(mains?.ios)
-  const hasAnyBuild = showAndroid || showIos
+  const inNative = isInNativeApp()
+  const platform = getNativePlatformKey()
+  const isAndroidDevice = !inNative && platform === 'android'
+  const isIosDevice = !inNative && platform === 'ios'
+  const visible = isAndroidDevice
+  const showAndroid = Boolean(mains?.android && isAndroidDevice)
+  const showIos = isIosDevice
+  const hasAnyBuild = showAndroid
 
   useEffect(() => {
-    if (!visible && !controlled) return undefined
+    if (!visible || (controlled && !open)) return undefined
     let cancelled = false
     loadMainAppReleases().then((data) => {
       if (!cancelled) setMains(data)
@@ -214,24 +303,26 @@ export default function AppDownloadPrompt({ variant = 'header', open: openProp =
     return () => {
       cancelled = true
     }
-  }, [controlled, visible])
+  }, [controlled, open, visible])
 
   useEffect(() => {
-    if (!controlled || !open || mains === null || hasAnyBuild) return undefined
+    if (!controlled || !open || isAndroidDevice || isIosDevice) return undefined
+    onClose?.()
+    return undefined
+  }, [controlled, isAndroidDevice, isIosDevice, onClose, open])
+
+  useEffect(() => {
+    if (!controlled || !open || !isAndroidDevice || mains === null || hasAnyBuild) return undefined
     onClose?.()
     navigate('/aplicacion')
     return undefined
-  }, [controlled, hasAnyBuild, mains, navigate, onClose, open])
+  }, [controlled, hasAnyBuild, isAndroidDevice, mains, navigate, onClose, open])
 
   useEffect(() => {
     if (!bouncePlatform) return undefined
     const timer = window.setTimeout(() => setBouncePlatform(''), BOUNCE_MS)
     return () => window.clearTimeout(timer)
   }, [bouncePlatform])
-
-  if (controlled) {
-    if (!open || mains === null || !hasAnyBuild) return null
-  } else if (!visible || mains === null || !hasAnyBuild) return null
 
   function handleClose() {
     rememberDownloadPromptDismissed()
@@ -284,10 +375,39 @@ export default function AppDownloadPrompt({ variant = 'header', open: openProp =
       mains={mains}
       bouncePlatform={bouncePlatform}
       onDownload={handleDownload}
+      platform="android"
     />
   ) : null
 
-  if (controlled) return modal
+  const installInstructions = open ? <IosInstallInstructionsModal onClose={handleClose} /> : null
+
+  if (controlled) {
+    if (!open) return null
+    if (isIosDevice) return installInstructions
+    if (!isAndroidDevice || mains === null || !hasAnyBuild) return null
+    return modal
+  }
+
+  if (isIosDevice) {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setOpenState(true)}
+          className="inline-flex h-11 min-w-[3.25rem] items-center justify-center gap-1 rounded-full px-1.5 text-brand-green/50 transition-colors touch-manipulation active:bg-brand-green/10 active:text-brand-green/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:hover:bg-brand-green/8"
+          aria-label="Instrucciones para instalar en iPhone"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          title="Añadir a pantalla de inicio"
+        >
+          {marks}
+        </button>
+        {installInstructions}
+      </>
+    )
+  }
+
+  if (!visible || mains === null || !hasAnyBuild) return null
 
   if (variant === 'bar') {
     return (
