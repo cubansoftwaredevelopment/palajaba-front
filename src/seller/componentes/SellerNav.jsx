@@ -108,9 +108,8 @@ function NavGlyph({ id, profilePhotoUrl }) {
   return SELLER_NAV_ICONS[id]
 }
 
-function selectItem(item, lockedIds, onLocked, onSelect) {
+function selectItem(item, lockedIds, onSelect) {
   if (lockedIds?.includes(item.id)) {
-    onLocked?.(item)
     return
   }
   onSelect?.(item.id)
@@ -128,7 +127,6 @@ export function SellerBottomNav({
   notificationCount = 0,
   profilePhotoUrl = '',
   lockedIds = [],
-  onLocked,
   covered = false,
 }) {
   return (
@@ -151,7 +149,7 @@ export function SellerBottomNav({
               aria-label={isLocked ? `${item.label}, disponible con un plan superior` : undefined}
               title={isLocked ? 'Disponible con un plan superior' : undefined}
               className={bottomLinkClass(isActive, isLocked)}
-              onClick={() => selectItem(item, lockedIds, onLocked, onSelect)}
+              onClick={() => selectItem(item, lockedIds, onSelect)}
             >
               <span
                 className={`relative flex h-8 w-8 shrink-0 items-center justify-center sm:h-9 sm:w-9 ${
@@ -182,7 +180,6 @@ export function SellerSidebarNav({
   notificationCount = 0,
   profilePhotoUrl = '',
   lockedIds = [],
-  onLocked,
   covered = false,
 }) {
   return (
@@ -199,7 +196,7 @@ export function SellerSidebarNav({
           aria-label={isLocked ? `${item.label}, disponible con un plan superior` : undefined}
           title={isLocked ? 'Disponible con un plan superior' : undefined}
           className={sideLinkClass(isActive, isLocked)}
-          onClick={() => selectItem(item, lockedIds, onLocked, onSelect)}
+          onClick={() => selectItem(item, lockedIds, onSelect)}
         >
           <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center ${showStorePhoto ? 'overflow-hidden rounded-full ring-2 ring-brand-white/80' : `rounded-lg ${isLocked ? 'bg-zinc-100' : 'bg-current/10'}`}`}>
             <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />

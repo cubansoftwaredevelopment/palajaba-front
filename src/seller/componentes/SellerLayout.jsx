@@ -40,7 +40,7 @@ import {
 } from '../utils/sellerAuth.js'
 import { clearSellerMarketplaceVisit } from '../utils/sellerMarketplaceNav.js'
 import { getSellerDefaultPath, getSellerNavItems } from '../../subscriptions/utils/planAccess.js'
-import { bindPlanOpener, openPlanPanel, pluginLocked } from '../../subscriptions/utils/planPluginGate.js'
+import { bindPlanOpener, pluginLocked } from '../../subscriptions/utils/planPluginGate.js'
 import { PROFILE_PANEL_IDS } from '../utils/sellerProfileHub.js'
 import { SellerReadOnlyContext } from './sellerReadOnly.js'
 import { BILLING_LABELS } from '../../admin/utils/admin.js'
@@ -507,10 +507,7 @@ export default function SellerLayout() {
 
   function chooseConfig(id) {
     setConfigOpen(false)
-    if (lockedNavIds.includes(id)) {
-      openPlanPanel(navigate)
-      return
-    }
+    if (lockedNavIds.includes(id)) return
     openScreen(id)
   }
 
@@ -536,7 +533,6 @@ export default function SellerLayout() {
       showBottomNav={showBottomNav}
       navItems={sellerNavItems}
       lockedNavIds={lockedNavIds}
-      onLockedNav={() => openPlanPanel(navigate)}
       profilePhotoUrl={resolveMediaUrl(profile.profile_photo_url) || ''}
       activeId={screen ? '' : activeId}
       onSelectNav={scrollToPane}

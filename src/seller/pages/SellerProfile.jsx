@@ -163,14 +163,6 @@ export default function SellerProfile({ onSubsectionChange }) {
     && !storePageHasContent(profile.store_pages?.terms)
   if (profileRequest && seenProfileRequest !== profileRequest.id) {
     setSeenProfileRequest(profileRequest.id)
-    if (profileRequest.planWarning) {
-      setErrorToast({
-        id: `${profileRequest.id}`,
-        tone: 'warning',
-        title: 'Función no incluida',
-        content: profileRequest.planWarning,
-      })
-    }
     if (profileRequest.panel && isProfileHubPanel(profileRequest.panel)) {
       setActivePanel(openProfilePanel(null, profileRequest.panel))
     }

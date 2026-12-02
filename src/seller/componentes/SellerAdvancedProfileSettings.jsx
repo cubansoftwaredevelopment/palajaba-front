@@ -577,7 +577,6 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
       </CollapsibleSection>
 
       <SellerSection>
-        <h3 className="text-sm font-semibold text-red-700">Eliminar cuenta</h3>
         <p className={`mt-2 ${sellerHint}`}>
           Se borrarán la tienda, el catálogo, gestores y datos de acceso. Los pedidos ya registrados se conservan para los clientes.
         </p>

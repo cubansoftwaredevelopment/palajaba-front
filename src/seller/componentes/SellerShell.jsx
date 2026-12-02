@@ -35,7 +35,6 @@ export default function SellerShell({
   hideChrome = false,
   navItems,
   lockedNavIds = [],
-  onLockedNav,
   profilePhotoUrl = '',
   refreshing = false,
   activeId = '',
@@ -92,7 +91,7 @@ export default function SellerShell({
               <Logo tight priority className={TIGHT_SIDEBAR_LOGO} />
               <AppVersionBadge />
             </div>
-            <SellerSidebarNav items={navItems} activeId={activeId} onSelect={onSelectNav} pendingOrderCount={pendingOrderCount} notificationCount={notificationCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} onLocked={onLockedNav} covered={navCovered} />
+            <SellerSidebarNav items={navItems} activeId={activeId} onSelect={onSelectNav} pendingOrderCount={pendingOrderCount} notificationCount={notificationCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} covered={navCovered} />
           </aside>
         )}
 
@@ -125,7 +124,6 @@ export default function SellerShell({
                     onChoose={onChooseConfig}
                     onLogout={onConfigLogout}
                     lockedIds={lockedNavIds}
-                    onLocked={onLockedNav}
                   />
                 ) : null}
               </div>
@@ -164,7 +162,6 @@ export default function SellerShell({
           notificationCount={notificationCount}
           profilePhotoUrl={profilePhotoUrl}
           lockedIds={lockedNavIds}
-          onLocked={onLockedNav}
           covered={navCovered}
         />
       )}
