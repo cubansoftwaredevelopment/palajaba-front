@@ -147,6 +147,13 @@ export function applySharedZoneFromSearch(search = '') {
   const zone = readSharedZoneFromSearch(search)
   if (!zone) return null
   setBuyerLocation(zone.province, zone.municipality)
+  const params = new URLSearchParams(search)
+  if (params.has('municipios_adicionales')) {
+    setAdditionalMunicipalities(
+      zone.province.id,
+      params.getAll('municipios_adicionales').filter(Boolean),
+    )
+  }
   return zone
 }
 

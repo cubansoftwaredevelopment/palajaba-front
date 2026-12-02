@@ -23,8 +23,8 @@ ios/App/App/GoogleService-Info.plist
 .env.*
 .env.local.dev
 !.env.example
-!.env.dev.example
-!.env.prod.example
+!.env_dev.example
+!.env_prod.example
 
 # Editor directories and files
 .vscode/*

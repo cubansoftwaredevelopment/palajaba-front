@@ -3,6 +3,7 @@ import { Share } from '@capacitor/share'
 import { BRAND_NAME } from '../../shared/utils/branding.js'
 import { storeGestorPublicPath, storePublicPath } from '../../seller/utils/storeSlug.js'
 import { buildWhatsAppShareUrl, getPublicSiteOrigin } from '../../seller/utils/storeShare.js'
+import { getAdditionalMunicipalities } from './buyerLocation.js'
 
 export function zoneLabel(location) {
   const municipality = location?.municipality?.name
@@ -24,6 +25,15 @@ function zoneQuery(location, extra = {}) {
   })
   for (const [key, value] of Object.entries(extra)) {
     if (value) params.set(key, String(value))
+  }
+  const additionalMunicipalities = getAdditionalMunicipalities(location.province.id)
+    .filter((id) => id !== location.municipality.id)
+  if (additionalMunicipalities.length) {
+    for (const municipalityId of additionalMunicipalities) {
+      params.append('municipios_adicionales', municipalityId)
+    }
+  } else {
+    params.append('municipios_adicionales', '')
   }
   return params.toString()
 }

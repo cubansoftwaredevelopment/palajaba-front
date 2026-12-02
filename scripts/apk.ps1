@@ -1,6 +1,6 @@
 # Genera el bundle web, sincroniza Capacitator y deja el APK de prueba.
 # IMPORTANTE: no usar -Version (lo consume powershell.exe). Usar -AppVersion.
-# Entorno: -Prod / -Dev  (o -Env prod|dev). Copia .env.prod / .env.dev → .env
+# Entorno: -Prod / -Dev  (o -Env prod|dev). Copia env_prod / env_dev → .env
 param(
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^[0-9A-Za-z][0-9A-Za-z._+-]*$')]

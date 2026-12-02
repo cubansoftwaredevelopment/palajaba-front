@@ -1,5 +1,8 @@
+import { Capacitor } from '@capacitor/core'
 import { BRAND_NAME } from '../../shared/utils/branding.js'
 import { storeNameToSlug, storePublicPath } from './storeSlug.js'
+
+const CANONICAL_SITE_ORIGIN = 'https://palajaba.com'
 
 export function resolveStoreSlug(profile) {
   return profile?.store_slug || storeNameToSlug(profile?.store_name)
@@ -15,7 +18,10 @@ export function getPublicSiteOrigin() {
       return raw.replace(/\/+$/, '')
     }
   }
-  return ''
+  if (typeof window !== 'undefined' && !Capacitor.isNativePlatform() && /^https?:$/.test(window.location?.protocol)) {
+    return window.location.origin
+  }
+  return CANONICAL_SITE_ORIGIN
 }
 
 /** En `npm run dev` abierto en localhost, el enlace debe usar este mismo origen. */
@@ -31,6 +37,16 @@ export function getStoreCatalogUrl(profile) {
   const path = storePublicPath(slug)
   const origin = getPublicSiteOrigin()
   return origin ? `${origin}${path}` : path
+}
+
+export function getPublicShareUrl(path) {
+  const origin = getPublicSiteOrigin()
+  try {
+    const target = new URL(path, origin)
+    return `${origin}${target.pathname}${target.search}${target.hash}`
+  } catch {
+    return path
+  }
 }
 
 export function getStoreShareMessage(profile) {

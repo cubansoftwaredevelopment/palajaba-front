@@ -126,13 +126,15 @@ export function fetchMarketplaceSearch({
   return request(`/api/marketplace/search?${params}`)
 }
 
-export function fetchMarketplaceProduct({ productId, provinceId, municipalityId }) {
+export function fetchMarketplaceProduct({ productId, provinceId, municipalityId, additionalMunicipalityIds = [] }) {
   const params = new URLSearchParams({ province_id: provinceId, municipality_id: municipalityId })
+  appendAdditionalMunicipalities(params, additionalMunicipalityIds)
   return request(`/api/marketplace/products/${encodeURIComponent(productId)}?${params}`)
 }
 
-export function fetchMarketplaceSharedProducts({ provinceId, municipalityId, items }) {
+export function fetchMarketplaceSharedProducts({ provinceId, municipalityId, additionalMunicipalityIds = [], items }) {
   const params = new URLSearchParams({ province_id: provinceId, municipality_id: municipalityId })
+  appendAdditionalMunicipalities(params, additionalMunicipalityIds)
   for (const item of items ?? []) {
     if (item) params.append('item', item)
   }

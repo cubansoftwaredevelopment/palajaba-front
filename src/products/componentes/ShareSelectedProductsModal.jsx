@@ -9,6 +9,7 @@ import {
   shareWithSystem,
 } from '../../buyer/utils/buyerShare.js'
 import { storeServiceAreas } from '../../shared/utils/businessArea.js'
+import { getPublicShareUrl } from '../../seller/utils/storeShare.js'
 import { getBusinessAreaFromSelection } from '../../seller/componentes/SellerBusinessAreaFields.jsx'
 import SellerBusinessAreaFields from '../../seller/componentes/SellerBusinessAreaFields.jsx'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
@@ -90,7 +91,7 @@ export default function ShareSelectedProductsModal({
     setCopyStatus('')
     setCopyError('')
     try {
-      await navigator.clipboard.writeText(checkoutUrl)
+      await navigator.clipboard.writeText(getPublicShareUrl(checkoutUrl))
       setCopyStatus('Enlace copiado.')
     } catch {
       setCopyError('No se pudo copiar el enlace.')
@@ -106,10 +107,11 @@ export default function ShareSelectedProductsModal({
       return
     }
     try {
+      const shareUrl = getPublicShareUrl(checkoutUrl)
       await shareWithSystem({
         title: `Productos de ${profile?.store_name?.trim() || BRAND_NAME}`,
-        text: shareMessage,
-        url: checkoutUrl,
+        text: shareMessage?.replace(checkoutUrl, shareUrl),
+        url: shareUrl,
       })
       onClose()
     } catch (error) {

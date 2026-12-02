@@ -1,0 +1,5 @@
+# Desarrollo — usado por `npm run apk -- -Dev ...` y `vite --mode development`
+# Para emulador Android apunta a 10.0.2.2; en dispositivo físico usa la IP de tu PC o el staging.
+VITE_API_URL=https://palajaba-back.onrender.com
+VITE_SITE_URL=https://palajaba-front.onrender.com
+

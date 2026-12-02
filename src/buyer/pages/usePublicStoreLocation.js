@@ -3,8 +3,7 @@ import { fetchMarketplaceStore } from '../api.js'
 import {
   getBuyerLocation,
   hasCompleteBuyerLocation,
-  readSharedZoneFromSearch,
-  setBuyerLocation,
+  applySharedZoneFromSearch,
 } from '../utils/buyerLocation.js'
 
 function businessAreaToLocation(area) {
@@ -16,9 +15,9 @@ function businessAreaToLocation(area) {
 }
 
 export function usePublicStoreLocation(storeSlug) {
-  const sharedLocation =
-    typeof window === 'undefined' ? null : readSharedZoneFromSearch(window.location.search)
-  if (sharedLocation) setBuyerLocation(sharedLocation.province, sharedLocation.municipality)
+  const sharedLocation = typeof window === 'undefined'
+    ? null
+    : applySharedZoneFromSearch(window.location.search)
 
   const buyerLocation = sharedLocation ?? (hasCompleteBuyerLocation() ? getBuyerLocation() : null)
   const [fallbackLocation, setFallbackLocation] = useState(null)

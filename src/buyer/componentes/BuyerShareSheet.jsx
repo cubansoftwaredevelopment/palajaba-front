@@ -5,6 +5,7 @@ import { buyerProductDetailModal } from './buyerStyles.js'
 import { useDismissibleModal } from './useOrderModalPresence.js'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
+import { getPublicShareUrl } from '../../seller/utils/storeShare.js'
 
 function ShareIcon() {
   return (
@@ -49,7 +50,7 @@ export default function BuyerShareSheet({ title, message, url, onClose: requestC
   async function copyLink() {
     setCopyStatus('')
     try {
-      await navigator.clipboard.writeText(url)
+      await navigator.clipboard.writeText(getPublicShareUrl(url))
       setCopyStatus('Enlace copiado.')
     } catch {
       setCopyStatus('No se pudo copiar el enlace.')
@@ -63,7 +64,8 @@ export default function BuyerShareSheet({ title, message, url, onClose: requestC
       return
     }
     try {
-      await shareWithSystem({ title, text: message, url })
+      const shareUrl = getPublicShareUrl(url)
+      await shareWithSystem({ title, text: message?.replace(url, shareUrl), url: shareUrl })
       onClose()
     } catch (error) {
       if (shareWasCancelled(error)) return

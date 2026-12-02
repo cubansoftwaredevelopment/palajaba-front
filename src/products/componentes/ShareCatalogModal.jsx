@@ -84,7 +84,7 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
     setCopyStatus('')
 
     try {
-      await navigator.clipboard.writeText(catalogUrl)
+      await navigator.clipboard.writeText(getStoreCatalogUrl(profile))
       setCopyStatus('Enlace copiado al portapapeles.')
     } catch {
       setCopyStatus('No se pudo copiar el enlace. Inténtalo de nuevo.')
