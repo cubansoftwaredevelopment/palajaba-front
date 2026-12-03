@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
 import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
@@ -29,7 +29,7 @@ import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerDark } from '../../seller/componentes/sellerTheme.js'
 import { CustomerAccountProvider, useCustomerAccount } from '../context/CustomerAccountContext.jsx'
-import { isCustomerAccountPath } from '../../motion/RouteMotion.jsx'
+import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 
 const CUSTOMER_MENU = [
   { id: 'Direcciones', label: 'Direcciones' },
@@ -74,8 +74,6 @@ function PaneHeading({ id }) {
 function CustomerAccountFrame() {
   const navigate = useNavigate()
   const location = useLocation()
-  const backGuardInstalledRef = useRef(false)
-  const backGuardConsumedRef = useRef(false)
   const {
     pane,
     setPane,
@@ -109,38 +107,21 @@ function CustomerAccountFrame() {
   const [storeLeaving, setStoreLeaving] = useState(false)
   const navCovered = Boolean(screen)
 
-  useEffect(() => {
-    const backGuardKey = '__customerAccountBackGuard'
-    if (location.state?.[backGuardKey] || backGuardInstalledRef.current) return undefined
-    if (backGuardConsumedRef.current) {
-      backGuardConsumedRef.current = false
-      return undefined
-    }
-
-    backGuardInstalledRef.current = true
-    navigate(`${location.pathname}${location.search}${location.hash}`, {
-      state: { ...(location.state || {}), [backGuardKey]: true },
-    })
-    return undefined
-  }, [location.hash, location.pathname, location.search, location.state, navigate])
-
-  useEffect(() => {
-    function handleDeviceBack() {
-      if (!isCustomerAccountPath(window.location.pathname)) return
-      backGuardConsumedRef.current = true
-      setScreen(null)
-      setFocusQvaPay(false)
-      setStorePath('')
-      setSelectedOrder(null)
-      setMenuOpen(false)
-      setDownloadOpen(false)
-      setLogoutOpen(false)
-      setPane('marketplace')
-    }
-
-    window.addEventListener('popstate', handleDeviceBack)
-    return () => window.removeEventListener('popstate', handleDeviceBack)
+  const returnToMarketplace = useCallback(() => {
+    setScreen(null)
+    setFocusQvaPay(false)
+    setStorePath('')
+    setSelectedOrder(null)
+    setMenuOpen(false)
+    setDownloadOpen(false)
+    setLogoutOpen(false)
+    setPane('marketplace')
   }, [setFocusQvaPay, setPane, setScreen, setSelectedOrder, setStorePath])
+
+  useDeviceBackToHome({
+    isHome: pane === 'marketplace' && !screen && !storePath && !selectedOrder && !menuOpen && !downloadOpen && !logoutOpen,
+    onBack: returnToMarketplace,
+  })
 
   useEffect(() => {
     function sync() { setDark(readSellerDark()) }

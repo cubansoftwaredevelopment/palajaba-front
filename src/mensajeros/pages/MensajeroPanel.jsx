@@ -29,6 +29,7 @@ import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { startAccountSync } from '../../accountSync/run.js'
 import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
+import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 
 const PANES = [
   { id: 'rutas', label: 'Rutas' },
@@ -261,6 +262,22 @@ export default function MensajeroPanel() {
   const unreadNotices = notices.filter((item) => !item.notice_read_at)
   const batches = allBatches.filter((item) => (tab === 'pending' ? item.status !== 'completed' : item.status === 'completed'))
   const navCovered = Boolean(presentedScreen || screen || presentedBatch || batch)
+
+  const returnToRoutes = useCallback(() => {
+    setScreen(null)
+    setBatch(null)
+    setDoneBatch(null)
+    setMenuOpen(false)
+    setLogoutOpen(false)
+    setPane('rutas')
+    setSettledId('rutas')
+    scrollToPane('rutas')
+  }, [scrollToPane])
+
+  useDeviceBackToHome({
+    isHome: pane === 'rutas' && settledId === 'rutas' && !screen && !batch && !doneBatch && !menuOpen && !logoutOpen,
+    onBack: returnToRoutes,
+  })
 
   function syncPane(element) {
     if (scrollingToRef.current) return

@@ -57,6 +57,7 @@ import {
 import { startAccountSync } from '../../accountSync/run.js'
 import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
 import { seedSellerSections } from '../utils/sellerAccountCache.js'
+import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 
 const PANE_SECTION = {
   pedidos: 'orders',
@@ -416,6 +417,23 @@ export default function SellerLayout() {
   }, [profile?.profile_completed])
 
   const onCompletePage = location.pathname === '/tienda/completar-perfil'
+  const returnToOrders = useCallback(() => {
+    setShowLogoutConfirm(false)
+    setConfigOpen(false)
+    setScreen(null)
+    setCatalogPreview(false)
+    setPlanCustomize(false)
+    setProfileHasSubsection(false)
+    setActiveId('pedidos')
+    scrollToPane('pedidos')
+  }, [scrollToPane])
+
+  useDeviceBackToHome({
+    active: !onCompletePage,
+    isHome: !onCompletePage && activeId === 'pedidos' && settledId === 'pedidos'
+      && !screen && !catalogPreview && !planCustomize && !configOpen && !showLogoutConfirm,
+    onBack: returnToOrders,
+  })
   const sectionKey = onCompletePage ? null : visibleSectionKey({ screen, catalogPreview, activeId })
   const sectionRefreshing = useSectionRefreshing('seller', sectionKey)
   const refreshVisibleShell = useCallback(() => {
