@@ -67,6 +67,7 @@ import { disableBuyerLocationPersistence } from './buyer/utils/buyerLocation.js'
 import { markFrontendReady } from './shared/utils/frontendReady.js'
 import { startAnonymousNativePush } from './live/utils'
 import { isInNativeApp } from './appReleases/utils/releases.js'
+import { useDeviceBackButtonDispatcher } from './shared/componentes/useDeviceBackToHome.js'
 import ClarityTracking from './analytics/ClarityTracking.jsx'
 
 if (typeof window !== 'undefined' && isInNativeApp()) {
@@ -87,6 +88,7 @@ function RootLayout() {
   const [sellerSignedIn, setSellerSignedIn] = useState(() => isSellerAuthenticated())
   const motionPath = isBuyerMotionPath(location.pathname)
   useHorizontalSwipeNav()
+  useDeviceBackButtonDispatcher()
 
   useEffect(() => {
     const syncSeller = () => setSellerSignedIn(isSellerAuthenticated())

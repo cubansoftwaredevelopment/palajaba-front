@@ -58,7 +58,7 @@ export function CustomerAccountProvider({ children }) {
   const [screen, setScreen] = useState(null)
   const [storePath, setStorePath] = useState('')
   const [focusQvaPay, setFocusQvaPay] = useState(false)
-  const [appliedRoute, setAppliedRoute] = useState('')
+  const appliedRouteRef = useRef('')
   const section = screen === 'direcciones' ? 'direcciones' : pane
   const routeStamp = routeIntentKey(location)
   const { snapshot, commit } = useSectionSnapshot('customer', 'account')
@@ -234,10 +234,12 @@ export function CustomerAccountProvider({ children }) {
   }, [token])
 
   useEffect(() => {
-    if (!routeStamp) return undefined
+    if (!routeStamp || routeStamp === appliedRouteRef.current) return undefined
+    appliedRouteRef.current = routeStamp
+    applyCustomerRouteState(location.state, { setPane, setScreen, setStorePath, setFocusQvaPay })
     navigate(location.pathname, { replace: true, state: null })
     return undefined
-  }, [routeStamp, navigate, location.pathname])
+  }, [routeStamp, navigate, location.pathname, location.state])
 
   useEffect(() => {
     if (!token) return undefined
@@ -329,11 +331,6 @@ export function CustomerAccountProvider({ children }) {
   }, [paymentNotifications])
 
   const hasOrderWarning = ordersAttention || orders.some(needsBuyerOrderAttention)
-
-  if (routeStamp && routeStamp !== appliedRoute) {
-    setAppliedRoute(routeStamp)
-    applyCustomerRouteState(location.state, { setPane, setScreen, setStorePath, setFocusQvaPay })
-  }
 
   const value = {
     token,
