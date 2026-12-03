@@ -96,6 +96,8 @@ export default function MensajeroPanel() {
   const [data, setData] = useState(snapshot?.data ?? null)
   const [error, setError] = useState('')
   const [batch, setBatch] = useState(null)
+  const [presentedBatch, setPresentedBatch] = useState(null)
+  const [batchLeaving, setBatchLeaving] = useState(false)
   const [doneBatch, setDoneBatch] = useState(null)
   const [toasts, setToasts] = useState([])
   const toastedRef = useRef(false)
@@ -244,11 +246,21 @@ export default function MensajeroPanel() {
     else setOffcanvasLeaving(true)
   }
 
+  const routeOpen = Boolean(batch && batch.status !== 'completed')
+  if (routeOpen) {
+    if (presentedBatch !== batch || batchLeaving) {
+      setPresentedBatch(batch)
+      setBatchLeaving(false)
+    }
+  } else if (presentedBatch && !batchLeaving) {
+    if (prefersReducedMotion()) setPresentedBatch(null)
+    else setBatchLeaving(true)
+  }
+
   const notices = allBatches.filter((item) => item.status !== 'completed')
   const unreadNotices = notices.filter((item) => !item.notice_read_at)
   const batches = allBatches.filter((item) => (tab === 'pending' ? item.status !== 'completed' : item.status === 'completed'))
-  const routeOpen = batch && batch.status !== 'completed'
-  const navCovered = Boolean(presentedScreen || screen)
+  const navCovered = Boolean(presentedScreen || screen || presentedBatch || batch)
 
   function syncPane(element) {
     if (scrollingToRef.current) return
@@ -361,50 +373,36 @@ export default function MensajeroPanel() {
         >
           <MessengerPane id="rutas" quiet={quiet('rutas')} onRefresh={refreshSummary}>
             {error ? <p className="mb-3 text-sm font-semibold text-red-700">{error}</p> : null}
-            {routeOpen ? (
-              <MensajeroRouteView
-                batch={batch}
-                vehicles={profile.vehicles || []}
-                onBack={() => setBatch(null)}
-                onStart={begin}
-                onChanged={async () => { await load(); setBatch(null) }}
-                liveFix={batch.id === runningBatch?.id ? liveFix : null}
-                pendingPoints={batch.id === runningBatch?.id ? pendingPoints : []}
-              />
+            <h1 className="mb-5 text-center font-script text-7xl leading-[1.05] text-brand-carmelita sm:text-8xl">Rutas</h1>
+            <PillTabs ariaLabel="Mensajerías" value={tab} onChange={setTab} options={PANEL_TABS} />
+            <NoticeDateFilter from={from} to={to} onChange={(nextFrom, nextTo) => { setFrom(nextFrom || ''); setTo(nextTo || '') }} />
+            {tab === 'pending' ? (
+              <p className="mt-3 text-sm font-semibold text-brand-carmelita">{data?.pending_count || 0} por terminar · {moneyLine(data?.pending_amounts)} por cobrar</p>
             ) : (
-              <>
-                <h1 className="mb-5 text-center font-script text-7xl leading-[1.05] text-brand-carmelita sm:text-8xl">Rutas</h1>
-                <PillTabs ariaLabel="Mensajerías" value={tab} onChange={setTab} options={PANEL_TABS} />
-                <NoticeDateFilter from={from} to={to} onChange={(nextFrom, nextTo) => { setFrom(nextFrom || ''); setTo(nextTo || '') }} />
-                {tab === 'pending' ? (
-                  <p className="mt-3 text-sm font-semibold text-brand-carmelita">{data?.pending_count || 0} por terminar · {moneyLine(data?.pending_amounts)} por cobrar</p>
-                ) : (
-                  <p className="mt-3 text-sm font-semibold text-brand-carmelita">{data?.done_count || 0} pedidos · {moneyLine(data?.done_amounts)} · {data?.km || 0} km</p>
-                )}
-                <ul className="mt-4 space-y-2">
-                  {batches.map((item) => {
-                    const names = tab === 'done'
-                      ? (item.orders || []).map((order) => order.buyer_name).filter(Boolean).join(', ')
-                      : ''
-                    return (
-                      <li key={item.id}>
-                        <button type="button" className="w-full rounded-2xl border border-brand-green/12 bg-brand-white px-3 py-3 text-left" onClick={() => openBatch(item)}>
-                          <span className="font-bold text-brand-carmelita">{item.orders?.length || 0} pedidos</span>
-                          {tab === 'done' ? (
-                            <>
-                              {names ? <span className="mt-1 block text-sm text-brand-carmelita/80">{names}</span> : null}
-                              <span className="mt-1 block text-sm text-brand-carmelita/70">{formatOrderDateTime(item.closed_at || item.created_at)}</span>
-                            </>
-                          ) : (
-                            <span className="mt-1 block text-sm text-brand-carmelita/80">{item.status === 'in_progress' ? 'En ruta' : 'Asignada'}</span>
-                          )}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </>
+              <p className="mt-3 text-sm font-semibold text-brand-carmelita">{data?.done_count || 0} pedidos · {moneyLine(data?.done_amounts)} · {data?.km || 0} km</p>
             )}
+            <ul className="mt-4 space-y-2">
+              {batches.map((item) => {
+                const names = tab === 'done'
+                  ? (item.orders || []).map((order) => order.buyer_name).filter(Boolean).join(', ')
+                  : ''
+                return (
+                  <li key={item.id}>
+                    <button type="button" className="w-full rounded-2xl border border-brand-green/12 bg-brand-white px-3 py-3 text-left" onClick={() => openBatch(item)}>
+                      <span className="font-bold text-brand-carmelita">{item.orders?.length || 0} pedidos</span>
+                      {tab === 'done' ? (
+                        <>
+                          {names ? <span className="mt-1 block text-sm text-brand-carmelita/80">{names}</span> : null}
+                          <span className="mt-1 block text-sm text-brand-carmelita/70">{formatOrderDateTime(item.closed_at || item.created_at)}</span>
+                        </>
+                      ) : (
+                        <span className="mt-1 block text-sm text-brand-carmelita/80">{item.status === 'in_progress' ? 'En ruta' : 'Asignada'}</span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
           </MessengerPane>
           <MessengerPane id="avisos" quiet={quiet('avisos')} onRefresh={refreshSummary}>
             {error ? <p className="mb-3 text-sm font-semibold text-red-700">{error}</p> : null}
@@ -444,6 +442,29 @@ export default function MensajeroPanel() {
             )}
           </MessengerPane>
         </div>
+        {presentedBatch ? (
+          <SlideOffcanvas
+            title="Ruta"
+            leaving={batchLeaving}
+            blockWhileLeaving
+            onBack={() => setBatch(null)}
+            onExited={() => {
+              if (routeOpen) return
+              setPresentedBatch(null)
+              setBatchLeaving(false)
+            }}
+            contentClassName="mx-auto w-full max-w-md px-4 py-4 pb-6 sm:px-5"
+          >
+            <MensajeroRouteView
+              batch={routeOpen ? batch : presentedBatch}
+              vehicles={profile.vehicles || []}
+              onStart={begin}
+              onChanged={async () => { await load(); setBatch(null) }}
+              liveFix={(routeOpen ? batch : presentedBatch).id === runningBatch?.id ? liveFix : null}
+              pendingPoints={(routeOpen ? batch : presentedBatch).id === runningBatch?.id ? pendingPoints : []}
+            />
+          </SlideOffcanvas>
+        ) : null}
         {presentedScreen === 'perfil' ? (
           <SlideOffcanvas
             title="Perfil"
