@@ -12,12 +12,12 @@ import {
   buyerFeedStoreMeta,
   buyerFeedStoreName,
   buyerProductBtnBuy,
-  buyerProductRow,
-  buyerProductRowArrow,
+  buyerProductFeedArrow,
+  buyerProductFeedItem,
+  buyerProductFeedRow,
   buyerProductRowArrowLeft,
   buyerProductRowFade,
   buyerProductRowFadeLeft,
-  buyerProductRowItem,
   buyerProductRowWrap,
 } from './buyerStyles.js'
 
@@ -138,11 +138,11 @@ export default function BuyerCategoryStoreRow({ section }) {
     <div className={`${buyerProductRowWrap} mt-3`} aria-label={`Tiendas de ${section.category_name}`}>
       <div
         ref={scrollRef}
-        className={`${buyerProductRow} ${canScrollLeft ? 'lg:pl-12' : ''} ${canScrollRight ? 'pr-12' : ''}`}
+        className={`${buyerProductFeedRow} ${canScrollLeft ? 'lg:pl-12' : ''} ${canScrollRight ? 'lg:pr-12' : ''}`}
         style={canScrollLeft || canScrollRight ? undefined : { overflowX: 'clip', overscrollBehaviorX: 'auto' }}
       >
         {stores.map((business) => (
-          <div key={business.store?.id || business.store?.store_slug} data-store-item className={buyerProductRowItem}>
+          <div key={business.store?.id || business.store?.store_slug} data-store-item className={buyerProductFeedItem}>
             <StoreCard business={business} />
           </div>
         ))}
@@ -168,7 +168,7 @@ export default function BuyerCategoryStoreRow({ section }) {
           <button
             type="button"
             onClick={() => animateRow('next')}
-            className={buyerProductRowArrow}
+            className={buyerProductFeedArrow}
             aria-label={`Ver más tiendas de ${section.category_name}`}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden>

@@ -79,6 +79,9 @@ export const buyerProductRowWrap = 'relative min-w-0 overflow-x-clip'
 export const buyerProductRow =
   'flex items-stretch touch-manipulation gap-3 overflow-x-auto overscroll-x-contain py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 
+export const buyerProductFeedRow =
+  'flex items-stretch touch-manipulation gap-2 overflow-x-auto overscroll-x-contain py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3'
+
 export const buyerProductRowFade =
   'pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-brand-white via-brand-white/95 to-transparent sm:w-20'
 
@@ -88,11 +91,17 @@ export const buyerProductRowFadeLeft =
 export const buyerProductRowArrow =
   'absolute right-0 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-brand-green/15 bg-brand-white text-brand-green shadow-[0_4px_14px_rgba(89,128,44,0.14)] transition-[transform,background-color,box-shadow] duration-200 touch-manipulation active:scale-95 active:bg-brand-yellow/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:h-10 sm:w-10 lg:hover:-translate-y-1/2 lg:hover:scale-105 lg:hover:shadow-[0_6px_18px_rgba(89,128,44,0.18)]'
 
+export const buyerProductFeedArrow =
+  'absolute right-0 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-brand-green/15 bg-brand-white text-brand-green shadow-[0_4px_14px_rgba(89,128,44,0.14)] transition-[transform,background-color,box-shadow] duration-200 touch-manipulation active:scale-95 active:bg-brand-yellow/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:h-10 sm:w-10 lg:flex lg:hover:-translate-y-1/2 lg:hover:scale-105 lg:hover:shadow-[0_6px_18px_rgba(89,128,44,0.18)]'
+
 export const buyerProductRowArrowLeft =
   'absolute left-0 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-brand-green/15 bg-brand-white text-brand-green shadow-[0_4px_14px_rgba(89,128,44,0.14)] transition-[transform,background-color,box-shadow] duration-200 touch-manipulation active:scale-95 active:bg-brand-yellow/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:h-10 sm:w-10 lg:hover:-translate-y-1/2 lg:hover:scale-105 lg:hover:shadow-[0_6px_18px_rgba(89,128,44,0.18)]'
 
 export const buyerProductRowItem =
   'flex h-auto w-[11rem] shrink-0 snap-start flex-col self-stretch sm:w-[11.5rem]'
+
+export const buyerProductFeedItem =
+  'flex h-auto w-[calc((100%_-_1rem)_/_3)] shrink-0 snap-start flex-col self-stretch sm:w-[11.5rem]'
 
 export const buyerProductCard =
   'group relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/10 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)] transition-shadow touch-manipulation sm:hover:shadow-[0_6px_22px_rgba(89,128,44,0.11)]'
@@ -145,11 +154,19 @@ export const buyerExpandSearchChip = (active) =>
 
 export const buyerProductBody = 'flex shrink-0 flex-col px-2 pb-1 pt-1.5'
 
+export const buyerProductBodyCompact = 'flex shrink-0 flex-col px-1 pb-1 pt-1 sm:px-2 sm:pt-1.5'
+
 export const buyerProductName =
   'truncate font-display text-[0.82rem] font-bold leading-snug text-brand-green sm:text-[0.9rem]'
 
+export const buyerProductNameCompact =
+  'truncate font-display text-[0.66rem] font-bold leading-tight text-brand-green sm:text-[0.9rem]'
+
 export const buyerProductPrice =
   'mt-1 text-[0.72rem] font-semibold leading-snug text-brand-green sm:text-[0.78rem]'
+
+export const buyerProductPriceCompact =
+  'mt-0.5 break-words text-[0.58rem] font-semibold leading-tight text-brand-green sm:mt-1 sm:text-[0.78rem]'
 
 export const buyerProductDiscountBadge =
   'absolute left-2 top-2 z-10 rounded-full bg-brand-yellow px-1.5 py-0.5 text-[0.62rem] font-bold leading-none text-brand-green shadow-[0_1px_6px_rgba(28,33,24,0.18)]'
@@ -157,17 +174,32 @@ export const buyerProductDiscountBadge =
 export const buyerProductStore =
   'mt-0 truncate text-[0.62rem] font-semibold text-brand-carmelita underline-offset-2 transition-colors touch-manipulation hover:text-brand-green hover:underline focus-visible:text-brand-green focus-visible:underline focus-visible:outline-none'
 
+export const buyerProductStoreCompact =
+  'mt-0 truncate text-[0.52rem] font-semibold leading-tight text-brand-carmelita underline-offset-2 transition-colors touch-manipulation hover:text-brand-green hover:underline focus-visible:text-brand-green focus-visible:underline focus-visible:outline-none sm:text-[0.62rem]'
+
 export const buyerProductActions =
   'mt-auto flex flex-col gap-1.5 pt-2'
+
+export const buyerProductActionsCompact =
+  'mt-auto flex flex-col gap-1 pt-1 sm:gap-1.5 sm:pt-2'
 
 export const buyerProductBtnBuy =
   'flex min-h-9 w-full items-center justify-center rounded-xl bg-brand-green px-2 text-[0.68rem] font-bold leading-none text-brand-white shadow-[0_3px_10px_rgba(89,128,44,0.22)] transition-transform touch-manipulation active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/30 sm:min-h-10 sm:text-[0.72rem]'
 
+export const buyerProductBtnBuyCompact =
+  'flex min-h-8 w-full items-center justify-center rounded-lg bg-brand-green px-1 text-[0.58rem] font-bold leading-none text-brand-white shadow-[0_3px_10px_rgba(89,128,44,0.22)] transition-transform touch-manipulation active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/30 sm:min-h-10 sm:rounded-xl sm:px-2 sm:text-[0.72rem]'
+
 export const buyerProductBtnJaba =
   'flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-brand-green/22 bg-transparent px-2 text-[0.62rem] font-semibold leading-none text-brand-green transition-[transform,background-color,border-color] touch-manipulation active:scale-[0.97] active:bg-brand-green/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:min-h-10 sm:text-[0.65rem]'
 
+export const buyerProductBtnJabaCompact =
+  'flex min-h-8 w-full items-center justify-center gap-1 rounded-lg border border-brand-green/22 bg-transparent px-1 text-[0.56rem] font-semibold leading-none text-brand-green transition-[transform,background-color,border-color] touch-manipulation active:scale-[0.97] active:bg-brand-green/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:min-h-10 sm:gap-1.5 sm:rounded-xl sm:px-2 sm:text-[0.65rem]'
+
 export const buyerProductBtnJabaActive =
   'flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-brand-green/30 bg-brand-green/[0.08] px-2 text-[0.62rem] font-semibold leading-none text-brand-green transition-[transform,background-color,border-color] touch-manipulation active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:min-h-10 sm:text-[0.65rem]'
+
+export const buyerProductBtnJabaActiveCompact =
+  'flex min-h-8 w-full items-center justify-center gap-1 rounded-lg border border-brand-green/30 bg-brand-green/[0.08] px-1 text-[0.56rem] font-semibold leading-none text-brand-green transition-[transform,background-color,border-color] touch-manipulation active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:min-h-10 sm:gap-1.5 sm:rounded-xl sm:px-2 sm:text-[0.65rem]'
 
 export const buyerProductBadge =
   'mt-2 inline-flex w-fit rounded-full bg-brand-yellow/20 px-2 py-0.5 text-[0.6rem] font-bold text-brand-green'

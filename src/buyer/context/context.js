@@ -722,3 +722,16 @@ export function useBuyerJaba() {
 export function useOptionalBuyerJaba() {
   return useContext(BuyerJabaContext)
 }
+
+export function BuyerMarketplaceProviders({ children }) {
+  const currencyContext = useContext(BuyerDisplayCurrencyContext)
+  const jabaContext = useOptionalBuyerJaba()
+  if (currencyContext && jabaContext) return children
+
+  const content = jabaContext
+    ? children
+    : createElement(BuyerJabaProvider, null, children)
+  return currencyContext
+    ? content
+    : createElement(BuyerDisplayCurrencyProvider, null, content)
+}

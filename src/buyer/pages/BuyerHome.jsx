@@ -35,8 +35,11 @@ import {
 } from "../../shared/utils/cubaLocations.js";
 import { marketplaceCategoryPath } from "../utils/marketplaceCategory.js";
 import { recordMarketplaceVisit } from "../utils/marketplaceVisit.js";
-import { BuyerDisplayedLocationProvider } from "../context/context.js";
-import { useBuyerDisplayCurrency } from "../context/context.js";
+import {
+  BuyerDisplayedLocationProvider,
+  BuyerMarketplaceProviders,
+  useBuyerDisplayCurrency,
+} from "../context/context.js";
 import { resolveUserFacingError } from "../../shared/utils/userFacingError.js";
 import {
   DEAD_MASCOT,
@@ -76,7 +79,11 @@ export default function BuyerHome() {
     return <Navigate to={resolveBuyerEntryPath()} replace />;
   }
 
-  return <BuyerHomeContent preview={preview} />;
+  return (
+    <BuyerMarketplaceProviders>
+      <BuyerHomeContent preview={preview} />
+    </BuyerMarketplaceProviders>
+  );
 }
 
 function BuyerHomeContent({ preview = null }) {
@@ -491,6 +498,7 @@ function BuyerHomeContent({ preview = null }) {
             {visibleSections.map((section, sectionIndex) => (
                 <BuyerCategoryProductRow
                   key={section.category_id}
+                  mobileFeed
                   enterFrom={sectionEnterFrom[sectionIndex] ?? 0}
                   section={section}
                   href={marketplaceCategoryPath(section)}

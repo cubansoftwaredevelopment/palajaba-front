@@ -5,6 +5,7 @@ import {
   hasCompleteBuyerLocation,
   resolveBuyerEntryPath,
 } from '../buyer/utils/buyerLocation.js'
+import { BuyerMarketplaceProviders } from '../buyer/context/context.js'
 
 const LAST_MARKETPLACE_LOCATION_KEY = 'pala_jaba_last_marketplace_location'
 
@@ -33,5 +34,9 @@ export default function BuyerMarketplaceLayout() {
     }
   }
 
-  return <Outlet />
+  return (
+    <BuyerMarketplaceProviders>
+      <Outlet />
+    </BuyerMarketplaceProviders>
+  )
 }

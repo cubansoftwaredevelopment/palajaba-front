@@ -27,17 +27,25 @@ import { isCustomerAuthenticated, getCustomerProfile, getCustomerToken, updateCu
 import { addCustomerFavorite, removeCustomerFavorite } from '../api.js'
 import {
   buyerProductActions,
+  buyerProductActionsCompact,
   buyerProductBody,
+  buyerProductBodyCompact,
   buyerProductBtnBuy,
+  buyerProductBtnBuyCompact,
   buyerProductBtnJaba,
+  buyerProductBtnJabaActiveCompact,
+  buyerProductBtnJabaCompact,
   buyerProductBtnJabaActive,
   buyerProductCard,
   buyerProductCardCompact,
   buyerProductImageWrap,
   buyerProductName,
+  buyerProductNameCompact,
   buyerProductDiscountBadge,
   buyerProductPrice,
+  buyerProductPriceCompact,
   buyerProductStore,
+  buyerProductStoreCompact,
 } from './buyerStyles.js'
 
 function JabaBagIcon() {
@@ -59,7 +67,7 @@ function JabaBagIcon() {
   )
 }
 
-export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null }) {
+export default function BuyerProductCard({ product, compact = false, feedCompact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null }) {
   const navigate = useNavigate()
   const route = useLocation()
   const { currencies: displayCurrencies, cupPerUnit } = useBuyerDisplayCurrency()
@@ -157,6 +165,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   const canPurchase = isProductPurchasable(product)
   const soldOut = isProductSoldOut(product)
   const jabaBtnClass = inJaba ? buyerProductBtnJabaActive : buyerProductBtnJaba
+  const jabaBtnCompactClass = inJaba ? buyerProductBtnJabaActiveCompact : buyerProductBtnJabaCompact
   const reduced = useReducedMotion()
   const entering = Number.isInteger(enterIndex)
   const Card = entering ? motion.article : 'article'
@@ -180,7 +189,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               event.stopPropagation()
               setShareOpen(true)
             }}
-            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white/90 text-brand-green shadow-[0_2px_8px_rgba(28,33,24,0.16)] touch-manipulation active:bg-brand-white"
+            className={`absolute z-10 flex items-center justify-center rounded-full bg-brand-white/90 text-brand-green shadow-[0_2px_8px_rgba(28,33,24,0.16)] touch-manipulation active:bg-brand-white ${feedCompact ? 'right-1 top-1 h-6 w-6 sm:right-2 sm:top-2 sm:h-8 sm:w-8' : 'right-2 top-2 h-8 w-8'}`}
           />
         ) : null}
         <div
@@ -200,59 +209,60 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
             <FavoriteBookmarkButton
               saved={favorite}
               onClick={handleFavorite}
-              className="absolute bottom-2 right-2 z-10 grid h-9 w-9 place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-[0_2px_8px_rgba(28,33,24,0.2)]"
+              iconSize={feedCompact ? 15 : 19}
+              className={`absolute z-10 grid place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-[0_2px_8px_rgba(28,33,24,0.2)] ${feedCompact ? 'bottom-1 right-1 h-7 w-7 sm:bottom-2 sm:right-2 sm:h-9 sm:w-9' : 'bottom-2 right-2 h-9 w-9'}`}
             />
           </div>
 
-          <button type="button" onClick={openDetail} className={`${buyerProductBody} w-full text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25`} aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
-              <h3 className={buyerProductName}>{product.name}</h3>
+          <button type="button" onClick={openDetail} className={`${feedCompact ? buyerProductBodyCompact : buyerProductBody} w-full text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25`} aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
+              <h3 className={feedCompact ? buyerProductNameCompact : buyerProductName}>{product.name}</h3>
               <BuyerProductPrices
                 prices={displayPrices}
-                priceClassName={`${buyerProductPrice} !mt-0`}
+                priceClassName={`${feedCompact ? buyerProductPriceCompact : buyerProductPrice} !mt-0`}
               />
-              <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
+              <p className={`mt-0.5 font-semibold text-brand-carmelita ${feedCompact ? 'truncate text-[0.52rem] leading-tight sm:text-[0.68rem]' : 'text-[0.68rem]'}`}>
                 Stock: {productStockLabel(product)}
               </p>
           </button>
 
           {product.store?.store_name && storePath ? (
-            <div className="shrink-0 px-2 pb-1">
+            <div className={`shrink-0 pb-1 ${feedCompact ? 'px-1 sm:px-2' : 'px-2'}`}>
               <Link
                 to={storePath}
                 onClick={(event) => event.stopPropagation()}
-                className={buyerProductStore}
+                className={feedCompact ? buyerProductStoreCompact : buyerProductStore}
                 aria-label={`Ver tienda ${product.store.store_name}`}
               >
                 {product.store.store_name}
               </Link>
             </div>
           ) : product.store?.store_name ? (
-            <p className={`${buyerProductStore} shrink-0 px-2 pb-1 no-underline`}>
+            <p className={`${feedCompact ? buyerProductStoreCompact : buyerProductStore} shrink-0 pb-1 no-underline ${feedCompact ? 'px-1 sm:px-2' : 'px-2'}`}>
               {product.store.store_name}
             </p>
           ) : null}
 
           {canPurchase ? (
             <div
-              className={`${buyerProductActions} px-2 pb-2`}
+              className={`${feedCompact ? buyerProductActionsCompact : buyerProductActions} ${feedCompact ? 'px-1 pb-1 sm:px-2 sm:pb-2' : 'px-2 pb-2'}`}
               data-action-layout={BUYER_PRODUCT_CARD_ACTIONS.layout}
             >
               <button
                 type="button"
                 onClick={handleBuy}
                 data-action={BUYER_PRODUCT_CARD_ACTIONS.primary}
-                className={`${buyerProductBtnBuy} ${buyPulse ? 'animate-[pulse_0.45s_ease-out]' : ''}`}
+                className={`${feedCompact ? buyerProductBtnBuyCompact : buyerProductBtnBuy} ${buyPulse ? 'animate-[pulse_0.45s_ease-out]' : ''}`}
               >
                 Comprar
               </button>
               <JabaAddButton
                 onClick={handleAddToJaba}
                 data-action={BUYER_PRODUCT_CARD_ACTIONS.secondary}
-                className={jabaBtnClass}
+                className={feedCompact ? jabaBtnCompactClass : jabaBtnClass}
                 aria-label={inJaba ? `${product.name} en tu jaba` : `Agregar ${product.name} a la jaba`}
               >
                 <JabaBagIcon />
-                <span>Pa&apos; La Jaba</span>
+                <span className={feedCompact ? 'hidden sm:inline' : undefined}>Pa&apos; La Jaba</span>
               </JabaAddButton>
             </div>
           ) : null}
