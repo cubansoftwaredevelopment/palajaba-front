@@ -888,6 +888,13 @@ html.native-app .app-modal-panel {
     -webkit-overflow-scrolling: touch;
     overflow-y: auto;
     overscroll-behavior-y: contain;
+  }
+
+  .seller-catalog-scroll {
+    touch-action: pan-x pan-y;
+  }
+
+  .seller-scroll {
     touch-action: pan-y;
   }
 

@@ -65,7 +65,7 @@ export const sellerSubtitleOnDark =
 
 /** Contenido scrolleable del catálogo */
 export const sellerCatalogSection =
-  'page-scroll seller-catalog-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain touch-pan-y px-4 pt-4 pb-[calc(8rem+max(0.6rem,var(--safe-bottom)))] sm:px-5 lg:overflow-y-auto lg:px-8 lg:pb-32 lg:pt-8'
+  'page-scroll seller-catalog-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-4 pt-4 pb-[calc(8rem+max(0.6rem,var(--safe-bottom)))] sm:px-5 lg:overflow-y-auto lg:px-8 lg:pb-32 lg:pt-8'
 
 export const sellerSection =
   'rounded-2xl border border-brand-green/12 bg-brand-white p-3.5 shadow-[0_2px_12px_rgba(89,128,44,0.06)] sm:p-4'

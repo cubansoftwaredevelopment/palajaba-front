@@ -75,7 +75,7 @@ export function usePaneScroller(panes, { swipe = false, paneAttr = '', rowSelect
     let origin = -1
     let idleTimer = 0
 
-    function canScrollX(node) {
+    function canScrollX(node, scrollDelta) {
       while (node && node !== scroller) {
         if (node instanceof HTMLElement && !node.classList.contains('page-scroll') && !(paneAttr && node.dataset[paneAttr])) {
           if (rowSelector && node.closest(rowSelector)) return true
@@ -84,7 +84,12 @@ export function usePaneScroller(panes, { swipe = false, paneAttr = '', rowSelect
           const scrollsX = (overflowX === 'auto' || overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 1
           const overflowY = style.overflowY
           const scrollsY = (overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1
-          if (scrollsX && !scrollsY) return true
+          if (scrollsX && !scrollsY) {
+            const maxScrollLeft = node.scrollWidth - node.clientWidth
+            const canScrollLeft = node.scrollLeft > 1
+            const canScrollRight = node.scrollLeft < maxScrollLeft - 1
+            if ((scrollDelta < 0 && canScrollLeft) || (scrollDelta > 0 && canScrollRight)) return true
+          }
         }
         node = node.parentElement
       }
@@ -136,7 +141,7 @@ export function usePaneScroller(panes, { swipe = false, paneAttr = '', rowSelect
         deltaY = 0
       }
       if (Math.abs(deltaX) <= Math.abs(deltaY)) return
-      if (canScrollX(event.target)) return
+      if (canScrollX(event.target, deltaX)) return
       event.preventDefault()
       beginGesture()
       scroller.scrollLeft += deltaX
@@ -152,7 +157,7 @@ export function usePaneScroller(panes, { swipe = false, paneAttr = '', rowSelect
       const touch = event.touches[0]
       startX = lastX = touch.clientX
       startY = touch.clientY
-      mode = canScrollX(event.target) ? 'row' : ''
+      mode = ''
     }
 
     function onMove(event) {
@@ -162,7 +167,11 @@ export function usePaneScroller(panes, { swipe = false, paneAttr = '', rowSelect
       const dy = touch.clientY - startY
       if (!mode) {
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-        mode = Math.abs(dx) > Math.abs(dy) ? 'pane' : 'vertical'
+        if (Math.abs(dx) > Math.abs(dy)) {
+          mode = canScrollX(event.target, -dx) ? 'row' : 'pane'
+        } else {
+          mode = 'vertical'
+        }
       }
       if (mode !== 'pane') return
       event.preventDefault()

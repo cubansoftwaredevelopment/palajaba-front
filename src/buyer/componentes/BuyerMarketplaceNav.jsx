@@ -4,7 +4,11 @@ import { fetchMarketplaceFeed } from '../api.js'
 import { readSection } from '../../session/sectionStore'
 import { readMatchingSnapshot } from '../../session/useSectionSnapshot'
 import { isAdminAuthenticated } from '../../admin/utils/adminAuth.js'
-import { useBuyerDisplayCurrency } from '../context/context.js'
+import {
+  BuyerDisplayCurrencyContext,
+  BuyerDisplayCurrencyProvider,
+  useBuyerDisplayCurrency,
+} from '../context/context.js'
 import { getAdditionalMunicipalities, getBuyerLocation, resolveBuyerEntryPath, setMarketplaceCategoryFilter } from '../utils/buyerLocation.js'
 import { marketplaceCategoryPath, resolveMarketplaceCategory, storeCategoryPath } from '../utils/marketplaceCategory.js'
 import { storeGestorPublicPath, storePublicPath } from '../../seller/utils/storeSlug.js'
@@ -169,7 +173,15 @@ function CategoryModal({ categories, loading, selectedId, onClose: requestClose,
   )
 }
 
-export default function BuyerMarketplaceNav({
+export default function BuyerMarketplaceNav(props) {
+  const currencyContext = useContext(BuyerDisplayCurrencyContext)
+  const navigation = <BuyerMarketplaceNavContent {...props} />
+  return currencyContext
+    ? navigation
+    : <BuyerDisplayCurrencyProvider>{navigation}</BuyerDisplayCurrencyProvider>
+}
+
+function BuyerMarketplaceNavContent({
   catalogCategories,
   catalogCategoriesLoading = false,
   selectedCatalogCategoryId = '',
