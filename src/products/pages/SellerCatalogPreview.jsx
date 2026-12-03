@@ -342,7 +342,6 @@ function SellerCatalogPreviewContent() {
                 sections.map((section) => (
                   <BuyerCategoryProductRow
                     key={section.category_id}
-                    mobileFeed
                     section={section}
                     loadMore={createLoadMore(section)}
                     storePhotoUrl={catalog.store?.profile_photo_url}

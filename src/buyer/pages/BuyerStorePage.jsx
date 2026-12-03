@@ -340,7 +340,6 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                   {visibleSections.map((section) => (
                     <BuyerCategoryProductRow
                       key={section.category_id}
-                      mobileFeed
                       section={section}
                       href={storeCategoryPath(storeSlug, section, gestorUsername)}
                       loadMore={createLoadMore(section)}

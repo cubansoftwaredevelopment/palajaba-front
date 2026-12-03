@@ -11,9 +11,6 @@ import {
   buyerProductRow,
   buyerProductRowArrow,
   buyerProductRowItem,
-  buyerProductFeedRow,
-  buyerProductFeedArrow,
-  buyerProductFeedItem,
   buyerProductRowArrowLeft,
   buyerProductRowFade,
   buyerProductRowFadeLeft,
@@ -30,7 +27,7 @@ function getScrollStep(container) {
   return firstItem.offsetWidth + (Number.isFinite(gap) ? gap : 12)
 }
 
-export default function BuyerCategoryProductRow({ section, loadMore, href, storePhotoUrl = '', storeName = '', enterFrom = null, mobileFeed = false }) {
+export default function BuyerCategoryProductRow({ section, loadMore, href, storePhotoUrl = '', storeName = '', enterFrom = null }) {
   const scrollRef = useRef(null)
   const sentinelRef = useRef(null)
   const loadingRef = useRef(false)
@@ -229,15 +226,14 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
       <div className={buyerProductRowWrap}>
         <div
           ref={scrollRef}
-          className={`${mobileFeed ? buyerProductFeedRow : buyerProductRow} ${showScrollLeft ? 'lg:pl-12' : ''} ${showScrollRight ? (mobileFeed ? 'lg:pr-12' : 'pr-12') : ''}`}
+          className={`${buyerProductRow} ${showScrollLeft ? 'lg:pl-12' : ''} ${showScrollRight ? 'pr-12' : ''}`}
           style={showScrollLeft || showScrollRight ? undefined : { overflowX: 'clip', overscrollBehaviorX: 'auto' }}
         >
           {visibleProducts.map((product, index) => (
-            <div key={product.id} data-product-item className={mobileFeed ? buyerProductFeedItem : buyerProductRowItem}>
+            <div key={product.id} data-product-item className={buyerProductRowItem}>
               <BuyerProductCard
                 product={product}
                 compact
-                feedCompact={mobileFeed}
                 enterIndex={enterFrom == null ? null : enterFrom + index}
               />
             </div>
@@ -285,7 +281,7 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
             <button
               type="button"
               onClick={() => animateRow('next')}
-              className={mobileFeed ? buyerProductFeedArrow : buyerProductRowArrow}
+              className={buyerProductRowArrow}
               aria-label={`Ver más en ${section.category_name}`}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden>

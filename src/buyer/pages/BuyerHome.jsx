@@ -498,7 +498,6 @@ function BuyerHomeContent({ preview = null }) {
             {visibleSections.map((section, sectionIndex) => (
                 <BuyerCategoryProductRow
                   key={section.category_id}
-                  mobileFeed
                   enterFrom={sectionEnterFrom[sectionIndex] ?? 0}
                   section={section}
                   href={marketplaceCategoryPath(section)}
