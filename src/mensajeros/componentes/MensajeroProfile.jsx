@@ -7,7 +7,7 @@ import { sellerBtnPrimary, sellerBtnSecondary, sellerInput } from '../../seller/
 import { addMensajeroVehicle, deleteMensajeroVehicle, updateMensajeroVehicle, uploadMensajeroPhoto } from '../api'
 import MensajeroQvaPaySettings from './MensajeroQvaPaySettings.jsx'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
-import { VEHICLE_TYPES, vehicleLabel } from '../utils/constants.js'
+import { VEHICLE_TYPES, vehicleLabel, vehicleRequiresPlate } from '../utils/constants.js'
 import { updateMensajeroProfile } from '../utils/session.js'
 import DevicePermissions from '../../shared/componentes/DevicePermissions.jsx'
 import { startMensajeroPush } from '../../live/utils.js'
@@ -76,7 +76,7 @@ export default function MensajeroProfile({ profile, onChange }) {
       setError('Elige un tipo de vehículo.')
       return
     }
-    if (!cleanedPlate) {
+    if (vehicleRequiresPlate(vehicleType) && !cleanedPlate) {
       setError('Escribe la chapa del vehículo.')
       return
     }
@@ -93,7 +93,7 @@ export default function MensajeroProfile({ profile, onChange }) {
     try {
       const payload = {
         vehicleType,
-        plate: cleanedPlate,
+        plate: vehicleRequiresPlate(vehicleType) ? cleanedPlate : '',
         files: photos.filter((item) => item.file).map((item) => item.file),
         keepUrls: photos.filter((item) => item.url).map((item) => item.url),
       }
@@ -162,7 +162,7 @@ export default function MensajeroProfile({ profile, onChange }) {
   function startEdit(vehicle) {
     setEditing(vehicle)
     setVehicleType(vehicle.vehicle_type || 'moto')
-    setPlate(vehicle.plate || '')
+    setPlate(vehicleRequiresPlate(vehicle.vehicle_type) ? vehicle.plate || '' : '')
     clearPhotos(savedVehiclePhotos(vehicle).map((url) => ({
       id: url,
       url,
@@ -177,6 +177,11 @@ export default function MensajeroProfile({ profile, onChange }) {
     setVehicleType('moto')
     setPlate('')
     clearPhotos()
+  }
+
+  function handleVehicleTypeChange(nextVehicleType) {
+    setVehicleType(nextVehicleType)
+    if (!vehicleRequiresPlate(nextVehicleType)) setPlate('')
   }
 
   async function confirmDelete() {
@@ -215,21 +220,23 @@ export default function MensajeroProfile({ profile, onChange }) {
           placeholder="Tipo de vehículo"
           options={VEHICLE_TYPES.map((item) => ({ value: item.id, label: item.label }))}
           value={vehicleType}
-          onChange={setVehicleType}
+          onChange={handleVehicleTypeChange}
         />
-        <div>
-          <p className="text-xs font-semibold text-brand-green">Chapa</p>
-          <p className="mt-0.5 text-xs text-brand-carmelita/70">Obligatoria.</p>
-          <input
-            className={`${sellerInput} mt-2`}
-            name="plate"
-            placeholder="Chapa"
-            required
-            aria-required="true"
-            value={plate}
-            onChange={(event) => setPlate(event.target.value)}
-          />
-        </div>
+        {vehicleRequiresPlate(vehicleType) ? (
+          <div>
+            <p className="text-xs font-semibold text-brand-green">Chapa</p>
+            <p className="mt-0.5 text-xs text-brand-carmelita/70">Obligatoria.</p>
+            <input
+              className={`${sellerInput} mt-2`}
+              name="plate"
+              placeholder="Chapa"
+              required
+              aria-required="true"
+              value={plate}
+              onChange={(event) => setPlate(event.target.value)}
+            />
+          </div>
+        ) : null}
         <div>
           <p className="text-xs font-semibold text-brand-green">Fotos del vehículo</p>
           <p className="mt-0.5 text-xs text-brand-carmelita/70">Obligatorio. De 1 a 5 fotos.</p>

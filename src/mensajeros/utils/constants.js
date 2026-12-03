@@ -13,6 +13,10 @@ export function vehicleLabel(id) {
   return VEHICLE_TYPES.find((item) => item.id === id)?.label || id
 }
 
+export function vehicleRequiresPlate(vehicleType) {
+  return vehicleType !== 'bicicleta'
+}
+
 export function mensajeriaPrice(order) {
   const fee = Number(order?.fee_amount)
   const delivery = Number(order?.delivery_price)

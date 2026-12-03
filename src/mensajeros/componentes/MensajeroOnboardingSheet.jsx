@@ -10,7 +10,7 @@ import { resolveMediaUrl } from '../../shared/utils/media.js'
 import SellerFilterDropdown from '../../seller/componentes/SellerFilterDropdown.jsx'
 import { sellerBtnPrimary, sellerBtnSecondary, sellerInput } from '../../seller/componentes/sellerStyles.js'
 import { addMensajeroVehicle, uploadMensajeroPhoto } from '../api'
-import { VEHICLE_TYPES } from '../utils/constants.js'
+import { VEHICLE_TYPES, vehicleRequiresPlate } from '../utils/constants.js'
 import { updateMensajeroProfile } from '../utils/session.js'
 
 function CameraIcon() {
@@ -124,7 +124,7 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
       setError('Elige un tipo de vehículo.')
       return
     }
-    if (!cleanedPlate) {
+    if (vehicleRequiresPlate(vehicleType) && !cleanedPlate) {
       setError('Escribe la chapa del vehículo.')
       return
     }
@@ -136,7 +136,7 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
     try {
       const next = await addMensajeroVehicle({
         vehicleType,
-        plate: cleanedPlate,
+        plate: vehicleRequiresPlate(vehicleType) ? cleanedPlate : '',
         files: photos.filter((item) => item.file).map((item) => item.file),
         keepUrls: [],
       })
@@ -151,6 +151,11 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
 
   const photoUrl = profile?.profile_photo_url ? resolveMediaUrl(profile.profile_photo_url) : ''
   const title = step === 1 ? 'Sube tu foto' : 'Agrega tu vehículo'
+
+  function handleVehicleTypeChange(nextVehicleType) {
+    setVehicleType(nextVehicleType)
+    if (!vehicleRequiresPlate(nextVehicleType)) setPlate('')
+  }
 
   return (
     <BuyerModalPortal>
@@ -203,21 +208,23 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
                   placeholder="Tipo de vehículo"
                   options={VEHICLE_TYPES.map((item) => ({ value: item.id, label: item.label }))}
                   value={vehicleType}
-                  onChange={setVehicleType}
+                  onChange={handleVehicleTypeChange}
                 />
-                <div>
-                  <p className="text-xs font-semibold text-brand-green">Chapa</p>
-                  <p className="mt-0.5 text-xs text-brand-carmelita/70">Obligatoria.</p>
-                  <input
-                    className={`${sellerInput} mt-2`}
-                    name="plate"
-                    placeholder="Chapa"
-                    required
-                    aria-required="true"
-                    value={plate}
-                    onChange={(event) => setPlate(event.target.value)}
-                  />
-                </div>
+                {vehicleRequiresPlate(vehicleType) ? (
+                  <div>
+                    <p className="text-xs font-semibold text-brand-green">Chapa</p>
+                    <p className="mt-0.5 text-xs text-brand-carmelita/70">Obligatoria.</p>
+                    <input
+                      className={`${sellerInput} mt-2`}
+                      name="plate"
+                      placeholder="Chapa"
+                      required
+                      aria-required="true"
+                      value={plate}
+                      onChange={(event) => setPlate(event.target.value)}
+                    />
+                  </div>
+                ) : null}
                 <div>
                   <p className="text-xs font-semibold text-brand-green">Fotos del vehículo</p>
                   <p className="mt-0.5 text-xs text-brand-carmelita/70">Obligatorio. De 1 a 5 fotos.</p>
