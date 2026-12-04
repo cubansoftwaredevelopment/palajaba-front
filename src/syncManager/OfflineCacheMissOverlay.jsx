@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import LoadingState from '../shared/componentes/LoadingState.jsx'
-import { OFFLINE_CACHE_MISS_EVENT } from '../api/offlinePolicy.js'
+import { OFFLINE_CACHE_HIT_EVENT, OFFLINE_CACHE_MISS_EVENT } from '../api/offlinePolicy.js'
 import { isNetworkOffline, NETWORK_STATUS_EVENT } from './index.js'
+
+const CACHE_MISS_SETTLE_MS = 250
 
 function hasVisibleAlert() {
   return [...document.querySelectorAll('[role="alert"]')].some((alert) => {
@@ -17,26 +19,61 @@ export default function OfflineCacheMissOverlay({ pathname = '' }) {
   const [online, setOnline] = useState(() => !isNetworkOffline())
   const [offlineCacheMiss, setOfflineCacheMiss] = useState(false)
   const pathnameRef = useRef(pathname)
+  const previousPathnameRef = useRef(pathname)
   const alertVisibleRef = useRef(false)
+  const sectionHasCachedDataRef = useRef(false)
+  const cacheMissTimerRef = useRef(null)
+  pathnameRef.current = pathname
 
   useEffect(() => {
+    const clearCacheMissTimer = () => {
+      window.clearTimeout(cacheMissTimerRef.current)
+      cacheMissTimerRef.current = null
+    }
+    const eventMatchesCurrentSection = (event) => {
+      const eventPathname = event.detail?.pathname
+      return !eventPathname || eventPathname === pathnameRef.current
+    }
     const onStatus = (event) => {
       const next = Boolean(event.detail?.online)
       setOnline(next)
-      if (next) setOfflineCacheMiss(false)
+      if (next) {
+        clearCacheMissTimer()
+        setOfflineCacheMiss(false)
+      }
     }
     const onOnline = () => {
       setOnline(true)
+      clearCacheMissTimer()
       setOfflineCacheMiss(false)
     }
     const onOffline = () => setOnline(false)
-    const onCacheMiss = () => {
-      if (!alertVisibleRef.current) setOfflineCacheMiss(true)
+    const onCacheHit = (event) => {
+      if (!eventMatchesCurrentSection(event)) return
+      sectionHasCachedDataRef.current = true
+      clearCacheMissTimer()
+      setOfflineCacheMiss(false)
+    }
+    const onCacheMiss = (event) => {
+      if (
+        !eventMatchesCurrentSection(event) ||
+        alertVisibleRef.current ||
+        sectionHasCachedDataRef.current
+      ) return
+      clearCacheMissTimer()
+      cacheMissTimerRef.current = window.setTimeout(() => {
+        if (!alertVisibleRef.current && !sectionHasCachedDataRef.current && isNetworkOffline()) {
+          setOfflineCacheMiss(true)
+        }
+      }, CACHE_MISS_SETTLE_MS)
     }
     const updateAlertVisibility = () => {
       const visible = hasVisibleAlert()
       alertVisibleRef.current = visible
-      if (visible) setOfflineCacheMiss(false)
+      if (visible) {
+        clearCacheMissTimer()
+        setOfflineCacheMiss(false)
+      }
     }
     const observer = new MutationObserver(updateAlertVisibility)
     observer.observe(document.body, {
@@ -51,18 +88,24 @@ export default function OfflineCacheMissOverlay({ pathname = '' }) {
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
     window.addEventListener(OFFLINE_CACHE_MISS_EVENT, onCacheMiss)
+    window.addEventListener(OFFLINE_CACHE_HIT_EVENT, onCacheHit)
     return () => {
+      clearCacheMissTimer()
       window.removeEventListener(NETWORK_STATUS_EVENT, onStatus)
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
       window.removeEventListener(OFFLINE_CACHE_MISS_EVENT, onCacheMiss)
+      window.removeEventListener(OFFLINE_CACHE_HIT_EVENT, onCacheHit)
       observer.disconnect()
     }
   }, [])
 
   useEffect(() => {
-    if (pathnameRef.current === pathname) return
-    pathnameRef.current = pathname
+    if (previousPathnameRef.current === pathname) return
+    previousPathnameRef.current = pathname
+    sectionHasCachedDataRef.current = false
+    window.clearTimeout(cacheMissTimerRef.current)
+    cacheMissTimerRef.current = null
     setOfflineCacheMiss(false)
   }, [pathname])
 
