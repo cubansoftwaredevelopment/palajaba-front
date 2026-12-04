@@ -1,7 +1,7 @@
 import { getUserFacingMessage } from '../shared/utils/userFacingError.js'
 import { cachedRead, deferSend, dropSend, enqueueSend, holdSend, isNetworkOffline, notifyNetworkStatus, releaseHold, rememberRead, OUTBOX_PENDING_EVENT } from '../syncManager/index.js'
 import { accountCacheScopeFromToken } from '../syncManager/accountCache.js'
-import { announceOfflineCacheHit, announceOfflineCacheMiss, OFFLINE_CACHE_MISS_CODE, OFFLINE_REQUIRES_CONNECTION_CODE, offlineRequestAction, requiresImmediateConnection } from './offlinePolicy.js'
+import { OFFLINE_CACHE_MISS_CODE, OFFLINE_REQUIRES_CONNECTION_CODE, offlineRequestAction, requiresImmediateConnection } from './offlinePolicy.js'
 
 /** En dev usa rutas relativas → proxy de Vite. En prod usa VITE_API_URL. */
 export function getApiBase() {
@@ -121,7 +121,6 @@ export async function parseApiError(response) {
 
 export async function request(path, options = {}) {
   const { clientId, syncSkip, queueOffline = false, queueMeta, ...fetchOptions } = options;
-  const requestPathname = typeof window === 'undefined' ? '' : window.location.pathname
   const headers = { ...fetchOptions.headers };
   const hasBody = fetchOptions.body != null && fetchOptions.body !== "";
   if (
@@ -142,12 +141,8 @@ export async function request(path, options = {}) {
   if (offlineAction === 'cache') {
     if (tracked) {
       const cached = await cachedRead(path, cacheScope)
-      if (cached !== undefined) {
-        announceOfflineCacheHit(path, requestPathname)
-        return cached
-      }
+      if (cached !== undefined) return cached
     }
-    if (tracked) announceOfflineCacheMiss(path, requestPathname)
     throw new ApiError("Todavía no hay datos guardados para esta sección.", { code: OFFLINE_CACHE_MISS_CODE })
   }
 
@@ -217,11 +212,7 @@ export async function request(path, options = {}) {
     }
     if (tracked && method === "GET") {
       const cached = await cachedRead(path, cacheScope);
-      if (cached !== undefined) {
-        announceOfflineCacheHit(path, requestPathname)
-        return cached;
-      }
-      announceOfflineCacheMiss(path, requestPathname)
+      if (cached !== undefined) return cached;
     }
     throw new ApiError("Error de conexión", { code: NETWORK_ERROR_CODE });
   }

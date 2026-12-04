@@ -61,7 +61,6 @@ import QvaPayReturn from './subscriptions/pages/QvaPayReturn.jsx'
 import AppReleasePromptGate from './appReleases/componentes/AppReleasePromptGate.jsx'
 import DevicePermissionPromptGate from './shared/componentes/DevicePermissionPromptGate.jsx'
 import AppDevicePresence from './appReleases/componentes/AppDevicePresence.jsx'
-import OfflineCacheMissOverlay from './syncManager/OfflineCacheMissOverlay.jsx'
 import { NativeDeepLinkBridge } from './appReleases/utils/nativeDeepLinks.js'
 import { disableBuyerLocationPersistence } from './buyer/utils/buyerLocation.js'
 import { markFrontendReady } from './shared/utils/frontendReady.js'
@@ -108,7 +107,6 @@ function RootLayout() {
 
   return (
     <>
-      <OfflineCacheMissOverlay pathname={location.pathname} />
       <BootSplash />
       <NativeDeepLinkBridge />
       <ClarityTracking />

@@ -1,6 +1,5 @@
 import { request } from '../../api/client.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../../syncManager/index.js'
-import { announceOfflineCacheMiss } from '../../api/offlinePolicy.js'
 
 const EXCHANGE_RATES_CACHE_KEY = 'local:platform:exchange-rates'
 
@@ -80,7 +79,6 @@ export function loadExchangeRates({ force = false } = {}) {
     ]).then(([saved, apiCache]) => {
       const data = saved ?? apiCache
       if (data !== undefined) return applyExchangeRateData(data)
-      announceOfflineCacheMiss('/api/platform/exchange-rates')
       throw new Error('No hay tasas guardadas localmente.')
     }).catch((error) => {
       cachePromise = null

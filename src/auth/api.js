@@ -2,7 +2,6 @@ import { request } from '../api/client.js'
 import { getSellerProfile, getSellerToken, updateSellerProfileCache } from '../seller/utils/sellerAuth.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
-import { announceOfflineCacheMiss } from '../api/offlinePolicy.js'
 import { filterStoreCustomerDirectory } from './localCustomerSearch.js'
 
 function authHeaders(token) {
@@ -83,7 +82,6 @@ async function localStoreCustomers(token, options = {}) {
   const record = await readAccount('seller', accountId)
   const scope = accountCacheScopeFromToken(token || getSellerToken())
   const page = record?.sections?.clientes?.data || await cachedRead('/api/customers/store/customers?offset=0&limit=100', scope)
-  if (isNetworkOffline() && page == null) announceOfflineCacheMiss('/api/customers/store/customers')
   const savedLists = [page?.items, page?.customers].filter(Array.isArray).sort((left, right) => right.length - left.length)
   let items = savedLists[0] || (Array.isArray(page) ? page : [])
   if (options.customer_id) {
@@ -118,7 +116,6 @@ async function localStoreCustomerDirectory(token) {
   const record = await readAccount('seller', accountId)
   const scope = accountCacheScopeFromToken(resolvedToken)
   const page = record?.sections?.clientes?.data || await cachedRead('/api/customers/store/customers?offset=0&limit=100', scope)
-  if (isNetworkOffline() && page == null) announceOfflineCacheMiss('/api/customers/store/customers')
   const items = page?.items || page?.customers || (Array.isArray(page) ? page : [])
   return [...new Map(items.filter((item) => item?.id != null).map((item) => [String(item.id), item])).values()]
 }
@@ -173,7 +170,6 @@ async function getLocalStoreNotices(token, path) {
     readAccount('seller', accountIdFromToken(token || getSellerToken())),
   ])
   const accountNotices = record?.sections?.clientes?.data?.notices || []
-  if (isNetworkOffline() && page == null && accountNotices.length === 0) announceOfflineCacheMiss(path)
   const offset = Number(new URLSearchParams(path.split('?')[1] || '').get('offset') || 0)
   const pending = offset === 0 ? accountNotices.filter((item) => item.pending_send) : []
   return { ...(page || {}), items: [...pending, ...(page?.items || []).filter((item) => !pending.some((saved) => saved.id === item.id))] }

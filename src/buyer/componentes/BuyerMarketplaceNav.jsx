@@ -30,7 +30,6 @@ import { customerAccountPath } from '../../customer/utils/customerAccountPath.js
 import { BuyerEmbeddedContext } from './buyerEmbeddedContext.js'
 import { CUSTOMER_ORDERS_CHANGED_EVENT, isBuyerOrderProcessing } from '../../customer/utils/constants.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../../syncManager/index.js'
-import { announceOfflineCacheMiss } from '../../api/offlinePolicy.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 
 export const MARKETPLACE_CATEGORY_EVENT = 'pala-jaba-marketplace-category'
@@ -296,7 +295,6 @@ function BuyerMarketplaceNavContent({
       }
       if (isNetworkOffline()) {
         if (persisted === undefined) {
-          announceOfflineCacheMiss(persistentKey)
           setCategories([])
           setCategoriesLoading(false)
         }

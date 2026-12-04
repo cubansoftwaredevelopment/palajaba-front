@@ -7,7 +7,6 @@ import { getSellerToken } from '../seller/utils/sellerAuth.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
 import { filterSellerMensajeros } from './utils/localMessengerSearch.js'
-import { announceOfflineCacheMiss } from '../api/offlinePolicy.js'
 
 export const SELLER_MENSAJEROS_CACHE_UPDATED_EVENT = 'pala-jaba:seller-mensajeros-cache-updated'
 
@@ -22,7 +21,6 @@ async function localSellerMensajeros(token, { search = '', vehicleType = '' } = 
   const scope = accountCacheScopeFromToken(resolvedToken)
   const saved = record?.sections?.mensajeros?.data
   const cached = Array.isArray(saved) ? saved : saved?.items ?? await cachedRead('/api/auth/me/mensajeros', scope)
-  if (isNetworkOffline() && cached == null) announceOfflineCacheMiss('/api/auth/me/mensajeros')
   const items = cached || []
   return { items: filterSellerMensajeros(items, { search, vehicleType }), has_more: false }
 }
