@@ -1,5 +1,6 @@
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Network } from '@capacitor/network'
 import { deleteOutbox, getRead, listOutbox, putOutbox, putRead, replaceReadReference } from './lib/store.js'
 import { replaceAccountReference } from './accountCache.js'
 import { getOutboxRetryAt, OUTBOX_RETRY_MS } from './retryPolicy.js'
@@ -12,12 +13,16 @@ export const QUEUED_WRITE_SENT_EVENT = 'pala-jaba:queued-write-sent'
 export const QUEUED_WRITE_FAILED_EVENT = 'pala-jaba:queued-write-failed'
 
 let networkOnline = null
+let networkListenerOnline = null
+let syncManagerStarted = false
 
-export function notifyNetworkStatus(online) {
+export function notifyNetworkStatus(online, { emitInitial = false, source = 'request' } = {}) {
   const next = Boolean(online)
+  if (source === 'listener') networkListenerOnline = next
+  if (source !== 'listener' && !next && networkListenerOnline === true) return
   const previous = networkOnline
   networkOnline = next
-  if (typeof window === 'undefined' || previous === next || (previous === null && next)) return
+  if (typeof window === 'undefined' || previous === next || (previous === null && next && !emitInitial)) return
   window.dispatchEvent(new CustomEvent(NETWORK_STATUS_EVENT, { detail: { online: next } }))
 }
 
@@ -47,7 +52,8 @@ export async function cachedRead(path, scope = '') {
 }
 
 export function isNetworkOffline() {
-  return networkOnline === false || (typeof navigator !== 'undefined' && navigator.onLine === false)
+  if (networkOnline !== null) return networkOnline === false
+  return typeof navigator !== 'undefined' && navigator.onLine === false
 }
 
 function bytesToBase64(bytes) {
@@ -320,16 +326,61 @@ export async function drainOutbox() {
 }
 
 export function startSyncManager() {
+  if (syncManagerStarted || typeof window === 'undefined') return
+  syncManagerStarted = true
+
   const tick = () => { void drainOutbox() }
+  let connectionEventVersion = 0
+  const refreshConnectionStatus = () => {
+    const version = connectionEventVersion
+    void Network.getStatus().then((status) => {
+      if (version !== connectionEventVersion) return
+      const connected = Boolean(status?.connected) && status?.connectionType !== 'none'
+      const browserOnline = typeof navigator === 'undefined' ? null : navigator.onLine !== false
+      const browserStatusDisagrees = browserOnline !== null && browserOnline !== connected
+      notifyNetworkStatus(connected, { emitInitial: browserStatusDisagrees, source: 'listener' })
+      if (connected) tick()
+    }).catch(() => {
+      if (version !== connectionEventVersion) return
+      if (typeof navigator === 'undefined') return
+      const connected = navigator.onLine !== false
+      notifyNetworkStatus(connected, { emitInitial: true, source: 'listener' })
+      if (connected) tick()
+    })
+  }
   const online = () => {
-    notifyNetworkStatus(true)
+    connectionEventVersion += 1
+    notifyNetworkStatus(true, { emitInitial: true, source: 'listener' })
     tick()
   }
-  const offline = () => { notifyNetworkStatus(false) }
+  const offline = () => {
+    connectionEventVersion += 1
+    notifyNetworkStatus(false, { emitInitial: true, source: 'listener' })
+  }
+  const onConnectionChange = () => {
+    connectionEventVersion += 1
+    refreshConnectionStatus()
+  }
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'visible') refreshConnectionStatus()
+  }
+  const browserConnection = typeof navigator === 'undefined'
+    ? null
+    : navigator.connection || navigator.mozConnection || navigator.webkitConnection
+
   window.__palaJabaDrainOutbox = tick
   window.addEventListener(OUTBOX_PENDING_EVENT, tick)
   window.addEventListener('online', online)
   window.addEventListener('offline', offline)
+  browserConnection?.addEventListener?.('change', onConnectionChange)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  void Network.addListener('networkStatusChange', (status) => {
+    connectionEventVersion += 1
+    const connected = Boolean(status?.connected) && status?.connectionType !== 'none'
+    notifyNetworkStatus(connected, { emitInitial: true, source: 'listener' })
+    if (connected) tick()
+  }).catch(() => {})
+  refreshConnectionStatus()
   window.setInterval(tick, OUTBOX_RETRY_MS)
   if (typeof navigator !== 'undefined' && navigator.onLine === false) offline()
   tick()
