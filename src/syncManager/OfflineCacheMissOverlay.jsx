@@ -3,10 +3,21 @@ import LoadingState from '../shared/componentes/LoadingState.jsx'
 import { OFFLINE_CACHE_MISS_EVENT } from '../api/offlinePolicy.js'
 import { isNetworkOffline, NETWORK_STATUS_EVENT } from './index.js'
 
+function hasVisibleAlert() {
+  return [...document.querySelectorAll('[role="alert"]')].some((alert) => {
+    if (alert.closest('[aria-hidden="true"], [inert]')) return false
+    const style = window.getComputedStyle(alert)
+    if (style.display === 'none' || style.visibility === 'hidden') return false
+    const bounds = alert.getBoundingClientRect()
+    return bounds.width > 0 && bounds.height > 0
+  })
+}
+
 export default function OfflineCacheMissOverlay({ pathname = '' }) {
   const [online, setOnline] = useState(() => !isNetworkOffline())
   const [offlineCacheMiss, setOfflineCacheMiss] = useState(false)
   const pathnameRef = useRef(pathname)
+  const alertVisibleRef = useRef(false)
 
   useEffect(() => {
     const onStatus = (event) => {
@@ -19,7 +30,23 @@ export default function OfflineCacheMissOverlay({ pathname = '' }) {
       setOfflineCacheMiss(false)
     }
     const onOffline = () => setOnline(false)
-    const onCacheMiss = () => setOfflineCacheMiss(true)
+    const onCacheMiss = () => {
+      if (!alertVisibleRef.current) setOfflineCacheMiss(true)
+    }
+    const updateAlertVisibility = () => {
+      const visible = hasVisibleAlert()
+      alertVisibleRef.current = visible
+      if (visible) setOfflineCacheMiss(false)
+    }
+    const observer = new MutationObserver(updateAlertVisibility)
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['aria-hidden', 'class', 'inert', 'role', 'style'],
+    })
+    updateAlertVisibility()
     window.addEventListener(NETWORK_STATUS_EVENT, onStatus)
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
@@ -29,6 +56,7 @@ export default function OfflineCacheMissOverlay({ pathname = '' }) {
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
       window.removeEventListener(OFFLINE_CACHE_MISS_EVENT, onCacheMiss)
+      observer.disconnect()
     }
   }, [])
 
