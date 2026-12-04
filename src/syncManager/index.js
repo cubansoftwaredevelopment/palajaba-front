@@ -8,21 +8,25 @@ import { getOutboxRetryAt, OUTBOX_RETRY_MS } from './retryPolicy.js'
 const PendingRequests = registerPlugin('PendingRequests')
 
 export const NETWORK_STATUS_EVENT = 'pala-jaba:network-status'
+export const NETWORK_STATUS_DISPLAY_MS = 2000
 export const OUTBOX_PENDING_EVENT = 'pala-jaba:outbox-pending'
 export const QUEUED_WRITE_SENT_EVENT = 'pala-jaba:queued-write-sent'
 export const QUEUED_WRITE_FAILED_EVENT = 'pala-jaba:queued-write-failed'
 
 let networkOnline = null
 let networkListenerOnline = null
+let networkStatusChangedAt = null
 let syncManagerStarted = false
 
 export function notifyNetworkStatus(online, { emitInitial = false, source = 'request' } = {}) {
   const next = Boolean(online)
   if (source === 'listener') networkListenerOnline = next
-  if (source !== 'listener' && !next && networkListenerOnline === true) return
+  if (source !== 'listener' && !next && networkListenerOnline === true && Capacitor.isNativePlatform()) return
   const previous = networkOnline
+  const shouldEmit = previous !== next && !(previous === null && next && !emitInitial)
   networkOnline = next
-  if (typeof window === 'undefined' || previous === next || (previous === null && next && !emitInitial)) return
+  if (shouldEmit) networkStatusChangedAt = Date.now()
+  if (typeof window === 'undefined' || !shouldEmit) return
   window.dispatchEvent(new CustomEvent(NETWORK_STATUS_EVENT, { detail: { online: next } }))
 }
 
@@ -54,6 +58,13 @@ export async function cachedRead(path, scope = '') {
 export function isNetworkOffline() {
   if (networkOnline !== null) return networkOnline === false
   return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
+export function getNetworkStatusSnapshot() {
+  return {
+    online: networkOnline === null ? !isNetworkOffline() : networkOnline,
+    changedAt: networkStatusChangedAt,
+  }
 }
 
 function bytesToBase64(bytes) {

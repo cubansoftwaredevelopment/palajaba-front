@@ -1,22 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import { isNetworkOffline, NETWORK_STATUS_EVENT } from './index.js'
+import { getNetworkStatusSnapshot, NETWORK_STATUS_DISPLAY_MS, NETWORK_STATUS_EVENT } from './index.js'
 import { networkRibbonState } from './networkRibbonState.js'
 
 export default function NetworkStatusRibbon() {
-  const [online, setOnline] = useState(() => !isNetworkOffline())
+  const [online, setOnline] = useState(() => getNetworkStatusSnapshot().online)
   const [visible, setVisible] = useState(false)
   const onlineRef = useRef(online)
   const hideTimerRef = useRef(null)
 
   useEffect(() => {
-    const showStatus = (nextOnline) => {
+    const showStatus = (nextOnline, { force = false, duration = NETWORK_STATUS_DISPLAY_MS } = {}) => {
       const next = Boolean(nextOnline)
-      if (onlineRef.current === next) return
-      onlineRef.current = next
-      setOnline(next)
+      const changed = onlineRef.current !== next
+      if (changed) {
+        onlineRef.current = next
+        setOnline(next)
+      }
+      if (!changed && !force) return
       setVisible(true)
       window.clearTimeout(hideTimerRef.current)
-      hideTimerRef.current = window.setTimeout(() => setVisible(false), 2000)
+      hideTimerRef.current = window.setTimeout(() => setVisible(false), duration)
     }
     const onStatus = (event) => showStatus(event.detail?.online)
     const onOnline = () => showStatus(true)
@@ -24,6 +27,12 @@ export default function NetworkStatusRibbon() {
     window.addEventListener(NETWORK_STATUS_EVENT, onStatus)
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
+    const snapshot = getNetworkStatusSnapshot()
+    if (snapshot.changedAt !== null) {
+      const elapsed = Date.now() - snapshot.changedAt
+      const remaining = NETWORK_STATUS_DISPLAY_MS - elapsed
+      if (remaining > 0) showStatus(snapshot.online, { force: true, duration: remaining })
+    }
     return () => {
       window.clearTimeout(hideTimerRef.current)
       window.removeEventListener(NETWORK_STATUS_EVENT, onStatus)
