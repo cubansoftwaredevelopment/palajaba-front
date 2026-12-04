@@ -21,7 +21,7 @@ let syncManagerStarted = false
 export function notifyNetworkStatus(online, { emitInitial = false, source = 'request' } = {}) {
   const next = Boolean(online)
   if (source === 'listener') networkListenerOnline = next
-  if (source !== 'listener' && !next && networkListenerOnline === true && Capacitor.isNativePlatform()) return
+  if (source === 'request' && !next && networkListenerOnline === true && Capacitor.isNativePlatform()) return
   const previous = networkOnline
   const shouldEmit = previous !== next && !(previous === null && next && !emitInitial)
   networkOnline = next
@@ -322,7 +322,7 @@ export async function drainOutbox() {
   draining = true
   try {
     await removeLegacyAccountRefreshRows()
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+    if (isNetworkOffline()) return
     const rows = await listOutbox()
     const now = Date.now()
     for (const row of rows) {
@@ -342,27 +342,55 @@ export function startSyncManager() {
 
   const tick = () => { void drainOutbox() }
   let connectionEventVersion = 0
-  const refreshConnectionStatus = () => {
+  let heartbeatSequence = 0
+  // The platform listener sees interface changes; this probe also detects lost API reachability.
+  const heartbeat = async () => {
     const version = connectionEventVersion
-    void Network.getStatus().then((status) => {
+    const sequence = ++heartbeatSequence
+    try {
+      const apiBaseUrl = apiBase().replace(/\/+$/, '')
+      const response = await fetch(`${apiBaseUrl}/api/health`, {
+        method: 'HEAD',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(2000),
+      })
+      if (version !== connectionEventVersion || sequence !== heartbeatSequence) return
+      notifyNetworkStatus(response.ok, { source: 'heartbeat' })
+      if (response.ok) tick()
+    } catch {
+      if (version !== connectionEventVersion || sequence !== heartbeatSequence) return
+      notifyNetworkStatus(false, { source: 'heartbeat' })
+    }
+  }
+  const refreshConnectionStatus = async () => {
+    const version = ++connectionEventVersion
+    try {
+      const status = await Network.getStatus()
       if (version !== connectionEventVersion) return
       const connected = Boolean(status?.connected) && status?.connectionType !== 'none'
       const browserOnline = typeof navigator === 'undefined' ? null : navigator.onLine !== false
       const browserStatusDisagrees = browserOnline !== null && browserOnline !== connected
       notifyNetworkStatus(connected, { emitInitial: browserStatusDisagrees, source: 'listener' })
-      if (connected) tick()
-    }).catch(() => {
+      if (connected) {
+        tick()
+        void heartbeat()
+      }
+    } catch {
       if (version !== connectionEventVersion) return
       if (typeof navigator === 'undefined') return
       const connected = navigator.onLine !== false
-      notifyNetworkStatus(connected, { emitInitial: true, source: 'listener' })
-      if (connected) tick()
-    })
+      notifyNetworkStatus(connected, { source: 'listener' })
+      if (connected) {
+        tick()
+        void heartbeat()
+      }
+    }
   }
   const online = () => {
     connectionEventVersion += 1
     notifyNetworkStatus(true, { emitInitial: true, source: 'listener' })
     tick()
+    void heartbeat()
   }
   const offline = () => {
     connectionEventVersion += 1
@@ -370,7 +398,7 @@ export function startSyncManager() {
   }
   const onConnectionChange = () => {
     connectionEventVersion += 1
-    refreshConnectionStatus()
+    void refreshConnectionStatus()
   }
   const onVisibilityChange = () => {
     if (document.visibilityState === 'visible') refreshConnectionStatus()
@@ -389,9 +417,13 @@ export function startSyncManager() {
     connectionEventVersion += 1
     const connected = Boolean(status?.connected) && status?.connectionType !== 'none'
     notifyNetworkStatus(connected, { emitInitial: true, source: 'listener' })
-    if (connected) tick()
+    if (connected) {
+      tick()
+      void heartbeat()
+    }
   }).catch(() => {})
-  refreshConnectionStatus()
+  void refreshConnectionStatus()
+  window.setInterval(heartbeat, 3000)
   window.setInterval(tick, OUTBOX_RETRY_MS)
   if (typeof navigator !== 'undefined' && navigator.onLine === false) offline()
   tick()
