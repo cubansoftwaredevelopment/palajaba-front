@@ -5,7 +5,7 @@ import { BRAND_NAME } from '../../shared/utils/branding.js'
 import { CUSTOMER_AUTH_CHANGE_EVENT, getCustomerProfile, getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
 import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
 import { isBuyerMotionPath } from '../../motion/RouteMotion'
-import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
+import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 
 function asToast(notification) {
   const fromAdmin = Boolean(notification.from_admin) || notification.kind === 'admin'

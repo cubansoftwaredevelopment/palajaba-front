@@ -1,7 +1,7 @@
 import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { ApiError, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
 import { getSellerProfile, getSellerToken, updateSellerProfileCache } from './utils/sellerAuth.js'
-import { accountIdFromToken, readAccount, writeAccount } from '../accountSync/store.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, rememberRead } from '../syncManager/index.js'
 
 async function patchLocalSellerProfile(patch) {

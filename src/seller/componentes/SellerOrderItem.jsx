@@ -80,8 +80,8 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
               <span className="font-display text-sm font-bold text-brand-green">
                 #{orderCode}
               </span>
-              {order.offline_pending || order.mensajeria?.pending_sync ? (
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.58rem] font-bold text-amber-900">Pendiente de sincronizar</span>
+              {order.offline_pending || order.mensajeria?.pending_send ? (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.58rem] font-bold text-amber-900">Pendiente de enviar</span>
               ) : null}
               {customerPaid ? (
                 <span className="rounded-full bg-brand-green/10 px-2 py-0.5 text-[0.58rem] font-bold uppercase tracking-[0.05em] text-brand-green">

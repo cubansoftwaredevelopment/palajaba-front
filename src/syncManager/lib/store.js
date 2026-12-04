@@ -1,5 +1,5 @@
 const DB_NAME = 'pala-jaba-sync'
-const VERSION = 2
+const VERSION = 3
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -8,7 +8,7 @@ function openDb() {
       const db = request.result
       if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'id' })
       if (!db.objectStoreNames.contains('reads')) db.createObjectStore('reads', { keyPath: 'path' })
-      if (!db.objectStoreNames.contains('notices')) db.createObjectStore('notices', { keyPath: 'id' })
+      if (db.objectStoreNames.contains('notices')) db.deleteObjectStore('notices')
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -30,7 +30,6 @@ export async function putOutbox(record) {
   await txDone(tx)
   db.close()
 }
-
 export async function deleteOutbox(id) {
   const db = await openDb()
   const tx = db.transaction('outbox', 'readwrite')
@@ -89,32 +88,4 @@ export async function replaceReadReference(from, to) {
   for (const row of rows) store.put({ ...row, data: replace(row.data) })
   await txDone(tx)
   db.close()
-}
-
-export async function putNotice(notice) {
-  const db = await openDb()
-  const tx = db.transaction('notices', 'readwrite')
-  tx.objectStore('notices').put(notice)
-  await txDone(tx)
-  db.close()
-}
-
-export async function deleteNotice(id) {
-  const db = await openDb()
-  const tx = db.transaction('notices', 'readwrite')
-  tx.objectStore('notices').delete(id)
-  await txDone(tx)
-  db.close()
-}
-
-export async function listNotices() {
-  const db = await openDb()
-  const tx = db.transaction('notices', 'readonly')
-  const request = tx.objectStore('notices').getAll()
-  const rows = await new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result || [])
-    request.onerror = () => reject(request.error)
-  })
-  db.close()
-  return rows.sort((a, b) => b.createdAt - a.createdAt)
 }

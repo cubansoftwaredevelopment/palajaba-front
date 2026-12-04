@@ -246,10 +246,10 @@ export default function SellerOrders() {
       }
     }
     window.addEventListener('pala-jaba:offline-id-remapped', remap)
-    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     return () => {
       window.removeEventListener('pala-jaba:offline-id-remapped', remap)
-      window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+      window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     }
   }, [loadOrders])
 
@@ -523,7 +523,7 @@ export default function SellerOrders() {
               totals.set(item.currency, (totals.get(item.currency) || 0) + Number(item.unit_price || 0) * Number(item.quantity || 0))
             }
             return {
-              id: `offline-${created.syncId}`,
+              id: `offline-${created.requestId}`,
               status: 'completed',
               origin: 'manual',
               buyer_name: 'Venta registrada sin conexión',

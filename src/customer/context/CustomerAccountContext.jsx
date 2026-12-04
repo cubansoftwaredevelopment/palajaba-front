@@ -5,8 +5,7 @@ import { getCustomerProfile, getCustomerToken, updateCustomerProfile } from '../
 import { customerAccountPath } from '../utils/customerAccountPath.js'
 import { requestCustomerNoticePermission, showCustomerBrowserNotice } from '../utils/customerNotices.js'
 import { getNativePlatformKey } from '../../appReleases/utils/releases.js'
-import { startAccountSync } from '../../accountSync/run.js'
-import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
+import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { fetchMarketplaceProduct } from '../../buyer/api.js'
 import { CUSTOMER_NOTICES_EVENT } from '../../buyer/componentes/BuyerHeaderTools.jsx'
 import { needsBuyerOrderAttention } from '../utils/constants.js'
@@ -136,7 +135,7 @@ export function CustomerAccountProvider({ children }) {
       })
       applyCustomerOrders(page)
     } catch {
-      /* El siguiente evento o la actualización manual volverá a sincronizar los pedidos. */
+      /* El siguiente evento o la actualización manual volverá a consultar los pedidos. */
     }
   }, [applyCustomerOrders, token])
 
@@ -193,7 +192,6 @@ export function CustomerAccountProvider({ children }) {
       setNotificationsLoading(false)
     }
     readAccount('customer', accountId).then(applyRecord)
-    startAccountSync({ role: 'customer', token, onAccount: applyRecord, onError: () => { if (!cancel) setLoading(false) } })
     return () => { cancel = true }
   }, [applyCustomerOrders, token])
 

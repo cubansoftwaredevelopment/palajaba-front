@@ -7,7 +7,7 @@ import { guardPlugin } from '../../subscriptions/utils/planPluginGate.js'
 import {
   fetchStoreCustomerNotices,
   fetchStoreCustomers,
-  markStoreNoticeSynced,
+  markStoreNoticeSent,
   fetchStoreNoticeSmsBalance,
   sendStoreCustomerNotice,
   suggestStoreCustomers,
@@ -46,7 +46,7 @@ const CUSTOMER_TABS = [
 ]
 
 function recipientLabel(notice) {
-  if (notice.all_customers) return notice.pending_sync ? 'Todos los clientes' : `Todos los clientes · ${notice.recipient_count}`
+  if (notice.all_customers) return notice.pending_send ? 'Todos los clientes' : `Todos los clientes · ${notice.recipient_count}`
   const names = (notice.recipients ?? []).map((item) => item.full_name).filter(Boolean)
   const extra = Math.max(0, (notice.recipient_count ?? 0) - names.length)
   if (!names.length) return `${notice.recipient_count ?? 0} clientes`
@@ -401,12 +401,12 @@ export default function SellerCustomers() {
   useEffect(() => {
     const onWriteSynced = (event) => {
       if (String(event.detail?.path || '').startsWith('/api/customers/store/notices')) {
-        void markStoreNoticeSynced(getSellerToken(), event.detail?.id)
+        void markStoreNoticeSent(getSellerToken(), event.detail?.id)
         setNoticesRefresh((current) => current + 1)
       }
     }
-    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
-    return () => window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
+    return () => window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)
   }, [])
   const [noticeDateFrom, setNoticeDateFrom] = useState(savedQuery.noticeDateFrom ?? '')
   const [noticeDateTo, setNoticeDateTo] = useState(savedQuery.noticeDateTo ?? '')
@@ -726,11 +726,11 @@ export default function SellerCustomers() {
                 <li key={notice.id} className="rounded-2xl border border-brand-green/10 bg-brand-white p-4 shadow-sm lg:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <h2 className="font-bold text-brand-carmelita lg:text-lg">{notice.title}</h2>
-                    <span className="text-xs text-brand-carmelita/60">{notice.pending_sync ? 'Pendiente de sincronizar' : dateLabel(notice.created_at)}</span>
+                    <span className="text-xs text-brand-carmelita/60">{notice.pending_send ? 'Pendiente de enviar' : dateLabel(notice.created_at)}</span>
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-brand-carmelita/80">{notice.content}</p>
                   <p className="mt-3 text-sm font-semibold text-brand-green">{recipientLabel(notice)}</p>
-                  <p className="mt-1 text-xs text-brand-carmelita/60">{notice.pending_sync ? 'Los destinatarios y lecturas se confirmarán al sincronizar.' : `Leído por ${notice.read_count} de ${notice.recipient_count}`}</p>
+                  <p className="mt-1 text-xs text-brand-carmelita/60">{notice.pending_send ? 'Los destinatarios y lecturas se confirmarán al enviar el aviso.' : `Leído por ${notice.read_count} de ${notice.recipient_count}`}</p>
                 </li>
               ))}
             </ul>

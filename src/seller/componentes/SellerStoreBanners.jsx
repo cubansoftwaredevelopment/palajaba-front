@@ -65,14 +65,14 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
       const token = getSellerToken()
       if (!token) return
       fetchSellerProfile(token).then(applyProfile).catch((err) => {
-        showError(getUserFacingMessage(err, 'La portada se sincronizó, pero no pudimos actualizar la lista.'))
+        showError(getUserFacingMessage(err, 'La portada se envió, pero no pudimos actualizar la lista.'))
       })
     }
     window.addEventListener(BACKGROUND_UPLOAD_EVENT, onUpload)
-    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     return () => {
       window.removeEventListener(BACKGROUND_UPLOAD_EVENT, onUpload)
-      window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+      window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     }
   }, [])
 
@@ -94,7 +94,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
       const updated = await uploadSellerStoreBanner(getSellerToken(), validation.file)
       applyProfile(updated)
       setNotice(updated?.queuedOffline
-        ? 'La portada se guardó en este dispositivo y se sincronizará cuando vuelva la conexión.'
+        ? 'La portada se guardó en este dispositivo y se enviará cuando vuelva la conexión.'
         : 'La portada ya está en tu tienda.')
     } catch (err) {
       showError(getUserFacingMessage(err, 'No pudimos subir la portada.'))

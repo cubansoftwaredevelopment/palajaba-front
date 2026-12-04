@@ -23,11 +23,9 @@ import SellerCatalogThemePanel from '../../products/componentes/SellerCatalogThe
 import SellerStats from '../../SellerStatistics/pages/SellerStats.jsx'
 import SellerProfile from '../pages/SellerProfile.jsx'
 import SellerPlanCustomize from '../pages/SellerPlanCustomize.jsx'
-import SellerLoadingScreen from './SellerLoadingScreen.jsx'
 import SellerLogoutModal from './SellerLogoutModal.jsx'
 import SellerNotificationToast from './SellerNotificationToast.jsx'
 import SellerShell from './SellerShell.jsx'
-import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import { fetchSellerUnreadNotificationCount } from '../../seller/api.js'
 import { fetchSellerProfile } from '../../auth/api.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
@@ -54,8 +52,7 @@ import {
   startSellerPush,
   stopSellerPush,
 } from '../../live/utils'
-import { startAccountSync } from '../../accountSync/run.js'
-import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
+import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { seedSellerSections } from '../utils/sellerAccountCache.js'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 
@@ -146,9 +143,6 @@ export default function SellerLayout() {
   const { snapshot: shellSnapshot, commit: commitShell } = useSectionSnapshot('seller', 'shell')
   const rememberedProfile = shellSnapshot?.data?.profile ?? getSellerProfile()
   const [profile, setProfile] = useState(rememberedProfile)
-  const [loading, setLoading] = useState(!rememberedProfile)
-  const [hydrated, setHydrated] = useState(false)
-  const [loadError, setLoadError] = useState(null)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [liveToasts, setLiveToasts] = useState([])
   const [notificationCount, setNotificationCount] = useState(shellSnapshot?.data?.notificationCount ?? 0)
@@ -318,57 +312,28 @@ export default function SellerLayout() {
 
   useEffect(() => {
     const token = getSellerToken()
-    if (!token) {
-      setHydrated(true)
-      return undefined
-    }
+    if (!token) return undefined
     let cancelled = false
-    if (!getSellerProfile()) setLoading(true)
-
-    function applyRecord(record) {
-      if (cancelled || !record?.sections) return
-      const next = record.sections.perfil?.data
-      if (next) {
-        setSellerSession(token, next)
-        setProfile(next)
-      }
-      seedSellerSections(record.sections)
-      const pending = Number(record.sections.pedidos?.data?.pending_count)
-      if (Number.isFinite(pending)) setPendingOrderCount(pending)
-      setLoadError(null)
-      setLoading(false)
-    }
-
-    readAccount('seller', accountIdFromToken(token)).then((cached) => {
+    async function loadShell() {
+      const cached = await readAccount('seller', accountIdFromToken(token))
       if (cancelled) return
-      applyRecord(cached)
-      setHydrated(true)
-      if (!cached?.sections?.perfil?.data && !getSellerProfile()) setLoading(true)
-      else setLoading(false)
-    })
-
-    startAccountSync({
-      role: 'seller',
-      token,
-      onAccount: (record) => {
-        applyRecord(record)
-        if (!cancelled) setHydrated(true)
-      },
-      onError: () => {
-        if (cancelled) return
-        setHydrated(true)
-        setLoading(false)
-        if (!getSellerProfile()) {
-          setLoadError({
-            title: 'No se pudo cargar tu tienda',
-            message: 'No pudimos sincronizar tu cuenta. Lo reintentaremos en un minuto.',
-            canRetry: true,
-          })
-        }
-      },
-    })
+      const next = cached?.sections?.perfil?.data
+      if (next) setSellerSession(token, next)
+      if (next) setProfile(next)
+      if (cached?.sections) {
+        seedSellerSections(cached.sections)
+        const pending = Number(cached.sections.pedidos?.data?.pending_count)
+        if (Number.isFinite(pending)) setPendingOrderCount(pending)
+      }
+      try {
+        await refreshProfile()
+      } catch {
+        // The shell remains navigable while the profile request is unavailable.
+      }
+    }
+    void loadShell()
     return () => { cancelled = true }
-  }, [])
+  }, [refreshProfile])
 
   useEffect(() => {
     if (!profile) return
@@ -475,27 +440,9 @@ export default function SellerLayout() {
     }
   }
 
-  if (!hydrated || loading) {
-    return <SellerLoadingScreen />
-  }
+  const showBottomNav = profile?.profile_completed !== false && !onCompletePage
 
-  if (loadError) {
-    return (
-      <main className="flex min-h-dvh flex-col bg-brand-white">
-        <StatePanel
-          variant="fullscreen"
-          title={loadError.title}
-          message={loadError.message}
-          serviceError={loadError.isServiceError}
-          onRetry={loadError.canRetry ? () => window.location.reload() : undefined}
-        />
-      </main>
-    )
-  }
-
-  const showBottomNav = profile?.profile_completed && !onCompletePage
-
-  if (!profile?.profile_completed && !onCompletePage) {
+  if (profile && !profile.profile_completed && !onCompletePage) {
     return <Navigate to="/tienda/completar-perfil" replace />
   }
 
@@ -538,10 +485,10 @@ export default function SellerLayout() {
   const shell = (
     <SellerShell
       refreshing={sectionRefreshing}
-      storeName={profile.store_name}
+      storeName={profile?.store_name || ''}
       planName={getSellerPlan(profile).name}
       billingLabel={BILLING_LABELS[profile?.billing_period] ?? BILLING_LABELS.monthly}
-      subscriptionActive={profile.subscription_active}
+      subscriptionActive={profile?.subscription_active !== false}
       subscriptionNotice={onCompletePage && paymentUnderReview ? 'Tu pago está en verificación. Completa tu tienda; el catálogo se activa cuando se apruebe.' : ''}
       onConfigure={() => setConfigOpen((open) => !open)}
       configOpen={configOpen}
@@ -557,7 +504,7 @@ export default function SellerLayout() {
       showBottomNav={showBottomNav}
       navItems={sellerNavItems}
       lockedNavIds={lockedNavIds}
-      profilePhotoUrl={resolveMediaUrl(profile.profile_photo_url) || ''}
+      profilePhotoUrl={resolveMediaUrl(profile?.profile_photo_url) || ''}
       activeId={screen ? '' : activeId}
       onSelectNav={scrollToPane}
       navCovered={navCovered}

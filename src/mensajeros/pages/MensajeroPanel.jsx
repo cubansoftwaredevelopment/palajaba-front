@@ -27,8 +27,7 @@ import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSectionSnapshot'
-import { startAccountSync } from '../../accountSync/run.js'
-import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
+import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 
 const PANES = [
@@ -149,31 +148,18 @@ export default function MensajeroPanel() {
       if (cached.sections?.perfil?.data) setProfile(cached.sections.perfil.data)
       if (cached.sections?.rutas?.data) setData(cached.sections.rutas.data)
     })
-    startAccountSync({
-      role: 'mensajero',
-      token,
-      onAccount: (record) => {
-        if (cancelled) return
-        const nextProfile = record?.sections?.perfil?.data
-        const summary = record?.sections?.rutas?.data
-        if (nextProfile) {
-          setProfile(nextProfile)
-          updateMensajeroProfile(nextProfile)
-        }
-        if (summary) {
-          setData(summary)
-          commit(summary, { from, to })
-        }
-        setError('')
-      },
+    void fetchMensajeroMe().then((nextProfile) => {
+      if (cancelled) return
+      setProfile(nextProfile)
+      updateMensajeroProfile(nextProfile)
+    }).catch((err) => {
+      if (!cancelled && err?.status === 401) revokeMensajeroSession()
     })
     return () => { cancelled = true }
-  }, [commit])
+  }, [])
 
   useEffect(() => {
-    if (!from && !to) return undefined
     void load()
-    return undefined
   }, [from, to, load])
 
   const refreshSummary = useCallback(

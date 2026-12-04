@@ -4,7 +4,7 @@ import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { getCustomerToken } from '../customer/utils/customerAuth.js'
 import { getMensajeroToken } from './utils/session.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
-import { accountIdFromToken, readAccount, writeAccount } from '../accountSync/store.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, rememberRead } from '../syncManager/index.js'
 
 function authHeaders(token) {
@@ -86,7 +86,7 @@ export async function createSellerMensajero(token, payload) {
     queueMeta: { localId },
   })
   if (!result?.queuedOffline) return result
-  const messenger = { id: localId, ...payload, vehicle_types: [], open_assignments: 0, pending_sync: true }
+  const messenger = { id: localId, ...payload, vehicle_types: [], open_assignments: 0, pending_send: true }
   const current = await localSellerMensajeros(token)
   await saveLocalSellerMensajeros(token, [messenger, ...current.items.filter((item) => item.id !== localId)])
   return { ...result, messenger }
@@ -101,7 +101,7 @@ export async function updateSellerMensajero(token, mensajeroId, payload) {
   })
   if (!result?.queuedOffline) return result
   const current = await localSellerMensajeros(token)
-  await saveLocalSellerMensajeros(token, current.items.map((item) => String(item.id) === String(mensajeroId) ? { ...item, ...payload, pending_sync: true } : item))
+  await saveLocalSellerMensajeros(token, current.items.map((item) => String(item.id) === String(mensajeroId) ? { ...item, ...payload, pending_send: true } : item))
   return result
 }
 
@@ -142,7 +142,7 @@ export function assignMensajeroBatch(token, payload) {
           pay_via: fee.pay_via,
           fee_amount: fee.fee_amount,
           fee_currency: fee.fee_currency,
-          pending_sync: true,
+          pending_send: true,
         },
         offline_pending: true,
       }

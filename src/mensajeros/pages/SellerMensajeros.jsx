@@ -90,7 +90,7 @@ function CreateMensajeroModal({ messenger = null, onClose: requestClose, onCreat
         queuedOffline: Boolean(result?.queuedOffline),
         messenger: result?.messenger || (editing
           ? { ...messenger, first_name: firstName, last_name: lastName, phone: form.phone, username: form.username }
-          : { id: `offline-${result?.syncId || Date.now()}`, first_name: firstName, last_name: lastName, phone: form.phone, username: form.username, vehicle_types: [], open_assignments: 0 }),
+          : { id: `offline-${result?.requestId || Date.now()}`, first_name: firstName, last_name: lastName, phone: form.phone, username: form.username, vehicle_types: [], open_assignments: 0 }),
       })
     } catch (err) {
       showError(getUserFacingMessage(err, editing ? 'No se pudo guardar el mensajero.' : 'No se pudo crear el mensajero.'))
@@ -182,8 +182,8 @@ export default function SellerMensajeros() {
       if (!String(event.detail?.path || '').startsWith('/api/auth/me/mensajeros')) return
       fetchSellerMensajeros(getSellerToken()).then(() => load()).catch((err) => setError(err.message))
     }
-    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
-    return () => window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
+    return () => window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)
   }, [load])
 
   async function confirmDelete() {
@@ -244,7 +244,7 @@ export default function SellerMensajeros() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold text-brand-carmelita">{item.first_name} {item.last_name}</p>
-                {item.pending_sync ? <p className="text-xs font-semibold text-brand-green">Pendiente de sincronizar</p> : null}
+                {item.pending_send ? <p className="text-xs font-semibold text-brand-green">Pendiente de enviar</p> : null}
                 <p className="mt-1 text-sm text-brand-carmelita">{item.phone} · {item.username}</p>
                 <p className="text-xs text-brand-green">{(item.vehicle_types || []).map(vehicleLabel).join(', ') || 'Sin vehículo'}</p>
                 <button type="button" className="mt-1 text-sm font-semibold text-brand-green" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/mensajero/${item.username}`)}>Copiar enlace</button>

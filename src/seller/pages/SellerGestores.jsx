@@ -249,10 +249,10 @@ export default function SellerGestores() {
       if (String(event.detail?.path || '').startsWith('/api/auth/me/gestores')) void loadAll()
     }
     window.addEventListener('pala-jaba:offline-id-remapped', remap)
-    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     return () => {
       window.removeEventListener('pala-jaba:offline-id-remapped', remap)
-      window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+      window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     }
   }, [loadAll])
 

@@ -1,6 +1,6 @@
 import { request } from '../api/client.js'
 import { cachedRead, rememberRead } from '../syncManager/index.js'
-import { accountIdFromToken, readAccount, writeAccount } from '../accountSync/store.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
 
 const SELLER_CATALOG_PATH = '/api/auth/me/catalog'

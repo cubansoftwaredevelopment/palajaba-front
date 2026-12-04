@@ -80,21 +80,3 @@ export async function replaceAccountReference(from, to) {
   })
   db.close()
 }
-
-export function sectionDate(record, name) {
-  const value = record?.sections?.[name]?.updatedAt
-  return value || null
-}
-
-export function latestIso(values) {
-  let best = null
-  let bestMs = Number.NEGATIVE_INFINITY
-  for (const value of values) {
-    const ms = Date.parse(value || '')
-    if (Number.isFinite(ms) && ms > bestMs) {
-      bestMs = ms
-      best = new Date(ms).toISOString()
-    }
-  }
-  return best
-}

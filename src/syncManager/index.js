@@ -1,67 +1,23 @@
 import { Directory, Filesystem } from '@capacitor/filesystem'
-import { deleteOutbox, deleteNotice, getRead, listNotices, listOutbox, putNotice, putOutbox, putRead, replaceReadReference } from './lib/store.js'
-import { replaceAccountReference } from '../accountSync/store.js'
+import { Capacitor, registerPlugin } from '@capacitor/core'
+import { deleteOutbox, getRead, listOutbox, putOutbox, putRead, replaceReadReference } from './lib/store.js'
+import { replaceAccountReference } from './accountCache.js'
+import { getOutboxRetryAt, OUTBOX_RETRY_MS } from './retryPolicy.js'
 
-export const OFFLINE_CHANGE_QUEUED_EVENT = 'pala-jaba:offline-change-queued'
-export const OUTBOX_DRAINED_EVENT = 'pala-jaba:outbox-drained'
+const PendingRequests = registerPlugin('PendingRequests')
+
+export const NETWORK_STATUS_EVENT = 'pala-jaba:network-status'
 export const OUTBOX_PENDING_EVENT = 'pala-jaba:outbox-pending'
-export const OFFLINE_WRITE_SYNCED_EVENT = 'pala-jaba:offline-write-synced'
+export const QUEUED_WRITE_SENT_EVENT = 'pala-jaba:queued-write-sent'
 
-function sessionFlag(name) {
-  try { return sessionStorage.getItem(`pala-jaba:${name}`) === '1' } catch { return false }
-}
+let networkOnline = null
 
-function setSessionFlag(name, value) {
-  try {
-    if (value) sessionStorage.setItem(`pala-jaba:${name}`, '1')
-    else sessionStorage.removeItem(`pala-jaba:${name}`)
-  } catch { /* el aviso sigue funcionando en memoria */ }
-}
-
-let offlineNoticeShown = sessionFlag('offline-notice-shown')
-
-export async function notifyOfflineChangeQueued() {
-  if (typeof window === 'undefined' || offlineNoticeShown) return
-  offlineNoticeShown = true
-  setSessionFlag('offline-notice-shown', true)
-  const notice = {
-    id: 'offline-change-queued',
-    title: 'Sin conexión a internet',
-    content: 'Los cambios que hagas se guardarán en este dispositivo y se aplicarán y sincronizarán cuando vuelva la conexión.',
-    tone: 'info',
-    createdAt: Date.now(),
-  }
-  try { await putNotice(notice) } catch { /* la notificación visible no depende del almacenamiento */ }
-  window.dispatchEvent(new CustomEvent(OFFLINE_CHANGE_QUEUED_EVENT, { detail: notice }))
-}
-
-export async function notifyConnectionRestored() {
-  offlineNoticeShown = false
-  setSessionFlag('offline-notice-shown', false)
-  setSessionFlag('offline-notice-dismissed', false)
-  try { await deleteNotice('offline-change-queued') } catch { /* no había aviso guardado */ }
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('pala-jaba:sync-notice', { detail: null }))
-  }
-}
-
-export async function getLatestSyncNotice() {
-  try {
-    const notice = (await listNotices())[0] || null
-    return notice?.id === 'offline-change-queued' && sessionFlag('offline-notice-dismissed') ? null : notice
-  } catch { return null }
-}
-
-export function dismissOfflineNoticeForSession() {
-  setSessionFlag('offline-notice-dismissed', true)
-}
-
-export async function hasPendingSends() {
-  try { return (await listOutbox()).some((row) => row.kind !== 'account-sync') } catch { return false }
-}
-
-export async function dismissSyncNotice(id) {
-  try { await deleteNotice(id) } catch { /* la notificación visible se puede cerrar igual */ }
+export function notifyNetworkStatus(online) {
+  const next = Boolean(online)
+  const previous = networkOnline
+  networkOnline = next
+  if (typeof window === 'undefined' || previous === next || (previous === null && next)) return
+  window.dispatchEvent(new CustomEvent(NETWORK_STATUS_EVENT, { detail: { online: next } }))
 }
 
 function apiBase() {
@@ -182,8 +138,9 @@ export async function enqueueSend({ id, path, method, headers, body, queueMeta }
     retryAt: 0,
   })
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    await notifyOfflineChangeQueued()
+    notifyNetworkStatus(false)
   }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(OUTBOX_PENDING_EVENT))
 }
 
 export async function dropSend(id) {
@@ -195,6 +152,7 @@ export async function dropSend(id) {
   } catch {
     /* si ya no está, la memoria quedó libre */
   }
+  void updateNativeQueueService()
 }
 
 export async function deferSend(id, status) {
@@ -203,7 +161,7 @@ export async function deferSend(id, status) {
   await putOutbox({
     ...row,
     attempts: (row.attempts || 0) + 1,
-    retryAt: Date.now() + SYNC_RETRY_MS,
+    retryAt: getOutboxRetryAt(),
     lastStatus: status,
   })
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(OUTBOX_PENDING_EVENT))
@@ -211,9 +169,22 @@ export async function deferSend(id, status) {
 
 let draining = false
 const heldIds = new Set()
-let accountSyncRunner = null
+let legacyQueueCleanup
+let nativeQueueActive = null
 
-const SYNC_RETRY_MS = 30_000
+async function updateNativeQueueService() {
+  if (!Capacitor.isNativePlatform() || typeof window === 'undefined') return
+  let pending
+  try { pending = (await listOutbox()).length > 0 } catch { return }
+  if (nativeQueueActive === pending) return
+  nativeQueueActive = pending
+  try {
+    if (pending) await PendingRequests.start()
+    else await PendingRequests.stop()
+  } catch {
+    nativeQueueActive = null
+  }
+}
 
 export function holdSend(id) {
   if (id) heldIds.add(id)
@@ -223,30 +194,16 @@ export function releaseHold(id) {
   if (id) heldIds.delete(id)
 }
 
-export function setAccountSyncRunner(runner) {
-  accountSyncRunner = runner
-}
-
-function accountSyncId(role, accountId) {
-  return `account-sync:${role}:${accountId}`
-}
-
-export async function enqueueAccountSync({ role, accountId }) {
-  if (!role || !accountId) return
-  const id = accountSyncId(role, accountId)
-  const rows = await listOutbox()
-  const existing = rows.find((row) => row.id === id)
-  if (existing) {
-    if (existing.retryAt) await putOutbox({ ...existing, retryAt: 0 })
-    return
+async function removeLegacyAccountRefreshRows() {
+  if (!legacyQueueCleanup) {
+    legacyQueueCleanup = listOutbox().then(async (rows) => {
+      for (const row of rows) {
+        // Descarta trabajos del refresco de cuenta retirado y sus endpoints.
+        if (row.kind === 'account-sync') await deleteOutbox(row.id)
+      }
+    }).catch(() => {})
   }
-  await putOutbox({
-    id,
-    kind: 'account-sync',
-    role,
-    accountId,
-    createdAt: Date.now(),
-  })
+  await legacyQueueCleanup
 }
 
 function isReady(row, now) {
@@ -261,12 +218,12 @@ async function sendQueued(row) {
   try {
     response = await fetch(`${apiBase()}${row.path}`, { method: row.method, headers, body })
   } catch {
-    await putOutbox({ ...row, attempts: (row.attempts || 0) + 1, retryAt: Date.now() + SYNC_RETRY_MS })
-    await notifyOfflineChangeQueued()
+    await putOutbox({ ...row, attempts: (row.attempts || 0) + 1, retryAt: getOutboxRetryAt() })
+    notifyNetworkStatus(false)
     return 'retry'
   }
   if (!response.ok) {
-    await putOutbox({ ...row, attempts: (row.attempts || 0) + 1, retryAt: Date.now() + SYNC_RETRY_MS, lastStatus: response.status })
+    await putOutbox({ ...row, attempts: (row.attempts || 0) + 1, retryAt: getOutboxRetryAt(), lastStatus: response.status })
     return 'retry'
   }
   if (row.queueMeta?.localId || row.queueMeta?.localPreview) {
@@ -282,8 +239,9 @@ async function sendQueued(row) {
   }
   await removeFiles(row.body)
   await deleteOutbox(row.id)
+  notifyNetworkStatus(true)
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(OFFLINE_WRITE_SYNCED_EVENT, { detail: { path: row.path, id: row.id } }))
+    window.dispatchEvent(new CustomEvent(QUEUED_WRITE_SENT_EVENT, { detail: { path: row.path, id: row.id } }))
   }
   return 'done'
 }
@@ -323,45 +281,36 @@ async function replaceQueuedLocalId(localId, realId, completedId) {
 }
 
 export async function drainOutbox() {
-  if (draining || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
+  if (draining) return
   draining = true
   try {
+    await removeLegacyAccountRefreshRows()
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
     const rows = await listOutbox()
     const now = Date.now()
-    const writes = rows.filter((row) => row.kind !== 'account-sync')
-    for (const row of writes) {
+    for (const row of rows) {
       if (!isReady(row, now)) continue
       const outcome = await sendQueued(row)
       if (outcome === 'retry') continue
     }
-    if (await hasPendingSends()) return
-    for (const row of rows.filter((item) => item.kind === 'account-sync')) {
-      if (!isReady(row, now) || !accountSyncRunner) continue
-      const outcome = await accountSyncRunner(row)
-      if (outcome === 'wait') continue
-      if (outcome === 'done') await deleteOutbox(row.id)
-      if (outcome === 'retry') await putOutbox({ ...row, retryAt: Date.now() + SYNC_RETRY_MS })
-      return
-    }
-    if ((await listOutbox()).length === 0 && typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(OUTBOX_DRAINED_EVENT))
-    }
   } finally {
     draining = false
+    await updateNativeQueueService()
   }
 }
 
 export function startSyncManager() {
   const tick = () => { void drainOutbox() }
   const online = () => {
-    void notifyConnectionRestored()
+    notifyNetworkStatus(true)
     tick()
   }
-  const offline = () => { void notifyOfflineChangeQueued() }
+  const offline = () => { notifyNetworkStatus(false) }
+  window.__palaJabaDrainOutbox = tick
+  window.addEventListener(OUTBOX_PENDING_EVENT, tick)
   window.addEventListener('online', online)
   window.addEventListener('offline', offline)
-  window.setInterval(tick, SYNC_RETRY_MS)
+  window.setInterval(tick, OUTBOX_RETRY_MS)
   if (typeof navigator !== 'undefined' && navigator.onLine === false) offline()
-  else void notifyConnectionRestored()
   tick()
 }

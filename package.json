@@ -31,6 +31,7 @@
     "test:buyer-product-card": "node scripts/tests/buyerProductCard.unit.test.mjs && node scripts/tests/buyerProductCard.integration.test.mjs",
     "test:account-deletion": "node scripts/tests/accountDeletion.unit.test.mjs && node scripts/tests/accountDeletion.integration.test.mjs",
     "test:app-releases": "node scripts/tests/appReleases.unit.test.mjs",
+    "test:sync-manager": "node scripts/tests/syncManager.unit.test.mjs",
     "test:osv": "node scripts/audit-osv.mjs",
     "verify:checkout-flow": "node scripts/verify-checkout-flow.mjs",
     "verify:categories": "node scripts/verify-business-categories.mjs",

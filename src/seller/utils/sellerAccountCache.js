@@ -1,5 +1,4 @@
-import { discountsFromCatalog } from '../../accountSync/sections.js'
-import { accountIdFromToken, readAccount, writeAccount } from '../../accountSync/store.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../../syncManager/accountCache.js'
 import { commitSection, setSectionCommitListener } from '../../session/sectionStore.js'
 import { getSellerToken } from './sellerAuth.js'
 
@@ -13,6 +12,16 @@ const SECTION_NAME = {
   mensajeros: 'mensajeros',
   banners: 'banners',
   descuentos: 'descuentos',
+}
+
+function discountsFromCatalog(catalog) {
+  const products = []
+  for (const category of catalog?.categories || []) {
+    for (const product of category.products || []) {
+      if (Number(product?.discount_percent) > 0) products.push(product)
+    }
+  }
+  return products
 }
 
 const pending = new Map()

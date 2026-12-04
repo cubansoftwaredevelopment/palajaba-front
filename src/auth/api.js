@@ -1,6 +1,6 @@
 import { request } from '../api/client.js'
 import { getSellerProfile, getSellerToken, updateSellerProfileCache } from '../seller/utils/sellerAuth.js'
-import { accountIdFromToken, readAccount, writeAccount } from '../accountSync/store.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, rememberRead } from '../syncManager/index.js'
 
 function authHeaders(token) {
@@ -150,7 +150,7 @@ async function getLocalStoreNotices(token, path) {
   ])
   const accountNotices = record?.sections?.clientes?.data?.notices || []
   const offset = Number(new URLSearchParams(path.split('?')[1] || '').get('offset') || 0)
-  const pending = offset === 0 ? accountNotices.filter((item) => item.pending_sync) : []
+  const pending = offset === 0 ? accountNotices.filter((item) => item.pending_send) : []
   return { ...(page || {}), items: [...pending, ...(page?.items || []).filter((item) => !pending.some((saved) => saved.id === item.id))] }
 }
 
@@ -167,7 +167,7 @@ export async function fetchStoreCustomerNotices(token, { offset = 0, limit = 10,
   try {
     const result = await request(path, { headers: customerHeaders(token) })
     const local = await getLocalStoreNotices(token, path)
-    const pending = local.items.filter((item) => item.pending_sync)
+    const pending = local.items.filter((item) => item.pending_send)
     return { ...result, items: [...pending, ...(result.items || []).filter((item) => !pending.some((saved) => saved.id === item.id))] }
   } catch (error) {
     if (error?.code !== 'network_error') throw error
@@ -189,7 +189,7 @@ export async function sendStoreCustomerNotice(token, payload) {
   })
   if (!result?.queuedOffline) return result
   const localNotice = {
-    id: `local-notice-${result.syncId}`,
+    id: `local-notice-${result.requestId}`,
     title: payload.title,
     content: payload.content,
     created_at: new Date().toISOString(),
@@ -197,7 +197,7 @@ export async function sendStoreCustomerNotice(token, payload) {
     recipient_count: payload.all_customers ? null : (payload.customer_ids || []).length,
     recipients: [],
     read_count: 0,
-    pending_sync: true,
+    pending_send: true,
   }
   const path = '/api/customers/store/notices?offset=0&limit=10'
   const page = await cachedRead(path)
@@ -213,8 +213,8 @@ export async function sendStoreCustomerNotice(token, payload) {
   return { ...result, localNotice }
 }
 
-export async function markStoreNoticeSynced(token, syncId) {
-  const localId = `local-notice-${syncId}`
+export async function markStoreNoticeSent(token, requestId) {
+  const localId = `local-notice-${requestId}`
   const accountId = accountIdFromToken(token || getSellerToken())
   const record = await readAccount('seller', accountId)
   if (accountId) {
@@ -332,7 +332,7 @@ export async function saveSellerQvaPayAccount(token, username, { skipVerificatio
     queueOffline: true,
   })
   if (!result?.queuedOffline) return result
-  const local = { username, verified: false, configured: Boolean(String(username || '').trim()), pending_sync: true }
+  const local = { username, verified: false, configured: Boolean(String(username || '').trim()), pending_send: true }
   const accountId = accountIdFromToken(token || getSellerToken())
   const record = await readAccount('seller', accountId)
   if (accountId) {
@@ -347,7 +347,7 @@ export async function saveSellerQvaPayAccount(token, username, { skipVerificatio
 export async function deleteSellerQvaPayAccount(token) {
   const result = await request('/api/auth/me/payment-methods/qvapay', { method: 'DELETE', headers: authHeaders(token), queueOffline: true })
   if (!result?.queuedOffline) return result
-  const local = { username: '', verified: false, configured: false, pending_sync: true }
+  const local = { username: '', verified: false, configured: false, pending_send: true }
   const accountId = accountIdFromToken(token || getSellerToken())
   const record = await readAccount('seller', accountId)
   if (accountId) {
@@ -366,7 +366,7 @@ export async function dismissSellerQvaPayPrompt(token) {
   const record = await readAccount('seller', accountId)
   if (accountId) {
     const sections = { ...(record?.sections || {}) }
-    sections['profile-qvapay'] = { ...(sections['profile-qvapay'] || {}), data: { ...(sections['profile-qvapay']?.data || {}), dismissed: true, pending_sync: true } }
+    sections['profile-qvapay'] = { ...(sections['profile-qvapay'] || {}), data: { ...(sections['profile-qvapay']?.data || {}), dismissed: true, pending_send: true } }
     await writeAccount('seller', accountId, sections)
   }
   return { dismissed: true, queuedOffline: true }

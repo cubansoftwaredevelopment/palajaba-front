@@ -33,8 +33,7 @@ import {
   updateGestorProductMargin,
 } from '../utils/gestorCatalog.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
-import { startAccountSync } from '../../accountSync/run.js'
-import { accountIdFromToken, readAccount } from '../../accountSync/store.js'
+import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import {
@@ -116,25 +115,9 @@ export default function GestorPanel() {
       if (Array.isArray(products)) setDrafts(createGestorProductDrafts(products))
       if (me || products) setLoading(false)
     })
-    startAccountSync({
-      role: 'gestor',
-      token,
-      onAccount: (record) => {
-        if (cancelled) return
-        const me = record?.sections?.perfil?.data
-        const products = record?.sections?.permitidos?.data
-        if (me) {
-          setGestor(me)
-          updateGestorProfileCache(me)
-        }
-        if (Array.isArray(products)) setDrafts(createGestorProductDrafts(products))
-        setLoading(false)
-        setError('')
-      },
-      onError: () => { if (!cancelled) setLoading(false) },
-    })
+    void loadPanel()
     return () => { cancelled = true }
-  }, [])
+  }, [loadPanel])
 
   useEffect(() => {
     if (!successMessage) return undefined
@@ -191,7 +174,7 @@ export default function GestorPanel() {
       setGestor(updated)
       updateGestorProfileCache(updated)
       commit({ gestor: updated, drafts })
-      setSuccessMessage(result?.queuedOffline ? 'Cambios guardados. Se sincronizarán al volver la conexión.' : 'Productos guardados.')
+      setSuccessMessage(result?.queuedOffline ? 'Cambios guardados. Se enviarán al volver la conexión.' : 'Productos guardados.')
     } catch (err) {
       setSaveError(getUserFacingMessage(err, 'No pudimos guardar. Inténtalo de nuevo.'))
     } finally {

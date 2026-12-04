@@ -108,11 +108,11 @@ export default function SellerCatalog() {
     }
     window.addEventListener(SELLER_PRODUCTS_REFRESH_EVENT, loadCatalog)
     window.addEventListener('pala-jaba:offline-id-remapped', loadCatalog)
-    window.addEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+    window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     return () => {
       window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, loadCatalog)
       window.removeEventListener('pala-jaba:offline-id-remapped', loadCatalog)
-      window.removeEventListener('pala-jaba:offline-write-synced', onWriteSynced)
+      window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     }
   }, [loadCatalog])
 
