@@ -1,4 +1,8 @@
 import { request } from '../../api/client.js'
+import { cachedRead, isNetworkOffline, rememberRead } from '../../syncManager/index.js'
+import { announceOfflineCacheMiss } from '../../api/offlinePolicy.js'
+
+const EXCHANGE_RATES_CACHE_KEY = 'local:platform:exchange-rates'
 
 function fetchExchangeRatesApi() {
   return request('/api/platform/exchange-rates')
@@ -48,34 +52,59 @@ export function setCupPerUnit(nextRates, { available = true } = {}) {
   }
 }
 
+function applyExchangeRateData(data) {
+  const available = Boolean(data?.rates_available)
+  if (available && data?.cup_per_unit) setCupPerUnit(data.cup_per_unit, { available: true })
+  else setCupPerUnit(null, { available: false })
+  lastMeta = {
+    updatedAt: data?.updated_at ?? null,
+    source: data?.source ?? 'elTOQUE',
+    attribution: data?.attribution ?? 'Tasas de elTOQUE (TRMI)',
+    referenceDate: data?.reference_date ?? null,
+    referenceTime: data?.reference_time ?? null,
+    stale: Boolean(data?.stale),
+    available,
+  }
+  return data
+}
+
 export function loadExchangeRates({ force = false } = {}) {
   if (!force && cachePromise) {
     return cachePromise
   }
 
-  cachePromise = fetchExchangeRatesApi()
-    .then((data) => {
-      const available = Boolean(data?.rates_available)
-      if (available && data?.cup_per_unit) {
-        setCupPerUnit(data.cup_per_unit, { available: true })
-      } else {
-        setCupPerUnit(null, { available: false })
-      }
-      lastMeta = {
-        updatedAt: data?.updated_at ?? null,
-        source: data?.source ?? 'elTOQUE',
-        attribution: data?.attribution ?? 'Tasas de elTOQUE (TRMI)',
-        referenceDate: data?.reference_date ?? null,
-        referenceTime: data?.reference_time ?? null,
-        stale: Boolean(data?.stale),
-        available,
-      }
-      return data
-    })
-    .catch((error) => {
+  if (!force && isNetworkOffline()) {
+    cachePromise = Promise.all([
+      cachedRead(EXCHANGE_RATES_CACHE_KEY),
+      cachedRead('/api/platform/exchange-rates'),
+    ]).then(([saved, apiCache]) => {
+      const data = saved ?? apiCache
+      if (data !== undefined) return applyExchangeRateData(data)
+      announceOfflineCacheMiss('/api/platform/exchange-rates')
+      throw new Error('No hay tasas guardadas localmente.')
+    }).catch((error) => {
       cachePromise = null
       setCupPerUnit(null, { available: false })
       throw error
+    })
+    return cachePromise
+  }
+
+  cachePromise = fetchExchangeRatesApi()
+    .then((data) => {
+      void rememberRead(EXCHANGE_RATES_CACHE_KEY, data)
+      return applyExchangeRateData(data)
+    })
+    .catch((error) => {
+      cachePromise = cachedRead(EXCHANGE_RATES_CACHE_KEY).then((saved) => {
+        if (saved === undefined) throw error
+        return applyExchangeRateData(saved)
+      }).catch((cacheError) => {
+        cachePromise = null
+        setCupPerUnit(null, { available: false })
+        throw cacheError
+      })
+      return cachePromise
     })
 
   return cachePromise

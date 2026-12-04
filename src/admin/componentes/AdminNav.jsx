@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import { ADMIN_NAV } from '../utils/adminNav.js'
 import { adminFocusRing } from './adminStyles.js'
+import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 
 const NAV_ICONS = {
   estadisticas: (
@@ -114,6 +115,7 @@ export default function AdminNav({ open, onClose, openDisputeCount = 0 }) {
         }}
         aria-label="Secciones del panel"
       >
+        <NetworkStatusRibbon />
         <div className="flex items-center justify-between px-4 pb-3">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">Menú</p>
           <button

@@ -9,6 +9,7 @@ const PendingRequests = registerPlugin('PendingRequests')
 export const NETWORK_STATUS_EVENT = 'pala-jaba:network-status'
 export const OUTBOX_PENDING_EVENT = 'pala-jaba:outbox-pending'
 export const QUEUED_WRITE_SENT_EVENT = 'pala-jaba:queued-write-sent'
+export const QUEUED_WRITE_FAILED_EVENT = 'pala-jaba:queued-write-failed'
 
 let networkOnline = null
 
@@ -25,20 +26,28 @@ function apiBase() {
   return import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8081'
 }
 
-export async function rememberRead(path, data) {
+function scopedReadKey(path, scope = '') {
+  return scope ? `${scope}::${path}` : path
+}
+
+export async function rememberRead(path, data, scope = '') {
   try {
-    await putRead(path, data)
+    await putRead(scopedReadKey(path, scope), data)
   } catch {
     /* el disco puede estar lleno; la lectura en red sigue valiendo */
   }
 }
 
-export async function cachedRead(path) {
+export async function cachedRead(path, scope = '') {
   try {
-    return await getRead(path)
+    return await getRead(scopedReadKey(path, scope))
   } catch {
     return undefined
   }
+}
+
+export function isNetworkOffline() {
+  return networkOnline === false || (typeof navigator !== 'undefined' && navigator.onLine === false)
 }
 
 function bytesToBase64(bytes) {
@@ -223,11 +232,22 @@ async function sendQueued(row) {
     return 'retry'
   }
   if (!response.ok) {
+    if (response.status < 500) {
+      const errorData = await response.json().catch(() => ({}))
+      await removeFiles(row.body)
+      await deleteOutbox(row.id)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(QUEUED_WRITE_FAILED_EVENT, {
+          detail: { path: row.path, id: row.id, status: response.status, data: errorData },
+        }))
+      }
+      return 'failed'
+    }
     await putOutbox({ ...row, attempts: (row.attempts || 0) + 1, retryAt: getOutboxRetryAt(), lastStatus: response.status })
     return 'retry'
   }
+  const data = response.status === 204 ? null : await response.clone().json().catch(() => null)
   if (row.queueMeta?.localId || row.queueMeta?.localPreview) {
-    const data = response.status === 204 ? null : await response.clone().json().catch(() => null)
     const resolved = row.queueMeta?.resolveWith ? data?.[row.queueMeta.resolveWith] : null
     const realId = (Array.isArray(resolved) ? resolved.at(-1)?.id : resolved?.id ?? resolved) ?? data?.id ?? data?.category_id ?? data?.product_id
     if (row.queueMeta?.localId && realId != null) await replaceQueuedLocalId(String(row.queueMeta.localId), String(realId), row.id)
@@ -241,7 +261,7 @@ async function sendQueued(row) {
   await deleteOutbox(row.id)
   notifyNetworkStatus(true)
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(QUEUED_WRITE_SENT_EVENT, { detail: { path: row.path, id: row.id } }))
+    window.dispatchEvent(new CustomEvent(QUEUED_WRITE_SENT_EVENT, { detail: { path: row.path, id: row.id, response: data } }))
   }
   return 'done'
 }

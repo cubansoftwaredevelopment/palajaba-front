@@ -1,27 +1,30 @@
-import { ApiError, parseApiErrorDetail, request } from '../api/client.js'
+import { ApiError, assertOnlineForUncachedRequest, parseApiErrorDetail, request } from '../api/client.js'
 import { getUserFacingMessage } from '../shared/utils/userFacingError.js'
 import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { getCustomerToken } from '../customer/utils/customerAuth.js'
 import { getMensajeroToken } from './utils/session.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
-import { accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
-import { cachedRead, rememberRead } from '../syncManager/index.js'
+import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
+import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
+import { filterSellerMensajeros } from './utils/localMessengerSearch.js'
+import { announceOfflineCacheMiss } from '../api/offlinePolicy.js'
+
+export const SELLER_MENSAJEROS_CACHE_UPDATED_EVENT = 'pala-jaba:seller-mensajeros-cache-updated'
 
 function authHeaders(token) {
   return { Authorization: `Bearer ${token}` }
 }
 
 async function localSellerMensajeros(token, { search = '', vehicleType = '' } = {}) {
-  const accountId = accountIdFromToken(token || getSellerToken())
+  const resolvedToken = token || getSellerToken()
+  const accountId = accountIdFromToken(resolvedToken)
   const record = await readAccount('seller', accountId)
-  const items = record?.sections?.mensajeros?.data || await cachedRead('/api/auth/me/mensajeros') || []
-  const needle = String(search || '').trim().toLocaleLowerCase()
-  const filtered = (Array.isArray(items) ? items : []).filter((item) => {
-    const matchesSearch = !needle || [item.first_name, item.last_name, item.phone, item.username].some((value) => String(value || '').toLocaleLowerCase().includes(needle))
-    const matchesVehicle = !vehicleType || (item.vehicle_types || []).includes(vehicleType)
-    return matchesSearch && matchesVehicle
-  })
-  return { items: filtered, has_more: false }
+  const scope = accountCacheScopeFromToken(resolvedToken)
+  const saved = record?.sections?.mensajeros?.data
+  const cached = Array.isArray(saved) ? saved : saved?.items ?? await cachedRead('/api/auth/me/mensajeros', scope)
+  if (isNetworkOffline() && cached == null) announceOfflineCacheMiss('/api/auth/me/mensajeros')
+  const items = cached || []
+  return { items: filterSellerMensajeros(items, { search, vehicleType }), has_more: false }
 }
 
 async function saveLocalSellerMensajeros(token, items) {
@@ -32,13 +35,14 @@ async function saveLocalSellerMensajeros(token, items) {
     sections.mensajeros = { ...(sections.mensajeros || {}), data: items }
     await writeAccount('seller', accountId, sections)
   }
-  await rememberRead('/api/auth/me/mensajeros', items)
+  await rememberRead('/api/auth/me/mensajeros', items, accountCacheScopeFromToken(token || getSellerToken()))
   return items
 }
 
 async function patchLocalSellerOrders(token, patchOrder) {
   const paths = ['/api/auth/me/orders?offset=0&limit=15', '/api/auth/me/orders?offset=0&limit=25']
-  const pages = await Promise.all(paths.map((path) => cachedRead(path)))
+  const scope = accountCacheScopeFromToken(token || getSellerToken())
+  const pages = await Promise.all(paths.map((path) => cachedRead(path, scope)))
   const accountId = accountIdFromToken(token || getSellerToken())
   const record = await readAccount('seller', accountId)
   const localPage = record?.sections?.pedidos?.data?.items ? record.sections.pedidos.data : pages.find((page) => page?.items)
@@ -48,7 +52,7 @@ async function patchLocalSellerOrders(token, patchOrder) {
     const page = pages[index]
     const limit = Number(new URLSearchParams(path.split('?')[1]).get('limit'))
     const merged = { ...(page || updated), items: updated.items.slice(0, limit), total: updated.total ?? page?.total }
-    return rememberRead(path, merged)
+    return rememberRead(path, merged, scope)
   }))
   if (accountId) {
     const sections = { ...(record?.sections || {}) }
@@ -62,14 +66,22 @@ export async function fetchSellerMensajeros(token, { search = '', vehicleType = 
   if (search) params.set('search', search)
   if (vehicleType) params.set('vehicle_type', vehicleType)
   const query = params.toString()
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return localSellerMensajeros(token, { search, vehicleType })
+  const local = await localSellerMensajeros(token, { search, vehicleType })
+  const offline = isNetworkOffline()
+  if (search || vehicleType || offline) return local
+  if (local.items.length) {
+    void request('/api/auth/me/mensajeros', { headers: authHeaders(token) })
+      .then((result) => saveLocalSellerMensajeros(token, result.items || []))
+      .then((items) => window.dispatchEvent(new CustomEvent(SELLER_MENSAJEROS_CACHE_UPDATED_EVENT, { detail: { items } })))
+      .catch(() => {})
+    return local
+  }
   try {
     const result = await request(`/api/auth/me/mensajeros${query ? `?${query}` : ''}`, { headers: authHeaders(token) })
-    if (!search && !vehicleType) await saveLocalSellerMensajeros(token, result.items || [])
+    await saveLocalSellerMensajeros(token, result.items || [])
     return result
   } catch (error) {
     if (error?.code !== 'network_error') throw error
-    const local = await localSellerMensajeros(token, { search, vehicleType })
     if (local.items.length) return local
     throw error
   }
@@ -174,8 +186,21 @@ export function mensajeroSetup(payload) {
   return request('/api/mensajeros/setup', { method: 'POST', body: JSON.stringify(payload) })
 }
 
-export function fetchMensajeroMe() {
-  return request('/api/mensajeros/me', { headers: authHeaders(getMensajeroToken()) })
+export async function fetchMensajeroMe() {
+  const token = getMensajeroToken()
+  const accountId = accountIdFromToken(token)
+  if (isNetworkOffline()) {
+    const record = await readAccount('mensajero', accountId)
+    if (record?.sections?.perfil?.data) return record.sections.perfil.data
+  }
+  const profile = await request('/api/mensajeros/me', { headers: authHeaders(token) })
+  if (accountId) {
+    const record = await readAccount('mensajero', accountId)
+    const sections = { ...(record?.sections || {}) }
+    sections.perfil = { ...(sections.perfil || {}), data: profile }
+    await writeAccount('mensajero', accountId, sections)
+  }
+  return profile
 }
 
 export function fetchMensajeroSummary(params = {}) {
@@ -221,6 +246,7 @@ function apiBase() {
 }
 
 async function downloadPdf(path, token, fallbackName) {
+  assertOnlineForUncachedRequest()
   const response = await fetch(`${apiBase()}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
   })

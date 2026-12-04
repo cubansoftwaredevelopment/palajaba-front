@@ -29,6 +29,9 @@ import { CUSTOMER_NAV } from '../../customer/componentes/customerNav.jsx'
 import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
 import { BuyerEmbeddedContext } from './buyerEmbeddedContext.js'
 import { CUSTOMER_ORDERS_CHANGED_EVENT, isBuyerOrderProcessing } from '../../customer/utils/constants.js'
+import { cachedRead, isNetworkOffline, rememberRead } from '../../syncManager/index.js'
+import { announceOfflineCacheMiss } from '../../api/offlinePolicy.js'
+import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 
 export const MARKETPLACE_CATEGORY_EVENT = 'pala-jaba-marketplace-category'
 
@@ -204,11 +207,12 @@ function BuyerMarketplaceNavContent({
   const [categoryOpen, setCategoryOpen] = useState(false)
   const [categories, setCategories] = useState([])
   const [categoriesLoading, setCategoriesLoading] = useState(false)
-  const [selectedCategoryId, setSelectedCategoryId] = useState('')
   const [helpJumping, setHelpJumping] = useState(false)
   const helpTimerRef = useRef(0)
   const [authTick, refreshAuthState] = useState(0)
   const [paymentWarning, setPaymentWarning] = useState(false)
+  const activeCategories = isCatalog ? (catalogCategories || []) : categories
+  const activeCategoriesLoading = isCatalog ? catalogCategoriesLoading : categoriesLoading
 
   useEffect(() => {
     const refresh = () => refreshAuthState((current) => current + 1)
@@ -223,13 +227,6 @@ function BuyerMarketplaceNavContent({
   }, [])
 
   useEffect(() => {
-    if (!isCatalog) return undefined
-    setCategories(catalogCategories)
-    setCategoriesLoading(catalogCategoriesLoading)
-    return undefined
-  }, [catalogCategories, catalogCategoriesLoading, isCatalog])
-
-  useEffect(() => {
     if (embedded) return undefined
     setOptionsFabPresent(true)
     return () => setOptionsFabPresent(false)
@@ -242,10 +239,7 @@ function BuyerMarketplaceNavContent({
   }, [embedded, storeWhatsApp])
 
   useEffect(() => {
-    if (!isCustomerAuthenticated()) {
-      setPaymentWarning(false)
-      return undefined
-    }
+    if (!isCustomerAuthenticated()) return undefined
     let cancelled = false
     async function loadProcessing() {
       try {
@@ -272,12 +266,8 @@ function BuyerMarketplaceNavContent({
   useEffect(() => {
     if (isCatalog || !categoryOpen || !provinceId || !municipalityId) return undefined
     const key = `${provinceId}|${municipalityId}|${currencies.join(',')}`
-    const savedList = stockedCategoryCache.get(key)
-    if (savedList) {
-      setCategories(savedList)
-      setCategoriesLoading(false)
-      return undefined
-    }
+    const persistentKey = `local:marketplace-categories:${key}`
+    let cancelled = false
     const home = readMatchingSnapshot(readSection('customer', 'marketplace-home'), {
       provinceId,
       municipalityId,
@@ -286,33 +276,54 @@ function BuyerMarketplaceNavContent({
     if (home?.sections && home.has_more === false) {
       const stocked = stockedCategories(home.sections)
       stockedCategoryCache.set(key, stocked)
-      setCategories(stocked)
-      setCategoriesLoading(false)
-      return undefined
+      void Promise.resolve().then(() => {
+        if (cancelled) return
+        setCategories(stocked)
+        setCategoriesLoading(false)
+      })
+      void rememberRead(persistentKey, stocked)
+      return () => { cancelled = true }
     }
-    let cancelled = false
-    setCategoriesLoading(true)
-    fetchMarketplaceFeed({
-      provinceId,
-      municipalityId,
-      additionalMunicipalityIds: getAdditionalMunicipalities(provinceId),
-      currency: currencies,
-      limitPerCategory: 1,
-      limit: 50,
-      offset: 0,
-    })
-      .then((data) => {
+    async function loadCategories() {
+      const persisted = stockedCategoryCache.get(key) || await cachedRead(persistentKey)
+      if (cancelled) return
+      if (Array.isArray(persisted)) {
+        stockedCategoryCache.set(key, persisted)
+        setCategories(persisted)
+        setCategoriesLoading(false)
+      } else {
+        setCategoriesLoading(true)
+      }
+      if (isNetworkOffline()) {
+        if (persisted === undefined) {
+          announceOfflineCacheMiss(persistentKey)
+          setCategories([])
+          setCategoriesLoading(false)
+        }
+        return
+      }
+      try {
+        const data = await fetchMarketplaceFeed({
+          provinceId,
+          municipalityId,
+          additionalMunicipalityIds: getAdditionalMunicipalities(provinceId),
+          currency: currencies,
+          limitPerCategory: 1,
+          limit: 50,
+          offset: 0,
+        })
         if (cancelled) return
         const stocked = stockedCategories(data?.sections)
         stockedCategoryCache.set(key, stocked)
         setCategories(stocked)
-      })
-      .catch(() => {
-        if (!cancelled) setCategories([])
-      })
-      .finally(() => {
+        void rememberRead(persistentKey, stocked)
+      } catch {
+        if (!cancelled && !persisted) setCategories([])
+      } finally {
         if (!cancelled) setCategoriesLoading(false)
-      })
+      }
+    }
+    void loadCategories()
     return () => {
       cancelled = true
     }
@@ -328,22 +339,10 @@ function BuyerMarketplaceNavContent({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [categoryOpen])
 
-  useEffect(() => {
-    if (isCatalog) return
-    const match = matchPath({ path: '/comprar/:categorySlug', end: true }, route.pathname)
-    const slug = match?.params?.categorySlug
-    if (!slug || slug === 'negocios') {
-      setSelectedCategoryId('')
-      return
-    }
-    const found = resolveMarketplaceCategory(categories, slug)
-    setSelectedCategoryId(found?.id || '')
-  }, [categories, isCatalog, route.pathname])
-
   function chooseCategory(categoryId) {
     setCategoryOpen(false)
 
-    const category = categories.find((item) => item.id === categoryId)
+    const category = activeCategories.find((item) => item.id === categoryId)
     const categoryName = category?.name
 
     if (isCatalog) {
@@ -366,7 +365,6 @@ function BuyerMarketplaceNavContent({
       return
     }
 
-    setSelectedCategoryId(categoryId)
     if (provinceId) setMarketplaceCategoryFilter(provinceId, '')
 
     if (!categoryId) {
@@ -407,7 +405,14 @@ function BuyerMarketplaceNavContent({
   const customerSignedIn = isCustomerAuthenticated()
   const signedInProfile = customerSignedIn ? getCustomerProfile() : sellerSignedIn ? getSellerProfile() : null
   const profileImageUrl = resolveMediaUrl(signedInProfile?.profile_photo_url)
-  const activeCategoryId = isCatalog ? selectedCatalogCategoryId : selectedCategoryId
+  const selectedMarketplaceSlug = !isCatalog
+    ? matchPath({ path: '/comprar/:categorySlug', end: true }, route.pathname)?.params?.categorySlug
+    : ''
+  const activeCategoryId = isCatalog
+    ? selectedCatalogCategoryId
+    : selectedMarketplaceSlug && selectedMarketplaceSlug !== 'negocios'
+      ? resolveMarketplaceCategory(activeCategories, selectedMarketplaceSlug)?.id || ''
+      : ''
   const accountTo = customerSignedIn ? customerAccountPath(signedInProfile) : sellerSignedIn ? '/tienda' : '/login'
   const accountLabel = sellerSignedIn && !customerSignedIn ? 'Mi tienda' : 'Cuenta'
   const accountActive = customerSignedIn
@@ -433,6 +438,7 @@ function BuyerMarketplaceNavContent({
         style={{ paddingBottom: 'max(0.375rem, var(--safe-bottom))' }}
         aria-label="Secciones de compra"
       >
+        <NetworkStatusRibbon />
         <div className="mx-auto flex w-full max-w-md items-stretch px-1">
           {customerSignedIn || sellerSignedIn ? null : (
             <BarItem
@@ -461,7 +467,7 @@ function BuyerMarketplaceNavContent({
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {item.icon}
                   </svg>
-                  {item.id === 'pedidos' && paymentWarning ? (
+                  {item.id === 'pedidos' && customerSignedIn && paymentWarning ? (
                     <span className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[0.65rem] font-extrabold leading-none text-white" aria-label="Pagos por procesar">!</span>
                   ) : item.id === 'pedidos' && orderAttention ? (
                     <span className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[0.65rem] font-extrabold leading-none text-white" aria-label="Pedidos que requieren atención">!</span>
@@ -497,8 +503,8 @@ function BuyerMarketplaceNavContent({
       ) : null}
       {categoryOpen ? (
         <CategoryModal
-          categories={categories}
-          loading={categoriesLoading}
+          categories={activeCategories}
+          loading={activeCategoriesLoading}
           selectedId={activeCategoryId}
           emptyMessage={
             isCatalog

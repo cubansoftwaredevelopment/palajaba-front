@@ -2,8 +2,8 @@ import { Capacitor } from '@capacitor/core'
 
 const NOTICE_ID = 41021
 const CHANNEL_ID = 'route-offline'
-const TITLE = 'Sin conexión'
-const BODY = 'No hay red. Los datos de ubicación se mostrarán cuando la red vuelva.'
+const TITLE = 'Ubicación pendiente'
+const BODY = 'Los datos de ubicación se enviarán cuando vuelva la red.'
 
 let visible = false
 

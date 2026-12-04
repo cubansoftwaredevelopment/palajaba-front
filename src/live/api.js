@@ -1,20 +1,14 @@
 import { Capacitor } from '@capacitor/core'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
+import { request } from '../api/client.js'
 
 function isNativeApp() {
   return Capacitor.isNativePlatform()
 }
 
-function apiBase() {
-  if (isNativeApp() || !import.meta.env.DEV) {
-    return (import.meta.env.VITE_API_URL ?? 'https://palajaba-api.onrender.com').replace(/\/$/, '')
-  }
-  return ''
-}
-
 async function liveRequest(path, { method = 'GET', body } = {}) {
   const token = getSellerToken()
-  const response = await fetch(`${apiBase()}${path}`, {
+  return request(path, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -22,11 +16,6 @@ async function liveRequest(path, { method = 'GET', body } = {}) {
     },
     body: body ? JSON.stringify(body) : undefined,
   })
-  if (!response.ok && response.status !== 204) {
-    throw new Error('No se pudo registrar el dispositivo.')
-  }
-  if (response.status === 204) return null
-  return response.json()
 }
 
 export function registerSellerDevice(device) {
@@ -35,15 +24,11 @@ export function registerSellerDevice(device) {
 
 /** FCM de la app nativa sin sesión (avisos de actualización). */
 export async function registerAppPushDevice(device) {
-  const response = await fetch(`${apiBase()}/api/marketplace/app-push-devices`, {
+  return request('/api/marketplace/app-push-devices', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(device),
   })
-  if (!response.ok) {
-    throw new Error('No se pudo registrar el dispositivo para actualizaciones.')
-  }
-  return response.json()
 }
 
 export function unregisterSellerDevice(token) {

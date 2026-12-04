@@ -29,6 +29,7 @@ import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
+import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 
 const PANES = [
   { id: 'rutas', label: 'Rutas' },
@@ -493,6 +494,7 @@ export default function MensajeroPanel() {
         aria-label="Secciones del mensajero"
         inert={navCovered || undefined}
       >
+        <NetworkStatusRibbon />
         <div className="mx-auto flex w-full max-w-md items-stretch">
           {PANES.map((item) => {
             const active = !screen && pane === item.id

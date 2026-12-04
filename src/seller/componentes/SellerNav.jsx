@@ -1,5 +1,6 @@
 import { SELLER_NAV } from '../utils/sellerNav.js'
 import { sellerFocusRing } from './sellerStyles.js'
+import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 
 const SELLER_NAV_ICONS = {
   general: (
@@ -136,6 +137,7 @@ export function SellerBottomNav({
       aria-label="Secciones de tu tienda"
       inert={covered || undefined}
     >
+      <NetworkStatusRibbon />
       <div className="flex w-full items-stretch px-1">
         {items.map((item) => {
           const isActive = item.id === activeId
@@ -184,6 +186,7 @@ export function SellerSidebarNav({
 }) {
   return (
     <nav className={`hidden lg:flex lg:flex-col lg:gap-1 ${covered ? 'lg:invisible' : ''}`} aria-label="Secciones de tu tienda" inert={covered || undefined}>
+      <NetworkStatusRibbon />
       {items.map((item) => {
         const isActive = item.id === activeId
         const isLocked = lockedIds.includes(item.id)

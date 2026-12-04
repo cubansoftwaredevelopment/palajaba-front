@@ -1,7 +1,9 @@
 import { request } from '../api/client.js'
 import { getSellerProfile, getSellerToken, updateSellerProfileCache } from '../seller/utils/sellerAuth.js'
-import { accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
-import { cachedRead, rememberRead } from '../syncManager/index.js'
+import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
+import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
+import { announceOfflineCacheMiss } from '../api/offlinePolicy.js'
+import { filterStoreCustomerDirectory } from './localCustomerSearch.js'
 
 function authHeaders(token) {
   return { Authorization: `Bearer ${token}` }
@@ -11,7 +13,7 @@ async function saveSellerProfileOffline(token, patch) {
   const current = getSellerProfile() || {}
   const next = { ...current, ...patch }
   updateSellerProfileCache(next)
-  await rememberRead('/api/auth/me', next)
+  await rememberRead('/api/auth/me', next, accountCacheScopeFromToken(token || getSellerToken()))
   const accountId = accountIdFromToken(token || getSellerToken())
   const record = await readAccount('seller', accountId)
   if (accountId) {
@@ -79,7 +81,9 @@ function localCustomerMatches(customer, search = '', orders = customer.orders ||
 async function localStoreCustomers(token, options = {}) {
   const accountId = accountIdFromToken(token || getSellerToken())
   const record = await readAccount('seller', accountId)
-  const page = record?.sections?.clientes?.data || await cachedRead('/api/customers/store/customers?offset=0&limit=100')
+  const scope = accountCacheScopeFromToken(token || getSellerToken())
+  const page = record?.sections?.clientes?.data || await cachedRead('/api/customers/store/customers?offset=0&limit=100', scope)
+  if (isNetworkOffline() && page == null) announceOfflineCacheMiss('/api/customers/store/customers')
   const savedLists = [page?.items, page?.customers].filter(Array.isArray).sort((left, right) => right.length - left.length)
   let items = savedLists[0] || (Array.isArray(page) ? page : [])
   if (options.customer_id) {
@@ -108,6 +112,37 @@ async function localStoreCustomers(token, options = {}) {
   return { ...(page || {}), items: items.slice(offset, offset + limit), total: items.length, has_more: offset + limit < items.length, location_options: page?.location_options || page?.locationOptions || [], product_options: page?.product_options || page?.productOptions || [], currency_options: page?.currency_options || page?.currencyOptions || [] }
 }
 
+async function localStoreCustomerDirectory(token) {
+  const resolvedToken = token || getSellerToken()
+  const accountId = accountIdFromToken(resolvedToken)
+  const record = await readAccount('seller', accountId)
+  const scope = accountCacheScopeFromToken(resolvedToken)
+  const page = record?.sections?.clientes?.data || await cachedRead('/api/customers/store/customers?offset=0&limit=100', scope)
+  if (isNetworkOffline() && page == null) announceOfflineCacheMiss('/api/customers/store/customers')
+  const items = page?.items || page?.customers || (Array.isArray(page) ? page : [])
+  return [...new Map(items.filter((item) => item?.id != null).map((item) => [String(item.id), item])).values()]
+}
+
+async function saveLocalStoreCustomers(token, page) {
+  const accountId = accountIdFromToken(token || getSellerToken())
+  if (!accountId || !Array.isArray(page?.items)) return
+  const record = await readAccount('seller', accountId)
+  const sections = { ...(record?.sections || {}) }
+  const previous = sections.clientes?.data || {}
+  const previousItems = previous.items || previous.customers || []
+  const merged = new Map(previousItems.map((item) => [String(item.id), item]))
+  for (const item of page.items) {
+    const key = String(item.id)
+    merged.set(key, { ...(merged.get(key) || {}), ...item })
+  }
+  const items = [...merged.values()]
+  sections.clientes = {
+    ...(sections.clientes || {}),
+    data: { ...previous, ...page, items, customers: items },
+  }
+  await writeAccount('seller', accountId, sections)
+}
+
 export async function fetchStoreCustomers(token, options = {}) {
   const params = new URLSearchParams()
   for (const key of ['offset', 'limit', 'orders_limit', 'customer_id', 'orders_offset', 'search', 'location', 'currency', 'date_from', 'date_to']) {
@@ -116,39 +151,29 @@ export async function fetchStoreCustomers(token, options = {}) {
   }
   for (const product of options.products ?? []) params.append('products', product)
   const query = params.toString()
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return localStoreCustomers(token, options)
+  if (isNetworkOffline()) return localStoreCustomers(token, options)
   try {
-    return await request(`/api/customers/store/customers${query ? `?${query}` : ''}`, { headers: customerHeaders(token) })
+    const page = await request(`/api/customers/store/customers${query ? `?${query}` : ''}`, { headers: customerHeaders(token) })
+    await saveLocalStoreCustomers(token, page)
+    return page
   } catch (error) {
     if (error?.code !== 'network_error') throw error
-    const local = await localStoreCustomers(token, options)
-    if (local.items.length || local.customer) return local
-    throw error
+    return localStoreCustomers(token, options)
   }
 }
 
 export async function suggestStoreCustomers(token, query) {
-  const params = new URLSearchParams({ q: query, limit: '8' })
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    const page = await localStoreCustomers(token, { search: query, limit: 8 })
-    return { items: page.items }
-  }
-  try {
-    return await request(`/api/customers/store/customers/suggestions?${params}`, { headers: customerHeaders(token) })
-  } catch (error) {
-    if (error?.code !== 'network_error') throw error
-    const page = await localStoreCustomers(token, { search: query, limit: 8 })
-    if (page.items.length) return { items: page.items }
-    throw error
-  }
+  const items = await localStoreCustomerDirectory(token)
+  return { items: filterStoreCustomerDirectory(items, query) }
 }
 
 async function getLocalStoreNotices(token, path) {
   const [page, record] = await Promise.all([
-    cachedRead(path),
+    cachedRead(path, accountCacheScopeFromToken(token || getSellerToken())),
     readAccount('seller', accountIdFromToken(token || getSellerToken())),
   ])
   const accountNotices = record?.sections?.clientes?.data?.notices || []
+  if (isNetworkOffline() && page == null && accountNotices.length === 0) announceOfflineCacheMiss(path)
   const offset = Number(new URLSearchParams(path.split('?')[1] || '').get('offset') || 0)
   const pending = offset === 0 ? accountNotices.filter((item) => item.pending_send) : []
   return { ...(page || {}), items: [...pending, ...(page?.items || []).filter((item) => !pending.some((saved) => saved.id === item.id))] }
@@ -159,7 +184,7 @@ export async function fetchStoreCustomerNotices(token, { offset = 0, limit = 10,
   if (dateFrom) params.set('date_from', dateFrom)
   if (dateTo) params.set('date_to', dateTo)
   const path = `/api/customers/store/notices?${params}`
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  if (isNetworkOffline()) {
     const local = await getLocalStoreNotices(token, path)
     const filtered = (local.items || []).filter((item) => (!dateFrom || item.created_at >= dateFrom) && (!dateTo || item.created_at.slice(0, 10) <= dateTo))
     return { ...local, items: filtered.slice(0, limit), total: Math.max(filtered.length, Number(local.total) || 0) }
@@ -171,9 +196,7 @@ export async function fetchStoreCustomerNotices(token, { offset = 0, limit = 10,
     return { ...result, items: [...pending, ...(result.items || []).filter((item) => !pending.some((saved) => saved.id === item.id))] }
   } catch (error) {
     if (error?.code !== 'network_error') throw error
-    const local = await getLocalStoreNotices(token, path)
-    if (local.items?.length) return local
-    throw error
+    return getLocalStoreNotices(token, path)
   }
 }
 
@@ -200,9 +223,10 @@ export async function sendStoreCustomerNotice(token, payload) {
     pending_send: true,
   }
   const path = '/api/customers/store/notices?offset=0&limit=10'
-  const page = await cachedRead(path)
+  const scope = accountCacheScopeFromToken(token || getSellerToken())
+  const page = await cachedRead(path, scope)
   const nextPage = { ...(page || {}), items: [localNotice, ...(page?.items || []).filter((item) => item.id !== localNotice.id)], total: (page?.total || page?.items?.length || 0) + 1 }
-  await rememberRead(path, nextPage)
+  await rememberRead(path, nextPage, scope)
   const accountId = accountIdFromToken(token || getSellerToken())
   const record = await readAccount('seller', accountId)
   if (accountId) {
@@ -225,8 +249,9 @@ export async function markStoreNoticeSent(token, requestId) {
     await writeAccount('seller', accountId, sections)
   }
   const path = '/api/customers/store/notices?offset=0&limit=10'
-  const page = await cachedRead(path)
-  if (page?.items) await rememberRead(path, { ...page, items: page.items.filter((item) => item.id !== localId) })
+  const scope = accountCacheScopeFromToken(token || getSellerToken())
+  const page = await cachedRead(path, scope)
+  if (page?.items) await rememberRead(path, { ...page, items: page.items.filter((item) => item.id !== localId) }, scope)
 }
 
 export function fetchStoreNoticeSmsBalance(token) {
@@ -340,7 +365,7 @@ export async function saveSellerQvaPayAccount(token, username, { skipVerificatio
     sections['profile-qvapay'] = { ...(sections['profile-qvapay'] || {}), data: { ...(sections['profile-qvapay']?.data || {}), ...local } }
     await writeAccount('seller', accountId, sections)
   }
-  await rememberRead('/api/auth/me/payment-methods/qvapay', local)
+  await rememberRead('/api/auth/me/payment-methods/qvapay', local, accountCacheScopeFromToken(token || getSellerToken()))
   return { ...local, queuedOffline: true }
 }
 
@@ -355,7 +380,7 @@ export async function deleteSellerQvaPayAccount(token) {
     sections['profile-qvapay'] = { ...(sections['profile-qvapay'] || {}), data: { ...(sections['profile-qvapay']?.data || {}), ...local } }
     await writeAccount('seller', accountId, sections)
   }
-  await rememberRead('/api/auth/me/payment-methods/qvapay', local)
+  await rememberRead('/api/auth/me/payment-methods/qvapay', local, accountCacheScopeFromToken(token || getSellerToken()))
   return { ...local, queuedOffline: true }
 }
 

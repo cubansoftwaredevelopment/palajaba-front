@@ -30,6 +30,7 @@ import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerDark } from '../../seller/componentes/sellerTheme.js'
 import { CustomerAccountProvider, useCustomerAccount } from '../context/CustomerAccountContext.jsx'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
+import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 
 const CUSTOMER_MENU = [
   { id: 'Direcciones', label: 'Direcciones' },
@@ -335,6 +336,7 @@ function CustomerAccountFrame() {
           aria-label="Cuenta"
           inert={navCovered || undefined}
         >
+          <NetworkStatusRibbon />
           <div className="mx-auto flex w-full items-stretch px-1">
             {CUSTOMER_PANES.map((item) => {
               const active = !screen && pane === item.id

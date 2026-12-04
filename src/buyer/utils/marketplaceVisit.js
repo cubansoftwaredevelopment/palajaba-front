@@ -1,10 +1,6 @@
-const SESSION_KEY = 'pala-jaba-marketplace-session'
+import { request } from '../../api/client.js'
 
-function getApiBase() {
-  const env = import.meta.env
-  if (env?.DEV) return ''
-  return env?.VITE_API_URL ?? 'http://127.0.0.1:8001'
-}
+const SESSION_KEY = 'pala-jaba-marketplace-session'
 
 function createSessionId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -50,7 +46,7 @@ export function recordMarketplaceVisit({ provinceId, municipalityId }) {
   if (recordedVisits.has(visitKey)) return
   recordedVisits.add(visitKey)
 
-  fetch(`${getApiBase()}/api/marketplace/visits`, {
+  void request('/api/marketplace/visits', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

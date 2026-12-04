@@ -1025,7 +1025,7 @@ function Pitch() {
         <Story title="Tu tienda, con tu cara" active={index === 11} reduced={reduced} blocks={storeBlocks()} />
         <Story title="El plan lo armas tú" active={index === 12} reduced={reduced} blocks={planBlocks()} />
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--buyer-nav-space)+0.5rem)] z-20 px-5">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--buyer-nav-space)+1.25rem)] z-20 px-5">
         <div className="mb-2.5 flex items-center justify-center gap-0.5" aria-label="Diapositivas">
           {BEATS.map((line, dot) => {
             const active = dot === index

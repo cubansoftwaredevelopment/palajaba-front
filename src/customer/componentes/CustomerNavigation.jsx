@@ -1,9 +1,11 @@
 import { NavLink } from 'react-router-dom'
 import { CUSTOMER_NAV } from './customerNav.jsx'
+import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 
 export default function CustomerNavigation({ mobile = false, hasOrderWarning = false }) {
   return (
     <nav className={mobile ? 'fixed bottom-0 left-0 right-0 z-30 border-t border-brand-green/10 bg-brand-white/95 shadow-[0_-4px_24px_rgba(89,128,44,0.08)] backdrop-blur-md lg:hidden' : 'hidden lg:flex lg:flex-col lg:gap-1'} style={mobile ? { paddingBottom: 'max(0.375rem, var(--safe-bottom))' } : undefined} aria-label="Secciones de tu cuenta">
+      <NetworkStatusRibbon />
       <div className={mobile ? 'mx-auto flex w-full max-w-md items-stretch px-1' : 'flex flex-col gap-1'}>
         {CUSTOMER_NAV.map((item) => <NavLink key={item.id} to={item.path} className={mobile ? 'min-w-0 flex-1' : 'block'}>
           {({ isActive }) => {

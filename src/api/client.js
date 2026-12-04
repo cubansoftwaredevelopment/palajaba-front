@@ -1,5 +1,7 @@
 import { getUserFacingMessage } from '../shared/utils/userFacingError.js'
-import { cachedRead, deferSend, dropSend, enqueueSend, holdSend, notifyNetworkStatus, releaseHold, rememberRead, OUTBOX_PENDING_EVENT } from '../syncManager/index.js'
+import { cachedRead, deferSend, dropSend, enqueueSend, holdSend, isNetworkOffline, notifyNetworkStatus, releaseHold, rememberRead, OUTBOX_PENDING_EVENT } from '../syncManager/index.js'
+import { accountCacheScopeFromToken } from '../syncManager/accountCache.js'
+import { announceOfflineCacheMiss, OFFLINE_CACHE_MISS_CODE, OFFLINE_REQUIRES_CONNECTION_CODE, offlineRequestAction, requiresImmediateConnection } from './offlinePolicy.js'
 
 /** En dev usa rutas relativas → proxy de Vite. En prod usa VITE_API_URL. */
 export function getApiBase() {
@@ -8,6 +10,11 @@ export function getApiBase() {
 }
 
 export const NETWORK_ERROR_CODE = "network_error";
+
+function accountScopeFromHeaders(headers) {
+  const authorization = headers.Authorization || headers.authorization || ''
+  return accountCacheScopeFromToken(String(authorization).replace(/^Bearer\s+/i, ''))
+}
 
 export class ApiError extends Error {
   constructor(message, { code = null, data = null, status = null } = {}) {
@@ -22,6 +29,11 @@ export class ApiError extends Error {
     this.data = data;
     this.status = status;
   }
+}
+
+export function assertOnlineForUncachedRequest() {
+  if (!isNetworkOffline()) return
+  throw new ApiError("Este archivo no está guardado y requiere conexión para descargarse.", { code: OFFLINE_CACHE_MISS_CODE })
 }
 
 function mapValidationMessage(msg) {
@@ -121,7 +133,42 @@ export async function request(path, options = {}) {
 
   const method = String(fetchOptions.method || "GET").toUpperCase();
   const tracked = !syncSkip;
+  const cacheScope = accountScopeFromHeaders(headers)
+  const offline = isNetworkOffline()
+  const offlineAction = offlineRequestAction({ method, offline, path })
   let requestId = null;
+
+  if (offlineAction === 'cache') {
+    if (tracked) {
+      const cached = await cachedRead(path, cacheScope)
+      if (cached !== undefined) return cached
+    }
+    announceOfflineCacheMiss(path)
+    throw new ApiError("Todavía no hay datos guardados para esta sección.", { code: OFFLINE_CACHE_MISS_CODE })
+  }
+
+  if (offlineAction === 'queue') {
+    requestId = clientId || (globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}`)
+    headers['Idempotency-Key'] = requestId
+    try {
+      await enqueueSend({ id: requestId, path, method, headers, body: fetchOptions.body, queueMeta })
+    } catch (error) {
+      throw new ApiError("No pudimos guardar el cambio para enviarlo al recuperar la conexión.", { code: error?.code || NETWORK_ERROR_CODE })
+    }
+    notifyNetworkStatus(false)
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(OUTBOX_PENDING_EVENT))
+    return { queuedOffline: true, requestId }
+  }
+
+  if (offlineAction === 'requires_connection') {
+    throw new ApiError("Esta acción requiere conexión. Conéctate e inténtalo de nuevo.", { code: OFFLINE_REQUIRES_CONNECTION_CODE })
+  }
+
+  if (method !== 'GET' && !requestId) {
+    requestId = clientId || (globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}`)
+    headers['Idempotency-Key'] = requestId
+  }
+
   if (tracked && queueOffline && method !== "GET") {
     requestId = clientId || (globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}`);
     headers['Idempotency-Key'] = requestId
@@ -134,7 +181,7 @@ export async function request(path, options = {}) {
     }
   }
 
-  const offlineBeforeRequest = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const offlineBeforeRequest = isNetworkOffline();
   if (queueOffline && tracked && method !== "GET" && offlineBeforeRequest) {
     releaseHold(requestId);
     return { queuedOffline: true, requestId };
@@ -149,17 +196,30 @@ export async function request(path, options = {}) {
     });
   } catch {
     releaseHold(requestId);
+    notifyNetworkStatus(false)
     if (queueOffline && requestId) {
-      notifyNetworkStatus(false)
       window.dispatchEvent(new Event(OUTBOX_PENDING_EVENT))
       return { queuedOffline: true, requestId };
     }
+    if (method !== 'GET' && requestId && !requiresImmediateConnection(path)) {
+      try {
+        await enqueueSend({ id: requestId, path, method, headers, body: fetchOptions.body, queueMeta })
+        notifyNetworkStatus(false)
+        window.dispatchEvent(new Event(OUTBOX_PENDING_EVENT))
+        return { queuedOffline: true, requestId }
+      } catch {
+        throw new ApiError("No pudimos guardar el cambio para enviarlo al recuperar la conexión.", { code: NETWORK_ERROR_CODE })
+      }
+    }
     if (tracked && method === "GET") {
-      const cached = await cachedRead(path);
+      const cached = await cachedRead(path, cacheScope);
       if (cached !== undefined) return cached;
+      announceOfflineCacheMiss(path)
     }
     throw new ApiError("Error de conexión", { code: NETWORK_ERROR_CODE });
   }
+
+  notifyNetworkStatus(true)
 
   if (!response.ok) {
     releaseHold(requestId);
@@ -195,6 +255,6 @@ export async function request(path, options = {}) {
   }
 
   const payload = await response.json();
-  if (tracked && method === "GET") await rememberRead(path, payload);
+  if (tracked && method === "GET") await rememberRead(path, payload, cacheScope);
   return payload;
 }

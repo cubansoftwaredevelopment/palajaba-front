@@ -1,19 +1,20 @@
 import { request } from '../api/client.js'
 import { cachedRead, rememberRead } from '../syncManager/index.js'
-import { accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
+import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
 
 const SELLER_CATALOG_PATH = '/api/auth/me/catalog'
 
 async function changeCachedCatalog(change) {
-  let catalog = await cachedRead(SELLER_CATALOG_PATH)
+  const scope = accountCacheScopeFromToken(getSellerToken())
+  let catalog = await cachedRead(SELLER_CATALOG_PATH, scope)
   const token = getSellerToken()
   const accountId = accountIdFromToken(token)
   let record = await readAccount('seller', accountId)
   catalog ||= record?.sections?.catalogo?.data
   if (!catalog?.categories) return
   const updated = change(catalog)
-  await rememberRead(SELLER_CATALOG_PATH, updated)
+  await rememberRead(SELLER_CATALOG_PATH, updated, scope)
   if (accountId) {
     record ||= { sections: {} }
     record.sections = { ...(record.sections || {}), catalogo: { ...(record.sections?.catalogo || {}), data: updated } }
@@ -222,9 +223,10 @@ export function updateCatalogTheme(token, catalogTheme, catalogPalette) {
     queueOffline: true,
   }).then(async (result) => {
     if (!result?.queuedOffline) return result
-    const profile = await cachedRead('/api/auth/me')
+    const scope = accountCacheScopeFromToken(token)
+    const profile = await cachedRead('/api/auth/me', scope)
     const next = { ...(profile || {}), catalog_theme: catalogTheme, catalog_palette: catalogPalette || profile?.catalog_palette }
-    await rememberRead('/api/auth/me', next)
+    await rememberRead('/api/auth/me', next, scope)
     await changeCachedCatalog((catalog) => ({ ...catalog, catalog_theme: catalogTheme, catalog_palette: catalogPalette || catalog.catalog_palette }))
     return { catalog_theme: catalogTheme, catalog_palette: catalogPalette || profile?.catalog_palette, queuedOffline: true }
   })

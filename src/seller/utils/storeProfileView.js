@@ -1,7 +1,4 @@
-function getApiBase() {
-  if (import.meta.env.DEV) return ''
-  return import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8001'
-}
+import { request } from '../../api/client.js'
 
 /** Registra una visita al perfil de la tienda sin bloquear la UI. */
 export function recordStoreProfileView(storeSlug, { provinceId, municipalityId }) {
@@ -12,11 +9,8 @@ export function recordStoreProfileView(storeSlug, { provinceId, municipalityId }
     municipality_id: municipalityId,
   })
 
-  fetch(
-    `${getApiBase()}/api/marketplace/stores/${encodeURIComponent(storeSlug)}/view?${params}`,
-    {
-      method: 'POST',
-      keepalive: true,
-    },
-  ).catch(() => {})
+  void request(`/api/marketplace/stores/${encodeURIComponent(storeSlug)}/view?${params}`, {
+    method: 'POST',
+    keepalive: true,
+  }).catch(() => {})
 }

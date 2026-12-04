@@ -12,7 +12,7 @@ import {
   sellerModalSheet,
   sellerModalTitle,
 } from '../../seller/componentes/sellerStyles.js'
-import { assignMensajeroBatch, fetchSellerMensajeros } from '../api'
+import { assignMensajeroBatch, fetchSellerMensajeros, SELLER_MENSAJEROS_CACHE_UPDATED_EVENT } from '../api'
 import { FEE_CURRENCIES, vehicleLabel } from '../utils/constants.js'
 import {
   buildCourierBatchPayload,
@@ -36,7 +36,18 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
   const messenger = messengers.find((item) => item.id === messengerId)
 
   useEffect(() => {
-    fetchSellerMensajeros(getSellerToken()).then((data) => setMessengers(data.items || [])).catch((err) => setError(err.message))
+    let active = true
+    const refreshCachedMessengers = (event) => {
+      if (active && Array.isArray(event.detail?.items)) setMessengers(event.detail.items)
+    }
+    window.addEventListener(SELLER_MENSAJEROS_CACHE_UPDATED_EVENT, refreshCachedMessengers)
+    fetchSellerMensajeros(getSellerToken())
+      .then((data) => { if (active) setMessengers(data.items || []) })
+      .catch((err) => { if (active) setError(err.message) })
+    return () => {
+      active = false
+      window.removeEventListener(SELLER_MENSAJEROS_CACHE_UPDATED_EVENT, refreshCachedMessengers)
+    }
   }, [])
 
   useEffect(() => {

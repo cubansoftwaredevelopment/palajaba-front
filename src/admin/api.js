@@ -1,5 +1,5 @@
 import { downloadBlob } from '../shared/utils/downloadFile.js'
-import { ApiError, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
+import { ApiError, assertOnlineForUncachedRequest, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
 
 export function fetchAdminNotifications(token) {
   return request("/api/admin/notifications", {
@@ -41,6 +41,7 @@ export function fetchAdminDisputesOpenCount(token) {
 }
 
 export async function downloadAdminDisputeReport(token, disputeId, kind) {
+  assertOnlineForUncachedRequest()
   const response = await fetch(
     `${getApiBase()}/api/admin/disputes/${encodeURIComponent(disputeId)}/agreements/${encodeURIComponent(kind)}.pdf`,
     { headers: { Authorization: `Bearer ${token}` } },
@@ -265,24 +266,13 @@ export async function createAdminBanner(
     formData.append("province_ids", provinceId);
   }
 
-  const response = await fetch(`${getApiBase()}/api/admin/banners`, {
+  return request('/api/admin/banners', {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
     },
     body: formData,
   });
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    const parsed = parseApiErrorDetail(data.detail);
-    throw new ApiError(parsed.message, {
-      code: parsed.code,
-      data: parsed.data,
-    });
-  }
-
-  return response.json();
 }
 
 export function updateAdminBanner(token, bannerId, payload) {
@@ -303,27 +293,11 @@ export function updateAdminBanner(token, bannerId, payload) {
 export async function replaceAdminBannerImage(token, bannerId, file) {
   const formData = new FormData();
   formData.append("file", file);
-  const response = await fetch(
-    `${getApiBase()}/api/admin/banners/${encodeURIComponent(bannerId)}/image`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: formData,
-    },
-  );
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    const parsed = parseApiErrorDetail(data.detail);
-    throw new ApiError(parsed.message, {
-      code: parsed.code,
-      data: parsed.data,
-    });
-  }
-
-  return response.json();
+  return request(`/api/admin/banners/${encodeURIComponent(bannerId)}/image`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  })
 }
 
 export function deleteAdminBanner(token, bannerId) {

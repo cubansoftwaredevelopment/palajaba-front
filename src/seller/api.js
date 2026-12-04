@@ -1,13 +1,13 @@
 import { downloadBlob } from '../shared/utils/downloadFile.js'
-import { ApiError, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
+import { ApiError, assertOnlineForUncachedRequest, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
 import { getSellerProfile, getSellerToken, updateSellerProfileCache } from './utils/sellerAuth.js'
-import { accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
+import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, rememberRead } from '../syncManager/index.js'
 
 async function patchLocalSellerProfile(patch) {
   const profile = { ...(getSellerProfile() || {}), ...patch }
   updateSellerProfileCache(profile)
-  await rememberRead('/api/auth/me', profile)
+  await rememberRead('/api/auth/me', profile, accountCacheScopeFromToken(getSellerToken()))
   const accountId = accountIdFromToken(getSellerToken())
   const record = await readAccount('seller', accountId)
   if (accountId) {
@@ -27,18 +27,20 @@ async function patchLocalGestores(token, change) {
     record.sections = { ...(record?.sections || {}), gestores: { ...(record?.sections?.gestores || {}), data: next } }
     await writeAccount('seller', accountId, record.sections)
   }
-  await rememberRead('/api/auth/me/gestores', next.list || [])
-  if (next.access) await rememberRead('/api/auth/me/gestores/catalog-access', next.access)
-  await rememberRead('/api/auth/me/gestores/checkout-phones', { gestor_ids: next.checkoutIds || [], include_store_phone: next.includeStore !== false })
-  await rememberRead('/api/auth/me/gestores/network-products', next.products || [])
+  const scope = accountCacheScopeFromToken(token || getSellerToken())
+  await rememberRead('/api/auth/me/gestores', next.list || [], scope)
+  if (next.access) await rememberRead('/api/auth/me/gestores/catalog-access', next.access, scope)
+  await rememberRead('/api/auth/me/gestores/checkout-phones', { gestor_ids: next.checkoutIds || [], include_store_phone: next.includeStore !== false }, scope)
+  await rememberRead('/api/auth/me/gestores/network-products', next.products || [], scope)
   return next
 }
 
 async function patchLocalOrders(token, change) {
   const path = '/api/auth/me/orders?offset=0&limit=25'
-  const page = await cachedRead(path)
+  const scope = accountCacheScopeFromToken(token || getSellerToken())
+  const page = await cachedRead(path, scope)
   const updatedPage = page?.items ? change(page) : null
-  if (updatedPage) await rememberRead(path, updatedPage)
+  if (updatedPage) await rememberRead(path, updatedPage, scope)
   const accountId = accountIdFromToken(token)
   const record = await readAccount('seller', accountId)
   const localPage = record?.sections?.pedidos?.data?.items ? record.sections.pedidos.data : page
@@ -274,6 +276,7 @@ export async function downloadSellerOrderInvoice(
   orderId,
   type = "store",
 ) {
+  assertOnlineForUncachedRequest()
   const response = await fetch(
     `${getApiBase()}/api/auth/me/orders/${encodeURIComponent(orderId)}/invoice.pdf?type=${encodeURIComponent(type)}`,
     {
@@ -302,6 +305,7 @@ export async function downloadSellerOrderInvoice(
 }
 
 async function downloadAuthorizedPdf(token, path, fallbackName) {
+  assertOnlineForUncachedRequest()
   const response = await fetch(`${getApiBase()}${path}`, {
     headers: {
       Authorization: `Bearer ${token}`,

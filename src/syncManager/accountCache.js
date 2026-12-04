@@ -17,16 +17,30 @@ function accountKey(role, accountId) {
   return `${role}:${accountId}`
 }
 
-export function accountIdFromToken(token) {
+function tokenPayload(token) {
   try {
     const part = String(token || '').split('.')[1]
     if (!part) return ''
     const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'))
-    const payload = JSON.parse(json)
-    return String(payload.customer_id || payload.seller_id || payload.gestor_id || payload.mensajero_id || payload.admin_id || '')
+    return JSON.parse(json)
   } catch {
-    return ''
+    return null
   }
+}
+
+export function accountIdFromToken(token) {
+  const payload = tokenPayload(token)
+  return String(payload?.customer_id || payload?.seller_id || payload?.gestor_id || payload?.mensajero_id || payload?.admin_id || '')
+}
+
+export function accountCacheScopeFromToken(token) {
+  const payload = tokenPayload(token)
+  if (!payload) return ''
+  for (const role of ['customer', 'seller', 'gestor', 'mensajero', 'admin']) {
+    const accountId = payload[`${role}_id`]
+    if (accountId) return `${role}:${accountId}`
+  }
+  return ''
 }
 
 export async function readAccount(role, accountId) {

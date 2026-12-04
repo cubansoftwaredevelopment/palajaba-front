@@ -1,4 +1,4 @@
-import { ApiError, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
+import { ApiError, assertOnlineForUncachedRequest, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
 import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { getCustomerProfile, getCustomerToken, updateCustomerProfile } from './utils/customerAuth.js'
 
@@ -132,6 +132,7 @@ export function uploadCustomerPhoto(token, file) {
 }
 
 async function downloadAuthorizedPdf(token, path, fallbackName) {
+  assertOnlineForUncachedRequest()
   const response = await fetch(`${getApiBase()}${path}`, {
     headers: {
       Authorization: `Bearer ${token}`,
