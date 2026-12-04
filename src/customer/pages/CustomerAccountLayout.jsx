@@ -277,8 +277,8 @@ function CustomerAccountFrame() {
         ) : null}
         <div className="relative min-h-0 flex-1 overflow-hidden">
           {loading && !profile ? (
-            <div className="absolute inset-0 z-10 bg-brand-white">
-              <LoadingState message="Cargando tu cuenta…" />
+            <div className="absolute inset-0 z-30 bg-brand-white">
+              <LoadingState message="Cargando tu cuenta…" className="h-full !py-0" />
             </div>
           ) : null}
           <div

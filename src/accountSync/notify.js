@@ -59,24 +59,30 @@ async function nativeService(failed) {
   }
 }
 
-export async function showSyncingNotice() {
+export function showSyncingNotice() {
   if (visible === 'syncing') return
   visible = 'syncing'
   const title = 'Sincronizando tu cuenta'
   const body = 'Estamos bajando los datos más recientes.'
   emit({ id: 'syncing', title, content: body, tone: 'info' })
-  await systemNotice(title, body)
-  await nativeService(false)
+  void systemNotice(title, body).then(() => {
+    if (visible !== 'syncing') return clearSystemNotice()
+  }).catch(() => {})
+  void nativeService(false)
 }
 
-export async function showSyncFailedNotice() {
+export function showSyncFailedNotice() {
   const changed = visible !== 'failed'
   visible = 'failed'
   const title = 'La sincronización falló'
   const body = 'Volveremos a intentarlo en 30 segundos.'
   emit({ id: 'failed', title, content: body, tone: 'error' })
-  if (changed) await systemNotice(title, body)
-  await nativeService(true)
+  if (changed) {
+    void systemNotice(title, body).then(() => {
+      if (visible !== 'failed') return clearSystemNotice()
+    }).catch(() => {})
+  }
+  void nativeService(true)
   if (!Capacitor.isNativePlatform()) {
     window.clearTimeout(retryTimer)
     retryTimer = window.setTimeout(() => {
