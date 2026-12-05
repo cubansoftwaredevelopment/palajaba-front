@@ -6,6 +6,7 @@ import { searchSellerOrderedProducts } from '../../products/api.js'
 import { getSellerToken } from '../utils/sellerAuth.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { SELLER_PRODUCTS_REFRESH_EVENT } from '../utils/sellerProductsRefresh.js'
+import { isNetworkOffline, NETWORK_STATUS_EVENT } from '../../syncManager/index.js'
 import { formatPrice } from '../../shared/utils/money.js'
 import { productDiscountPercent, productSaleAmount } from '../../products/context/context.js'
 import { productStockLabel } from '../../products/utils/marketplaceProduct.js'
@@ -140,13 +141,12 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
   useEffect(() => {
     let cancelled = false
     const query = productSearch.trim()
-    if (!query) {
-      setSuggestions([])
-      setSearchError('')
-    }
     const handle = setTimeout(async () => {
       if (query) {
         setSearchLoading(true)
+        setSearchError('')
+      } else {
+        setSuggestions([])
         setSearchError('')
       }
       try {
@@ -155,11 +155,13 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
         setHasOrderedProducts(Boolean(data?.has_ordered_products))
         if (!query) return
         setSuggestions(Array.isArray(data?.products) ? data.products : [])
-      } catch {
+      } catch (error) {
         if (cancelled) return
-        if (!query) return
         setSuggestions([])
-        setSearchError('No pudimos buscar productos.')
+        setHasOrderedProducts(false)
+        setSearchError(isNetworkOffline()
+          ? 'El catálogo aún no está guardado en este dispositivo. Conéctate y ábrelo una vez para registrar ventas sin conexión.'
+          : getUserFacingMessage(error, query ? 'No pudimos buscar productos.' : 'No se pudo cargar el catálogo.'))
       } finally {
         if (!cancelled) setSearchLoading(false)
       }
@@ -173,8 +175,15 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
 
   useEffect(() => {
     const refresh = () => setCatalogRevision((revision) => revision + 1)
+    const onNetworkStatus = (event) => {
+      if (event.detail?.online) refresh()
+    }
     window.addEventListener(SELLER_PRODUCTS_REFRESH_EVENT, refresh)
-    return () => window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, refresh)
+    window.addEventListener(NETWORK_STATUS_EVENT, onNetworkStatus)
+    return () => {
+      window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, refresh)
+      window.removeEventListener(NETWORK_STATUS_EVENT, onNetworkStatus)
+    }
   }, [])
 
   useEffect(() => {
@@ -342,6 +351,9 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
                   label="Buscar producto"
                   phrases={PRODUCT_SEARCH_HINTS}
                 />
+                {!productQuery && !searchLoading && searchError ? (
+                  <p className="px-1 text-sm text-brand-carmelita" role="status">{searchError}</p>
+                ) : null}
                 {productQuery ? (
                   <ul
                     className="max-h-52 overflow-y-auto rounded-2xl border border-brand-green/12 bg-brand-white py-1 shadow-[0_12px_32px_rgba(89,128,44,0.16)]"

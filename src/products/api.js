@@ -1,7 +1,8 @@
-import { request } from '../api/client.js'
-import { cachedRead, rememberRead } from '../syncManager/index.js'
+import { OFFLINE_CACHE_MISS_CODE, NETWORK_ERROR_CODE, request } from '../api/client.js'
+import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
+import { searchManualOrderProductsInCatalog } from '../seller/utils/sellerManualOrder.js'
 
 const SELLER_CATALOG_PATH = '/api/auth/me/catalog'
 
@@ -109,8 +110,29 @@ export function searchSellerOrderedProducts(token, query = '') {
   const normalized = String(query ?? '').trim()
   if (normalized) params.set('q', normalized)
   const suffix = params.toString() ? `?${params}` : ''
-  return request(`/api/auth/me/catalog/products/search${suffix}`, {
-    headers: authHeaders(token),
+  const path = `/api/auth/me/catalog/products/search${suffix}`
+
+  async function searchLocalCatalog() {
+    const scope = accountCacheScopeFromToken(token)
+    let catalog = await cachedRead(SELLER_CATALOG_PATH, scope)
+    if (!catalog?.categories) {
+      const accountId = accountIdFromToken(token)
+      const account = await readAccount('seller', accountId)
+      catalog = account?.sections?.catalogo?.data
+    }
+    return searchManualOrderProductsInCatalog(catalog, normalized)
+  }
+
+  if (isNetworkOffline()) {
+    return searchLocalCatalog().then((local) => local || request(path, { headers: authHeaders(token) }))
+  }
+
+  return request(path, { headers: authHeaders(token) }).catch(async (error) => {
+    if (isNetworkOffline() || [OFFLINE_CACHE_MISS_CODE, NETWORK_ERROR_CODE].includes(error?.code)) {
+      const local = await searchLocalCatalog()
+      if (local) return local
+    }
+    throw error
   })
 }
 

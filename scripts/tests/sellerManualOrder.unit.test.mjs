@@ -7,6 +7,7 @@ import {
   flattenCatalogProducts,
   getProductSearchStatus,
   inferManualOrderPaymentCurrency,
+  searchManualOrderProductsInCatalog,
   validateManualOrderDraft,
 } from '../../src/seller/utils/sellerManualOrder.js'
 
@@ -43,6 +44,23 @@ test('flattenCatalogProducts omite productos no disponibles', () => {
   assert.equal(products[0].id, 'p1')
 })
 
+test('searchManualOrderProductsInCatalog busca por nombre y categoría sin excluir productos del catálogo', () => {
+  const result = searchManualOrderProductsInCatalog(catalog, 'despensa')
+  assert.equal(result.has_ordered_products, true)
+  assert.equal(result.total, 2)
+  assert.deepEqual(result.products.map((product) => product.name), ['Arroz', 'Frijoles'])
+  assert.equal(result.products[0].category_name, 'Despensa')
+})
+
+test('searchManualOrderProductsInCatalog distingue catálogo local no cargado de catálogo vacío', () => {
+  assert.equal(searchManualOrderProductsInCatalog(null), null)
+  assert.deepEqual(searchManualOrderProductsInCatalog({ categories: [], total_products: 0 }), {
+    products: [],
+    total: 0,
+    has_ordered_products: false,
+  })
+})
+
 test('buildManualOrderPayload replica estructura de pedido normal', () => {
   const lineItem = createManualOrderLineItem(
     { id: 'p1', name: 'Arroz', base_price: 100, base_currency: 'CUP' },
@@ -63,7 +81,6 @@ test('buildManualOrderPayload replica estructura de pedido normal', () => {
         currency: 'CUP',
       },
     ],
-    payment_currency: 'CUP',
   })
   assert.equal(payload.sold_at, undefined)
 })
@@ -81,10 +98,13 @@ test('buildManualOrderPayload incluye la fecha de venta solo si se indica', () =
 })
 
 test('validateManualOrderDraft detecta stock insuficiente', () => {
-  const lineItem = createManualOrderLineItem(
-    { id: 'p1', name: 'Arroz', base_price: 100, base_currency: 'CUP', stock_quantity: 2 },
-    3,
-  )
+  const lineItem = {
+    ...createManualOrderLineItem(
+      { id: 'p1', name: 'Arroz', base_price: 100, base_currency: 'CUP', stock_quantity: 2 },
+      1,
+    ),
+    quantity: 3,
+  }
   const message = validateManualOrderDraft([lineItem], { p1: { stock_quantity: 2 } })
   assert.match(message, /stock insuficiente/i)
 })
