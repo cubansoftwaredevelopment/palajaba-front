@@ -41,6 +41,7 @@ import { clearedDateFilter, countActiveFilters } from '../../shared/componentes/
 import { isAssignableOrder, orderCanBeReassigned, unpaidQvaPayOrder } from '../utils/courierReassign.js'
 import SellerSelect from '../componentes/SellerSelect.jsx'
 import { fetchSellerMensajeros } from '../../mensajeros/api.js'
+import { isNetworkOffline } from '../../syncManager/index.js'
 
 const SELLER_ORDERS_PAGE_SIZE = 15
 
@@ -155,6 +156,7 @@ export default function SellerOrders() {
   const [clientFilter, setClientFilter] = useState('')
   const [productFilters, setProductFilters] = useState([])
   const [currencyFilter, setCurrencyFilter] = useState('')
+  const [sortOrder, setSortOrder] = useState('desc')
   const [deliveryFilter, setDeliveryFilter] = useState('')
   const [mensajeroFilter, setMensajeroFilter] = useState('')
   const [mensajeros, setMensajeros] = useState([])
@@ -229,6 +231,10 @@ export default function SellerOrders() {
 
   useEffect(() => {
     if (skipInitialRef.current) return
+    if (isNetworkOffline()) {
+      setLoading(false)
+      return
+    }
     loadOrders()
   }, [loadOrders])
 
@@ -355,8 +361,11 @@ export default function SellerOrders() {
       if (activeTab === 'completed' && resultFilter && order.status !== resultFilter) return false
       const exactOrderMatch = orderIdentifier(order).toLocaleLowerCase('es') === query
       return exactOrderMatch || !dateFilterEnabled || isInRange(order, activeTab, dateRange)
+    }).sort((left, right) => {
+      const difference = new Date(left.created_at || 0).getTime() - new Date(right.created_at || 0).getTime()
+      return (Number.isFinite(difference) ? difference : 0) * (sortOrder === 'asc' ? 1 : -1)
     })
-  }, [activeTab, pendingOrders, completedOrders, shownSearch, clientFilter, productFilters, currencyFilter, deliveryFilter, mensajeroFilter, dateRange, dateFilterEnabled, resultFilter])
+  }, [activeTab, pendingOrders, completedOrders, shownSearch, clientFilter, productFilters, currencyFilter, deliveryFilter, mensajeroFilter, dateRange, dateFilterEnabled, resultFilter, sortOrder])
 
   const tabRemaining = Math.max(
     0,
@@ -427,6 +436,7 @@ export default function SellerOrders() {
     datePeriod,
     dateRange,
     dateEnabled: dateFilterEnabled,
+    sortOrder,
   }
   const emptyOrderFilters = {
     client: '',
@@ -434,6 +444,7 @@ export default function SellerOrders() {
     currency: '',
     delivery: '',
     mensajero: '',
+    sortOrder: 'desc',
     ...clearedDateFilter(),
   }
 
@@ -443,6 +454,7 @@ export default function SellerOrders() {
     setCurrencyFilter(next.currency)
     setDeliveryFilter(next.delivery)
     setMensajeroFilter(next.mensajero)
+    setSortOrder(next.sortOrder === 'asc' ? 'asc' : 'desc')
     setDatePeriod(next.datePeriod)
     setDateRange(next.dateRange)
     setDateFilterEnabled(next.dateEnabled)
@@ -706,7 +718,7 @@ export default function SellerOrders() {
               label="Buscar pedidos"
               phrases={ORDER_SEARCH_HINTS}
               filter={{
-                count: countActiveFilters(orderFilterValues, ['client', 'products', 'currency', 'delivery', 'mensajero']),
+                count: countActiveFilters({ ...orderFilterValues, sortOrder: sortOrder === 'asc' ? 'asc' : '' }, ['client', 'products', 'currency', 'delivery', 'mensajero', 'sortOrder']),
                 label: 'Filtrar pedidos',
                 expanded: filtersOpen,
                 onClick: () => setFiltersOpen(true),
@@ -853,6 +865,7 @@ export default function SellerOrders() {
               { key: 'products', label: 'Productos · selección múltiple', placeholder: 'Todos los productos', options: filterOptions.products, multiple: true },
               { key: 'currency', label: 'Moneda', placeholder: 'Todas las monedas', options: filterOptions.currencies },
               { key: 'delivery', label: 'Domicilio', placeholder: 'Todos', options: [{ value: 'yes', label: 'Sí' }, { value: 'no', label: 'No' }] },
+              { key: 'sortOrder', label: 'Ordenar por fecha', placeholder: 'Más reciente', options: [{ value: 'desc', label: 'Más reciente' }, { value: 'asc', label: 'Menos reciente' }] },
               {
                 key: 'mensajero',
                 label: 'Mensajero',

@@ -215,7 +215,7 @@ export function fetchSellerOrders(token, { offset = 0, limit = 25 } = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
     },
-  });
+  })
 }
 
 export function createSellerManualOrder(token, payload) {

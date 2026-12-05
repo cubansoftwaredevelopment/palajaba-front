@@ -17,6 +17,7 @@ import { fetchMensajeroMe, fetchMensajeroSummary, markMensajeroNoticeRead, start
 import CompletedRouteModal from '../componentes/CompletedRouteModal.jsx'
 import EvidenceGallery from '../componentes/EvidenceGallery.jsx'
 import OrderCourierCost from '../componentes/OrderCourierCost.jsx'
+import MensajeroDeliveryChart from '../componentes/MensajeroDeliveryChart.jsx'
 import MensajeroProfile from '../componentes/MensajeroProfile.jsx'
 import MensajeroRouteView from '../componentes/MensajeroRouteView.jsx'
 import MensajeroOnboardingSheet from '../componentes/MensajeroOnboardingSheet.jsx'
@@ -95,6 +96,7 @@ export default function MensajeroPanel() {
   const [from, setFrom] = useState(snapshot?.query?.from ?? '')
   const [to, setTo] = useState(snapshot?.query?.to ?? '')
   const [data, setData] = useState(snapshot?.data ?? null)
+  const summaryLoadedAtRef = useRef(0)
   const [error, setError] = useState('')
   const [batch, setBatch] = useState(null)
   const [presentedBatch, setPresentedBatch] = useState(null)
@@ -115,6 +117,7 @@ export default function MensajeroPanel() {
   })
 
   const load = useCallback(async () => {
+    summaryLoadedAtRef.current = Date.now()
     try {
       const summary = await fetchMensajeroSummary({
         start: from ? `${from}T00:00:00` : undefined,
@@ -162,6 +165,21 @@ export default function MensajeroPanel() {
   useEffect(() => {
     void load()
   }, [from, to, load])
+
+  useEffect(() => {
+    function refreshWhenVisible() {
+      if (document.visibilityState === 'hidden' || Date.now() - summaryLoadedAtRef.current < 2000) return
+      void load()
+    }
+    window.addEventListener('focus', refreshWhenVisible)
+    window.addEventListener('pageshow', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible)
+      window.removeEventListener('pageshow', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+    }
+  }, [load])
 
   const refreshSummary = useCallback(
     () => runSectionRefresh('mensajero', 'summary', () => load()),
@@ -385,6 +403,7 @@ export default function MensajeroPanel() {
             ) : (
               <p className="mt-3 text-sm font-semibold text-brand-carmelita">{data?.done_count || 0} pedidos · {moneyLine(data?.done_amounts)} · {data?.km || 0} km</p>
             )}
+            {data ? <MensajeroDeliveryChart chart={data.delivery_chart} /> : null}
             <ul className="mt-4 space-y-2">
               {batches.map((item) => {
                 const names = tab === 'done'

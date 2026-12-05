@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import SearchBar from '../../buyer/componentes/SearchBar.jsx'
 import { useNavigate } from 'react-router-dom'
@@ -419,6 +419,7 @@ export default function SellerCustomers() {
   const [locationFilter, setLocationFilter] = useState(savedQuery.locationFilter ?? '')
   const [productFilters, setProductFilters] = useState(savedQuery.productFilters ?? [])
   const [currencyFilter, setCurrencyFilter] = useState(savedQuery.currencyFilter ?? '')
+  const [sortOrder, setSortOrder] = useState(savedQuery.sortOrder ?? 'desc')
   const [datePeriod, setDatePeriod] = useState(savedQuery.datePeriod ?? 'daily')
   const [dateRange, setDateRange] = useState(() => savedQuery.dateRange ?? rangeForPeriod('daily'))
   const [dateFilterEnabled, setDateFilterEnabled] = useState(savedQuery.dateFilterEnabled ?? false)
@@ -444,6 +445,7 @@ export default function SellerCustomers() {
       locationFilter,
       productFilters,
       currencyFilter,
+      sortOrder,
       datePeriod,
       dateRange,
       dateFilterEnabled,
@@ -451,6 +453,22 @@ export default function SellerCustomers() {
       noticeDateTo,
     })
   }
+
+  useEffect(() => {
+    commit(savedRef.current, {
+      sectionTab,
+      search,
+      locationFilter,
+      productFilters,
+      currencyFilter,
+      sortOrder,
+      datePeriod,
+      dateRange,
+      dateFilterEnabled,
+      noticeDateFrom,
+      noticeDateTo,
+    })
+  }, [commit, sectionTab, search, locationFilter, productFilters, currencyFilter, sortOrder, datePeriod, dateRange, dateFilterEnabled, noticeDateFrom, noticeDateTo])
 
   useRegisterSectionRefresh(() => {
     setRefreshKey((current) => current + 1)
@@ -460,7 +478,7 @@ export default function SellerCustomers() {
   useEffect(() => {
     if (skipInitialRef.current) return undefined
     let cancelled = false
-    const markRefresh = refreshKey > 0 || customers.length > 0
+    const markRefresh = refreshKey > 0 || Boolean(savedRef.current.customers?.length)
     let started = false
     if (markRefresh) beginSectionRefresh('seller', 'customers')
     const timer = window.setTimeout(async () => {
@@ -470,12 +488,6 @@ export default function SellerCustomers() {
         const data = await fetchStoreCustomers(getSellerToken(), {
           offset: 0,
           limit: 20,
-          search,
-          location: locationFilter,
-          products: productFilters,
-          currency: currencyFilter,
-          date_from: dateFilterEnabled ? isoDate(dateRange?.from) : '',
-          date_to: dateFilterEnabled ? isoDate(dateRange?.to) : '',
         })
         if (cancelled) return
         setCustomers(data.items)
@@ -502,7 +514,7 @@ export default function SellerCustomers() {
       window.clearTimeout(timer)
       if (markRefresh && !started) endSectionRefresh('seller', 'customers')
     }
-  }, [search, locationFilter, productFilters, currencyFilter, dateRange, dateFilterEnabled, refreshKey])
+  }, [refreshKey])
 
   useEffect(() => {
     const refresh = () => setRefreshKey((current) => current + 1)
@@ -517,12 +529,6 @@ export default function SellerCustomers() {
       const data = await fetchStoreCustomers(getSellerToken(), {
         offset: customers.length,
         limit: 20,
-        search,
-        location: locationFilter,
-        products: productFilters,
-        currency: currencyFilter,
-        date_from: dateFilterEnabled ? isoDate(dateRange?.from) : '',
-        date_to: dateFilterEnabled ? isoDate(dateRange?.to) : '',
       })
       const next = [...customers, ...data.items]
       setCustomers(next)
@@ -643,7 +649,49 @@ export default function SellerCustomers() {
   }
 
   const tabShift = monthPageShift(tabDirection, reducedMotion || !tabMotion)
-  const customersEmpty = !customers.length && !search && !locationFilter && !productFilters.length && !currencyFilter && !dateFilterEnabled
+  const customersEmpty = !customers.length
+  const visibleCustomers = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('es')
+    const selectedProducts = new Set(productFilters.map((product) => String(product).toLocaleLowerCase('es')))
+    const dateFrom = dateFilterEnabled ? isoDate(dateRange?.from) : ''
+    const dateTo = dateFilterEnabled ? isoDate(dateRange?.to) : ''
+
+    return customers.map((customer) => {
+      const matchingOrders = (customer.orders || []).filter((order) => {
+        const createdDate = String(order.created_at || '').slice(0, 10)
+        if (dateFrom && (!createdDate || createdDate < dateFrom)) return false
+        if (dateTo && (!createdDate || createdDate > dateTo)) return false
+        const zone = order.buyer_zone || {}
+        const location = `${zone.province_id || zone.province_name || ''}|${zone.municipality_id || zone.municipality_name || ''}`
+        if (locationFilter && location !== locationFilter) return false
+        if (currencyFilter && currencyFilter !== order.payment_currency && !(order.subtotals || []).some((item) => item.currency === currencyFilter)) return false
+        if (selectedProducts.size && !(order.products || []).some((product) => selectedProducts.has(String(product).toLocaleLowerCase('es')))) return false
+        return true
+      })
+
+      if (!matchingOrders.length) return null
+      if (query) {
+        const searchable = [
+          customer.full_name,
+          customer.name,
+          customer.email,
+          customer.phone,
+          ...matchingOrders.flatMap((order) => [orderIdentifier(order), ...(order.products || [])]),
+        ].filter(Boolean).join(' ').toLocaleLowerCase('es')
+        if (!searchable.includes(query)) return null
+      }
+
+      const latestOrder = matchingOrders.reduce((latest, order) => {
+        const currentTime = new Date(order.created_at || 0).getTime()
+        const latestTime = new Date(latest?.created_at || 0).getTime()
+        return currentTime > latestTime ? order : latest
+      }, null)
+      return { ...customer, last_order_at: latestOrder?.created_at ?? customer.last_order_at }
+    }).filter(Boolean).sort((left, right) => {
+      const difference = new Date(left.last_order_at || 0).getTime() - new Date(right.last_order_at || 0).getTime()
+      return (Number.isFinite(difference) ? difference : 0) * (sortOrder === 'asc' ? 1 : -1)
+    })
+  }, [customers, search, locationFilter, currencyFilter, productFilters, dateRange, dateFilterEnabled, sortOrder])
 
   const showCustomerSearch = sectionTab === 'customers' && !loading && !customersEmpty
 
@@ -673,8 +721,9 @@ export default function SellerCustomers() {
                 location: locationFilter,
                 products: productFilters,
                 currency: currencyFilter,
+                sortOrder: sortOrder === 'asc' ? 'asc' : '',
                 dateEnabled: dateFilterEnabled,
-              }, ['location', 'products', 'currency']),
+              }, ['location', 'products', 'currency', 'sortOrder']),
               label: 'Filtrar clientes',
               expanded: filtersOpen,
               onClick: () => setFiltersOpen(true),
@@ -748,9 +797,9 @@ export default function SellerCustomers() {
         </>
       ) : loading ? <LoadingState message="Cargando clientes…" /> : customersEmpty ? <p className="rounded-2xl bg-brand-white p-5 text-sm text-brand-carmelita/70">Aún no tienes clientes registrados por pedidos.</p> : (
         <>
-        {customers.length ? (
+        {visibleCustomers.length ? (
         <ul className="flex flex-col divide-y divide-neutral-300">
-          {customers.map((customer) => (
+          {visibleCustomers.map((customer) => (
             <li key={customer.id}>
               <button
                 type="button"
@@ -794,12 +843,14 @@ export default function SellerCustomers() {
           { key: 'location', label: 'Ubicación', placeholder: 'Todas las ubicaciones', options: locationOptions },
           { key: 'currency', label: 'Moneda', placeholder: 'Todas las monedas', options: currencyOptions },
           { key: 'products', label: 'Productos · selección múltiple', placeholder: 'Todos los productos', options: productOptions, multiple: true },
+          { key: 'sortOrder', label: 'Ordenar por fecha', placeholder: 'Más reciente', options: [{ value: 'desc', label: 'Más reciente' }, { value: 'asc', label: 'Menos reciente' }] },
         ]}
         dateLabel="Fecha de los pedidos"
         values={{
           location: locationFilter,
           products: productFilters,
           currency: currencyFilter,
+          sortOrder,
           datePeriod,
           dateRange,
           dateEnabled: dateFilterEnabled,
@@ -808,12 +859,14 @@ export default function SellerCustomers() {
           location: '',
           products: [],
           currency: '',
+          sortOrder: 'desc',
           ...clearedDateFilter(),
         }}
         onApply={(next) => {
           setLocationFilter(next.location)
           setProductFilters(next.products)
           setCurrencyFilter(next.currency)
+          setSortOrder(next.sortOrder)
           setDatePeriod(next.datePeriod)
           setDateRange(next.dateRange)
           setDateFilterEnabled(next.dateEnabled)

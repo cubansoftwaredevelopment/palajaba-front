@@ -18,6 +18,7 @@ import {
   buildCourierBatchPayload,
   courierAssignmentError,
   courierPayChoices,
+  resolveCourierPayVia,
 } from '../utils/courierQvaPay.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
 
@@ -69,14 +70,21 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
   async function confirm(event) {
     event.preventDefault()
     setError('')
-    const assignmentError = courierAssignmentError(orders, fees, messenger)
+    const normalizedFees = Object.fromEntries(orders.map((order) => {
+      const fee = fees[order.id]
+      return [order.id, {
+        ...fee,
+        pay_via: resolveCourierPayVia(order, messenger, fee?.pay_via),
+      }]
+    }))
+    const assignmentError = courierAssignmentError(orders, normalizedFees, messenger)
     if (assignmentError) {
       setError(assignmentError)
       return
     }
     setSaving(true)
     try {
-      await assignMensajeroBatch(getSellerToken(), buildCourierBatchPayload(messenger.id, orders, fees))
+      await assignMensajeroBatch(getSellerToken(), buildCourierBatchPayload(messenger.id, orders, normalizedFees))
       onDone()
     } catch (err) {
       setError(err.message)
@@ -134,21 +142,25 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
               />
               {orders.map((order) => {
                 const fee = fees[order.id]
+                const payChoices = courierPayChoices(order, messenger)
+                const payVia = resolveCourierPayVia(order, messenger, fee.pay_via)
                 return (
                   <fieldset key={order.id} className="space-y-2 rounded-2xl border border-brand-green/12 p-3">
                     <legend className="px-1 text-sm font-semibold text-brand-carmelita">#{order.id.slice(-6).toUpperCase()}</legend>
-                    <SellerFilterDropdown
-                      label="Pago"
-                      placeholder="Elige cómo se paga"
-                      options={courierPayChoices(order, messenger)}
-                      value={fee.pay_via}
-                      onChange={(value) => updateFee(order.id, {
-                        pay_via: value || 'other',
-                        fee_currency: value === 'qvapay' ? (order.delivery_currency || fee.fee_currency) : fee.fee_currency,
-                      })}
-                    />
+                    {payChoices.length > 1 ? (
+                      <SellerFilterDropdown
+                        label="Pago"
+                        placeholder="Elige cómo se paga"
+                        options={payChoices}
+                        value={payVia}
+                        onChange={(value) => updateFee(order.id, {
+                          pay_via: value || 'other',
+                          fee_currency: value === 'qvapay' ? (order.delivery_currency || fee.fee_currency) : fee.fee_currency,
+                        })}
+                      />
+                    ) : null}
                     <input className={sellerInput} required type="number" min="0" step="0.01" placeholder="Monto" value={fee.fee_amount} onChange={(event) => updateFee(order.id, { fee_amount: event.target.value })} />
-                    {fee.pay_via === 'qvapay' ? (
+                    {payVia === 'qvapay' ? (
                       <p className="text-sm text-brand-carmelita">Moneda: {order.delivery_currency || fee.fee_currency}</p>
                     ) : (
                       <SellerFilterDropdown

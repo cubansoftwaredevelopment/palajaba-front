@@ -121,16 +121,8 @@ export function androidDownloadFallbackHref(mains) {
   return releaseFileHref(mains?.android) || APP_DOWNLOAD_URL
 }
 
-export async function startAppReleaseDownload(release) {
+export function startAppReleaseDownload(release) {
   if (!release?.id) return
-  const token = sessionTokenForAppDownload()
-  if (token) {
-    try {
-      await recordAppReleaseDownload(token, release.id)
-    } catch {
-      /* la descarga sigue aunque falle el registro */
-    }
-  }
   const href = releaseFileHref(release)
   if (!href) return
   const anchor = document.createElement('a')
@@ -140,6 +132,13 @@ export async function startAppReleaseDownload(release) {
   document.body.appendChild(anchor)
   anchor.click()
   anchor.remove()
+
+  const token = sessionTokenForAppDownload()
+  if (token) {
+    void recordAppReleaseDownload(token, release.id).catch(() => {
+      /* la descarga sigue aunque falle el registro */
+    })
+  }
 }
 
 /**

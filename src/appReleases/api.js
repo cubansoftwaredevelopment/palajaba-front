@@ -85,6 +85,10 @@ export function fetchMainAppReleases() {
   return request('/api/marketplace/app-releases/main')
 }
 
+export function fetchAppReleaseMetadata(releaseId) {
+  return request(`/api/marketplace/app-releases/${encodeURIComponent(releaseId)}/metadata`)
+}
+
 export function fetchAppReleasePromptStatus(token) {
   return request('/api/marketplace/app-releases/prompt-status', {
     headers: {

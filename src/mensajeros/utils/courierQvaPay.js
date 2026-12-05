@@ -14,6 +14,14 @@ export function courierPayChoices(order, messenger) {
   return choices
 }
 
+export function resolveCourierPayVia(order, messenger, selectedPayVia) {
+  const choices = courierPayChoices(order, messenger)
+  if (choices.length === 1) return choices[0].value
+  return choices.some((choice) => choice.value === selectedPayVia)
+    ? selectedPayVia
+    : (choices[0]?.value || 'other')
+}
+
 export function courierAssignmentError(orders, fees, messenger) {
   if (!messenger?.id) return 'Elige un mensajero.'
   if (orders.some((order) => order.payment_method === 'qvapay' && order.qvapay?.payment_status !== 'paid')) {

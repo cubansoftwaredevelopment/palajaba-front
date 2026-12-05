@@ -398,6 +398,7 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
         storePhotoUrl={catalog?.store?.profile_photo_url}
         storeName={catalog?.store?.store_name}
         storePhone={catalog?.store?.phone}
+        gestorPhone={catalog?.gestor?.phone}
       />
     </CatalogThemeScope>
   )

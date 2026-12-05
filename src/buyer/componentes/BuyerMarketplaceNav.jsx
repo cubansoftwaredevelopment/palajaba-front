@@ -192,6 +192,7 @@ function BuyerMarketplaceNavContent({
   storePhotoUrl = '',
   storeName = '',
   storePhone = '',
+  gestorPhone = '',
   orderAttention = false,
 }) {
   const route = useLocation()
@@ -202,7 +203,9 @@ function BuyerMarketplaceNavContent({
   const provinceId = location?.province?.id ?? ''
   const municipalityId = location?.municipality?.id ?? ''
   const isCatalog = catalogCategories !== undefined
-  const storeWhatsApp = isCatalog ? buildWhatsAppContactUrl(storePhone) : null
+  const contactPhone = gestorUsername && gestorPhone ? gestorPhone : storePhone
+  const contactLabel = gestorUsername && gestorPhone ? 'al gestor' : 'a la tienda'
+  const storeWhatsApp = isCatalog ? buildWhatsAppContactUrl(contactPhone) : null
   const [categoryOpen, setCategoryOpen] = useState(false)
   const [categories, setCategories] = useState([])
   const [categoriesLoading, setCategoriesLoading] = useState(false)
@@ -491,8 +494,8 @@ function BuyerMarketplaceNavContent({
         <button
           type="button"
           onClick={openHelp}
-          aria-label="Escribir a la tienda por WhatsApp"
-          title="Escribir a la tienda"
+          aria-label={`Escribir ${contactLabel} por WhatsApp`}
+          title={`Escribir ${contactLabel}`}
           className="fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-[0_8px_24px_rgba(89,128,44,0.28)] touch-manipulation disabled:opacity-40 motion-safe:animate-float motion-reduce:animate-none"
           style={{ bottom: 'calc(var(--buyer-nav-space) + 0.65rem)' }}
         >
@@ -524,8 +527,8 @@ function BuyerMarketplaceNavContent({
       <button
         type="button"
         onClick={openHelp}
-        aria-label="Escribir a la tienda por WhatsApp"
-        title="Escribir a la tienda"
+        aria-label={`Escribir ${contactLabel} por WhatsApp`}
+        title={`Escribir ${contactLabel}`}
         className="fixed right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-[0_8px_24px_rgba(89,128,44,0.28)] touch-manipulation motion-safe:animate-float motion-reduce:animate-none"
         style={{ bottom: 'calc(var(--buyer-nav-space) + 0.65rem)' }}
       >

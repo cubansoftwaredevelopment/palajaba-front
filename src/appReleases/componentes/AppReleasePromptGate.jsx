@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useMatch } from 'react-router-dom'
 import { OPEN_APP_UPDATE_EVENT } from '../../live/utils'
+import { fetchAppReleaseMetadata } from '../api.js'
 import {
   APP_RELEASE_PROMPT_EVENT,
   clearUpdatePromptDismissed,
@@ -25,6 +26,7 @@ import {
 } from '../utils/releases.js'
 import { DownloadModal, IosInstallInstructionsModal } from './AppDownloadPrompt.jsx'
 import { UpdateModal } from './AppUpdatePrompt.jsx'
+import { handleAndroidUpdatePush, shouldAutoDownloadAppUpdatePush } from '../utils/pushUpdate.js'
 
 function isPreviewPath() {
   return (
@@ -52,8 +54,30 @@ export default function AppReleasePromptGate() {
     function onPromptRequest() {
       setPromptTick((value) => value + 1)
     }
+    function showExistingPushUpdateFlow(detail) {
+      const currentPlatform = getNativePlatformKey()
+      if (detail.platform && currentPlatform && detail.platform !== currentPlatform) return
+      if (!isInNativeApp() && currentPlatform === 'ios') {
+        if (wasDownloadPromptDismissed()) return
+        setIosInstructionsOpen(true)
+        setDownloadOpen(false)
+        setUpdateOpen(false)
+        return
+      }
+      clearUpdatePromptDismissed()
+      setForceUpdateCheck(true)
+      setPromptTick((value) => value + 1)
+    }
     function onAppUpdatePush(event) {
       const detail = event?.detail || {}
+      if (shouldAutoDownloadAppUpdatePush(detail) && getNativePlatformKey() === 'android') {
+        void handleAndroidUpdatePush(detail, {
+          fetchRelease: fetchAppReleaseMetadata,
+          startDownload: startAppReleaseDownload,
+          showFallback: () => showExistingPushUpdateFlow(detail),
+        })
+        return
+      }
       const release = detail.release
       if (release?.version) {
         const inNative = isInNativeApp()
@@ -89,24 +113,7 @@ export default function AppReleasePromptGate() {
         setDownloadOpen(true)
         return
       }
-      const currentPlatform = getNativePlatformKey()
-      if (
-        detail.platform &&
-        currentPlatform &&
-        detail.platform !== currentPlatform
-      ) {
-        return
-      }
-      if (!isInNativeApp() && currentPlatform === 'ios') {
-        if (wasDownloadPromptDismissed()) return
-        setIosInstructionsOpen(true)
-        setDownloadOpen(false)
-        setUpdateOpen(false)
-        return
-      }
-      clearUpdatePromptDismissed()
-      setForceUpdateCheck(true)
-      setPromptTick((value) => value + 1)
+      showExistingPushUpdateFlow(detail)
     }
     window.addEventListener(APP_RELEASE_PROMPT_EVENT, onPromptRequest)
     window.addEventListener(OPEN_APP_UPDATE_EVENT, onAppUpdatePush)

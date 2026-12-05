@@ -4,6 +4,7 @@ import { formatOrderDateTime } from '../../shared/utils/dates.js'
 import { convertBetweenCurrencies } from '../../shared/utils/displayPrice.js'
 import { loadExchangeRates, getCupPerUnit } from '../../shared/utils/exchangeRates.js'
 import { formatPrice, parseCupInput } from '../../shared/utils/money.js'
+import { parseSellerDeliveryPrice } from '../utils/deliveryPrice.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import CourierEvidenceDownload from '../../mensajeros/componentes/CourierEvidenceDownload.jsx'
 import { buildOpenStreetMapUrl } from '../../map/utils/openStreetMap.js'
@@ -283,10 +284,10 @@ export default function SellerOrderDetailModal({
 
   const deliveryPreview = useMemo(() => {
     if (!order.delivery_requested || !isPending) return null
-    const parsed = parseCupInput(deliveryPrice)
+    const parsed = parseSellerDeliveryPrice(deliveryPrice, { qvaPay: isQvaOrder })
     if (parsed == null) return null
     return { price: parsed, currency: deliveryCurrency }
-  }, [order.delivery_requested, isPending, deliveryPrice, deliveryCurrency])
+  }, [order.delivery_requested, isPending, deliveryPrice, deliveryCurrency, isQvaOrder])
 
   const paymentTotal = useMemo(
     () => calcPaymentTotal(order, editableItems, resolvedPaymentCurrency, deliveryPreview, cupPerUnit),
@@ -361,9 +362,9 @@ export default function SellerOrderDetailModal({
     }
 
     if (order.delivery_requested) {
-      const parsed = parseCupInput(deliveryPrice)
+      const parsed = parseSellerDeliveryPrice(deliveryPrice, { qvaPay: isQvaOrder })
       if (parsed == null) {
-        showError('Indica un precio válido para el domicilio.')
+        showError(isQvaOrder ? 'Indica un precio válido para el domicilio.' : 'Indica una ganancia válida para esta mensajería.')
         return
       }
       payload.delivery_price = parsed
@@ -715,7 +716,7 @@ export default function SellerOrderDetailModal({
             <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
               <div>
                 <label htmlFor="delivery-price" className={sellerLabel}>
-                  Precio del domicilio
+                  {isQvaOrder ? 'Precio del domicilio' : 'Lo que ganas en esta mensajería'}
                 </label>
                 <input
                   id="delivery-price"
@@ -742,9 +743,9 @@ export default function SellerOrderDetailModal({
                   }))}
                 />
               </div>
-              <CourierPriceLine amount={parseCupInput(deliveryPrice)} currency={deliveryCurrency} feeAmount={order.mensajeria?.fee_amount} feeCurrency={order.mensajeria?.fee_currency} />
+              <CourierPriceLine amount={parseSellerDeliveryPrice(deliveryPrice, { qvaPay: isQvaOrder })} currency={deliveryCurrency} feeAmount={order.mensajeria?.fee_amount} feeCurrency={order.mensajeria?.fee_currency} />
               <p className={`col-span-2 ${sellerHint}`}>
-                {isQvaOrder ? 'Define el costo de entrega para emitir la factura QvaPay.' : 'Agrega el costo del domicilio antes de marcar el pedido como realizado.'}
+                {isQvaOrder ? 'Define el costo de entrega para emitir la factura QvaPay.' : 'Si lo dejas vacío, se guardará como 0.'}
               </p>
             </div>
           ) : null}

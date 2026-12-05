@@ -119,7 +119,7 @@ function readPushData(notification) {
   return data
 }
 
-function dispatchPushNavigation(data) {
+function dispatchPushNavigation(data, action = 'tap') {
   const screen = String(data.screen || '').trim()
   if (screen === 'app_update') {
     window.dispatchEvent(
@@ -127,6 +127,8 @@ function dispatchPushNavigation(data) {
         detail: {
           platform: data.platform || '',
           version: data.version || '',
+          releaseId: data.release_id || '',
+          action,
         },
       }),
     )
@@ -214,13 +216,13 @@ async function ensurePushListeners(PushNotifications) {
     }
   })
   await PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
-    dispatchPushNavigation(readPushData(event?.notification))
+    dispatchPushNavigation(readPushData(event?.notification), 'tap')
   })
   await PushNotifications.addListener('pushNotificationReceived', (notification) => {
     const data = readPushData(notification)
     const screen = String(data.screen || '').trim()
     if (screen === 'app_update' || screen === 'mensajero_removed') {
-      dispatchPushNavigation(data)
+      dispatchPushNavigation(data, 'received')
     }
   })
 }
