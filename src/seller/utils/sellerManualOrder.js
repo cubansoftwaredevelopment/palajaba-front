@@ -18,28 +18,29 @@ export function flattenCatalogProducts(catalog) {
   return products.sort((a, b) => a.name.localeCompare(b.name, 'es'))
 }
 
-export function searchManualOrderProductsInCatalog(catalog, query = '') {
-  if (!Array.isArray(catalog?.categories)) return null
-
+export function searchManualOrderProductList(sourceProducts, query = '', hasProducts = null) {
   const normalized = String(query ?? '').trim().toLocaleLowerCase('es')
-  const products = []
-  for (const category of catalog.categories) {
-    const categoryName = String(category?.name || '')
-    for (const product of category?.products ?? []) {
-      if (!product?.id) continue
-      if (normalized && !String(product.name || '').toLocaleLowerCase('es').includes(normalized)
-        && !categoryName.toLocaleLowerCase('es').includes(normalized)) continue
-      products.push({ ...product, category_name: categoryName })
-    }
-  }
-
-  products.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es'))
+  const products = (Array.isArray(sourceProducts) ? sourceProducts : [])
+    .filter((product) => product?.id
+      && (!normalized
+        || String(product.name || '').toLocaleLowerCase('es').includes(normalized)
+        || String(product.category_name || '').toLocaleLowerCase('es').includes(normalized)))
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es'))
   const limit = normalized ? 40 : 12
   return {
     products: products.slice(0, limit),
     total: products.length,
-    has_ordered_products: (Number(catalog.total_products) || products.length) > 0,
+    has_ordered_products: hasProducts == null ? products.length > 0 : Boolean(hasProducts),
   }
+}
+
+export function searchManualOrderProductsInCatalog(catalog, query = '') {
+  if (!Array.isArray(catalog?.categories)) return null
+  const products = catalog.categories.flatMap((category) => (category?.products ?? [])
+    .filter((product) => product?.id)
+    .map((product) => ({ ...product, category_name: String(category?.name || '') })))
+  const hasProducts = (Number(catalog.total_products) || products.length) > 0
+  return searchManualOrderProductList(products, query, hasProducts)
 }
 
 const PAYMENT_CURRENCIES = ['CUP', 'USD', 'EUR', 'MLC', 'QUSD']

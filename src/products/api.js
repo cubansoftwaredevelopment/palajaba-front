@@ -2,9 +2,21 @@ import { OFFLINE_CACHE_MISS_CODE, NETWORK_ERROR_CODE, request } from '../api/cli
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
-import { searchManualOrderProductsInCatalog } from '../seller/utils/sellerManualOrder.js'
+import { searchManualOrderProductList, searchManualOrderProductsInCatalog } from '../seller/utils/sellerManualOrder.js'
 
 const SELLER_CATALOG_PATH = '/api/auth/me/catalog'
+const sellerCatalogWarmPromises = new Map()
+
+async function readCachedSellerCatalog(token) {
+  const scope = accountCacheScopeFromToken(token)
+  let catalog = await cachedRead(SELLER_CATALOG_PATH, scope)
+  if (!catalog?.categories) {
+    const accountId = accountIdFromToken(token)
+    const account = await readAccount('seller', accountId)
+    catalog = account?.sections?.catalogo?.data
+  }
+  return catalog?.categories ? catalog : null
+}
 
 async function changeCachedCatalog(change) {
   const scope = accountCacheScopeFromToken(getSellerToken())
@@ -105,7 +117,26 @@ export function fetchSellerCatalog(token) {
   })
 }
 
-export function searchSellerOrderedProducts(token, query = '') {
+export async function ensureSellerCatalogCached(token) {
+  const scope = accountCacheScopeFromToken(token)
+  const existing = sellerCatalogWarmPromises.get(scope)
+  if (existing) return existing
+
+  const warm = (async () => {
+    const cached = await readCachedSellerCatalog(token)
+    if (cached || isNetworkOffline()) return cached
+    const catalog = await fetchSellerCatalog(token)
+    return catalog?.categories ? catalog : null
+  })()
+  sellerCatalogWarmPromises.set(scope, warm)
+  try {
+    return await warm
+  } finally {
+    if (sellerCatalogWarmPromises.get(scope) === warm) sellerCatalogWarmPromises.delete(scope)
+  }
+}
+
+export async function searchSellerOrderedProducts(token, query = '') {
   const params = new URLSearchParams()
   const normalized = String(query ?? '').trim()
   if (normalized) params.set('q', normalized)
@@ -114,21 +145,50 @@ export function searchSellerOrderedProducts(token, query = '') {
 
   async function searchLocalCatalog() {
     const scope = accountCacheScopeFromToken(token)
-    let catalog = await cachedRead(SELLER_CATALOG_PATH, scope)
-    if (!catalog?.categories) {
-      const accountId = accountIdFromToken(token)
-      const account = await readAccount('seller', accountId)
-      catalog = account?.sections?.catalogo?.data
+    const catalog = await readCachedSellerCatalog(token)
+    if (catalog) return searchManualOrderProductsInCatalog(catalog, normalized)
+
+    const cachedPreview = await cachedRead(path, scope)
+    if (Array.isArray(cachedPreview?.products)) {
+      return searchManualOrderProductList(
+        cachedPreview.products,
+        normalized,
+        cachedPreview.has_ordered_products,
+      )
     }
-    return searchManualOrderProductsInCatalog(catalog, normalized)
+    if (normalized) {
+      const defaultPreview = await cachedRead('/api/auth/me/catalog/products/search', scope)
+      if (Array.isArray(defaultPreview?.products)) {
+        return searchManualOrderProductList(
+          defaultPreview.products,
+          normalized,
+          defaultPreview.has_ordered_products,
+        )
+      }
+    }
+    return null
   }
 
   if (isNetworkOffline()) {
     return searchLocalCatalog().then((local) => local || request(path, { headers: authHeaders(token) }))
   }
 
+  // Warm the complete catalog when opening this flow so later searches work
+  // offline, even if the seller has never opened catalog management.
+  if (!normalized) {
+    try {
+      const catalog = await ensureSellerCatalogCached(token)
+      const local = searchManualOrderProductsInCatalog(catalog, normalized)
+      if (local) return local
+    } catch {
+      // The search endpoint below remains available if warming the catalog fails.
+    }
+  }
+
   return request(path, { headers: authHeaders(token) }).catch(async (error) => {
-    if (isNetworkOffline() || [OFFLINE_CACHE_MISS_CODE, NETWORK_ERROR_CODE].includes(error?.code)) {
+    if (isNetworkOffline()
+      || [OFFLINE_CACHE_MISS_CODE, NETWORK_ERROR_CODE].includes(error?.code)
+      || error?.status >= 500) {
       const local = await searchLocalCatalog()
       if (local) return local
     }

@@ -41,7 +41,8 @@ import { clearedDateFilter, countActiveFilters } from '../../shared/componentes/
 import { isAssignableOrder, orderCanBeReassigned, unpaidQvaPayOrder } from '../utils/courierReassign.js'
 import SellerSelect from '../componentes/SellerSelect.jsx'
 import { fetchSellerMensajeros } from '../../mensajeros/api.js'
-import { isNetworkOffline } from '../../syncManager/index.js'
+import { isNetworkOffline, NETWORK_STATUS_EVENT } from '../../syncManager/index.js'
+import { ensureSellerCatalogCached } from '../../products/api.js'
 
 const SELLER_ORDERS_PAGE_SIZE = 15
 
@@ -136,7 +137,7 @@ export default function SellerOrders() {
   const [orderStatusCounts, setOrderStatusCounts] = useState(cachedOrders?.counts ?? { pending: 0, completed: 0 })
   const [loadingMoreOrders, setLoadingMoreOrders] = useState(false)
   const loadedOrdersCount = useRef(cachedOrders?.loadedCount ?? cachedOrders?.items?.length ?? 0)
-  const [loading, setLoading] = useState(!cachedOrders)
+  const [loading, setLoading] = useState(() => !cachedOrders && !isNetworkOffline())
   const [error, setError] = useState('')
   const [activeTab, setActiveTab] = useState('pending')
   const [tabDirection, setTabDirection] = useState(1)
@@ -168,6 +169,37 @@ export default function SellerOrders() {
   const [selectedOrderIds, setSelectedOrderIds] = useState([])
   const [assignOpen, setAssignOpen] = useState(false)
   const [assignNotice, setAssignNotice] = useState('')
+
+  useEffect(() => {
+    const token = getSellerToken()
+    if (!token) return undefined
+    let active = true
+    let wasOffline = isNetworkOffline()
+    const cacheCatalog = async () => {
+      if (!active || isNetworkOffline()) return
+      try {
+        await ensureSellerCatalogCached(token)
+      } catch {
+        // El registro manual continúa disponible con los datos ya guardados.
+      }
+    }
+    const onNetworkStatus = (event) => {
+      if (event.detail?.online) {
+        void cacheCatalog()
+        if (wasOffline) void loadOrders({ silent: true })
+        wasOffline = false
+      } else {
+        wasOffline = true
+        setLoading(false)
+      }
+    }
+    void cacheCatalog()
+    window.addEventListener(NETWORK_STATUS_EVENT, onNetworkStatus)
+    return () => {
+      active = false
+      window.removeEventListener(NETWORK_STATUS_EVENT, onNetworkStatus)
+    }
+  }, [loadOrders])
 
   useEffect(() => {
     let active = true
@@ -231,12 +263,9 @@ export default function SellerOrders() {
 
   useEffect(() => {
     if (skipInitialRef.current) return
-    if (isNetworkOffline()) {
-      setLoading(false)
-      return
-    }
+    if (isNetworkOffline()) return
     loadOrders()
-  }, [loadOrders])
+  }, [loadOrders, skipInitialRef])
 
   useEffect(() => {
     const remap = (event) => {

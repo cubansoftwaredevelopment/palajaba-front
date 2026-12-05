@@ -7,6 +7,7 @@ import {
   flattenCatalogProducts,
   getProductSearchStatus,
   inferManualOrderPaymentCurrency,
+  searchManualOrderProductList,
   searchManualOrderProductsInCatalog,
   validateManualOrderDraft,
 } from '../../src/seller/utils/sellerManualOrder.js'
@@ -59,6 +60,17 @@ test('searchManualOrderProductsInCatalog distingue catálogo local no cargado de
     total: 0,
     has_ordered_products: false,
   })
+})
+
+test('searchManualOrderProductList busca productos de la respuesta guardada sin depender del endpoint', () => {
+  const result = searchManualOrderProductList([
+    { id: 'p1', name: 'Arroz', category_name: 'Despensa' },
+    { id: 'p2', name: 'Aceite', category_name: 'Cocina' },
+  ], 'despensa', true)
+
+  assert.equal(result.total, 1)
+  assert.equal(result.products[0].id, 'p1')
+  assert.equal(result.has_ordered_products, true)
 })
 
 test('buildManualOrderPayload replica estructura de pedido normal', () => {
