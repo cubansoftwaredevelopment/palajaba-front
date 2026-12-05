@@ -25,7 +25,6 @@ import SellerSuccessAlert from '../componentes/SellerSuccessAlert.jsx'
 import {
   sellerBtnPrimary,
   sellerCharCounter,
-  sellerChoice,
   sellerFocusRing,
   sellerFormActions,
   sellerHint,
@@ -132,7 +131,9 @@ export default function SellerProfile({ onSubsectionChange }) {
   const { snapshot: panelSnapshot, commit: commitPanel } = useSectionSnapshot('seller', 'profile-panel')
   const { snapshot: qvaSnapshot, commit: commitQva } = useSectionSnapshot('seller', 'profile-qvapay')
   const cachedQva = qvaSnapshot?.data
-  const [activePanel, setActivePanel] = useState(panelSnapshot?.data ?? null)
+  const [activePanel, setActivePanel] = useState(() => (
+    isProfileHubPanel(panelSnapshot?.data) ? panelSnapshot.data : null
+  ))
   const [photoUrl, setPhotoUrl] = useState(profile?.profile_photo_url ?? null)
   const [photoUploading, setPhotoUploading] = useState(false)
   const [location, setLocation] = useState(profile?.business_location ?? null)
@@ -146,7 +147,6 @@ export default function SellerProfile({ onSubsectionChange }) {
     profile?.business_area?.municipality_id ?? '',
   )
   const [deliveryAreas, setDeliveryAreas] = useState(profile?.delivery_areas ?? [])
-  const [gestoresEnabled, setGestoresEnabled] = useState(Boolean(profile?.gestores_enabled))
   const [loading, setLoading] = useState(false)
   const [errorToast, setErrorToast] = useState(null)
   const [seenProfileRequest, setSeenProfileRequest] = useState(0)
@@ -346,7 +346,7 @@ export default function SellerProfile({ onSubsectionChange }) {
         biography: biography.trim() || null,
         social_links: socialLinksPayload(socialLinks),
         offers_delivery: deliveryAreas.length > 0,
-        gestores_enabled: gestoresEnabled,
+        gestores_enabled: Boolean(profile.gestores_enabled),
         business_area: businessArea,
         delivery_areas: dedupeDeliveryAreas(deliveryAreas, businessArea),
         clear_business_location: !location,
@@ -370,7 +370,6 @@ export default function SellerProfile({ onSubsectionChange }) {
     return (
       normalizeText(biography) !== normalizeText(profile.biography) ||
       socialLinksSignature(socialLinks) !== socialLinksSignature(socialLinksFromProfile(profile)) ||
-      gestoresEnabled !== Boolean(profile.gestores_enabled) ||
       !sameLocation(location, profile.business_location) ||
       !sameBusinessArea(
         getBusinessAreaFromSelection(businessProvinceId, businessMunicipalityId),
@@ -382,7 +381,6 @@ export default function SellerProfile({ onSubsectionChange }) {
     profile,
     biography,
     socialLinks,
-    gestoresEnabled,
     location,
     businessProvinceId,
     businessMunicipalityId,
@@ -542,36 +540,6 @@ export default function SellerProfile({ onSubsectionChange }) {
     </>
   )
 
-  const gestoresFields = (
-    <SellerSection
-      label="¿Usas gestores de venta?"
-      hint="Si lo activas, podrás crear gestores y aparecerá la sección Gestores en tu panel. El plan Básico permite 10, Prueba y Pro hasta 25, y Premium es ilimitado."
-    >
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setGestoresEnabled(true)
-            markDirty()
-          }}
-          className={sellerChoice(gestoresEnabled === true)}
-        >
-          Sí
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setGestoresEnabled(false)
-            markDirty()
-          }}
-          className={sellerChoice(gestoresEnabled === false)}
-        >
-          No
-        </button>
-      </div>
-    </SellerSection>
-  )
-
   const socialFields = (
     <SellerSocialLinksEditor
       links={socialLinks}
@@ -590,8 +558,6 @@ export default function SellerProfile({ onSubsectionChange }) {
         return locationFields
       case PROFILE_PANEL_IDS.social:
         return socialFields
-      case PROFILE_PANEL_IDS.gestores:
-        return gestoresFields
       case PROFILE_PANEL_IDS.advanced:
         return <SellerAdvancedProfileSettings profile={profile} onUpdated={refreshProfile} embedded readOnly={readOnly} />
       case PROFILE_PANEL_IDS.advertising:

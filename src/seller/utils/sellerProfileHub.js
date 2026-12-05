@@ -6,7 +6,6 @@ export const PROFILE_PANEL_IDS = Object.freeze({
   location: 'location',
   social: 'social',
   storeContent: 'storeContent',
-  gestores: 'gestores',
   advanced: 'advanced',
   advertising: 'advertising',
   plan: 'plan',
@@ -19,7 +18,6 @@ export const PROFILE_FORM_PANEL_IDS = Object.freeze([
   PROFILE_PANEL_IDS.identity,
   PROFILE_PANEL_IDS.location,
   PROFILE_PANEL_IDS.social,
-  PROFILE_PANEL_IDS.gestores,
 ])
 
 const PANELS = Object.freeze({
@@ -57,13 +55,6 @@ const PANELS = Object.freeze({
     description: 'FAQ, sobre nosotros, entrega y términos',
     kind: 'panel',
     icon: 'storeContent',
-  },
-  [PROFILE_PANEL_IDS.gestores]: {
-    id: PROFILE_PANEL_IDS.gestores,
-    label: 'Gestores de venta',
-    description: 'Activa tu red de revendedores',
-    kind: 'form',
-    icon: 'gestores',
   },
   [PROFILE_PANEL_IDS.advanced]: {
     id: PROFILE_PANEL_IDS.advanced,
@@ -121,7 +112,6 @@ export const PROFILE_MENU_SECTIONS = Object.freeze([
       PROFILE_PANEL_IDS.location,
       PROFILE_PANEL_IDS.social,
       PROFILE_PANEL_IDS.storeContent,
-      PROFILE_PANEL_IDS.gestores,
       PROFILE_PANEL_IDS.payments,
     ],
   },

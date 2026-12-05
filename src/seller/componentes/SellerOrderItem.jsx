@@ -80,7 +80,9 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
               <span className="font-display text-sm font-bold text-brand-green">
                 #{orderCode}
               </span>
-              {order.offline_pending || order.mensajeria?.pending_send ? (
+              {order.offline_pending_cancel ? (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.58rem] font-bold text-amber-900">Cancelación pendiente</span>
+              ) : order.offline_pending || order.mensajeria?.pending_send ? (
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[0.58rem] font-bold text-amber-900">Pendiente de enviar</span>
               ) : null}
               {customerPaid ? (
@@ -97,7 +99,7 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
                 <span className="rounded-full bg-red-100 px-2 py-0.5 text-[0.58rem] font-bold uppercase tracking-[0.05em] text-red-800">
                   Cancelado
                 </span>
-              ) : isPending ? (
+              ) : isPending && !order.offline_pending_cancel ? (
                 customerPaid ? null : (
                 <span className="rounded-full bg-brand-yellow/20 px-2 py-0.5 text-[0.58rem] font-bold uppercase tracking-[0.05em] text-brand-carmelita">
                   Requiere acción

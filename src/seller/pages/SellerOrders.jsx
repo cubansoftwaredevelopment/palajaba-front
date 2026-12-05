@@ -245,11 +245,17 @@ export default function SellerOrders() {
         void loadOrders({ silent: true })
       }
     }
+    const onWriteFailed = (event) => {
+      const path = String(event.detail?.path || '')
+      if (path.startsWith('/api/auth/me/orders')) void loadOrders({ silent: true })
+    }
     window.addEventListener('pala-jaba:offline-id-remapped', remap)
     window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
+    window.addEventListener('pala-jaba:queued-write-failed', onWriteFailed)
     return () => {
       window.removeEventListener('pala-jaba:offline-id-remapped', remap)
       window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)
+      window.removeEventListener('pala-jaba:queued-write-failed', onWriteFailed)
     }
   }, [loadOrders])
 
@@ -466,7 +472,18 @@ export default function SellerOrders() {
 
     try {
       const token = getSellerToken()
-      await deleteSellerOrder(token, selectedOrder.id)
+      const result = await deleteSellerOrder(token, selectedOrder.id)
+      if (result?.queuedOffline) {
+        const pendingOrder = { ...selectedOrder, ...result, offline_pending: true, offline_pending_cancel: true }
+        setOrders((current) => current.map((item) => String(item.id) === String(selectedOrder.id) ? pendingOrder : item))
+        setSelectedOrder(null)
+        setNotice({
+          id: `${Date.now()}`,
+          title: 'Cancelación pendiente de enviar',
+          content: 'El pedido se cancelará cuando vuelva la conexión.',
+        })
+        return
+      }
       setOrders((current) => current.filter((item) => item.id !== selectedOrder.id))
       loadedOrdersCount.current = Math.max(0, loadedOrdersCount.current - 1)
       setOrderStatusCounts((current) => ({

@@ -36,14 +36,22 @@ async function patchLocalGestores(token, change) {
 }
 
 async function patchLocalOrders(token, change) {
-  const path = '/api/auth/me/orders?offset=0&limit=25'
+  const paths = [
+    '/api/auth/me/orders?offset=0&limit=15',
+    '/api/auth/me/orders?offset=0&limit=25',
+  ]
   const scope = accountCacheScopeFromToken(token || getSellerToken())
-  const page = await cachedRead(path, scope)
-  const updatedPage = page?.items ? change(page) : null
-  if (updatedPage) await rememberRead(path, updatedPage, scope)
+  const pages = await Promise.all(paths.map((path) => cachedRead(path, scope)))
+  let updatedPage = null
+  for (let index = 0; index < pages.length; index += 1) {
+    if (!pages[index]?.items) continue
+    const nextPage = change(pages[index])
+    await rememberRead(paths[index], nextPage, scope)
+    if (index === 1 || !updatedPage) updatedPage = nextPage
+  }
   const accountId = accountIdFromToken(token)
   const record = await readAccount('seller', accountId)
-  const localPage = record?.sections?.pedidos?.data?.items ? record.sections.pedidos.data : page
+  const localPage = record?.sections?.pedidos?.data?.items ? record.sections.pedidos.data : updatedPage
   if (accountId && localPage?.items) {
     record.sections = { ...(record?.sections || {}), pedidos: { ...(record?.sections?.pedidos || {}), data: change(localPage) } }
     await writeAccount('seller', accountId, record.sections)
@@ -266,8 +274,23 @@ export function deleteSellerOrder(token, orderId) {
     },
     queueOffline: true,
   }).then(async (result) => {
-    if (result?.queuedOffline) await patchLocalOrders(token, (page) => ({ ...page, items: page.items.filter((item) => item.id !== orderId), total: Math.max(0, (page.total || page.items.length) - 1) }))
-    return result
+    if (!result?.queuedOffline) return result
+    let pendingOrder = null
+    const queuedAt = new Date().toISOString()
+    await patchLocalOrders(token, (page) => ({
+      ...page,
+      items: page.items.map((item) => {
+        if (String(item.id) !== String(orderId)) return item
+        pendingOrder = {
+          ...item,
+          offline_pending: true,
+          offline_pending_cancel: true,
+          offline_pending_cancel_queued_at: queuedAt,
+        }
+        return pendingOrder
+      }),
+    }))
+    return { ...(pendingOrder || { id: orderId }), queuedOffline: true, requestId: result.requestId }
   });
 }
 

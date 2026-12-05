@@ -230,7 +230,7 @@ export default function SellerOrderDetailModal({
   const qvapay = order.qvapay
   const evidence = qvapay?.evidence
   const orderSettled = order.status === 'completed' || order.status === 'cancelled'
-  const canMarkDone = order.status === 'pending_confirmation' && !isQvaOrder && !readOnly
+  const canMarkDone = order.status === 'pending_confirmation' && !isQvaOrder && !readOnly && !order.offline_pending_cancel
   const orderWorkflowLabel = order.status === 'completed'
     ? 'Compra realizada'
     : order.status === 'cancelled'
@@ -248,7 +248,7 @@ export default function SellerOrderDetailModal({
   const supportReported = Boolean(qvapay?.seller_support_reported) || supportReportedOrderId === order.id
   const qvaAwaitingStore = isQvaOrder && qvapay?.request_status === 'pending_seller'
   const qvaAwaitingEvidence = isQvaOrder && qvapay?.payment_status === 'paid'
-  const canEditItems = isPending && !isQvaOrder && !readOnly
+  const canEditItems = isPending && !isQvaOrder && !readOnly && !order.offline_pending_cancel
   const canRefund = isQvaOrder
     && qvapay?.payment_status === 'paid'
     && (qvapay?.release_status === 'held' || qvapay?.release_status === 'retry')
@@ -925,18 +925,29 @@ export default function SellerOrderDetailModal({
                   </svg>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-brand-green">¿La compra no se concretó?</p>
-                  <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/85">
-                    Si el cliente no confirmó por WhatsApp, puedes quitar el pedido de tu bandeja.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmCancel(true)}
-                    disabled={readOnly || saving || cancelling}
-                    className={`mt-3 ${sellerBtnSecondary} !border-brand-carmelita/20 !text-brand-carmelita active:!bg-brand-carmelita/8`}
-                  >
-                    Cancelar pedido
-                  </button>
+                  {order.offline_pending_cancel ? (
+                    <>
+                      <p className="text-sm font-bold text-brand-green">Cancelación pendiente</p>
+                      <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/85">
+                        La solicitud se enviará cuando vuelva la conexión. El pedido seguirá visible hasta que el servidor confirme la cancelación.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-bold text-brand-green">¿La compra no se concretó?</p>
+                      <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/85">
+                        Si el cliente no confirmó por WhatsApp, puedes quitar el pedido de tu bandeja.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancel(true)}
+                        disabled={readOnly || saving || cancelling}
+                        className={`mt-3 ${sellerBtnSecondary} !border-brand-carmelita/20 !text-brand-carmelita active:!bg-brand-carmelita/8`}
+                      >
+                        Cancelar pedido
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -954,7 +965,7 @@ export default function SellerOrderDetailModal({
               Cerrar
             </button>
           ) : null}
-          {isPending && !isQvaOrder && hasPendingChanges && !readOnly ? (
+          {isPending && !isQvaOrder && hasPendingChanges && !readOnly && !order.offline_pending_cancel ? (
             <button
               type="button"
               onClick={handleSaveChanges}
