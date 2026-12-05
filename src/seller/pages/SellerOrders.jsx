@@ -171,37 +171,6 @@ export default function SellerOrders() {
   const [assignNotice, setAssignNotice] = useState('')
 
   useEffect(() => {
-    const token = getSellerToken()
-    if (!token) return undefined
-    let active = true
-    let wasOffline = isNetworkOffline()
-    const cacheCatalog = async () => {
-      if (!active || isNetworkOffline()) return
-      try {
-        await ensureSellerCatalogCached(token)
-      } catch {
-        // El registro manual continúa disponible con los datos ya guardados.
-      }
-    }
-    const onNetworkStatus = (event) => {
-      if (event.detail?.online) {
-        void cacheCatalog()
-        if (wasOffline) void loadOrders({ silent: true })
-        wasOffline = false
-      } else {
-        wasOffline = true
-        setLoading(false)
-      }
-    }
-    void cacheCatalog()
-    window.addEventListener(NETWORK_STATUS_EVENT, onNetworkStatus)
-    return () => {
-      active = false
-      window.removeEventListener(NETWORK_STATUS_EVENT, onNetworkStatus)
-    }
-  }, [loadOrders])
-
-  useEffect(() => {
     let active = true
     fetchSellerMensajeros(getSellerToken())
       .then((data) => {
@@ -262,9 +231,40 @@ export default function SellerOrders() {
   }, [loadingMoreOrders, ordersHasMore])
 
   useEffect(() => {
-    if (skipInitialRef.current) return
-    if (isNetworkOffline()) return
-    loadOrders()
+    const token = getSellerToken()
+    if (!token) return undefined
+    let active = true
+    let wasOffline = isNetworkOffline()
+    const cacheCatalog = async () => {
+      if (!active || isNetworkOffline()) return
+      try {
+        await ensureSellerCatalogCached(token)
+      } catch {
+        // El registro manual continúa disponible con los datos ya guardados.
+      }
+    }
+    const onNetworkStatus = (event) => {
+      if (event.detail?.online) {
+        void cacheCatalog()
+        if (wasOffline) void loadOrders({ silent: true })
+        wasOffline = false
+      } else {
+        wasOffline = true
+        setLoading(false)
+      }
+    }
+    void cacheCatalog()
+    window.addEventListener(NETWORK_STATUS_EVENT, onNetworkStatus)
+    return () => {
+      active = false
+      window.removeEventListener(NETWORK_STATUS_EVENT, onNetworkStatus)
+    }
+  }, [loadOrders])
+
+  useEffect(() => {
+    if (skipInitialRef.current || isNetworkOffline()) return undefined
+    const timer = window.setTimeout(() => { void loadOrders() }, 0)
+    return () => window.clearTimeout(timer)
   }, [loadOrders, skipInitialRef])
 
   useEffect(() => {
