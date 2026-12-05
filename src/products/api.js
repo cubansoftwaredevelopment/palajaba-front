@@ -1,4 +1,5 @@
-import { OFFLINE_CACHE_MISS_CODE, NETWORK_ERROR_CODE, request } from '../api/client.js'
+import { NETWORK_ERROR_CODE, request } from '../api/client.js'
+import { OFFLINE_CACHE_MISS_CODE } from '../api/offlinePolicy.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
