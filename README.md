@@ -1,6 +1,6 @@
 # Pa' La Jaba — Frontend
 
-React + Vite + Capacitor (`com.palajaba.app`).
+React + Vite + Capacitor. El identificador nativo se configura con `CAPACITOR_APP_ID` en `.env`.
 
 ## Nueva versión de la app Android
 
@@ -10,10 +10,13 @@ La versión que ve el usuario y que compara el aviso de actualización es el **`
 
 | Archivo | Uso |
 | --- | --- |
-| `.env.dev` | API/local o staging (ver `.env.dev.example`) |
-| `.env.prod` | API de producción (ver `.env.prod.example`) |
+| `env_dev` | API/local o staging (ver `env_dev.example`) |
+| `env_prod` | API de producción (ver `env_prod.example`) |
 
 Al generar el APK se copia el archivo del entorno a `.env` y Vite construye con ese modo.
+`GOOGLE_SERVICES_JSON=dev` usa `android/app/dev-google-services.json`; `GOOGLE_SERVICES_JSON=pro` usa `android/app/pro-google-services.json`. El script copia el seleccionado a `android/app/google-services.json` antes de construir.
+
+El script de Capacitor propaga `CAPACITOR_APP_ID` a Capacitor, Android, iOS y los archivos de asociación de enlaces antes de construir. Si cambia el identificador, registra la app con ese paquete en Firebase y reemplaza las configuraciones Firebase correspondientes (`android/app/google-services.json` y/o `ios/App/App/GoogleService-Info.plist`); la sincronización valida que coincidan.
 
 ### 1. Generar el APK
 
@@ -104,8 +107,9 @@ Copia la línea `SHA256:` en `public/.well-known/assetlinks.json`. Si firmas con
 Tras instalar la APK:
 
 ```bash
-adb shell pm verify-app-links --re-verify com.palajaba.app
-adb shell pm get-app-links com.palajaba.app
+export CAPACITOR_APP_ID="$(sed -n 's/^CAPACITOR_APP_ID=//p' .env)"
+adb shell pm verify-app-links --re-verify "$CAPACITOR_APP_ID"
+adb shell pm get-app-links "$CAPACITOR_APP_ID"
 ```
 
 Pruebas (sustituye `SITE_URL` por tu `VITE_SITE_URL`, p. ej. `https://palajaba.com`):
@@ -118,8 +122,8 @@ adb shell am start -a android.intent.action.VIEW -d "$SITE_URL/aplicacion"
 
 ### iOS: Team ID y Associated Domains
 
-1. En Apple Developer, activa **Associated Domains** para el App ID `com.palajaba.app`.
-2. Sustituye `TEAMID` en `public/.well-known/apple-app-site-association` por tu Apple Team ID (`TEAMID.com.palajaba.app`).
+1. En Apple Developer, activa **Associated Domains** para el App ID configurado en `CAPACITOR_APP_ID`.
+2. Sustituye `TEAMID` en `public/.well-known/apple-app-site-association` por tu Apple Team ID (`TEAMID.<CAPACITOR_APP_ID>`).
 3. Firma la app con un perfil que incluya Associated Domains.
 4. Tras desplegar el front, comprueba que `{SITE_URL}/.well-known/apple-app-site-association` responde **200**, JSON, sin redirect.
 

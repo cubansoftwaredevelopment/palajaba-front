@@ -16,5 +16,7 @@ if (-not $CapArgs -or $CapArgs.Count -eq 0) {
 }
 
 Write-Output "Node $(node -v)"
+node ./scripts/sync-capacitor-app-id.mjs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 npx cap @CapArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

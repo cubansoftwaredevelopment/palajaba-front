@@ -3,7 +3,7 @@
     "apps": [],
     "details": [
       {
-        "appIDs": ["TEAMID.com.palajaba.app"],
+        "appIDs": ["TEAMID.com.dev_palajaba.app"],
         "components": [
           { "/": "/*" }
         ],

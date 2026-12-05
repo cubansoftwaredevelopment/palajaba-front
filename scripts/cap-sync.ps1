@@ -7,6 +7,8 @@ Ensure-Node22
 Set-Location $FrontRoot
 
 Write-Output "Node $(node -v)"
+node ./scripts/sync-capacitor-app-id.mjs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 npm run build
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

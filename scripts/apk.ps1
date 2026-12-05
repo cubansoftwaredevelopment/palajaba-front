@@ -237,6 +237,8 @@ Update-IosMarketingVersion -PlistPath $iosPlist -VersionName $AppVersion
 
 Write-Output "Node $(node -v)"
 Write-Output "Android versionName=$AppVersion versionCode=$appliedCode"
+node ./scripts/sync-capacitor-app-id.mjs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Invoke-FrontProductionBuild -Mode $viteMode
 
 npx cap sync

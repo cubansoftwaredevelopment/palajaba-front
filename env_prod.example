@@ -4,3 +4,5 @@ VITE_SITE_URL=
 VITE_CLARITY_PROJECT_ID=
 # Deep links iOS: sustituye TEAMID en public/.well-known/apple-app-site-association
 # APPLE_TEAM_ID=
+CAPACITOR_APP_ID=com.palajaba.app
+GOOGLE_SERVICES_JSON=pro

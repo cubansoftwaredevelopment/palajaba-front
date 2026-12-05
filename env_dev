@@ -3,3 +3,5 @@
 VITE_API_URL=https://palajaba-back.onrender.com
 VITE_SITE_URL=https://palajaba-front.onrender.com
 
+CAPACITOR_APP_ID=com.dev_palajaba.app
+GOOGLE_SERVICES_JSON=dev
