@@ -352,6 +352,18 @@ export function updateCatalogTheme(token, catalogTheme, catalogPalette) {
 }
 
 export function fetchCatalogCurrencies(token) {
+  const scope = accountCacheScopeFromToken(token)
+  if (isNetworkOffline()) {
+    return cachedRead('/api/auth/me/catalog/currencies', scope).then(async (cached) => {
+      if (cached !== undefined) return cached
+      return cachedRead('/api/auth/me/catalog/currencies')
+    }).then((cached) => {
+      if (cached !== undefined) return cached
+      return request('/api/auth/me/catalog/currencies', {
+        headers: authHeaders(token),
+      })
+    })
+  }
   return request('/api/auth/me/catalog/currencies', {
     headers: authHeaders(token),
   })
@@ -364,7 +376,9 @@ export function warmCatalogProductLookups(token) {
     cachedRead('/api/categories/'),
   ]).then(([currencies, categories]) => {
     const requests = []
-    if (currencies === undefined) requests.push(fetchCatalogCurrencies(token))
+    if (currencies === undefined) requests.push(cachedRead('/api/auth/me/catalog/currencies').then((shared) => (
+      shared === undefined ? fetchCatalogCurrencies(token) : shared
+    )))
     if (categories === undefined) requests.push(fetchCategories())
     return Promise.allSettled(requests)
   })

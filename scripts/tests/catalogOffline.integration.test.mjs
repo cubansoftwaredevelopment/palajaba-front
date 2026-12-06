@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 
 import { buildQueuedCatalogProduct } from '../../src/products/api.js'
+import { mergeBaseCurrencies } from '../../src/shared/utils/baseCurrencies.js'
+import { resolveMediaUrl } from '../../src/shared/utils/media.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../src')
 const source = (path) => readFileSync(join(root, path), 'utf8')
@@ -26,6 +28,30 @@ test('el producto offline conserva valores locales y la foto de vista previa', (
   assert.equal(product.category_id, 'cat-1')
   assert.equal(product.image_url, 'data:image/png;base64,abc')
   assert.deepEqual(product.images, [{ id: 'local-image', image_url: 'data:image/png;base64,abc', is_frontal: true }])
+  assert.equal(resolveMediaUrl(product.image_url), product.image_url)
+})
+
+test('las URLs de imagen locales se muestran sin tratarlas como rutas del servidor', () => {
+  const dataUrl = 'data:image/png;base64,abc'
+  const objectUrl = 'blob:https://app.local/product-image'
+
+  assert.equal(resolveMediaUrl(dataUrl), dataUrl)
+  assert.equal(resolveMediaUrl(objectUrl), objectUrl)
+})
+
+test('combina las monedas base recibidas en distintas formas de respuesta API', () => {
+  const currencies = mergeBaseCurrencies(
+    [{ code: 'CUP', label: 'Peso cubano (CUP)', symbol: '$' }],
+    {
+      data: {
+        products: [{ base_currency: 'USD', accepted_currencies: ['MLC'] }],
+        currency_options: ['EUR'],
+      },
+    },
+  )
+
+  assert.deepEqual(currencies.map(({ code }) => code), ['CUP', 'EUR', 'MLC', 'QUSD', 'USD'])
+  assert.equal(currencies.find(({ code }) => code === 'CUP').label, 'Peso cubano (CUP)')
 })
 
 test('crear producto encola multipart con foto y prepara los catálogos de consulta', () => {
@@ -36,10 +62,13 @@ test('crear producto encola multipart con foto y prepara los catálogos de consu
   assert.match(productsApi, /body:\s*formData,[\s\S]*?queueOffline:\s*true/)
   assert.match(productsApi, /queueMeta:\s*\{\s*localId/)
   assert.match(productsApi, /warmCatalogProductLookups/)
+  assert.match(productsApi, /cachedRead\('\/api\/auth\/me\/catalog\/currencies'\)/)
   assert.match(sellerCatalog, /warmCatalogProductLookups\(token\)/)
   assert.match(sellerCatalog, /guardado localmente y en espera de conexión/)
   assert.match(createModal, /Promise\.allSettled\(\[/)
   assert.doesNotMatch(createModal, /setCurrencies\(\[\]\)/)
+  assert.match(source('api/client.js'), /cacheBaseCurrenciesFromPayload\(payload, cacheScope\)/)
+  assert.match(source('syncManager/index.js'), /cacheBaseCurrenciesFromPayload\(data, scope\)/)
 })
 
 test('la vista previa offline usa el catálogo local y persiste el tema optimista', () => {

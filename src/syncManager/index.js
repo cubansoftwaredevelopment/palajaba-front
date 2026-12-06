@@ -2,8 +2,9 @@ import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Network } from '@capacitor/network'
 import { deleteOutbox, getRead, listOutbox, putOutbox, putRead, replaceReadReference } from './lib/store.js'
-import { replaceAccountReference } from './accountCache.js'
+import { accountCacheScopeFromToken, replaceAccountReference } from './accountCache.js'
 import { getOutboxRetryAt, OUTBOX_RETRY_MS } from './retryPolicy.js'
+import { BASE_CURRENCIES_CACHE_PATH, extractBaseCurrencies, mergeBaseCurrencies } from '../shared/utils/baseCurrencies.js'
 
 const PendingRequests = registerPlugin('PendingRequests')
 
@@ -53,6 +54,18 @@ export async function cachedRead(path, scope = '') {
   } catch {
     return undefined
   }
+}
+
+/** Cache supported currencies found in any API response for immediate offline use. */
+export async function cacheBaseCurrenciesFromPayload(payload, scope = '') {
+  if (!extractBaseCurrencies(payload).length) return null
+  const scoped = await cachedRead(BASE_CURRENCIES_CACHE_PATH, scope)
+  const shared = scope && scoped === undefined ? await cachedRead(BASE_CURRENCIES_CACHE_PATH) : undefined
+  const merged = mergeBaseCurrencies(scoped ?? shared, payload)
+  if (!merged) return null
+  await rememberRead(BASE_CURRENCIES_CACHE_PATH, merged, scope)
+  if (scope) await rememberRead(BASE_CURRENCIES_CACHE_PATH, merged)
+  return merged
 }
 
 export function isNetworkOffline() {
@@ -264,6 +277,12 @@ async function sendQueued(row) {
     return 'retry'
   }
   const data = response.status === 204 ? null : await response.clone().json().catch(() => null)
+  if (data) {
+    const authorization = headers.Authorization || headers.authorization || ''
+    const token = String(authorization).replace(/^Bearer\s+/i, '')
+    const scope = accountCacheScopeFromToken(token)
+    await cacheBaseCurrenciesFromPayload(data, scope)
+  }
   if (row.queueMeta?.localId || row.queueMeta?.localPreview) {
     const resolved = row.queueMeta?.resolveWith ? data?.[row.queueMeta.resolveWith] : null
     const realId = (Array.isArray(resolved) ? resolved.at(-1)?.id : resolved?.id ?? resolved) ?? data?.id ?? data?.category_id ?? data?.product_id

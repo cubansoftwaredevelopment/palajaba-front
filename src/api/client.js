@@ -1,5 +1,5 @@
 import { getUserFacingMessage } from '../shared/utils/userFacingError.js'
-import { cachedRead, deferSend, dropSend, enqueueSend, holdSend, isNetworkOffline, notifyNetworkStatus, releaseHold, rememberRead, OUTBOX_PENDING_EVENT } from '../syncManager/index.js'
+import { cacheBaseCurrenciesFromPayload, cachedRead, deferSend, dropSend, enqueueSend, holdSend, isNetworkOffline, notifyNetworkStatus, releaseHold, rememberRead, OUTBOX_PENDING_EVENT } from '../syncManager/index.js'
 import { accountCacheScopeFromToken } from '../syncManager/accountCache.js'
 import { OFFLINE_CACHE_MISS_CODE, OFFLINE_REQUIRES_CONNECTION_CODE, offlineRequestAction, requiresImmediateConnection } from './offlinePolicy.js'
 
@@ -253,6 +253,7 @@ export async function request(path, options = {}) {
   }
 
   const payload = await response.json();
+  await cacheBaseCurrenciesFromPayload(payload, cacheScope)
   if (tracked && method === "GET") await rememberRead(path, payload, cacheScope);
   return payload;
 }
