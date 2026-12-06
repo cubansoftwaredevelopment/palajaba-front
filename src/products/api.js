@@ -2,7 +2,7 @@ import { NETWORK_ERROR_CODE, request } from '../api/client.js'
 import { OFFLINE_CACHE_MISS_CODE } from '../api/offlinePolicy.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
-import { getSellerToken } from '../seller/utils/sellerAuth.js'
+import { getSellerProfile, getSellerToken, updateSellerProfileCache } from '../seller/utils/sellerAuth.js'
 import { searchManualOrderProductList, searchManualOrderProductsInCatalog } from '../seller/utils/sellerManualOrder.js'
 
 const SELLER_CATALOG_PATH = '/api/auth/me/catalog'
@@ -64,6 +64,15 @@ function formValues(formData, localPreview = '') {
     image_url: localPreview,
     images: localPreview ? [{ id: 'local-image', image_url: localPreview, is_frontal: true }] : [],
     popularity: 0,
+  }
+}
+
+export function buildQueuedCatalogProduct(localId, formData, localPreview = '') {
+  return {
+    id: localId,
+    ...formValues(formData, localPreview),
+    sort_order: 0,
+    queuedOffline: true,
   }
 }
 
@@ -305,19 +314,59 @@ export function updateCatalogTheme(token, catalogTheme, catalogPalette) {
     }),
     queueOffline: true,
   }).then(async (result) => {
-    if (!result?.queuedOffline) return result
+    const savedTheme = result?.catalog_theme || catalogTheme
+    const savedPalette = result?.catalog_palette || catalogPalette
     const scope = accountCacheScopeFromToken(token)
-    const profile = await cachedRead('/api/auth/me', scope)
-    const next = { ...(profile || {}), catalog_theme: catalogTheme, catalog_palette: catalogPalette || profile?.catalog_palette }
-    await rememberRead('/api/auth/me', next, scope)
-    await changeCachedCatalog((catalog) => ({ ...catalog, catalog_theme: catalogTheme, catalog_palette: catalogPalette || catalog.catalog_palette }))
-    return { catalog_theme: catalogTheme, catalog_palette: catalogPalette || profile?.catalog_palette, queuedOffline: true }
+    const profile = getSellerProfile() || await cachedRead('/api/auth/me', scope) || {}
+    const nextProfile = {
+      ...profile,
+      catalog_theme: savedTheme,
+      catalog_palette: savedPalette,
+    }
+    updateSellerProfileCache(nextProfile)
+    await rememberRead('/api/auth/me', nextProfile, scope)
+
+    const accountId = accountIdFromToken(token)
+    if (accountId) {
+      const record = await readAccount('seller', accountId)
+      const sections = { ...(record?.sections || {}) }
+      sections.perfil = {
+        ...(sections.perfil || {}),
+        data: { ...(sections.perfil?.data || profile), ...nextProfile },
+      }
+      await writeAccount('seller', accountId, sections)
+    }
+
+    await changeCachedCatalog((catalog) => ({
+      ...catalog,
+      catalog_theme: savedTheme,
+      catalog_palette: savedPalette || catalog.catalog_palette,
+    }))
+    return {
+      ...(result || {}),
+      catalog_theme: savedTheme,
+      catalog_palette: savedPalette,
+      ...(result?.queuedOffline ? { queuedOffline: true } : {}),
+    }
   })
 }
 
 export function fetchCatalogCurrencies(token) {
   return request('/api/auth/me/catalog/currencies', {
     headers: authHeaders(token),
+  })
+}
+
+export function warmCatalogProductLookups(token) {
+  const scope = accountCacheScopeFromToken(token)
+  return Promise.all([
+    cachedRead('/api/auth/me/catalog/currencies', scope),
+    cachedRead('/api/categories/'),
+  ]).then(([currencies, categories]) => {
+    const requests = []
+    if (currencies === undefined) requests.push(fetchCatalogCurrencies(token))
+    if (categories === undefined) requests.push(fetchCategories())
+    return Promise.allSettled(requests)
   })
 }
 
@@ -332,7 +381,7 @@ export async function createCatalogProduct(token, formData) {
     queueMeta: { localId, ...(localPreview ? { localPreview } : {}) },
   })
   if (!result?.queuedOffline) return result
-  const product = { id: localId, ...formValues(formData, localPreview), sort_order: 0, queuedOffline: true }
+  const product = buildQueuedCatalogProduct(localId, formData, localPreview)
   await changeCachedCatalog((catalog) => ({ ...catalog, total_products: (catalog.total_products || 0) + 1, categories: catalog.categories.map((category) => category.id === product.category_id ? { ...category, product_count: (category.product_count || 0) + 1, products: [...(category.products || []), product] } : category) }))
   return product
 }

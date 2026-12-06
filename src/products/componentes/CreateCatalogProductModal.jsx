@@ -284,13 +284,20 @@ export default function CreateCatalogProductModal({
 
         const token = getSellerToken()
 
-        const [currencyData, allBusinessCategories] = await Promise.all([
+        const [currencyResult, categoriesResult] = await Promise.allSettled([
 
           fetchCatalogCurrencies(token),
 
           fetchCategories(),
 
         ])
+
+        const currencyData = currencyResult.status === 'fulfilled' && Array.isArray(currencyResult.value)
+          ? currencyResult.value
+          : []
+        const allBusinessCategories = categoriesResult.status === 'fulfilled' && Array.isArray(categoriesResult.value)
+          ? categoriesResult.value
+          : []
 
         if (!cancelled) {
 
@@ -317,15 +324,7 @@ export default function CreateCatalogProductModal({
         }
 
       } catch {
-
-        if (!cancelled) {
-
-          setCurrencies([])
-
-          setBusinessCategories([])
-
-        }
-
+        // Keep any cached values loaded earlier; offline cache misses must not erase them.
       }
 
     }

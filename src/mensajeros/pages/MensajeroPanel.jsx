@@ -17,7 +17,6 @@ import { fetchMensajeroMe, fetchMensajeroSummary, markMensajeroNoticeRead, start
 import CompletedRouteModal from '../componentes/CompletedRouteModal.jsx'
 import EvidenceGallery from '../componentes/EvidenceGallery.jsx'
 import OrderCourierCost from '../componentes/OrderCourierCost.jsx'
-import MensajeroDeliveryChart from '../componentes/MensajeroDeliveryChart.jsx'
 import MensajeroProfile from '../componentes/MensajeroProfile.jsx'
 import MensajeroRouteView from '../componentes/MensajeroRouteView.jsx'
 import MensajeroOnboardingSheet from '../componentes/MensajeroOnboardingSheet.jsx'
@@ -61,17 +60,6 @@ function MessengerPane({ id, quiet, onRefresh, children }) {
   )
 }
 
-function noticeToast(batch) {
-  const orders = batch.orders || []
-  const detail = orders.map((order) => `#${order.code} ${order.buyer_name}`).join(' · ')
-  return {
-    id: batch.id,
-    title: batch.status === 'in_progress' ? 'Ruta en curso' : 'Mensajería asignada',
-    content: detail || 'Tienes una mensajería asignada.',
-    batch,
-  }
-}
-
 function moneyLine(amounts) {
   const entries = Object.entries(amounts || {})
   if (!entries.length) return '0'
@@ -103,7 +91,6 @@ export default function MensajeroPanel() {
   const [batchLeaving, setBatchLeaving] = useState(false)
   const [doneBatch, setDoneBatch] = useState(null)
   const [toasts, setToasts] = useState([])
-  const toastedRef = useRef(false)
   const [liveFix, setLiveFix] = useState(null)
   const [pendingPoints, setPendingPoints] = useState([])
   const { scrollerRef, scrollingToRef, scrollToPane } = usePaneScroller(PANES, {
@@ -403,7 +390,6 @@ export default function MensajeroPanel() {
             ) : (
               <p className="mt-3 text-sm font-semibold text-brand-carmelita">{data?.done_count || 0} pedidos · {moneyLine(data?.done_amounts)} · {data?.km || 0} km</p>
             )}
-            {data ? <MensajeroDeliveryChart chart={data.delivery_chart} /> : null}
             <ul className="mt-4 space-y-2">
               {batches.map((item) => {
                 const names = tab === 'done'

@@ -10,7 +10,7 @@ import {
   buyerCategorySectionTitle,
   buyerProductRow,
   buyerProductRowArrow,
-  buyerProductRowItem,
+  buyerTwoUpRowItem,
   buyerProductRowArrowLeft,
   buyerProductRowFade,
   buyerProductRowFadeLeft,
@@ -226,11 +226,11 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
       <div className={buyerProductRowWrap}>
         <div
           ref={scrollRef}
-          className={`${buyerProductRow} ${showScrollLeft ? 'lg:pl-12' : ''} ${showScrollRight ? 'pr-12' : ''}`}
+          className={`${buyerProductRow} ${showScrollLeft ? 'lg:pl-12' : ''} ${showScrollRight ? 'lg:pr-12' : ''}`}
           style={showScrollLeft || showScrollRight ? undefined : { overflowX: 'clip', overscrollBehaviorX: 'auto' }}
         >
           {visibleProducts.map((product, index) => (
-            <div key={product.id} data-product-item className={buyerProductRowItem}>
+            <div key={product.id} data-product-item className={buyerTwoUpRowItem}>
               <BuyerProductCard
                 product={product}
                 compact

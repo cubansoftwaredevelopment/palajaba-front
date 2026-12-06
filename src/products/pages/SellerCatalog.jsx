@@ -27,7 +27,7 @@ import {
   sellerSectionGap,
 } from '../../seller/componentes/sellerStyles.js'
 import { sellerHasProductDiscounts } from '../../subscriptions/utils/constants.js'
-import { createCatalogProduct, fetchSellerCatalog, updateCatalogProduct } from '../api.js'
+import { createCatalogProduct, fetchSellerCatalog, updateCatalogProduct, warmCatalogProductLookups } from '../api.js'
 import { SELLER_PRODUCTS_REFRESH_EVENT } from '../../seller/utils/sellerProductsRefresh.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
@@ -95,6 +95,11 @@ export default function SellerCatalog() {
     loadCatalog()
   }, [loadCatalog])
 
+  useEffect(() => {
+    const token = getSellerToken()
+    if (token) void warmCatalogProductLookups(token)
+  }, [])
+
   const refreshCatalog = useCallback(
     () => runSectionRefresh('seller', 'catalog', () => loadCatalog({ silent: true })),
     [loadCatalog],
@@ -160,9 +165,9 @@ export default function SellerCatalog() {
   function handleProductSaved(product, { created = false } = {}) {
     closeProductForm()
     setError('')
-    setSuccessMessage(
-      created ? `Producto «${product.name}» creado.` : `Producto «${product.name}» actualizado.`,
-    )
+    setSuccessMessage(product.queuedOffline
+      ? `Producto «${product.name}» guardado localmente y en espera de conexión.`
+      : created ? `Producto «${product.name}» creado.` : `Producto «${product.name}» actualizado.`)
     loadCatalog()
   }
 

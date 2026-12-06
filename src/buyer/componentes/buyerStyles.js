@@ -94,6 +94,9 @@ export const buyerProductRowArrowLeft =
 export const buyerProductRowItem =
   'flex h-auto w-[11rem] shrink-0 snap-start flex-col self-stretch sm:w-[11.5rem]'
 
+export const buyerTwoUpRowItem =
+  'flex h-auto w-[calc(50%_-_0.375rem)] shrink-0 snap-start flex-col self-stretch'
+
 export const buyerProductCard =
   'group relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/10 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)] transition-shadow touch-manipulation sm:hover:shadow-[0_6px_22px_rgba(89,128,44,0.11)]'
 

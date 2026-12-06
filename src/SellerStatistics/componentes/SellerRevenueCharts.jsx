@@ -11,6 +11,7 @@ import {
 import { sellerSection } from '../../seller/componentes/sellerStyles.js'
 import { formatAxisTick, formatRevenueAmount } from '../utils'
 import SellerChartCard from './SellerChartCard.jsx'
+import SellerDeliveryFinancialChart from './SellerDeliveryFinancialChart.jsx'
 
 const CURRENCY_COLORS = {
   CUP: '#59802c',
@@ -45,7 +46,6 @@ function RevenueSeriesList({ series, title }) {
 
 export default function SellerRevenueCharts({ loading, error, chart }) {
   const incomeSeries = chart?.series ?? []
-  const deliverySeries = (chart?.delivery_series ?? []).filter((series) => Number(series.total) > 0)
 
   return (
     <>
@@ -59,9 +59,7 @@ export default function SellerRevenueCharts({ loading, error, chart }) {
     >
       <RevenueSeriesList series={chart?.series ?? []} title="Artículos" />
     </SellerChartCard>
-    <SellerChartCard title="Mensajería" hint="Importe diario del envío, agrupado por moneda. Los pedidos sin envío suman 0." loading={loading} error={error} empty={!deliverySeries.length} emptyMessage="No hay importes de mensajería en este periodo.">
-      <RevenueSeriesList series={deliverySeries} title="Mensajería" />
-    </SellerChartCard>
+    <SellerDeliveryFinancialChart chart={chart?.delivery_chart} loading={loading} error={error} />
     </>
   )
 }

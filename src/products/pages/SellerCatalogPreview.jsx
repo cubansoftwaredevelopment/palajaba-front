@@ -17,10 +17,14 @@ import { BuyerDisplayCurrencyProvider, useBuyerDisplayCurrency } from '../../buy
 import { SELLER_PRODUCTS_REFRESH_EVENT } from '../../seller/utils/sellerProductsRefresh.js'
 import { BuyerJabaProvider } from '../../buyer/context/context.js'
 import {
+  ensureSellerCatalogCached,
   fetchMarketplaceStoreCatalog,
   fetchMarketplaceStoreCategoryProducts,
   updateCatalogTheme,
 } from '../api.js'
+import { OFFLINE_CACHE_MISS_CODE } from '../../api/offlinePolicy.js'
+import { NETWORK_ERROR_CODE } from '../../api/client.js'
+import { isNetworkOffline } from '../../syncManager/index.js'
 import {
   DEFAULT_CATALOG_THEME,
   normalizeCatalogPalette,
@@ -29,12 +33,13 @@ import {
 import { sellerHasFullStoreCustomization } from '../../subscriptions/utils/constants.js'
 import { guardPlugin } from '../../subscriptions/utils/planPluginGate.js'
 import { resolveStoreSlug } from '../../seller/utils/storeShare.js'
-import { getSellerToken } from '../../seller/utils/sellerAuth.js'
+import { getSellerProfile, getSellerToken } from '../../seller/utils/sellerAuth.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { resolveUserFacingError } from '../../shared/utils/userFacingError.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
+import { buildLocalCatalogPreview } from '../utils/localCatalogPreview.js'
 
 const PAGE_SIZE = 5
 
@@ -140,13 +145,31 @@ function SellerCatalogPreviewContent() {
     }
 
     try {
-      const data = await fetchMarketplaceStoreCatalog({
-        storeSlug,
-        provinceId: previewLocation.provinceId,
-        municipalityId: previewLocation.municipalityId,
-        currency: currencies,
-        limitPerCategory: PAGE_SIZE,
-      })
+      let data
+      if (isNetworkOffline()) {
+        const localCatalog = await ensureSellerCatalogCached(getSellerToken())
+        data = buildLocalCatalogPreview(localCatalog, getSellerProfile() || profile, storeSlug)
+        if (!data) throw new Error('No hay un catálogo guardado para mostrar sin conexión.')
+      } else {
+        try {
+          data = await fetchMarketplaceStoreCatalog({
+            storeSlug,
+            provinceId: previewLocation.provinceId,
+            municipalityId: previewLocation.municipalityId,
+            currency: currencies,
+            limitPerCategory: PAGE_SIZE,
+          })
+        } catch (requestError) {
+          const canUseLocalCopy = isNetworkOffline()
+            || requestError?.code === OFFLINE_CACHE_MISS_CODE
+            || requestError?.code === NETWORK_ERROR_CODE
+            || requestError?.status >= 500
+          if (!canUseLocalCopy) throw requestError
+          const localCatalog = await ensureSellerCatalogCached(getSellerToken())
+          data = buildLocalCatalogPreview(localCatalog, getSellerProfile() || profile, storeSlug)
+          if (!data) throw requestError
+        }
+      }
       setCatalog(data)
       commit(data)
       setCatalogTheme(
@@ -162,11 +185,10 @@ function SellerCatalogPreviewContent() {
           fallbackMessage: 'No pudimos cargar tu catálogo público. Inténtalo de nuevo.',
         }),
       )
-      setCatalog(null)
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [canCustomizeTheme, currencies, previewLocation, storeSlug, commit])
+  }, [canCustomizeTheme, currencies, previewLocation, storeSlug, profile, commit])
 
   useEffect(() => {
     if (skipInitialRef.current) return
@@ -214,11 +236,11 @@ function SellerCatalogPreviewContent() {
       const savedPalette = normalizeCatalogPalette(result.catalog_palette, savedTheme)
       setCatalogTheme(savedTheme)
       setCatalogPalette(savedPalette)
-      setCatalog((current) =>
-        current
-          ? { ...current, catalog_theme: savedTheme, catalog_palette: savedPalette }
-          : current,
-      )
+      if (catalog) {
+        const updated = { ...catalog, catalog_theme: savedTheme, catalog_palette: savedPalette }
+        setCatalog(updated)
+        commit(updated)
+      }
       await refreshProfile?.()
     } catch (err) {
       setThemeError(getUserFacingMessage(err, 'No se pudo guardar la paleta del catálogo.'))
@@ -306,7 +328,7 @@ function SellerCatalogPreviewContent() {
             <LoadingState message="Cargando vista previa…" className="lg:items-start lg:text-left" />
           ) : null}
 
-          {!loading && loadError ? (
+          {!loading && loadError && !catalog ? (
             <StatePanel
               variant="buyer"
               title={loadError.title}
@@ -317,7 +339,7 @@ function SellerCatalogPreviewContent() {
             />
           ) : null}
 
-          {!loading && !loadError && catalog ? (
+          {!loading && catalog ? (
             <div className="flex min-h-full flex-1 flex-col">
             <div className={buyerHomeSections}>
               <div className="rounded-2xl border border-brand-yellow/25 bg-brand-yellow/10 px-4 py-3 text-center lg:text-left">

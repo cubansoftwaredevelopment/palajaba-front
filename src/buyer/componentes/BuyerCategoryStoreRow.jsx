@@ -17,7 +17,7 @@ import {
   buyerProductRowArrowLeft,
   buyerProductRowFade,
   buyerProductRowFadeLeft,
-  buyerProductRowItem,
+  buyerTwoUpRowItem,
   buyerProductRowWrap,
 } from './buyerStyles.js'
 
@@ -138,11 +138,11 @@ export default function BuyerCategoryStoreRow({ section }) {
     <div className={`${buyerProductRowWrap} mt-3`} aria-label={`Tiendas de ${section.category_name}`}>
       <div
         ref={scrollRef}
-        className={`${buyerProductRow} ${canScrollLeft ? 'lg:pl-12' : ''} ${canScrollRight ? 'pr-12' : ''}`}
+        className={`${buyerProductRow} ${canScrollLeft ? 'lg:pl-12' : ''} ${canScrollRight ? 'lg:pr-12' : ''}`}
         style={canScrollLeft || canScrollRight ? undefined : { overflowX: 'clip', overscrollBehaviorX: 'auto' }}
       >
         {stores.map((business) => (
-          <div key={business.store?.id || business.store?.store_slug} data-store-item className={buyerProductRowItem}>
+          <div key={business.store?.id || business.store?.store_slug} data-store-item className={buyerTwoUpRowItem}>
             <StoreCard business={business} />
           </div>
         ))}

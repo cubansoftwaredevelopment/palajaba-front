@@ -1,5 +1,6 @@
 import QRCode from 'qrcode'
 import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 
 import { BRAND_NAME } from '../../shared/utils/branding.js'
 import { downloadBlob } from '../../shared/utils/downloadFile.js'
@@ -50,6 +51,7 @@ function ShareOption({ icon, label, hint, onClick, iconWrapClassName, disabled =
 
 export default function ShareCatalogModal({ profile, onClose: requestClose }) {
   const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
+  const reducedMotion = useReducedMotion()
   const [view, setView] = useState('options')
   const [copyStatus, setCopyStatus] = useState('')
   const [shareError, setShareError] = useState('')
@@ -160,14 +162,24 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
       >
           <div className="flex items-start justify-between gap-3 border-b border-brand-green/8 px-5 py-4">
             <div className="min-w-0">
-              <h2 id="share-catalog-title" className={sellerModalTitle}>
-                {view === 'qr' ? 'Código QR' : 'Compartir catálogo'}
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/85">
-                {view === 'qr'
-                  ? 'Escanea o descarga el QR para abrir tu tienda.'
-                  : 'Elige cómo quieres enviar el enlace de tu tienda.'}
-              </p>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={view}
+                  initial={reducedMotion ? false : { opacity: 0, x: view === 'qr' ? 18 : -18 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: view === 'qr' ? -18 : 18 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.2, ease: 'easeOut' }}
+                >
+                  <h2 id="share-catalog-title" className={sellerModalTitle}>
+                    {view === 'qr' ? 'Código QR' : 'Compartir catálogo'}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/85">
+                    {view === 'qr'
+                      ? 'Escanea o descarga el QR para abrir tu tienda.'
+                      : 'Elige cómo quieres enviar el enlace de tu tienda.'}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
             </div>
 
             <button
@@ -182,8 +194,16 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
             </button>
           </div>
 
-          <div className="px-5 pt-4 pb-4">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-4">
+            <AnimatePresence mode="wait" initial={false}>
             {view === 'options' ? (
+              <motion.div
+                key="options"
+                initial={reducedMotion ? false : { opacity: 0, x: -28 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -28 }}
+                transition={{ duration: reducedMotion ? 0 : 0.24, ease: 'easeOut' }}
+              >
               <>
                 <p className={`break-all ${sellerHint}`}>{catalogUrl}</p>
 
@@ -252,8 +272,16 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
                   </p>
                 ) : null}
               </>
+              </motion.div>
             ) : (
-              <div className="flex flex-col items-center text-center">
+              <motion.div
+                key="qr"
+                initial={reducedMotion ? false : { opacity: 0, x: 28 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 28 }}
+                transition={{ duration: reducedMotion ? 0 : 0.24, ease: 'easeOut' }}
+                className="flex flex-col items-center text-center"
+              >
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
@@ -263,29 +291,26 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
                 ) : null}
 
                 <p className={`mt-4 max-w-full break-all ${sellerHint}`}>{catalogUrl}</p>
-
-                <div className="mt-5 flex w-full flex-col gap-2">
-                  {qrDataUrl ? (
-                    <button
-                      type="button"
-                      onClick={handleDownloadQr}
-                      className={`${sellerBtnSecondary} !w-full`}
-                    >
-                      Descargar QR
-                    </button>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    onClick={() => setView('options')}
-                    className={`${sellerBtnSecondary} !w-full`}
-                  >
-                    Volver
-                  </button>
-                </div>
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
+          {view === 'qr' ? (
+            <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-brand-green/8 px-5 py-4">
+              {qrDataUrl ? (
+                <button type="button" onClick={handleDownloadQr} className={`${sellerBtnSecondary} !w-full min-w-0`}>
+                  Descargar QR
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setView('options')}
+                className={`${sellerBtnSecondary} !w-full min-w-0`}
+              >
+                Volver
+              </button>
+            </div>
+          ) : null}
       </SellerMotionSheet>
     </SellerModalPortal>
   )
