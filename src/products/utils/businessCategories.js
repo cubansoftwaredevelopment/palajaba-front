@@ -2,7 +2,7 @@
  * Categorías globales de negocio (productos y marketplace).
  *
  * La lista completa vive en el backend:
- *   backend/app/services/categories.py → DEFAULT_CATEGORIES
+ *   palajaba-back/app/categories/service.py → DEFAULT_CATEGORIES
  *
  * El frontend siempre la consume vía GET /api/categories (fetchCategories).
  * Este archivo solo documenta requisitos mínimos para verificación en CI/local.
@@ -15,6 +15,7 @@
 /** Categorías que deben existir en la API con id y nombre exactos. */
 export const REQUIRED_BUSINESS_CATEGORIES = [
   { id: 'comida', name: 'Comida y bebidas' },
+  { id: 'electrodomestico', name: 'Electrodoméstico' },
   { id: 'construccion', name: 'Materiales y herramientas de construcción' },
   { id: 'medios-transporte', name: 'Medios de transporte' },
   { id: 'articulos-limpieza', name: 'Articulos de limpieza' },

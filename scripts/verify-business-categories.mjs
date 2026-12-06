@@ -28,6 +28,7 @@ function loadEnvApiUrl() {
 
 const REQUIRED = [
   { id: 'comida', name: 'Comida y bebidas' },
+  { id: 'electrodomestico', name: 'Electrodoméstico' },
   { id: 'construccion', name: 'Materiales y herramientas de construcción' },
   { id: 'medios-transporte', name: 'Medios de transporte' },
   { id: 'articulos-limpieza', name: 'Articulos de limpieza' },

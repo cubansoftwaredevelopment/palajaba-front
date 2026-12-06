@@ -14,6 +14,7 @@
     "test:checkout": "node scripts/tests/runStoreCheckout.unit.test.mjs && node scripts/tests/marketplaceOrder.unit.test.mjs && node scripts/tests/whatsappOrderPickup.unit.test.mjs && node scripts/tests/buyerJabaCheckout.integration.test.mjs",
     "test:catalog-sort": "node scripts/tests/catalogProductSort.unit.test.mjs",
     "test:catalog-offline": "node scripts/tests/localCatalogPreview.unit.test.mjs && node scripts/tests/catalogOffline.integration.test.mjs",
+    "test:business-categories": "node scripts/tests/businessCategories.unit.test.mjs",
     "test:catalog-theme": "node scripts/tests/catalogThemes.unit.test.mjs",
     "test:seller-stats-trend": "node scripts/tests/sellerStatsTrend.unit.test.mjs && node scripts/tests/sellerStatsTrend.integration.test.mjs",
     "test:seller-manual-orders": "node scripts/tests/sellerManualOrder.unit.test.mjs && node scripts/tests/sellerManualOrder.integration.test.mjs",
