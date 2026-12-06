@@ -8,6 +8,7 @@ import { readAdminTheme, writeAdminTheme } from './adminTheme.js'
 import { adminHeader, adminMuted, adminPage, adminIconButton, adminIconButtonActive } from './adminStyles.js'
 import AdminNav from './AdminNav.jsx'
 import LogoutConfirmModal from './LogoutConfirmModal.jsx'
+import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
 
 function MenuButton({ open, onClick }) {
   return (
@@ -145,11 +146,14 @@ export default function AdminLayout() {
         <div className="flex w-full items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2">
             <MenuButton open={navOpen} onClick={() => setNavOpen(true)} />
-            <Logo
-              variant={theme === 'light' ? 'default' : 'admin'}
-              className="h-12 w-12 shrink-0 sm:h-14 sm:w-14"
-              priority
-            />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Logo
+                variant={theme === 'light' ? 'default' : 'admin'}
+                className="h-12 w-12 sm:h-14 sm:w-14"
+                priority
+              />
+              <NetworkStatusIndicator />
+            </div>
             <div className="min-w-0">
               <p className={`text-[0.65rem] font-semibold uppercase tracking-[0.16em] ${adminMuted}`}>
                 Pa&apos; La Jaba · Admin

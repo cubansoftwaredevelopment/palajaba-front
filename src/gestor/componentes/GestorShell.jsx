@@ -7,6 +7,8 @@ import AppVersionBadge from '../../appReleases/componentes/AppVersionBadge.jsx'
 import Logo, { TIGHT_GESTOR_LOGO } from '../../shared/componentes/Logo.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
+import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
+import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
 
 export default function GestorShell({
   backTo,
@@ -35,7 +37,10 @@ export default function GestorShell({
         <div className="mx-auto flex w-full max-w-lg items-center justify-between gap-3 px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex shrink-0 flex-col items-center gap-px">
-              <Logo tight className={TIGHT_GESTOR_LOGO} />
+              <div className="flex items-center gap-1.5">
+                <Logo tight className={TIGHT_GESTOR_LOGO} />
+                <NetworkStatusIndicator />
+              </div>
               <AppVersionBadge />
             </div>
             {(title || subtitle) && (
@@ -74,6 +79,7 @@ export default function GestorShell({
             ) : null}
           </div>
         </div>
+        <NetworkStatusRibbon />
       </header>
 
       <div className="page-scroll relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y" {...(onPullRefresh ? pullHandlers : {})}>

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, PresenceContext, useReducedMotion } from 'framer-motion'
 import Logo from '../../shared/componentes/Logo.jsx'
+import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
 import { jabaItemMotion, jabaStoreMotion, qtyTick, useSheetExitMs } from '../../motion/presets'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
@@ -530,7 +531,10 @@ export default function BuyerCartPage() {
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <Logo className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Logo className="h-9 w-9 sm:h-10 sm:w-10" />
+            <NetworkStatusIndicator />
+          </div>
         </div>
       )}
     >

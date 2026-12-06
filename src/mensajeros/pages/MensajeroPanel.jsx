@@ -31,6 +31,7 @@ import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSecti
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
+import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
 
 const PANES = [
   { id: 'rutas', label: 'Rutas' },
@@ -364,7 +365,10 @@ export default function MensajeroPanel() {
       <header className={sellerHeader}>
         <div className={`${sellerHeaderInner} relative`}>
           <div className="flex shrink-0 flex-col items-center gap-px">
-            <Logo tight priority className={TIGHT_HEADER_LOGO} />
+            <div className="flex items-center gap-1.5">
+              <Logo tight priority className={TIGHT_HEADER_LOGO} />
+              <NetworkStatusIndicator />
+            </div>
             <AppVersionBadge />
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">

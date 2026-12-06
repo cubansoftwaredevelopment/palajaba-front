@@ -6,6 +6,7 @@ import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.
 import Logo, { TIGHT_HEADER_LOGO, TIGHT_SIDEBAR_LOGO } from '../../shared/componentes/Logo.jsx'
 import { SELLER_CONFIG } from '../utils/sellerNav.js'
 import { SellerBottomNav, SellerSidebarNav } from './SellerNav.jsx'
+import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
 import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerDark } from './sellerTheme.js'
 import {
   sellerContent,
@@ -88,7 +89,10 @@ export default function SellerShell({
         {showBottomNav && (
           <aside className={sellerSidebar}>
             <div className={`${sellerSidebarLogoWrap} flex-col items-center gap-px`}>
-              <Logo tight priority className={TIGHT_SIDEBAR_LOGO} />
+              <div className="flex items-center gap-2">
+                <Logo tight priority className={TIGHT_SIDEBAR_LOGO} />
+                <NetworkStatusIndicator />
+              </div>
               <AppVersionBadge />
             </div>
             <SellerSidebarNav items={navItems} activeId={activeId} onSelect={onSelectNav} pendingOrderCount={pendingOrderCount} notificationCount={notificationCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} covered={navCovered} />
@@ -100,7 +104,10 @@ export default function SellerShell({
           <header className={`${sellerHeader} shrink-0 shadow-[0_1px_0_rgba(89,128,44,0.06)]`}>
             <div className={`${sellerHeaderInner} relative`}>
               <div className={`flex shrink-0 flex-col items-center gap-px ${showBottomNav ? 'lg:hidden' : ''}`}>
-                <Logo tight priority className={TIGHT_HEADER_LOGO} />
+                <div className="flex items-center gap-1.5">
+                  <Logo tight priority className={TIGHT_HEADER_LOGO} />
+                  <NetworkStatusIndicator />
+                </div>
                 <AppVersionBadge />
               </div>
               <div className="pointer-events-none absolute inset-x-0 flex justify-center">

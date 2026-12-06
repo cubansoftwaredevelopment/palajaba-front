@@ -28,7 +28,6 @@ import { getSellerToken } from '../utils/sellerAuth.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useRegisterSectionRefresh } from '../../session/useSectionRefresh'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
-import { SELLER_LIVE_POLL_MS } from '../../live/constants'
 import { SELLER_ORDERS_REFRESH_EVENT } from '../utils/sellerOrdersRefresh.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { rangeForPeriod } from '../../admin/componentes/AdminDateRangeControls.jsx'
@@ -318,12 +317,10 @@ export default function SellerOrders() {
     }
 
     window.addEventListener(SELLER_ORDERS_REFRESH_EVENT, refreshSilently)
-    const intervalId = window.setInterval(refreshSilently, SELLER_LIVE_POLL_MS)
     document.addEventListener('visibilitychange', handleVisible)
 
     return () => {
       window.removeEventListener(SELLER_ORDERS_REFRESH_EVENT, refreshSilently)
-      window.clearInterval(intervalId)
       document.removeEventListener('visibilitychange', handleVisible)
     }
   }, [loadOrders])

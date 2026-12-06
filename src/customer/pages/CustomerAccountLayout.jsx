@@ -31,6 +31,7 @@ import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerD
 import { CustomerAccountProvider, useCustomerAccount } from '../context/CustomerAccountContext.jsx'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
+import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
 
 const CUSTOMER_MENU = [
   { id: 'Direcciones', label: 'Direcciones' },
@@ -248,7 +249,10 @@ function CustomerAccountFrame() {
               <header className="z-20 shrink-0 border-b border-brand-green/8 bg-brand-white/95 px-4 pt-[max(0.75rem,var(--safe-top))] pb-3 backdrop-blur-md sm:px-5">
                 <div className="mx-auto flex w-full max-w-md items-center gap-2.5 lg:max-w-none">
                   <div className="flex shrink-0 flex-col items-center gap-px">
-                    <Logo tight className={TIGHT_HEADER_LOGO} />
+                    <div className="flex items-center gap-1.5">
+                      <Logo tight className={TIGHT_HEADER_LOGO} />
+                      <NetworkStatusIndicator />
+                    </div>
                     <AppVersionBadge />
                   </div>
                   <div className="ml-auto flex shrink-0 items-center gap-2">
