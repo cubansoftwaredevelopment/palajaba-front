@@ -148,6 +148,7 @@ export default function SellerProfile({ onSubsectionChange }) {
   )
   const [deliveryAreas, setDeliveryAreas] = useState(profile?.delivery_areas ?? [])
   const [loading, setLoading] = useState(false)
+  const [locationSaving, setLocationSaving] = useState('')
   const [errorToast, setErrorToast] = useState(null)
   const [seenProfileRequest, setSeenProfileRequest] = useState(0)
   const [saved, setSaved] = useState(false)
@@ -321,6 +322,7 @@ export default function SellerProfile({ onSubsectionChange }) {
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (activePanel !== PROFILE_PANEL_IDS.identity && activePanel !== PROFILE_PANEL_IDS.social) return
     showFormError('')
     setSaved(false)
 
@@ -328,7 +330,8 @@ export default function SellerProfile({ onSubsectionChange }) {
       showFormError('Sube una foto de perfil para continuar.')
       return
     }
-    const businessArea = getBusinessAreaFromSelection(businessProvinceId, businessMunicipalityId)
+    const selectedBusinessArea = getBusinessAreaFromSelection(businessProvinceId, businessMunicipalityId)
+    const businessArea = profile.business_area || selectedBusinessArea
     if (!businessArea) {
       showFormError('Selecciona la provincia y el municipio de tu negocio.')
       return
@@ -343,19 +346,21 @@ export default function SellerProfile({ onSubsectionChange }) {
     try {
       const token = getSellerToken()
       const payload = {
-        biography: biography.trim() || null,
-        social_links: socialLinksPayload(socialLinks),
-        offers_delivery: deliveryAreas.length > 0,
+        biography: activePanel === PROFILE_PANEL_IDS.identity ? biography.trim() || null : profile.biography || null,
+        social_links: activePanel === PROFILE_PANEL_IDS.social
+          ? socialLinksPayload(socialLinks)
+          : socialLinksPayload(socialLinksFromProfile(profile)),
+        offers_delivery: Boolean(profile.offers_delivery ?? profile.delivery_areas?.length),
         gestores_enabled: Boolean(profile.gestores_enabled),
         business_area: businessArea,
-        delivery_areas: dedupeDeliveryAreas(deliveryAreas, businessArea),
-        clear_business_location: !location,
+        delivery_areas: dedupeDeliveryAreas(profile.delivery_areas ?? [], businessArea),
       }
-      if (location) payload.business_location = location
 
       const updated = await updateSellerProfile(token, payload)
       if (!updated?.queuedOffline) await refreshProfile()
-      setSaved(true)
+      setSaved(updated?.queuedOffline
+        ? 'Cambios guardados en este dispositivo. Se enviarán cuando vuelva la conexión.'
+        : 'Cambios guardados correctamente.')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (err) {
       showCaughtError(err)
@@ -364,32 +369,91 @@ export default function SellerProfile({ onSubsectionChange }) {
     }
   }
 
-  const hasChanges = useMemo(() => {
-    if (!profile) return false
+  const selectedBusinessArea = useMemo(
+    () => getBusinessAreaFromSelection(businessProvinceId, businessMunicipalityId),
+    [businessProvinceId, businessMunicipalityId],
+  )
+  const hasBusinessAreaChanges = Boolean(profile) && !sameBusinessArea(selectedBusinessArea, profile.business_area)
+  const hasMapChanges = Boolean(profile) && (
+    hasBusinessAreaChanges || !sameLocation(location, profile.business_location)
+  )
+  const hasZoneChanges = Boolean(profile) && !sameDeliveryAreas(deliveryAreas, profile.delivery_areas ?? [])
+  const hasIdentityChanges = Boolean(profile)
+    && normalizeText(biography) !== normalizeText(profile.biography)
+  const hasSocialChanges = Boolean(profile)
+    && socialLinksSignature(socialLinks) !== socialLinksSignature(socialLinksFromProfile(profile))
 
-    return (
-      normalizeText(biography) !== normalizeText(profile.biography) ||
-      socialLinksSignature(socialLinks) !== socialLinksSignature(socialLinksFromProfile(profile)) ||
-      !sameLocation(location, profile.business_location) ||
-      !sameBusinessArea(
-        getBusinessAreaFromSelection(businessProvinceId, businessMunicipalityId),
-        profile.business_area,
-      ) ||
-      !sameDeliveryAreas(deliveryAreas, profile.delivery_areas ?? [])
-    )
-  }, [
-    profile,
-    biography,
-    socialLinks,
-    location,
-    businessProvinceId,
-    businessMunicipalityId,
-    deliveryAreas,
-  ])
+  async function saveLocationSection(payload, successMessage, action) {
+    showFormError('')
+    setSaved(false)
+    setLoading(true)
+    setLocationSaving(action)
+    try {
+      const updated = await updateSellerProfile(getSellerToken(), payload)
+      if (!updated?.queuedOffline) await refreshProfile()
+      setSaved(updated?.queuedOffline
+        ? `${successMessage} Se enviará cuando vuelva la conexión.`
+        : `${successMessage} correctamente.`)
+    } catch (err) {
+      showCaughtError(err)
+    } finally {
+      setLoading(false)
+      setLocationSaving('')
+    }
+  }
+
+  async function handleSaveMap() {
+    const businessArea = selectedBusinessArea
+    if (!businessArea) {
+      showFormError('Selecciona la provincia y el municipio de tu negocio.')
+      return
+    }
+    const savedZones = dedupeDeliveryAreas(profile.delivery_areas ?? [], businessArea)
+    const payload = {
+      biography: profile.biography || null,
+      social_links: socialLinksPayload(socialLinksFromProfile(profile)),
+      offers_delivery: Boolean(profile.offers_delivery ?? savedZones.length),
+      gestores_enabled: Boolean(profile.gestores_enabled),
+      business_area: businessArea,
+      delivery_areas: savedZones,
+      clear_business_location: !location,
+      ...(location ? { business_location: location } : {}),
+    }
+    await saveLocationSection(payload, 'Mapa guardado', 'map')
+  }
+
+  async function handleSaveZones() {
+    if (hasBusinessAreaChanges) {
+      showFormError('Guarda primero la provincia y el municipio del negocio con el botón del mapa.')
+      return
+    }
+    const businessArea = profile.business_area || selectedBusinessArea
+    if (!businessArea) {
+      showFormError('Guarda primero la provincia y el municipio del negocio con el botón del mapa.')
+      return
+    }
+    const zones = dedupeDeliveryAreas(deliveryAreas, businessArea)
+    const payload = {
+      biography: profile.biography || null,
+      social_links: socialLinksPayload(socialLinksFromProfile(profile)),
+      offers_delivery: zones.length > 0,
+      gestores_enabled: Boolean(profile.gestores_enabled),
+      business_area: businessArea,
+      delivery_areas: zones,
+    }
+    await saveLocationSection(payload, 'Zonas guardadas', 'zones')
+  }
+
+  const hasChanges = activePanel === PROFILE_PANEL_IDS.identity
+    ? hasIdentityChanges
+    : activePanel === PROFILE_PANEL_IDS.social
+      ? hasSocialChanges
+      : false
+
+  const canSubmit = Boolean(profile) && hasChanges
+  const submitDisabled = readOnly || loading || photoUploading || !canSubmit
 
   if (!profile) return null
-
-  const submitDisabled = readOnly || loading || photoUploading || !hasChanges
   const panelMeta = getProfilePanel(activePanel)
   const showFormSave = isProfileFormPanel(activePanel)
 
@@ -467,14 +531,14 @@ export default function SellerProfile({ onSubsectionChange }) {
       </button>
       {readOnly ? null : (
         <button
-          type="submit"
-          form="seller-edit-profile-form"
-          disabled={submitDisabled}
+          type="button"
+          onClick={() => void handleSaveMap()}
+          disabled={loading || !hasMapChanges}
           className={locationSaveButton}
-          aria-label={loading ? 'Guardando' : 'Guardar cambios'}
-          title={loading ? 'Guardando' : 'Guardar cambios'}
+          aria-label={locationSaving === 'map' ? 'Guardando mapa' : 'Guardar mapa'}
+          title={locationSaving === 'map' ? 'Guardando mapa' : 'Guardar mapa'}
         >
-          {loading ? (
+          {locationSaving === 'map' ? (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
           ) : (
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -536,6 +600,19 @@ export default function SellerProfile({ onSubsectionChange }) {
             }}
             idPrefix="seller-profile-delivery"
           />
+          <button
+            type="button"
+            onClick={() => void handleSaveZones()}
+            disabled={readOnly || loading || !hasZoneChanges || hasBusinessAreaChanges}
+            className={`${sellerBtnPrimary} mt-3 w-full`}
+          >
+            {locationSaving === 'zones' ? 'Guardando…' : 'Guardar zonas de venta'}
+          </button>
+          {hasBusinessAreaChanges && hasZoneChanges ? (
+            <p className={`mt-2 ${sellerHint}`}>
+              Guarda primero la provincia y el municipio del negocio con el botón del mapa.
+            </p>
+          ) : null}
       </SellerSection>
     </>
   )
@@ -696,7 +773,7 @@ export default function SellerProfile({ onSubsectionChange }) {
 
             <div className="relative z-10 mx-auto w-full max-w-md -mt-12 px-4 pb-8 sm:px-5 lg:max-w-3xl lg:px-8 xl:max-w-4xl">
               <SellerSuccessAlert
-                message={saved ? 'Cambios guardados correctamente.' : ''}
+                message={saved || ''}
                 onDismiss={() => setSaved(false)}
               />
 
@@ -736,7 +813,7 @@ export default function SellerProfile({ onSubsectionChange }) {
             </div>
 
             <SellerSuccessAlert
-              message={saved ? 'Cambios guardados correctamente.' : ''}
+              message={saved || ''}
               onDismiss={() => setSaved(false)}
             />
 

@@ -15,6 +15,7 @@ import {
   getGestorContext,
   getGestorProfile,
   getGestorToken,
+  GESTOR_PROFILE_CHANGE_EVENT,
   updateGestorProfileCache,
 } from '../utils/gestorAuth.js'
 import { storeGestorPublicPath } from '../../seller/utils/storeSlug.js'
@@ -34,6 +35,7 @@ import {
 } from '../utils/gestorCatalog.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
+import { QUEUED_WRITE_SENT_EVENT } from '../../syncManager/index.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import {
@@ -118,6 +120,22 @@ export default function GestorPanel() {
     void loadPanel()
     return () => { cancelled = true }
   }, [loadPanel])
+
+  useEffect(() => {
+    function refreshAfterQueuedSave(event) {
+      if (event.detail?.path === '/api/gestores/me/selected-products') void loadPanel()
+    }
+    window.addEventListener(QUEUED_WRITE_SENT_EVENT, refreshAfterQueuedSave)
+    return () => window.removeEventListener(QUEUED_WRITE_SENT_EVENT, refreshAfterQueuedSave)
+  }, [loadPanel])
+
+  useEffect(() => {
+    function syncProfile(event) {
+      if (event.detail) setGestor(event.detail)
+    }
+    window.addEventListener(GESTOR_PROFILE_CHANGE_EVENT, syncProfile)
+    return () => window.removeEventListener(GESTOR_PROFILE_CHANGE_EVENT, syncProfile)
+  }, [])
 
   useEffect(() => {
     if (!successMessage) return undefined

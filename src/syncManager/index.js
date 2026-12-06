@@ -283,14 +283,34 @@ async function sendQueued(row) {
     const scope = accountCacheScopeFromToken(token)
     await cacheBaseCurrenciesFromPayload(data, scope)
   }
-  if (row.queueMeta?.localId || row.queueMeta?.localPreview) {
+  if (row.queueMeta?.localId || row.queueMeta?.localPreview || row.queueMeta?.localPreviews?.length) {
     const resolved = row.queueMeta?.resolveWith ? data?.[row.queueMeta.resolveWith] : null
     const realId = (Array.isArray(resolved) ? resolved.at(-1)?.id : resolved?.id ?? resolved) ?? data?.id ?? data?.category_id ?? data?.product_id
     if (row.queueMeta?.localId && realId != null) await replaceQueuedLocalId(String(row.queueMeta.localId), String(realId), row.id)
+    const resolvedItems = Array.isArray(resolved)
+      ? resolved
+      : Array.isArray(data?.vehicles)
+        ? data.vehicles
+        : Array.isArray(data?.store_banners)
+          ? data.store_banners
+          : []
+    const previewTargetId = row.queueMeta?.vehicleId ?? realId
+    const previewTarget = resolvedItems.find((item) => String(item?.id) === String(previewTargetId))
+      || resolvedItems.at(-1)
+      || (Array.isArray(data?.store_banners)
+        ? data.store_banners.find((item) => String(item?.id) === String(realId)) || data.store_banners.at(-1)
+        : null)
+      || data
     if (row.queueMeta?.localPreview) {
-      const banner = data?.store_banners?.find((item) => String(item.id) === String(realId)) || data?.store_banners?.at(-1)
-      const realPreview = banner?.image_url || data?.image_url || data?.profile_photo_url || data?.url
+      const realPreview = previewTarget?.image_url || previewTarget?.profile_photo_url || previewTarget?.photo_url
+        || data?.profile_photo_url || data?.image_url || data?.url
       if (realPreview) await replaceQueuedLocalId(row.queueMeta.localPreview, realPreview, row.id)
+    }
+    for (const preview of row.queueMeta?.localPreviews || []) {
+      const realPreview = previewTarget?.photo_urls?.[preview.index]
+        || (preview.index === 0 ? previewTarget?.photo_url : '')
+        || previewTarget?.image_url
+      if (preview?.url && realPreview) await replaceQueuedLocalId(preview.url, realPreview, row.id)
     }
   }
   await removeFiles(row.body)
@@ -304,7 +324,12 @@ async function sendQueued(row) {
 
 async function replaceQueuedLocalId(localId, realId, completedId) {
   const rows = await listOutbox()
-  const replace = (value) => typeof value === 'string' ? value.split(localId).join(realId) : value
+  const replace = (value) => {
+    if (typeof value === 'string') return value.split(localId).join(realId)
+    if (Array.isArray(value)) return value.map(replace)
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, replace(child)]))
+    return value
+  }
   for (const row of rows) {
     if (row.id === completedId) continue
     const body = row.body
@@ -313,22 +338,23 @@ async function replaceQueuedLocalId(localId, realId, completedId) {
       body.parts = body.parts.map((part) => ({ ...part, ...(part.text == null ? {} : { text: replace(part.text) }) }))
     }
     const path = replace(row.path)
-    await putOutbox({ ...row, path, body })
+    await putOutbox({ ...row, path, body, queueMeta: replace(row.queueMeta) })
   }
   await replaceReadReference(localId, realId).catch(() => {})
   await replaceAccountReference(localId, realId).catch(() => {})
   try {
-    const key = 'pala_jaba_seller_profile'
-    const raw = localStorage.getItem(key)
-    if (raw) {
-      const replace = (value) => {
-        if (typeof value === 'string') return value.split(localId).join(realId)
-        if (Array.isArray(value)) return value.map(replace)
-        if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([name, child]) => [name, replace(child)]))
-        return value
-      }
-      localStorage.setItem(key, JSON.stringify(replace(JSON.parse(raw))))
-      window.dispatchEvent(new Event('pala-jaba:seller-auth-change'))
+    const profiles = [
+      ['pala_jaba_seller_profile', 'pala-jaba:seller-auth-change'],
+      ['pala_jaba_customer_profile', 'pala-jaba:customer-auth-change'],
+      ['pala_jaba_mensajero_profile', 'pala-jaba:mensajero-profile-change'],
+      ['pala_jaba_gestor_profile', 'pala-jaba:gestor-profile-change'],
+    ]
+    for (const [key, eventName] of profiles) {
+      const raw = localStorage.getItem(key)
+      if (!raw) continue
+      const profile = replace(JSON.parse(raw))
+      localStorage.setItem(key, JSON.stringify(profile))
+      window.dispatchEvent(new CustomEvent(eventName, { detail: profile }))
     }
   } catch { /* el mapeo local no debe detener el envío ya aceptado */ }
   if (typeof window !== 'undefined') {

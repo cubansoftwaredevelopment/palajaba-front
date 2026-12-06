@@ -119,6 +119,7 @@ export default function CustomerProfilePage() {
       const next = await uploadCustomerPhoto(token, prepared.file)
       setProfile(next)
       updateCustomerProfile(next)
+      setProfileMessage(next?.queuedOffline ? 'Foto guardada. Se enviará al volver la conexión.' : 'Foto actualizada.')
     } catch (cause) {
       const message = getUserFacingMessage(cause, 'No pudimos actualizar la foto.')
       if (String(message).includes('pesa demasiado')) showError(IMAGE_TOO_LARGE_MESSAGE)
@@ -179,7 +180,9 @@ export default function CustomerProfilePage() {
       setProfile(updated)
       setContactDraft((current) => ({ ...current, identity_card: updated.identity_card }))
       updateCustomerProfile(updated)
-      setProfileMessage('Carnet actualizado.')
+      setProfileMessage(updated?.queuedOffline
+        ? 'Carnet guardado. Se enviará al volver la conexión.'
+        : 'Carnet actualizado.')
     } catch (cause) {
       setProfileError(getUserFacingMessage(cause, 'No pudimos actualizar el carnet.'))
     } finally { setContactLoading(false) }

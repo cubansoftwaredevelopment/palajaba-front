@@ -1,6 +1,8 @@
 import { ApiError, assertOnlineForUncachedRequest, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
 import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { getCustomerProfile, getCustomerToken, updateCustomerProfile } from './utils/customerAuth.js'
+import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
+import { rememberRead } from '../syncManager/index.js'
 
 function authHeaders(token) {
   return { Authorization: `Bearer ${token}` }
@@ -43,6 +45,36 @@ export function fetchCustomerProfile(token) {
   return request('/api/customers/me', { headers: authHeaders(token) })
 }
 
+async function saveCustomerProfileLocally(token, patch) {
+  const resolvedToken = token || getCustomerToken()
+  const accountId = accountIdFromToken(resolvedToken)
+  const record = await readAccount('customer', accountId)
+  const cachedProfile = record?.sections?.perfil?.data || {}
+  const current = { ...cachedProfile, ...(getCustomerProfile() || {}) }
+  if (String(cachedProfile.profile_photo_url || '').startsWith('data:')
+    && !String(current.profile_photo_url || '').startsWith('data:')) {
+    current.profile_photo_url = cachedProfile.profile_photo_url
+  }
+  const profile = { ...current, ...patch }
+  updateCustomerProfile(profile)
+  await rememberRead('/api/customers/me', profile, accountCacheScopeFromToken(resolvedToken))
+  if (accountId) {
+    const sections = { ...(record?.sections || {}) }
+    sections.perfil = { ...(sections.perfil || {}), data: { ...(sections.perfil?.data || {}), ...profile } }
+    await writeAccount('customer', accountId, sections)
+  }
+  return profile
+}
+
+function fileDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(reader.error || new Error('No se pudo leer la foto local.'))
+    reader.readAsDataURL(file)
+  })
+}
+
 export function deleteCustomerAccount(token) {
   return request('/api/customers/me', { method: 'DELETE', headers: authHeaders(token) })
 }
@@ -59,8 +91,17 @@ export function confirmCustomerContactOtp(token, challengeId, code) {
   return request('/api/customers/me/contact-otp/confirm', { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ challenge_id: challengeId, code }) })
 }
 
-export function updateCustomerIdentityCard(token, identityCard) {
-  return request('/api/customers/me/identity-card', { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify({ identity_card: identityCard }) })
+export async function updateCustomerIdentityCard(token, identityCard) {
+  const value = String(identityCard || '').trim()
+  if (!value) throw new ApiError('El carnet de identidad es obligatorio.')
+  const result = await request('/api/customers/me/identity-card', {
+    method: 'PATCH',
+    headers: authHeaders(token),
+    body: JSON.stringify({ identity_card: value }),
+    queueOffline: true,
+  })
+  if (!result?.queuedOffline) return saveCustomerProfileLocally(token, result)
+  return { ...(await saveCustomerProfileLocally(token, { identity_card: value })), queuedOffline: true }
 }
 
 export function fetchCustomerOrders(token, { offset = 0, limit = 10 } = {}) {
@@ -125,10 +166,23 @@ export function openCustomerOrderDispute(token, orderId, payload) {
   })
 }
 
-export function uploadCustomerPhoto(token, file) {
+export async function uploadCustomerPhoto(token, file) {
   const formData = new FormData()
   formData.append('photo', file)
-  return request('/api/customers/me/profile-photo', { method: 'POST', headers: authHeaders(token), body: formData })
+  const previewUrl = await fileDataUrl(file)
+  const result = await request('/api/customers/me/profile-photo', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: formData,
+    queueOffline: true,
+    queueMeta: {
+      localId: `local-customer-photo-${globalThis.crypto?.randomUUID?.() || Date.now()}`,
+      localPreview: previewUrl,
+      resolveWith: 'profile_photo_url',
+    },
+  })
+  if (!result?.queuedOffline) return saveCustomerProfileLocally(token, result)
+  return { ...(await saveCustomerProfileLocally(token, { profile_photo_url: previewUrl })), queuedOffline: true }
 }
 
 async function downloadAuthorizedPdf(token, path, fallbackName) {

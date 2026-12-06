@@ -2,7 +2,7 @@ import { ApiError, assertOnlineForUncachedRequest, parseApiErrorDetail, request 
 import { getUserFacingMessage } from '../shared/utils/userFacingError.js'
 import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { getCustomerToken } from '../customer/utils/customerAuth.js'
-import { getMensajeroToken } from './utils/session.js'
+import { getMensajeroProfile, getMensajeroToken, updateMensajeroProfile } from './utils/session.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
@@ -190,15 +190,47 @@ export async function fetchMensajeroMe() {
   if (isNetworkOffline()) {
     const record = await readAccount('mensajero', accountId)
     if (record?.sections?.perfil?.data) return record.sections.perfil.data
+    const localProfile = getMensajeroProfile()
+    if (localProfile) return saveMensajeroProfileLocally(token, localProfile)
   }
   const profile = await request('/api/mensajeros/me', { headers: authHeaders(token) })
+  return saveMensajeroProfileLocally(token, profile)
+}
+
+async function saveMensajeroProfileLocally(token, profile) {
+  const resolvedToken = token || getMensajeroToken()
+  const cleanProfile = { ...(profile || {}) }
+  delete cleanProfile.queuedOffline
+  updateMensajeroProfile(cleanProfile)
+  const accountId = accountIdFromToken(resolvedToken)
+  const scope = accountCacheScopeFromToken(resolvedToken)
+  await rememberRead('/api/mensajeros/me', cleanProfile, scope)
   if (accountId) {
     const record = await readAccount('mensajero', accountId)
     const sections = { ...(record?.sections || {}) }
-    sections.perfil = { ...(sections.perfil || {}), data: profile }
+    sections.perfil = { ...(sections.perfil || {}), data: cleanProfile }
     await writeAccount('mensajero', accountId, sections)
   }
-  return profile
+  return cleanProfile
+}
+
+function fileDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(reader.error || new Error('No se pudo leer la imagen local.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+async function currentMensajeroProfile(token) {
+  const accountId = accountIdFromToken(token || getMensajeroToken())
+  const record = await readAccount('mensajero', accountId)
+  return record?.sections?.perfil?.data || getMensajeroProfile() || {}
+}
+
+function vehicleTypesFrom(vehicles) {
+  return [...new Set((vehicles || []).map((vehicle) => vehicle.vehicle_type).filter(Boolean))].sort()
 }
 
 export function fetchMensajeroSummary(params = {}) {
@@ -293,14 +325,25 @@ export function submitMensajeroEvidence(orderId, { note, files }) {
   })
 }
 
-export function uploadMensajeroPhoto(file) {
+export async function uploadMensajeroPhoto(file) {
+  const token = getMensajeroToken()
   const body = new FormData()
   body.append('file', file)
-  return request('/api/mensajeros/me/photo', {
+  const previewUrl = await fileDataUrl(file)
+  const result = await request('/api/mensajeros/me/photo', {
     method: 'POST',
-    headers: authHeaders(getMensajeroToken()),
+    headers: authHeaders(token),
     body,
+    queueOffline: true,
+    queueMeta: {
+      localId: `local-mensajero-photo-${globalThis.crypto?.randomUUID?.() || Date.now()}`,
+      localPreview: previewUrl,
+      resolveWith: 'profile_photo_url',
+    },
   })
+  if (!result?.queuedOffline) return saveMensajeroProfileLocally(token, result)
+  const current = await currentMensajeroProfile(token)
+  return { ...(await saveMensajeroProfileLocally(token, { ...current, profile_photo_url: previewUrl })), queuedOffline: true }
 }
 
 function vehicleBody({ vehicleType, plate, files, keepUrls }) {
@@ -312,27 +355,79 @@ function vehicleBody({ vehicleType, plate, files, keepUrls }) {
   return body
 }
 
-export function addMensajeroVehicle(payload) {
-  return request('/api/mensajeros/me/vehicles', {
+export async function addMensajeroVehicle(payload) {
+  const token = getMensajeroToken()
+  const files = payload.files || []
+  const previews = await Promise.all(files.map(fileDataUrl))
+  const localId = `local-vehicle-${globalThis.crypto?.randomUUID?.() || Date.now()}`
+  const result = await request('/api/mensajeros/me/vehicles', {
     method: 'POST',
-    headers: authHeaders(getMensajeroToken()),
+    headers: authHeaders(token),
     body: vehicleBody(payload),
+    queueOffline: true,
+    queueMeta: {
+      localId,
+      resolveWith: 'vehicles',
+      localPreviews: previews.map((url, index) => ({ url, index })),
+    },
   })
+  if (!result?.queuedOffline) return saveMensajeroProfileLocally(token, result)
+  const profile = await currentMensajeroProfile(token)
+  const vehicle = {
+    id: localId,
+    vehicle_type: payload.vehicleType,
+    plate: payload.plate || '',
+    photo_url: previews[0] || '',
+    photo_urls: previews,
+    pending_send: true,
+  }
+  const vehicles = [...(profile.vehicles || []), vehicle]
+  return { ...(await saveMensajeroProfileLocally(token, { ...profile, vehicles, vehicle_types: vehicleTypesFrom(vehicles) })), queuedOffline: true }
 }
 
-export function updateMensajeroVehicle(vehicleId, payload) {
-  return request(`/api/mensajeros/me/vehicles/${vehicleId}`, {
+export async function updateMensajeroVehicle(vehicleId, payload) {
+  const token = getMensajeroToken()
+  const files = payload.files || []
+  const previews = await Promise.all(files.map(fileDataUrl))
+  const keepUrls = payload.keepUrls || []
+  const result = await request(`/api/mensajeros/me/vehicles/${encodeURIComponent(vehicleId)}`, {
     method: 'PUT',
-    headers: authHeaders(getMensajeroToken()),
+    headers: authHeaders(token),
     body: vehicleBody(payload),
+    queueOffline: true,
+    ...(previews.length ? {
+      queueMeta: {
+        vehicleId: String(vehicleId),
+        localPreviews: previews.map((url, index) => ({ url, index: keepUrls.length + index })),
+      },
+    } : {}),
   })
+  if (!result?.queuedOffline) return saveMensajeroProfileLocally(token, result)
+  const profile = await currentMensajeroProfile(token)
+  const vehicles = (profile.vehicles || []).map((vehicle) => String(vehicle.id) === String(vehicleId)
+    ? {
+        ...vehicle,
+        vehicle_type: payload.vehicleType,
+        plate: payload.plate || '',
+        photo_urls: [...keepUrls, ...previews],
+        photo_url: keepUrls[0] || previews[0] || '',
+        pending_send: true,
+      }
+    : vehicle)
+  return { ...(await saveMensajeroProfileLocally(token, { ...profile, vehicles, vehicle_types: vehicleTypesFrom(vehicles) })), queuedOffline: true }
 }
 
-export function deleteMensajeroVehicle(vehicleId) {
-  return request(`/api/mensajeros/me/vehicles/${vehicleId}`, {
+export async function deleteMensajeroVehicle(vehicleId) {
+  const token = getMensajeroToken()
+  const result = await request(`/api/mensajeros/me/vehicles/${encodeURIComponent(vehicleId)}`, {
     method: 'DELETE',
-    headers: authHeaders(getMensajeroToken()),
+    headers: authHeaders(token),
+    queueOffline: true,
   })
+  if (!result?.queuedOffline) return saveMensajeroProfileLocally(token, result)
+  const profile = await currentMensajeroProfile(token)
+  const vehicles = (profile.vehicles || []).filter((vehicle) => String(vehicle.id) !== String(vehicleId))
+  return { ...(await saveMensajeroProfileLocally(token, { ...profile, vehicles, vehicle_types: vehicleTypesFrom(vehicles) })), queuedOffline: true }
 }
 
 export function saveMensajeroQvapay(username, { skipVerification = false } = {}) {

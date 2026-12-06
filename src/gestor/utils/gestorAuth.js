@@ -4,6 +4,7 @@ const TOKEN_KEY = 'pala_jaba_gestor_token'
 const GESTOR_KEY = 'pala_jaba_gestor_profile'
 const CONTEXT_KEY = 'pala_jaba_gestor_context'
 const SETUP_KEY = 'pala_jaba_gestor_setup'
+export const GESTOR_PROFILE_CHANGE_EVENT = 'pala-jaba:gestor-profile-change'
 
 function readStoredValue(key) {
   const fromLocal = localStorage.getItem(key)
@@ -68,6 +69,9 @@ export function setGestorSession(token, gestor, context = null) {
 
 export function updateGestorProfileCache(gestor) {
   writeStoredValue(GESTOR_KEY, JSON.stringify(gestor))
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(GESTOR_PROFILE_CHANGE_EVENT, { detail: gestor }))
+  }
 }
 
 export function clearGestorSession() {

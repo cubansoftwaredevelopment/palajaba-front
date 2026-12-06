@@ -24,6 +24,7 @@ export default function SellerDeliveryZonesEditor({
 }) {
   const [provinceId, setProvinceId] = useState('')
   const [municipalityId, setMunicipalityId] = useState('')
+  const [editingKey, setEditingKey] = useState('')
   const [localError, setLocalError] = useState('')
 
   const municipalities = useMemo(() => {
@@ -36,6 +37,8 @@ export default function SellerDeliveryZonesEditor({
     if (businessArea) keys.add(areaKey(businessArea))
     return keys
   }, [zones, businessArea])
+
+  const editingZone = zones.find((zone) => areaKey(zone) === editingKey) || null
 
   const selectedProvince = useMemo(
     () => CUBA_PROVINCES.find((item) => item.id === provinceId),
@@ -57,14 +60,24 @@ export default function SellerDeliveryZonesEditor({
       return
     }
 
-    if (excludedKeys.has(areaKey(area))) {
+    const areaId = areaKey(area)
+    if (excludedKeys.has(areaId) && areaId !== editingKey) {
       setLocalError('Esa zona ya está incluida.')
       return
     }
 
-    onChange(dedupeDeliveryAreas([...zones, area], businessArea))
+    if (!editingZone && zones.length >= MAX_DELIVERY_AREAS) {
+      setLocalError(`Solo puedes tener hasta ${MAX_DELIVERY_AREAS} zonas de venta.`)
+      return
+    }
+
+    const nextZones = editingZone
+      ? zones.map((zone) => areaKey(zone) === editingKey ? area : zone)
+      : [...zones, area]
+    onChange(dedupeDeliveryAreas(nextZones, businessArea))
     setProvinceId('')
     setMunicipalityId('')
+    setEditingKey('')
   }
 
   function handleAddAllMunicipalities() {
@@ -98,6 +111,25 @@ export default function SellerDeliveryZonesEditor({
 
   function handleRemoveZone(target) {
     onChange(zones.filter((zone) => areaKey(zone) !== areaKey(target)))
+    if (areaKey(target) === editingKey) {
+      setEditingKey('')
+      setProvinceId('')
+      setMunicipalityId('')
+    }
+  }
+
+  function handleEditZone(zone) {
+    setEditingKey(areaKey(zone))
+    setProvinceId(zone.province_id)
+    setMunicipalityId(zone.municipality_id)
+    setLocalError('')
+  }
+
+  function handleCancelEdit() {
+    setEditingKey('')
+    setProvinceId('')
+    setMunicipalityId('')
+    setLocalError('')
   }
 
   return (
@@ -116,6 +148,17 @@ export default function SellerDeliveryZonesEditor({
               {formatAreaLabel(zone)}
               <button
                 type="button"
+                onClick={() => handleEditZone(zone)}
+                className="rounded-full p-0.5 text-brand-white/90 touch-manipulation hover:text-brand-white"
+                aria-label={`Editar ${formatAreaLabel(zone)}`}
+                title="Editar zona"
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+                  <path d="M7.9 2.1l2 2M2 10l2.1-.5 5.7-5.7a1.4 1.4 0 00-2-2L2.1 7.4 2 10z" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <button
+                type="button"
                 onClick={() => handleRemoveZone(zone)}
                 className="rounded-full p-0.5 text-brand-white/90 touch-manipulation hover:text-brand-white"
                 aria-label={`Quitar ${formatAreaLabel(zone)}`}
@@ -130,7 +173,7 @@ export default function SellerDeliveryZonesEditor({
       )}
 
       <div className="rounded-2xl border border-brand-green/12 bg-brand-green/[0.02] p-3.5">
-        <p className={sellerLabel}>Agregar zona de venta</p>
+        <p className={sellerLabel}>{editingZone ? 'Editar zona de entrega' : 'Agregar zona de venta'}</p>
         <div className="mt-3 grid grid-cols-1 gap-3">
           <CategoryAutocomplete
             id={`${idPrefix}-province`}
@@ -162,9 +205,13 @@ export default function SellerDeliveryZonesEditor({
         )}
         <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <button type="button" onClick={handleAddZone} className={sellerBtnSecondary}>
-            Agregar municipio
+            {editingZone ? 'Guardar zona' : 'Agregar municipio'}
           </button>
-          {provinceId && addableMunicipalityCount > 0 && (
+          {editingZone ? (
+            <button type="button" onClick={handleCancelEdit} className={sellerBtnGhost}>
+              Cancelar edición
+            </button>
+          ) : provinceId && addableMunicipalityCount > 0 && (
             <button
               type="button"
               onClick={handleAddAllMunicipalities}

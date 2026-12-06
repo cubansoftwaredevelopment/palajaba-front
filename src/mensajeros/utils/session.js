@@ -1,6 +1,7 @@
 import { clearRoleSections } from '../../session/sectionStore'
 
 export const MENSAJERO_REVOKED_EVENT = 'pala-jaba-mensajero-revoked'
+export const MENSAJERO_PROFILE_CHANGE_EVENT = 'pala-jaba:mensajero-profile-change'
 const REVOKED_NOTICE_KEY = 'pala_jaba_mensajero_revoked_notice'
 const TOKEN_KEY = 'pala_jaba_mensajero_token'
 const PROFILE_KEY = 'pala_jaba_mensajero_profile'
@@ -26,7 +27,16 @@ export function setMensajeroSession(token, mensajero) {
 }
 
 export function updateMensajeroProfile(mensajero) {
-  localStorage.setItem(PROFILE_KEY, JSON.stringify(mensajero))
+  const profile = { ...(mensajero || {}) }
+  delete profile.queuedOffline
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+  } catch {
+    /* IndexedDB conserva la copia completa cuando el perfil contiene varias fotos. */
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MENSAJERO_PROFILE_CHANGE_EVENT, { detail: profile }))
+  }
 }
 
 export function markMensajeroOnboarding(mensajeroId) {

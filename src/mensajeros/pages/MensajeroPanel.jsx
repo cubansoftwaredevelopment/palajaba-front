@@ -20,7 +20,8 @@ import OrderCourierCost from '../componentes/OrderCourierCost.jsx'
 import MensajeroProfile from '../componentes/MensajeroProfile.jsx'
 import MensajeroRouteView from '../componentes/MensajeroRouteView.jsx'
 import MensajeroOnboardingSheet from '../componentes/MensajeroOnboardingSheet.jsx'
-import { clearMensajeroOnboarding, clearMensajeroSession, getMensajeroProfile, getMensajeroToken, MENSAJERO_REVOKED_EVENT, mensajeroLoginPath, needsMensajeroOnboarding, revokeMensajeroSession, updateMensajeroProfile } from '../utils/session.js'
+import { clearMensajeroOnboarding, clearMensajeroSession, getMensajeroProfile, getMensajeroToken, MENSAJERO_PROFILE_CHANGE_EVENT, MENSAJERO_REVOKED_EVENT, mensajeroLoginPath, needsMensajeroOnboarding, revokeMensajeroSession, updateMensajeroProfile } from '../utils/session.js'
+import { QUEUED_WRITE_SENT_EVENT } from '../../syncManager/index.js'
 import { useRouteTelemetry } from '../utils/useRouteTelemetry.js'
 import { startMensajeroPush } from '../../live/utils'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
@@ -129,6 +130,25 @@ export default function MensajeroPanel() {
     window.addEventListener(MENSAJERO_REVOKED_EVENT, onRevoked)
     return () => window.removeEventListener(MENSAJERO_REVOKED_EVENT, onRevoked)
   }, [alias, navigate])
+
+  useEffect(() => {
+    function syncProfile(event) {
+      if (event.detail) setProfile(event.detail)
+    }
+    function refreshAfterQueuedWrite(event) {
+      if (!String(event.detail?.path || '').startsWith('/api/mensajeros/me/')) return
+      void fetchMensajeroMe().then((nextProfile) => {
+        setProfile(nextProfile)
+        updateMensajeroProfile(nextProfile)
+      }).catch(() => {})
+    }
+    window.addEventListener(MENSAJERO_PROFILE_CHANGE_EVENT, syncProfile)
+    window.addEventListener(QUEUED_WRITE_SENT_EVENT, refreshAfterQueuedWrite)
+    return () => {
+      window.removeEventListener(MENSAJERO_PROFILE_CHANGE_EVENT, syncProfile)
+      window.removeEventListener(QUEUED_WRITE_SENT_EVENT, refreshAfterQueuedWrite)
+    }
+  }, [])
 
   useEffect(() => {
     const token = getMensajeroToken()

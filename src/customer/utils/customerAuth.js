@@ -24,10 +24,14 @@ export function setCustomerSession(token, customer) {
 }
 
 export function updateCustomerProfile(customer) {
+  const profile = { ...(customer || {}) }
+  delete profile.queuedOffline
   try {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(customer))
-    window.dispatchEvent(new CustomEvent(CUSTOMER_AUTH_CHANGE_EVENT, { detail: customer }))
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
   } catch { /* storage may be disabled */ }
+  try {
+    window.dispatchEvent(new CustomEvent(CUSTOMER_AUTH_CHANGE_EVENT, { detail: profile }))
+  } catch { /* the current page still owns its profile state */ }
 }
 
 export function clearCustomerSession() {

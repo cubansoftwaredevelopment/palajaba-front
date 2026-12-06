@@ -61,6 +61,7 @@ export default function MensajeroProfile({ profile, onChange }) {
       const next = await uploadMensajeroPhoto(prepared.file)
       updateMensajeroProfile(next)
       onChange(next)
+      setMessage(next?.queuedOffline ? 'Foto guardada. Se enviará al volver la conexión.' : 'Foto actualizada.')
     } catch (err) {
       reportImageError(err.message)
     }
@@ -106,7 +107,9 @@ export default function MensajeroProfile({ profile, onChange }) {
       setVehicleType('moto')
       setPlate('')
       clearPhotos()
-      setMessage(wasEditing ? 'Vehículo actualizado.' : 'Vehículo guardado.')
+      setMessage(next?.queuedOffline
+        ? 'Vehículo guardado. Se enviará al volver la conexión.'
+        : wasEditing ? 'Vehículo actualizado.' : 'Vehículo guardado.')
     } catch (err) {
       reportImageError(err.message)
     } finally {
@@ -193,7 +196,9 @@ export default function MensajeroProfile({ profile, onChange }) {
       onChange(next)
       if (editing?.id === toDelete.id) cancelEdit()
       setToDelete(null)
-      setMessage('Vehículo eliminado.')
+      setMessage(next?.queuedOffline
+        ? 'Vehículo eliminado. El cambio se enviará al volver la conexión.'
+        : 'Vehículo eliminado.')
     } catch (err) {
       setToDelete(null)
       setError(err.message)
