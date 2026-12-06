@@ -333,7 +333,9 @@ export default function SellerGestores() {
         setFirstSetup('step2')
         setSuccessMessage('')
       } else {
-        setSuccessMessage(`Gestor «${created.username}» creado. Comparte su enlace cuando esté listo.`)
+        setSuccessMessage(created?.queuedOffline
+          ? `Gestor «${created.username}» guardado en este dispositivo. Se creará cuando vuelva la conexión.`
+          : `Gestor «${created.username}» creado. Comparte su enlace cuando esté listo.`)
       }
     } catch (err) {
       setCreateError(getUserFacingMessage(err, 'No pudimos crear el gestor. Inténtalo de nuevo.'))
@@ -347,7 +349,7 @@ export default function SellerGestores() {
     setDeleting(true)
     try {
       const token = getSellerToken()
-      await deleteSellerGestor(token, gestorToDelete.id)
+      const result = await deleteSellerGestor(token, gestorToDelete.id)
       const deletedId = String(gestorToDelete.id)
       const remaining = gestores.filter((g) => g.id !== gestorToDelete.id)
       setGestores(remaining)
@@ -358,7 +360,9 @@ export default function SellerGestores() {
       }
       setCheckoutIds((prev) => prev.filter((id) => id !== deletedId))
       setSavedCheckoutIds((prev) => prev.filter((id) => id !== deletedId))
-      setSuccessMessage(`Gestor «${gestorToDelete.username}» eliminado.`)
+      setSuccessMessage(result?.queuedOffline
+        ? `La eliminación de «${gestorToDelete.username}» se enviará cuando vuelva la conexión.`
+        : `Gestor «${gestorToDelete.username}» eliminado.`)
       setGestorToDelete(null)
     } catch (err) {
       setError(getUserFacingMessage(err, 'No pudimos eliminar el gestor. Inténtalo de nuevo.'))
@@ -396,7 +400,9 @@ export default function SellerGestores() {
       setCheckoutIds(ids)
       setSavedIncludeStorePhone(includeStore)
       setIncludeStorePhone(includeStore)
-      setSuccessMessage('Teléfonos de venta actualizados.')
+      setSuccessMessage(updated?.queuedOffline
+        ? 'Teléfonos guardados en este dispositivo. Se enviarán cuando vuelva la conexión.'
+        : 'Teléfonos de venta actualizados.')
     } catch (err) {
       setCheckoutPhonesError(
         getUserFacingMessage(err, 'No pudimos guardar los teléfonos. Inténtalo de nuevo.'),
@@ -438,12 +444,16 @@ export default function SellerGestores() {
       const payload = buildCatalogAccessPayload(accessMode, selectedIds)
       const updated = await updateSellerGestorCatalogAccess(token, payload)
       setSavedAccess(updated)
-      const networkProducts = await fetchSellerGestorNetworkProducts(token)
+      const networkProducts = updated?.queuedOffline
+        ? products
+        : await fetchSellerGestorNetworkProducts(token)
       setProducts(networkProducts)
       const derived = deriveSelectionFromAccess(updated, networkProducts)
       setAccessMode(derived.mode)
       setSelectedIds(derived.selectedIds)
-      setSuccessMessage('Productos de la red actualizados.')
+      setSuccessMessage(updated?.queuedOffline
+        ? 'Cambios guardados en este dispositivo. Se enviarán cuando vuelva la conexión.'
+        : 'Productos de la red actualizados.')
     } catch (err) {
       setAccessError(getUserFacingMessage(err, 'No pudimos guardar la selección. Inténtalo de nuevo.'))
     } finally {
@@ -464,7 +474,9 @@ export default function SellerGestores() {
       const accessPayload = buildCatalogAccessPayload(accessMode, selectedIds)
       const updatedAccess = await updateSellerGestorCatalogAccess(token, accessPayload)
       setSavedAccess(updatedAccess)
-      const networkProducts = await fetchSellerGestorNetworkProducts(token)
+      const networkProducts = updatedAccess?.queuedOffline
+        ? products
+        : await fetchSellerGestorNetworkProducts(token)
       setProducts(networkProducts)
       const derived = deriveSelectionFromAccess(updatedAccess, networkProducts)
       setAccessMode(derived.mode)
@@ -481,11 +493,12 @@ export default function SellerGestores() {
       setIncludeStorePhone(includeStore)
       writeSetupStep(profile, 'done')
       setFirstSetup('done')
-      setSuccessMessage(
-        setupUsername
+      const queuedOffline = updatedAccess?.queuedOffline || updatedPhones?.queuedOffline
+      setSuccessMessage(queuedOffline
+        ? 'La red y los teléfonos se guardaron en este dispositivo. Se enviarán cuando vuelva la conexión.'
+        : setupUsername
           ? `Gestor «${setupUsername}» creado. La red y el teléfono ya están listos.`
-          : 'La red y el teléfono ya están listos.',
-      )
+          : 'La red y el teléfono ya están listos.')
     } catch (err) {
       setSetupError(getUserFacingMessage(err, 'No pudimos guardar la red. Inténtalo de nuevo.'))
     } finally {

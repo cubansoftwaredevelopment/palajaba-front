@@ -2,7 +2,8 @@ import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { ApiError, assertOnlineForUncachedRequest, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
 import { getSellerProfile, getSellerToken, updateSellerProfileCache } from './utils/sellerAuth.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
-import { cachedRead, rememberRead } from '../syncManager/index.js'
+import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
+import { commitSection, readSection } from '../session/sectionStore.js'
 
 async function patchLocalSellerProfile(patch) {
   const profile = { ...(getSellerProfile() || {}), ...patch }
@@ -21,18 +22,46 @@ async function patchLocalSellerProfile(patch) {
 async function patchLocalGestores(token, change) {
   const accountId = accountIdFromToken(token)
   const record = await readAccount('seller', accountId)
-  const current = record?.sections?.gestores?.data || { list: [], products: [], access: null, checkoutIds: [], includeStore: true }
-  const next = change(current)
-  if (accountId) {
-    record.sections = { ...(record?.sections || {}), gestores: { ...(record?.sections?.gestores || {}), data: next } }
-    await writeAccount('seller', accountId, record.sections)
-  }
+  const sections = { ...(record?.sections || {}) }
   const scope = accountCacheScopeFromToken(token || getSellerToken())
+  const cachedList = await cachedRead('/api/auth/me/gestores', scope)
+  const cachedAccess = await cachedRead('/api/auth/me/gestores/catalog-access', scope)
+  const cachedPhones = await cachedRead('/api/auth/me/gestores/checkout-phones', scope)
+  const cachedProducts = await cachedRead('/api/auth/me/gestores/network-products', scope)
+  const current = sections.gestores?.data
+    || readSection('seller', 'gestores')?.data
+    || {
+      list: cachedList || [],
+      products: cachedProducts || [],
+      access: cachedAccess ?? null,
+      checkoutIds: cachedPhones?.gestor_ids || [],
+      includeStore: cachedPhones?.include_store_phone !== false,
+    }
+  const next = change(current)
+  sections.gestores = { ...(sections.gestores || {}), data: next }
+  if (accountId) {
+    await writeAccount('seller', accountId, sections)
+  }
+  commitSection('seller', 'gestores', next)
   await rememberRead('/api/auth/me/gestores', next.list || [], scope)
-  if (next.access) await rememberRead('/api/auth/me/gestores/catalog-access', next.access, scope)
+  await rememberRead('/api/auth/me/gestores/catalog-access', next.access, scope)
   await rememberRead('/api/auth/me/gestores/checkout-phones', { gestor_ids: next.checkoutIds || [], include_store_phone: next.includeStore !== false }, scope)
   await rememberRead('/api/auth/me/gestores/network-products', next.products || [], scope)
   return next
+}
+
+async function cachedSellerGestorValue(token, path, key) {
+  const scope = accountCacheScopeFromToken(token || getSellerToken())
+  const cached = await cachedRead(path, scope)
+  if (cached !== undefined) return cached
+  const accountId = accountIdFromToken(token || getSellerToken())
+  const record = await readAccount('seller', accountId)
+  const snapshot = record?.sections?.gestores?.data || readSection('seller', 'gestores')?.data
+  if (!snapshot) return undefined
+  if (key === 'checkoutPhones') {
+    return { gestor_ids: snapshot.checkoutIds || [], include_store_phone: snapshot.includeStore !== false }
+  }
+  return snapshot[key]
 }
 
 async function patchLocalOrders(token, change) {
@@ -365,6 +394,12 @@ export function downloadSellerOrderDocument(token, orderId, kind) {
 }
 
 export function fetchSellerGestores(token) {
+  if (isNetworkOffline()) {
+    return cachedSellerGestorValue(token, '/api/auth/me/gestores', 'list').then((value) => {
+      if (value !== undefined) return value
+      return request('/api/auth/me/gestores', { headers: { Authorization: `Bearer ${token}` } })
+    })
+  }
   return request("/api/auth/me/gestores", {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -404,6 +439,12 @@ export function deleteSellerGestor(token, gestorId) {
 }
 
 export function fetchSellerGestorCatalogAccess(token) {
+  if (isNetworkOffline()) {
+    return cachedSellerGestorValue(token, '/api/auth/me/gestores/catalog-access', 'access').then((value) => {
+      if (value !== undefined) return value
+      return request('/api/auth/me/gestores/catalog-access', { headers: { Authorization: `Bearer ${token}` } })
+    })
+  }
   return request("/api/auth/me/gestores/catalog-access", {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -427,6 +468,12 @@ export function updateSellerGestorCatalogAccess(token, payload) {
 }
 
 export function fetchSellerGestorCheckoutPhones(token) {
+  if (isNetworkOffline()) {
+    return cachedSellerGestorValue(token, '/api/auth/me/gestores/checkout-phones', 'checkoutPhones').then((value) => {
+      if (value !== undefined) return value
+      return request('/api/auth/me/gestores/checkout-phones', { headers: { Authorization: `Bearer ${token}` } })
+    })
+  }
   return request("/api/auth/me/gestores/checkout-phones", {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -454,6 +501,12 @@ export function updateSellerGestorCheckoutPhones(token, payload) {
 }
 
 export function fetchSellerGestorNetworkProducts(token) {
+  if (isNetworkOffline()) {
+    return cachedSellerGestorValue(token, '/api/auth/me/gestores/network-products', 'products').then((value) => {
+      if (value !== undefined) return value
+      return request('/api/auth/me/gestores/network-products', { headers: { Authorization: `Bearer ${token}` } })
+    })
+  }
   return request("/api/auth/me/gestores/network-products", {
     headers: {
       Authorization: `Bearer ${token}`,
