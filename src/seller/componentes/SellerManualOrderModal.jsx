@@ -380,7 +380,7 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
                               </span>
                               <span className="mt-0.5 block text-xs text-brand-carmelita/80">
                                 {product.category_name}
-                                {` · Stock: ${productStockLabel(product)}`}
+                                {productStockLabel(product) ? ` · Stock: ${productStockLabel(product)}` : ''}
                               </span>
                             </span>
                             <span className="shrink-0 text-xs font-semibold text-brand-green">
@@ -416,7 +416,7 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
                           <p className="truncate text-sm font-semibold text-brand-green">{item.name}</p>
                           <p className="mt-0.5 text-xs text-brand-carmelita/80">
                             {formatPrice(item.unit_price, item.currency)}
-                            {` · Stock: ${productStockLabel(item)}`}
+                            {productStockLabel(item) ? ` · Stock: ${productStockLabel(item)}` : ''}
                           </p>
                         </div>
                         <button
@@ -433,7 +433,7 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
                         </span>
                         <QuantityStepper
                           value={item.quantity}
-                          max={item.stock_quantity ?? 100}
+                          max={Number.isFinite(item.stock_quantity) ? Math.min(item.stock_quantity, 99) : 99}
                           onChange={(quantity) => handleQuantityChange(item.product_id, quantity)}
                         />
                       </div>

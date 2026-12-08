@@ -211,9 +211,11 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
                 prices={displayPrices}
                 priceClassName={`${buyerProductPrice} !mt-0`}
               />
-              <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
-                Stock: {productStockLabel(product)}
-              </p>
+              {productStockLabel(product) ? (
+                <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
+                  Stock: {productStockLabel(product)}
+                </p>
+              ) : null}
           </button>
 
           {product.store?.store_name && storePath ? (

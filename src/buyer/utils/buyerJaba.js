@@ -1,6 +1,7 @@
 import { productStock } from '../../products/utils/marketplaceProduct.js'
 
 const STORAGE_KEY = 'pala-jaba-buyer-jaba'
+const MAX_ORDER_ITEM_QUANTITY = 99
 export const JABA_CHANGE_EVENT = 'buyer-jaba-change'
 
 function readJaba() {
@@ -163,7 +164,7 @@ export function addToJaba(product) {
     existing.stock_quantity = stock.quantity
     existing.stock_unit = stock.unit
     existing.unit_amount = product.unit_amount ?? null
-    if ((existing.quantity ?? 1) >= stock.quantity) {
+    if ((existing.quantity ?? 1) >= Math.min(stock.quantity, MAX_ORDER_ITEM_QUANTITY)) {
       writeJaba(items)
       return getJabaCount()
     }
@@ -207,12 +208,16 @@ export function setJabaItemQuantity(productId, quantity) {
   const item = items.find((entry) => entry.id === productId)
   if (!item) return getJabaCount()
 
-  const cap = Number.isFinite(Number(item.stock_quantity)) ? Number(item.stock_quantity) : 100
+  const rawCap = item.stock_quantity
+  const parsedCap = Number(rawCap)
+  const cap = rawCap == null || rawCap === '' || rawCap === Number.POSITIVE_INFINITY
+    ? Number.POSITIVE_INFINITY
+    : Number.isFinite(parsedCap) ? Math.max(0, parsedCap) : 0
   if (cap <= 0) {
     writeJaba(items.filter((entry) => entry.id !== productId))
     return getJabaCount()
   }
-  item.quantity = Math.min(nextQuantity, cap)
+  item.quantity = Math.min(nextQuantity, cap, MAX_ORDER_ITEM_QUANTITY)
   writeJaba(items)
   return getJabaCount()
 }

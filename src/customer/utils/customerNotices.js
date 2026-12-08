@@ -1,6 +1,9 @@
 import { getNativePlatformKey, isInNativeApp } from '../../appReleases/utils/releases.js'
 import { OPEN_CUSTOMER_AVISOS_EVENT } from '../../live/utils.js'
 
+const BUZZED_KEY = 'pala_jaba_web_notice_buzzed'
+export const WEB_NOTICE_CHOICE_KEY = 'pala_jaba_web_notice_choice'
+
 export async function requestCustomerNoticePermission() {
   if (isInNativeApp()) return 'native'
   if (typeof Notification === 'undefined') return 'unsupported'
@@ -12,14 +15,35 @@ export async function requestCustomerNoticePermission() {
   }
 }
 
+function buzzedIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BUZZED_KEY) || '[]')
+    return new Set(Array.isArray(parsed) ? parsed : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function rememberBuzzed(id) {
+  const ids = buzzedIds()
+  ids.add(String(id))
+  try {
+    localStorage.setItem(BUZZED_KEY, JSON.stringify([...ids].slice(-300)))
+  } catch {
+    /* el aviso igual se mostró */
+  }
+}
+
 export function showCustomerBrowserNotice(notification) {
   if (isInNativeApp()) return
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
-  if (!notification?.id) return
+  if (!notification?.id || buzzedIds().has(String(notification.id))) return
   const title = String(notification.title || 'Aviso').trim() || 'Aviso'
   const body = String(notification.content || '').replace(/\s+/g, ' ').trim()
   try {
     const note = new Notification(title, { body, tag: `aviso-${notification.id}` })
+    rememberBuzzed(notification.id)
+    try { navigator.vibrate?.([200, 80, 200]) } catch { /* el aparato no vibra */ }
     note.onclick = () => {
       window.focus()
       window.dispatchEvent(new CustomEvent(OPEN_CUSTOMER_AVISOS_EVENT))
@@ -27,6 +51,13 @@ export function showCustomerBrowserNotice(notification) {
     }
   } catch {
     /* el aviso sigue en la sección */
+  }
+}
+
+export function buzzStoredCustomerNotices(notifications) {
+  for (const notification of notifications || []) {
+    if (!notification?.id || notification.read_at) continue
+    showCustomerBrowserNotice(notification)
   }
 }
 

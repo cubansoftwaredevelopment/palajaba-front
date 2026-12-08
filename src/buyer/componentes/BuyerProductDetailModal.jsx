@@ -351,9 +351,11 @@ export default function BuyerProductDetailModal({
 
               </h2>
 
-              <p className="mt-1 text-sm font-semibold text-brand-carmelita">
-                Stock: {productStockLabel(product)}
-              </p>
+              {productStockLabel(product) ? (
+                <p className="mt-1 text-sm font-semibold text-brand-carmelita">
+                  Stock: {productStockLabel(product)}
+                </p>
+              ) : null}
 
               {pickup.requiresPickup ? (
                 <p className={`${buyerProductPickupHint} mt-2 text-sm`}>

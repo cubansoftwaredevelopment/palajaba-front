@@ -191,6 +191,7 @@ function BuyerHomeContent({ preview = null }) {
             }),
           );
           setFeed(null);
+          markFrontendReady();
         }
       } finally {
         if (append) {
@@ -207,6 +208,7 @@ function BuyerHomeContent({ preview = null }) {
   useEffect(() => {
     if (cachedFeed) {
       localFeedKeyRef.current = zoneKey;
+      markFrontendReady();
       return;
     }
     if (localFeedKeyRef.current === zoneKey) return;

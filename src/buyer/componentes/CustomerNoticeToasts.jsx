@@ -5,6 +5,7 @@ import { BRAND_NAME } from '../../shared/utils/branding.js'
 import { CUSTOMER_AUTH_CHANGE_EVENT, getCustomerProfile, getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
 import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
 import { isBuyerMotionPath } from '../../motion/RouteMotion'
+import { buzzStoredCustomerNotices } from '../../customer/utils/customerNotices.js'
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 
 function asToast(notification) {
@@ -37,7 +38,9 @@ export default function CustomerNoticeToasts() {
       const record = await readAccount('customer', accountIdFromToken(token))
       if (cancelled) return
       const notices = record?.sections?.avisos?.data
-      const unread = (Array.isArray(notices) ? notices : []).filter((item) => item?.id && !item.read_at).map(asToast)
+      const stored = Array.isArray(notices) ? notices : []
+      buzzStoredCustomerNotices(stored)
+      const unread = stored.filter((item) => item?.id && !item.read_at).map(asToast)
       setToasts(unread)
     }
     load()

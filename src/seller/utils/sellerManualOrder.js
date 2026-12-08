@@ -86,7 +86,7 @@ export function createManualOrderLineItem(product, quantity = 1) {
   return {
     product_id: product.id,
     name: product.name,
-    quantity: Math.min(stock.quantity || 1, requested),
+    quantity: Math.min(stock.quantity || 1, 99, requested),
     unit_price: productSaleAmount(product),
     currency: product.base_currency,
     stock_quantity: stock.quantity,
@@ -140,8 +140,10 @@ export function validateManualOrderDraft(lineItems, productsById = {}) {
 
     const quantity = Number(item.quantity)
     const product = productsById[item.product_id]
-    const stockLimit = product ? productStock(product).quantity : (item.stock_quantity ?? 100)
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > stockLimit) {
+    const stockLimit = product ? productStock(product).quantity : (item.stock_quantity ?? Number.POSITIVE_INFINITY)
+    if (!Number.isInteger(quantity) || quantity < 1) return `Indica una cantidad válida para «${item.name}».`
+    if (quantity > 99) return `No puedes agregar más de 99 unidades de «${item.name}» en una venta.`
+    if (quantity > stockLimit) {
       return stockLimit < 1
         ? `«${item.name}» está agotado.`
         : `Stock insuficiente para «${item.name}». Quedan ${stockLimit}.`

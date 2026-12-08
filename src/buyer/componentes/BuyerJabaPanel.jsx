@@ -332,9 +332,11 @@ function StoreGroup({
                       {item.name}
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-brand-green">{display.label}</p>
-                    <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
-                      Stock: {productStockLabel(item)}
-                    </p>
+                    {productStockLabel(item) ? (
+                      <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
+                        Stock: {productStockLabel(item)}
+                      </p>
+                    ) : null}
 
                     <div className="mt-2 flex items-center gap-1">
                       <button
@@ -352,7 +354,7 @@ function StoreGroup({
                       <button
                         type="button"
                         onClick={() => onSetQuantity(item.id, qty + 1)}
-                        disabled={qty >= (item.stock_quantity ?? 100)}
+                        disabled={qty >= Math.min(item.stock_quantity ?? Number.POSITIVE_INFINITY, 99)}
                         className={`${buyerJabaQtyBtn} disabled:opacity-40`}
                         aria-label={`Agregar uno de ${item.name}`}
                       >

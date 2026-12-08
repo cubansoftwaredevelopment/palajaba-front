@@ -12,10 +12,13 @@ const STOCK_UNIT_CODES = new Set(STOCK_UNITS.map((unit) => unit.value))
 
 export function productStock(product) {
   const raw = product?.stock_quantity
-  const parsed = raw == null || raw === '' ? 100 : Math.floor(Number(raw))
-  const quantity = Number.isFinite(parsed) ? Math.max(0, parsed) : 100
+  const isUnlimited = raw == null
+    || (typeof raw === 'string' && raw.trim() === '')
+    || raw === Number.POSITIVE_INFINITY
+  const parsed = isUnlimited ? Number.POSITIVE_INFINITY : Math.floor(Number(raw))
+  const quantity = isUnlimited ? Number.POSITIVE_INFINITY : Number.isFinite(parsed) ? Math.max(0, parsed) : 0
   const unit = STOCK_UNIT_CODES.has(product?.stock_unit) ? product.stock_unit : 'U'
-  return { quantity, unit }
+  return { quantity, unit, isUnlimited }
 }
 
 export function productUnitAmount(product) {
@@ -40,6 +43,7 @@ export function productMeasureLabel(product) {
 
 export function productStockLabel(product) {
   const stock = productStock(product)
+  if (stock.isUnlimited) return null
   const measure = productMeasureLabel(product)
   if (measure) return `${stock.quantity} · ${measure}`
   return `${stock.quantity} ${stock.unit}`

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import DevicePermissions from './DevicePermissions.jsx'
 import { isInNativeApp } from '../../appReleases/utils/releases.js'
+import { ensureCustomerNotices } from '../../buyer/componentes/BuyerHeaderTools.jsx'
+import { getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
+import { buzzStoredCustomerNotices, requestCustomerNoticePermission, WEB_NOTICE_CHOICE_KEY } from '../../customer/utils/customerNotices.js'
 import {
   enableLocationPermission,
   enableNotificationPermission,
@@ -9,103 +11,170 @@ import {
 } from '../utils/devicePermissions.js'
 import { resumeNativePush } from '../../live/utils.js'
 
-const PROMPT_SEEN_KEY = 'pala-jaba-device-permission-prompt-seen-v2'
+let nativePermissionRequestInFlight = null
+
+function requestMissingNativePermissions() {
+  if (nativePermissionRequestInFlight) return nativePermissionRequestInFlight
+
+  nativePermissionRequestInFlight = (async () => {
+    const [location, notifications] = await Promise.all([
+      readLocationPermission(),
+      readNotificationPermission(),
+    ])
+
+    if (location !== 'granted' && location !== 'unsupported') {
+      await enableLocationPermission()
+    }
+
+    if (notifications !== 'granted' && notifications !== 'unsupported') {
+      const next = await enableNotificationPermission()
+      if (next === 'granted') await resumeNativePush()
+    }
+  })().finally(() => {
+    nativePermissionRequestInFlight = null
+  })
+
+  return nativePermissionRequestInFlight
+}
+
+function savedNoticeChoice() {
+  try { return localStorage.getItem(WEB_NOTICE_CHOICE_KEY) } catch { return null }
+}
+
+function rememberNoticeChoice(choice) {
+  try { localStorage.setItem(WEB_NOTICE_CHOICE_KEY, choice) } catch { /* la pregunta puede volver */ }
+}
 
 export default function DevicePermissionPromptGate() {
-  const [open, setOpen] = useState(false)
+  const [askNotice, setAskNotice] = useState(false)
 
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem(PROMPT_SEEN_KEY) === '1') return undefined
-    } catch {
-      // Se sigue con la consulta aunque el almacenamiento no esté disponible.
-    }
+    if (!isInNativeApp()) {
+      let active = true
+      let permissionsReady = false
+      let permissionRequestInFlight = false
+      let permissionStates = { location: 'prompt', notifications: 'prompt' }
+      const attemptedThisEntry = new Set()
 
-    let cancelled = false
-    async function requestMissingPermissions() {
-      const [location, notifications] = await Promise.all([
-        readLocationPermission(),
-        readNotificationPermission(),
-      ])
-      if (cancelled) return
-      try {
-        window.localStorage.setItem(PROMPT_SEEN_KEY, '1')
-      } catch {
-        // El aviso permanece limitado al montaje actual.
-      }
-
-      if (isInNativeApp()) {
-        if (location !== 'granted' && location !== 'unsupported') await enableLocationPermission()
-        if (cancelled) return
-        if (notifications !== 'granted' && notifications !== 'unsupported') {
-          const next = await enableNotificationPermission()
-          if (next === 'granted') await resumeNativePush()
+      async function readPermissions() {
+        permissionsReady = false
+        try {
+          const [location, notifications] = await Promise.all([
+            readLocationPermission(),
+            readNotificationPermission(),
+          ])
+          if (!active) return
+          permissionStates = { location, notifications }
+        } finally {
+          if (active) permissionsReady = true
         }
-        return
       }
 
-      const locationNeedsAttention = location !== 'granted' && location !== 'unsupported'
-      const notificationsNeedAttention = notifications !== 'granted' && notifications !== 'unsupported'
-      if (locationNeedsAttention || notificationsNeedAttention) setOpen(true)
+      function requestNextPermissionFromGesture(event) {
+        if (event.target instanceof Element && event.target.closest('[data-notice-prompt]')) return
+        if (!active || !permissionsReady || permissionRequestInFlight) return
+        const nextPermission = ['location'].find((permission) => {
+          return permissionStates[permission] !== 'granted'
+            && permissionStates[permission] !== 'unsupported'
+            && !attemptedThisEntry.has(permission)
+        })
+        if (!nextPermission) return
+
+        attemptedThisEntry.add(nextPermission)
+        permissionRequestInFlight = true
+        const request = nextPermission === 'location'
+          ? enableLocationPermission()
+          : enableNotificationPermission()
+        void request
+          .then((state) => {
+            permissionStates[nextPermission] = state
+          })
+          .catch(() => {})
+          .finally(() => {
+            permissionRequestInFlight = false
+          })
+      }
+
+      void readPermissions().catch(() => {})
+      if (savedNoticeChoice() !== 'no' && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        setAskNotice(true)
+      }
+      // Web browsers require a user gesture before showing permission prompts.
+      document.addEventListener('pointerdown', requestNextPermissionFromGesture, true)
+      document.addEventListener('keydown', requestNextPermissionFromGesture, true)
+      const onVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          attemptedThisEntry.clear()
+          void readPermissions().catch(() => {})
+        }
+      }
+      document.addEventListener('visibilitychange', onVisibilityChange)
+      return () => {
+        active = false
+        document.removeEventListener('pointerdown', requestNextPermissionFromGesture, true)
+        document.removeEventListener('keydown', requestNextPermissionFromGesture, true)
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+      }
     }
 
-    void requestMissingPermissions().catch(() => {})
+    void requestMissingNativePermissions().catch(() => {})
+    let active = true
+    let wasBackgrounded = false
+    let appStateListener
+    void import('@capacitor/app')
+      .then(async ({ App }) => {
+        if (!active) return
+        appStateListener = await App.addListener('appStateChange', ({ isActive }) => {
+          if (!isActive) {
+            wasBackgrounded = true
+          } else if (wasBackgrounded) {
+            wasBackgrounded = false
+            void requestMissingNativePermissions().catch(() => {})
+          }
+        })
+        if (!active) await appStateListener.remove()
+      })
+      .catch(() => {})
 
     return () => {
-      cancelled = true
+      active = false
+      void appStateListener?.remove()
     }
   }, [])
 
-  useEffect(() => {
-    if (!open) return undefined
-    const previousOverflow = document.body.style.overflow
-    function onKeyDown(event) {
-      if (event.key === 'Escape') setOpen(false)
+  async function acceptNotices() {
+    setAskNotice(false)
+    rememberNoticeChoice('yes')
+    const permission = await requestCustomerNoticePermission()
+    if (permission !== 'granted' || !isCustomerAuthenticated()) return
+    try {
+      const notices = await ensureCustomerNotices(getCustomerToken())
+      buzzStoredCustomerNotices(notices)
+    } catch {
+      /* los avisos se avisan al cargar la cuenta */
     }
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.body.style.overflow = previousOverflow
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
+  }
 
-  if (!open) return null
+  function declineNotices() {
+    rememberNoticeChoice('no')
+    setAskNotice(false)
+  }
+
+  if (!askNotice) return null
 
   return (
-    <div
-      className="fixed inset-0 z-[130] flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) setOpen(false)
-      }}
-    >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="device-permission-prompt-title"
-        className="max-h-[min(90dvh,36rem)] w-full overflow-y-auto rounded-t-3xl bg-brand-white p-5 shadow-2xl sm:max-w-md sm:rounded-3xl"
-      >
-        <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-green">Pa&apos; La Jaba</p>
-        <h2 id="device-permission-prompt-title" className="mt-2 font-display text-2xl font-bold text-brand-carmelita">
-          Activa ubicación y notificaciones
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-brand-carmelita/80">
-          La ubicación ayuda a encontrar tiendas cercanas. Las notificaciones te avisan sobre pedidos y actividad de tu cuenta.
-        </p>
-
-        <div className="mt-5 rounded-2xl border border-brand-green/10 bg-brand-green/[0.04] p-4">
-          <DevicePermissions heading={false} onNotificationGranted={resumeNativePush} />
+    <div data-notice-prompt className="fixed inset-x-0 bottom-[calc(var(--buyer-nav-space)+0.75rem)] z-[90] px-4">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-3 rounded-2xl border border-brand-green/15 bg-brand-white p-4 shadow-[0_16px_40px_rgba(89,128,44,0.18)]">
+        <p className="text-sm font-semibold text-brand-carmelita">¿Quieres recibir avisos en este sitio?</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => { void acceptNotices() }} className="min-h-10 flex-1 rounded-full bg-brand-green px-4 text-sm font-bold text-brand-white touch-manipulation">
+            Sí, avisarme
+          </button>
+          <button type="button" onClick={declineNotices} className="min-h-10 flex-1 rounded-full border border-brand-green/20 px-4 text-sm font-semibold text-brand-carmelita touch-manipulation">
+            Ahora no
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="mt-5 min-h-12 w-full rounded-full bg-brand-green px-5 text-sm font-semibold text-brand-white touch-manipulation active:scale-[0.98]"
-        >
-          Continuar
-        </button>
-      </section>
+      </div>
     </div>
   )
 }

@@ -23,7 +23,7 @@ function jabaItemFromApiProduct(product, quantity, previousItem = null) {
     stock_quantity: stock.quantity,
     stock_unit: stock.unit,
     unit_amount: product.unit_amount ?? null,
-    quantity: Math.min(stock.quantity || 1, Math.max(1, quantity ?? 1)),
+    quantity: Math.min(stock.quantity || 1, 99, Math.max(1, quantity ?? 1)),
   }
 
   // Conservar precio/teléfono/atribución del gestor tras sync del catálogo del negocio.

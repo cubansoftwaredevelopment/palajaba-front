@@ -58,7 +58,7 @@ function formValues(formData, localPreview = '') {
     view_only: bool('view_only'),
     is_available: bool('is_available', true),
     sales_areas: salesAreas,
-    stock_quantity: number('stock_quantity', 100),
+    stock_quantity: number('stock_quantity', null),
     stock_unit: values.stock_unit || 'U',
     unit_amount: number('unit_amount') || null,
     image_url: localPreview,

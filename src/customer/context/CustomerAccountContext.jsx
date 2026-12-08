@@ -3,8 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { fetchCustomerOrders, fetchCustomerProfile, fetchCustomerPaymentNotifications, markCustomerPaymentNotificationRead, markAllCustomerPaymentNotificationsRead } from '../api.js'
 import { getCustomerProfile, getCustomerToken, updateCustomerProfile } from '../utils/customerAuth.js'
 import { customerAccountPath } from '../utils/customerAccountPath.js'
-import { requestCustomerNoticePermission, showCustomerBrowserNotice } from '../utils/customerNotices.js'
-import { getNativePlatformKey } from '../../appReleases/utils/releases.js'
+import { buzzStoredCustomerNotices, showCustomerBrowserNotice } from '../utils/customerNotices.js'
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { fetchMarketplaceProduct } from '../../buyer/api.js'
 import { CUSTOMER_NOTICES_EVENT } from '../../buyer/componentes/BuyerHeaderTools.jsx'
@@ -226,10 +225,12 @@ export function CustomerAccountProvider({ children }) {
   useEffect(() => {
     if (!token) return undefined
     void startCustomerPush(token)
-    const platform = getNativePlatformKey()
-    if (platform !== 'ios' && platform !== 'android') void requestCustomerNoticePermission()
     return () => { void stopCustomerPush(token) }
   }, [token])
+
+  useEffect(() => {
+    buzzStoredCustomerNotices(paymentNotifications)
+  }, [paymentNotifications])
 
   useEffect(() => {
     if (!routeStamp || routeStamp === appliedRouteRef.current) return undefined

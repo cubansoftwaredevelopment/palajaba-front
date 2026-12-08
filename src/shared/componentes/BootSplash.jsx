@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { FRONTEND_READY_EVENT } from '../utils/frontendReady.js'
+import { FRONTEND_READY_EVENT, isFrontendReady } from '../utils/frontendReady.js'
 
 function dismissSplash(node) {
   if (!node?.isConnected) return
@@ -22,7 +22,7 @@ export default function BootSplash() {
   useEffect(() => {
     const node = document.getElementById('boot-splash')
     if (!node) return undefined
-    if (choosingLocation) {
+    if (choosingLocation || isFrontendReady()) {
       node.remove()
       return undefined
     }

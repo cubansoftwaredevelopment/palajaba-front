@@ -145,7 +145,9 @@ export default function CatalogProductDetailModal({
             <DetailRow label="Domicilio">{product.offers_delivery ? 'Sí' : 'No'}</DetailRow>
             <DetailRow label="Solo vista">{product.view_only ? 'Sí' : 'No'}</DetailRow>
             <DetailRow label="Disponible">{product.is_available ? 'Sí' : 'No'}</DetailRow>
-            <DetailRow label="Stock">{productStock(product).quantity}</DetailRow>
+            {!productStock(product).isUnlimited ? (
+              <DetailRow label="Stock">{productStock(product).quantity}</DetailRow>
+            ) : null}
             {productMeasureLabel(product) ? (
               <DetailRow label="Medida">{productMeasureLabel(product)}</DetailRow>
             ) : (

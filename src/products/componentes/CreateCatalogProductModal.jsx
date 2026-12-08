@@ -81,9 +81,10 @@ function samePrice(input, original) {
 }
 
 function sameStock(input, original) {
-  const parsed = Number.parseInt(String(input).trim(), 10)
-  const stored = original == null || original === '' ? 100 : Number(original)
-  return Number.isInteger(parsed) && parsed === stored
+  const value = String(input ?? '').trim()
+  if (!value) return original == null || original === ''
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && original != null && parsed === Number(original)
 }
 
 function sameMeasure(amount, unit, originalAmount, originalUnit) {
@@ -201,7 +202,7 @@ export default function CreateCatalogProductModal({
   const [isAvailable, setIsAvailable] = useState(product?.is_available ?? true)
 
   const [stockQuantity, setStockQuantity] = useState(
-    product?.stock_quantity != null ? String(product.stock_quantity) : '100',
+    product?.stock_quantity != null ? String(product.stock_quantity) : '',
   )
 
   const [stockUnit, setStockUnit] = useState(product?.stock_unit || 'U')
@@ -634,12 +635,15 @@ export default function CreateCatalogProductModal({
 
     formData.append('is_available', String(isAvailable))
 
-    const parsedStock = Number.parseInt(String(stockQuantity).trim(), 10)
-    if (!Number.isInteger(parsedStock) || parsedStock < 0) {
-      showError('El stock debe ser un número entero, 0 o más.')
-      return
+    const stockValue = String(stockQuantity).trim()
+    if (stockValue) {
+      const parsedStock = Number(stockValue)
+      if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+        showError('El stock debe ser un número entero, 0 o más.')
+        return
+      }
+      formData.append('stock_quantity', String(parsedStock))
     }
-    formData.append('stock_quantity', String(parsedStock))
     formData.append('stock_unit', stockUnit || 'U')
     if ((stockUnit || 'U') !== 'U') {
       const parsedAmount = Number.parseFloat(String(unitAmount).trim().replace(',', '.'))
@@ -1064,7 +1068,7 @@ export default function CreateCatalogProductModal({
             <div className="mt-4 grid grid-cols-2 gap-2">
               <div>
                 <label htmlFor="catalog-product-stock" className={sellerLabel}>
-                  Stock
+                  Stock (opcional)
                 </label>
                 <input
                   id="catalog-product-stock"
@@ -1074,7 +1078,7 @@ export default function CreateCatalogProductModal({
                   inputMode="numeric"
                   value={stockQuantity}
                   onChange={(event) => setStockQuantity(event.target.value)}
-                  placeholder="100"
+                  placeholder="Sin límite"
                   className={`mt-1.5 ${sellerModalInput}`}
                 />
               </div>
