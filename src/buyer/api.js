@@ -35,7 +35,7 @@ function appendDisplayCurrency(params, currency) {
 }
 
 function appendFeedSort(params, sort) {
-  if (sort === 'price' || sort === 'popularity') params.set('sort', sort)
+  if (sort === 'price' || sort === 'price_desc' || sort === 'popularity') params.set('sort', sort)
 }
 
 export function fetchMarketplaceBanners(provinceId = null) {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { storeNameToSlug, storePublicPath } from '../../seller/utils/storeSlug.js'
 
@@ -187,20 +187,6 @@ export default function BuyerProductDetailModal({
 
   const [descriptionExpanded, setDescriptionExpanded] = useState(false)
 
-
-
-  const acceptedCurrencies = useMemo(
-    () => {
-      const codes = [product.base_currency, ...(product.accepted_currencies ?? [])]
-        .map((currency) => (String(currency || '').toUpperCase() === 'QUSD' ? 'USD' : currency))
-        .filter(Boolean)
-      return [...new Set(codes)]
-    },
-    [product.accepted_currencies, product.base_currency],
-  )
-
-
-
   const canPurchase = isProductPurchasable(product)
   const soldOut = isProductSoldOut(product)
   const pickup = getProductPickupDisplay(product)
@@ -336,7 +322,15 @@ export default function BuyerProductDetailModal({
                 priceClassName={buyerProductDetailPrice}
               />
               {otherCurrencies.length ? (
-                <p className="mt-1 text-sm font-medium text-brand-carmelita">También se acepta en {otherCurrencies.join(', ')}</p>
+                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-brand-carmelita">
+                  <span>Acepta</span>
+                  {otherCurrencies.map((label) => (
+                    <span key={label} className="inline-flex items-center gap-1.5 text-brand-green">
+                      <span className="h-2 w-2 rounded-full bg-brand-green" aria-hidden="true" />
+                      {label}
+                    </span>
+                  ))}
+                </p>
               ) : null}
 
               {convertedFromBase ? (
@@ -414,8 +408,6 @@ export default function BuyerProductDetailModal({
                       ? 'A domicilio disponible'
                       : 'Recogida en tienda'}
                 </SpecCard>
-
-                <SpecCard label="Monedas">{acceptedCurrencies.join(' · ')}</SpecCard>
 
               </div>
 

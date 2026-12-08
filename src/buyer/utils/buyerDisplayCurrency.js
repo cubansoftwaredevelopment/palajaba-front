@@ -69,11 +69,12 @@ export function setFeedAcceptedCurrencies(codes) {
 }
 
 export function getFeedSort() {
-  return localStorage.getItem(FEED_SORT_KEY) === 'price' ? 'price' : 'popularity'
+  const stored = localStorage.getItem(FEED_SORT_KEY)
+  return stored === 'price' || stored === 'price_desc' ? stored : 'popularity'
 }
 
 export function setFeedSort(sort) {
-  const next = sort === 'price' ? 'price' : 'popularity'
+  const next = sort === 'price' || sort === 'price_desc' ? sort : 'popularity'
   localStorage.setItem(FEED_SORT_KEY, next)
   window.dispatchEvent(new CustomEvent(BUYER_FEED_FILTER_EVENT))
   return next

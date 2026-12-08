@@ -80,8 +80,10 @@ function currencyLabel(code) {
 }
 
 export function priorityDisplay(product, cupPerUnit = getCupPerUnit(), options) {
-  const [primary, ...others] = priorityAcceptedCurrencies(product)
+  const [primary, ...rest] = priorityAcceptedCurrencies(product)
   const price = primary ? resolveDisplayPrice(product, primary, cupPerUnit, options) : null
+  const shown = price?.currency || primary
+  const others = rest.filter((code) => !samePaymentCurrency(code, shown))
   return { price, others: others.map(currencyLabel) }
 }
 

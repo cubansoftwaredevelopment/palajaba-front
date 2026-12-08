@@ -66,7 +66,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   const location = useDisplayedLocation()
   const { isInJaba: checkInJaba, addProduct, buyProduct, showNotice } = useBuyerJaba()
   const imageSrc = resolveMediaUrl(product.image_url, { width: 400 })
-  const { price: priorityPrice, others: otherCurrencies } = priorityDisplay(product, cupPerUnit)
+  const { price: priorityPrice } = priorityDisplay(product, cupPerUnit)
   const displayPrices = priorityPrice ? [priorityPrice] : []
   const discountPercent = productDiscountPercent(product)
   const [buyPulse, setBuyPulse] = useState(false)
@@ -212,11 +212,6 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
                 prices={displayPrices}
                 priceClassName={`${buyerProductPrice} !mt-0`}
               />
-              {otherCurrencies.length ? (
-                <p className="mt-0.5 text-[0.68rem] font-medium text-brand-carmelita/80">
-                  También se acepta en {otherCurrencies.join(', ')}
-                </p>
-              ) : null}
               {productStockLabel(product) ? (
                 <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
                   Stock: {productStockLabel(product)}

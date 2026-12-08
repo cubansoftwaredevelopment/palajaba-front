@@ -109,7 +109,7 @@ function FeedFilterSheet({ onClose }) {
           <fieldset>
             <legend className="text-xs font-semibold text-brand-green">Orden</legend>
             <div className="mt-2 flex flex-wrap gap-2">
-              {[{ id: 'popularity', label: 'Popularidad' }, { id: 'price', label: 'Precio, menor a mayor' }].map((item) => (
+              {[{ id: 'popularity', label: 'Popularidad' }, { id: 'price', label: 'Precio, menor a mayor' }, { id: 'price_desc', label: 'Precio, mayor a menor' }].map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -136,8 +136,9 @@ function FeedFilterSheet({ onClose }) {
 export default function BuyerFeedFilterButton({ className = '' }) {
   const { feedCurrencies, feedSort } = useBuyerDisplayCurrency()
   const [open, setOpen] = useState(false)
-  const active = feedCurrencies.length > 0 || feedSort === 'price'
-  const count = feedCurrencies.length || (feedSort === 'price' ? 1 : 0)
+  const priceSort = feedSort === 'price' || feedSort === 'price_desc'
+  const active = feedCurrencies.length > 0 || priceSort
+  const count = feedCurrencies.length || (priceSort ? 1 : 0)
 
   return (
     <>
