@@ -3,9 +3,11 @@ export const DISPLAY_CURRENCIES = [
   { code: 'CUP', label: 'CUP', fullLabel: 'Peso cubano' },
   { code: 'USD', label: 'USD', fullLabel: 'Dólar estadounidense' },
   { code: 'EUR', label: 'EUR', fullLabel: 'Euro' },
+  { code: 'QUSD', label: 'QvaPay', fullLabel: 'QvaPay (QUSD)' },
   { code: 'MLC', label: 'MLC', fullLabel: 'Moneda libremente convertible' },
-  { code: 'QUSD', label: 'QUSD', fullLabel: 'QvaPay (QUSD)' },
 ]
+
+export const CURRENCY_PRIORITY = DISPLAY_CURRENCIES.map((item) => item.code)
 
 export const DEFAULT_DISPLAY_CURRENCY = 'CUP'
 

@@ -78,7 +78,7 @@ function SellerCatalogPreviewContent() {
   const { profile, refreshProfile, openScreen, closeCatalogPreview } = useSellerPanel()
   const navigate = useNavigate()
   const readOnly = useSellerReadOnly()
-  const { currencies } = useBuyerDisplayCurrency()
+  const { feedCurrencies } = useBuyerDisplayCurrency()
   const storeSlug = resolveStoreSlug(profile)
   const previewLocation = useMemo(() => {
     const area = profile?.business_area
@@ -156,7 +156,7 @@ function SellerCatalogPreviewContent() {
             storeSlug,
             provinceId: previewLocation.provinceId,
             municipalityId: previewLocation.municipalityId,
-            currency: currencies,
+            currency: feedCurrencies,
             limitPerCategory: PAGE_SIZE,
           })
         } catch (requestError) {
@@ -188,7 +188,7 @@ function SellerCatalogPreviewContent() {
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [canCustomizeTheme, currencies, previewLocation, storeSlug, profile, commit])
+  }, [canCustomizeTheme, feedCurrencies, previewLocation, storeSlug, profile, commit])
 
   useEffect(() => {
     if (skipInitialRef.current) return
@@ -207,7 +207,7 @@ function SellerCatalogPreviewContent() {
         localCategoryId: section.category_id,
         provinceId: previewLocation.provinceId,
         municipalityId: previewLocation.municipalityId,
-        currency: currencies,
+        currency: feedCurrencies,
         limit: PAGE_SIZE,
         offset,
       })
@@ -216,7 +216,7 @@ function SellerCatalogPreviewContent() {
         has_more: data.has_more,
       }
     },
-    [currencies, previewLocation, storeSlug],
+    [feedCurrencies, previewLocation, storeSlug],
   )
 
   async function saveCatalogAppearance(nextTheme, nextPalette) {

@@ -6,6 +6,7 @@ import { rangeForPeriod } from '../../admin/componentes/AdminDateRangeControls.j
 import QvaPayReleaseCountdown from '../componentes/QvaPayReleaseCountdown.jsx'
 import { formatDate, getBuyerOrderStatusLabel, needsBuyerOrderAttention, orderIsInRange } from '../utils/constants.js'
 import { formatPrice } from '../../shared/utils/money.js'
+import { formatPhoneDisplay } from '../../shared/utils/phone.js'
 import { useCustomerAccount } from '../context/CustomerAccountContext.jsx'
 
 const CUSTOMER_ORDER_HINTS = [
@@ -148,6 +149,8 @@ export default function CustomerOrdersPage() {
                           <p className="mt-1 text-xs text-brand-carmelita/60">{formatDate(order.created_at)}</p>
                           {evidenceStatus === 'pending' ? <QvaPayReleaseCountdown deadline={order.qvapay?.evidence?.deadline} compact /> : null}
                           <p className="mt-2 text-sm">{order.items?.map((item) => `${item.quantity} × ${item.name}`).join(', ')}</p>
+                          {order.store_phone ? <p className="mt-2 text-xs text-brand-carmelita/80">Tienda <span className="font-semibold text-brand-green">{formatPhoneDisplay(order.store_phone)}</span></p> : null}
+                          {order.messenger_phone ? <p className="mt-0.5 text-xs text-brand-carmelita/80">Mensajero <span className="font-semibold text-brand-green">{formatPhoneDisplay(order.messenger_phone)}</span></p> : null}
                           <p className="mt-2 text-xs text-brand-carmelita/70">{order.subtotals?.map((entry) => formatPrice(entry.amount, entry.currency)).join(' · ')}</p>
                         </span>
                       </button>

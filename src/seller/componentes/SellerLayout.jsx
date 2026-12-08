@@ -533,7 +533,7 @@ export default function SellerLayout() {
             <SellerPane id="clientes" quiet={navCovered || settledId !== 'clientes'}><SellerCustomers /></SellerPane>
           </SectionRefreshProvider>
           <SectionRefreshProvider>
-            <SellerPane id="avisos" quiet={navCovered || settledId !== 'avisos'}><SellerNotifications /></SellerPane>
+            <SellerPane id="avisos" quiet={navCovered || settledId !== 'avisos'}><SellerNotifications active={!navCovered && settledId === 'avisos'} /></SellerPane>
           </SectionRefreshProvider>
         </div>
       )}

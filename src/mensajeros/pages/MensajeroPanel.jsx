@@ -5,8 +5,9 @@ import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
 import SlideOffcanvas from '../../shared/componentes/SlideOffcanvas.jsx'
 import { prefersReducedMotion, usePaneScroller } from '../../shared/componentes/usePaneScroller.js'
-import { formatOrderDateTime } from '../../shared/utils/dates.js'
+import { formatOrderDateTime, parseApiDateTime } from '../../shared/utils/dates.js'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
+import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
 import AppVersionBadge from '../../appReleases/componentes/AppVersionBadge.jsx'
 import Logo, { TIGHT_HEADER_LOGO } from '../../shared/componentes/Logo.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
@@ -16,7 +17,7 @@ import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerD
 import { fetchMensajeroMe, fetchMensajeroSummary, markMensajeroNoticeRead, startMensajeroBatch } from '../api'
 import CompletedRouteModal from '../componentes/CompletedRouteModal.jsx'
 import EvidenceGallery from '../componentes/EvidenceGallery.jsx'
-import OrderCourierCost from '../componentes/OrderCourierCost.jsx'
+import MessengerOrderFacts from '../componentes/MessengerOrderFacts.jsx'
 import MensajeroProfile from '../componentes/MensajeroProfile.jsx'
 import MensajeroRouteView from '../componentes/MensajeroRouteView.jsx'
 import MensajeroOnboardingSheet from '../componentes/MensajeroOnboardingSheet.jsx'
@@ -25,10 +26,13 @@ import { QUEUED_WRITE_SENT_EVENT } from '../../syncManager/index.js'
 import { useRouteTelemetry } from '../utils/useRouteTelemetry.js'
 import { startMensajeroPush } from '../../live/utils'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
+import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSectionSnapshot'
-import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../../syncManager/accountCache.js'
+import { isNetworkOffline } from '../../syncManager/index.js'
+import { vehicleLabel } from '../utils/constants.js'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
@@ -62,6 +66,19 @@ function MessengerPane({ id, quiet, onRefresh, children }) {
   )
 }
 
+function noticeCreatedInRange(value, from, to) {
+  if (!from && !to) return true
+  const date = parseApiDateTime(value)
+  if (!date) return false
+  if (from && date < new Date(`${from}T00:00:00`)) return false
+  if (to && date > new Date(`${to}T23:59:59`)) return false
+  return true
+}
+
+function noticeMatchesDates(item, from, to) {
+  return noticeCreatedInRange(item.created_at, from, to) || noticeCreatedInRange(item.closed_at, from, to)
+}
+
 function moneyLine(amounts) {
   const entries = Object.entries(amounts || {})
   if (!entries.length) return '0'
@@ -85,9 +102,14 @@ export default function MensajeroPanel() {
   const { snapshot, commit } = useSectionSnapshot('mensajero', 'summary')
   const [from, setFrom] = useState(snapshot?.query?.from ?? '')
   const [to, setTo] = useState(snapshot?.query?.to ?? '')
+  const [noticeFrom, setNoticeFrom] = useState('')
+  const [noticeTo, setNoticeTo] = useState('')
+  const [noticeLimit, setNoticeLimit] = useState(10)
+  const [seenNoticeIds, setSeenNoticeIds] = useState([])
   const [data, setData] = useState(snapshot?.data ?? null)
   const summaryLoadedAtRef = useRef(0)
   const [error, setError] = useState('')
+  const { showError, toastNode } = useFormErrorToast({ layerClassName: '!z-[260]' })
   const [batch, setBatch] = useState(null)
   const [presentedBatch, setPresentedBatch] = useState(null)
   const [batchLeaving, setBatchLeaving] = useState(false)
@@ -107,22 +129,45 @@ export default function MensajeroPanel() {
 
   const load = useCallback(async () => {
     summaryLoadedAtRef.current = Date.now()
+    const accountId = accountIdFromToken(getMensajeroToken())
+    async function localSummary() {
+      if (!accountId) return null
+      const record = await readAccount('mensajero', accountId)
+      return record?.sections?.rutas?.data || null
+    }
     try {
-      const summary = await fetchMensajeroSummary({
-        start: from ? `${from}T00:00:00` : undefined,
-        end: to ? `${to}T23:59:59` : undefined,
-      })
+      if (isNetworkOffline()) {
+        const cached = await localSummary()
+        if (cached) {
+          setData(cached)
+          setError('')
+        }
+        return
+      }
+      const summary = await fetchMensajeroSummary()
       setData(summary)
-      commit(summary, { from, to })
+      commit(summary)
       setError('')
+      if (accountId) {
+        const record = await readAccount('mensajero', accountId)
+        const sections = { ...(record?.sections || {}) }
+        sections.rutas = { ...(sections.rutas || {}), data: summary }
+        await writeAccount('mensajero', accountId, sections)
+      }
     } catch (err) {
       if (err?.status === 401) {
         revokeMensajeroSession()
         return
       }
+      const cached = await localSummary()
+      if (cached) {
+        setData(cached)
+        setError('')
+        return
+      }
       setError(err.message)
     }
-  }, [from, to, commit])
+  }, [commit])
 
   useEffect(() => {
     function onRevoked() {
@@ -172,7 +217,7 @@ export default function MensajeroPanel() {
 
   useEffect(() => {
     void load()
-  }, [from, to, load])
+  }, [load])
 
   useEffect(() => {
     function refreshWhenVisible() {
@@ -271,9 +316,34 @@ export default function MensajeroPanel() {
     else setBatchLeaving(true)
   }
 
-  const notices = allBatches.filter((item) => item.status !== 'completed')
-  const unreadNotices = notices.filter((item) => !item.notice_read_at)
-  const batches = allBatches.filter((item) => (tab === 'pending' ? item.status !== 'completed' : item.status === 'completed'))
+  const unreadNoticeCount = allBatches.filter((item) => item.status !== 'completed' && !item.notice_read_at).length
+  const openRouteCount = allBatches.filter((item) => item.status === 'assigned' || item.status === 'in_progress').length
+  const noticeDatesActive = Boolean(noticeFrom || noticeTo)
+  const notices = allBatches.filter((item) => {
+    if (item.status === 'cancelled') return false
+    if (!noticeDatesActive) {
+      if (item.status === 'completed') return false
+      if (item.notice_read_at && !seenNoticeIds.includes(item.id)) return false
+      return true
+    }
+    return noticeMatchesDates(item, noticeFrom, noticeTo)
+  })
+  const visibleNotices = notices.slice(0, noticeLimit)
+  const showMoreNotices = Boolean(noticeFrom && noticeTo) && notices.length > 10 && visibleNotices.length < notices.length
+  const routeDatesActive = Boolean(from || to)
+  const batches = allBatches.filter((item) => {
+    const pending = item.status !== 'completed'
+    if (tab === 'pending' ? !pending : pending) return false
+    if (!routeDatesActive) return true
+    return noticeMatchesDates(item, from, to)
+  })
+  const visibleRouteOrders = batches.flatMap((item) => (item.orders || []).filter((order) => order.assignment_status !== 'cancelled'))
+  const visibleRouteAmounts = {}
+  for (const order of visibleRouteOrders) {
+    const currency = order.fee_currency || 'CUP'
+    visibleRouteAmounts[currency] = Math.round(((visibleRouteAmounts[currency] || 0) + (Number(order.fee_amount) || 0)) * 100) / 100
+  }
+  const visibleRouteKm = Math.round(batches.reduce((sum, item) => sum + (Number(item.km) || 0), 0) * 100) / 100
   const navCovered = Boolean(presentedScreen || screen || presentedBatch || batch)
 
   const returnToRoutes = useCallback(() => {
@@ -325,6 +395,7 @@ export default function MensajeroPanel() {
 
   async function markRead(item) {
     if (item.notice_read_at) return item
+    setSeenNoticeIds((current) => current.includes(item.id) ? current : [...current, item.id])
     const next = await markMensajeroNoticeRead(item.id)
     replaceBatch(next)
     setToasts((current) => current.filter((toast) => toast.id !== item.id))
@@ -354,7 +425,9 @@ export default function MensajeroPanel() {
       setBatch(next)
       load()
     } catch (err) {
-      setError(err.message)
+      const message = err?.message || 'No pudimos comenzar la ruta.'
+      if (err?.status === 409 && String(message).includes('ruta en curso')) showError(message)
+      else setError(message)
     }
   }
 
@@ -410,69 +483,104 @@ export default function MensajeroPanel() {
             <PillTabs ariaLabel="Mensajerías" value={tab} onChange={setTab} options={PANEL_TABS} />
             <NoticeDateFilter from={from} to={to} onChange={(nextFrom, nextTo) => { setFrom(nextFrom || ''); setTo(nextTo || '') }} />
             {tab === 'pending' ? (
-              <p className="mt-3 text-sm font-semibold text-brand-carmelita">{data?.pending_count || 0} por terminar · {moneyLine(data?.pending_amounts)} por cobrar</p>
+              <p className="mt-3 text-sm font-semibold text-brand-carmelita">{visibleRouteOrders.length} por terminar · {moneyLine(visibleRouteAmounts)} por cobrar</p>
             ) : (
-              <p className="mt-3 text-sm font-semibold text-brand-carmelita">{data?.done_count || 0} pedidos · {moneyLine(data?.done_amounts)} · {data?.km || 0} km</p>
+              <p className="mt-3 text-sm font-semibold text-brand-carmelita">{visibleRouteOrders.length} pedidos · {moneyLine(visibleRouteAmounts)} · {visibleRouteKm} km</p>
             )}
-            <ul className="mt-4 space-y-2">
-              {batches.map((item) => {
-                const names = tab === 'done'
-                  ? (item.orders || []).map((order) => order.buyer_name).filter(Boolean).join(', ')
-                  : ''
-                return (
-                  <li key={item.id}>
-                    <button type="button" className="w-full rounded-2xl border border-brand-green/12 bg-brand-white px-3 py-3 text-left" onClick={() => openBatch(item)}>
-                      <span className="font-bold text-brand-carmelita">{item.orders?.length || 0} pedidos</span>
-                      {tab === 'done' ? (
-                        <>
-                          {names ? <span className="mt-1 block text-sm text-brand-carmelita/80">{names}</span> : null}
-                          <span className="mt-1 block text-sm text-brand-carmelita/70">{formatOrderDateTime(item.closed_at || item.created_at)}</span>
-                        </>
-                      ) : (
-                        <span className="mt-1 block text-sm text-brand-carmelita/80">{item.status === 'in_progress' ? 'En ruta' : 'Asignada'}</span>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            {batches.length ? (
+              <ul className="mt-4 flex flex-col divide-y divide-neutral-300">
+                {batches.map((item) => {
+                  const onRoute = item.status === 'in_progress'
+                  const done = item.status === 'completed'
+                  const tone = done ? 'bg-brand-carmelita' : onRoute ? 'bg-brand-green' : 'bg-brand-yellow'
+                  const statusText = done ? 'text-brand-carmelita' : onRoute ? 'text-brand-green' : 'text-yellow-600'
+                  const statusLabel = done ? 'Terminado' : onRoute ? 'En ruta' : 'Pendiente'
+                  const vehicle = onRoute ? (profile.vehicles || []).find((entry) => entry.id === item.vehicle_id) : null
+                  const orders = (item.orders || []).filter((order) => order.assignment_status !== 'cancelled')
+                  return (
+                    <li key={item.id}>
+                      <button type="button" onClick={() => openBatch(item)} className="flex w-full items-stretch text-left transition active:bg-black/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40">
+                        <span className={`my-3.5 w-1 shrink-0 rounded-full ${tone}`} aria-hidden="true" />
+                        <span className="min-w-0 flex-1 py-3.5 pl-3">
+                          <span className="flex justify-between gap-3">
+                            <strong className="min-w-0 truncate text-brand-green">{orders.length} pedidos</strong>
+                            <span className={`shrink-0 text-xs font-bold ${statusText}`}>{statusLabel}</span>
+                          </span>
+                          <p className="mt-1 text-xs text-brand-carmelita/60">{formatOrderDateTime(done ? (item.closed_at || item.created_at) : item.created_at)}</p>
+                          {vehicle ? (
+                            <p className="mt-1 text-xs font-semibold text-brand-green">{vehicleLabel(vehicle.vehicle_type)}{vehicle.plate ? ` · ${vehicle.plate}` : ''}</p>
+                          ) : null}
+                          <ul className="mt-3 space-y-3">
+                            {orders.map((order) => (
+                              <li key={order.id} className="border-t border-neutral-200 pt-3">
+                                <MessengerOrderFacts order={order} showItems />
+                              </li>
+                            ))}
+                          </ul>
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="mt-4 text-sm text-brand-carmelita/70">{routeDatesActive ? 'No hay rutas en esas fechas.' : 'Aún no tienes rutas.'}</p>
+            )}
           </MessengerPane>
           <MessengerPane id="avisos" quiet={quiet('avisos')} onRefresh={refreshSummary}>
             {error ? <p className="mb-3 text-sm font-semibold text-red-700">{error}</p> : null}
             <h1 className="mb-5 text-center font-script text-7xl leading-[1.05] text-brand-carmelita sm:text-8xl">Avisos</h1>
-            {notices.length ? (
-              <ul className="space-y-3">
-                {notices.map((item) => {
+            <NoticeDateFilter from={noticeFrom} to={noticeTo} onChange={(nextFrom, nextTo) => { setNoticeFrom(nextFrom || ''); setNoticeTo(nextTo || ''); setNoticeLimit(10) }} />
+            {visibleNotices.length ? (
+              <ul className="mt-4 space-y-3">
+                {visibleNotices.map((item) => {
                   const unread = !item.notice_read_at
                   return (
-                    <li key={item.id} className={`rounded-2xl border p-4 ${unread ? 'border-brand-carmelita/25 border-l-[3px] bg-brand-yellow/10' : 'border-brand-green/12 bg-brand-white'}`}>
+                    <SeenNotice key={item.id} active={!quiet('avisos')} noticeId={item.id} onSeen={(id) => { const notice = visibleNotices.find((entry) => entry.id === id); if (notice) markRead(notice).catch((err) => setError(err.message)) }}>
+                    <li className={`rounded-2xl border p-4 ${unread ? 'border-brand-carmelita/25 border-l-[3px] bg-brand-yellow/10' : 'border-brand-green/12 bg-brand-white'}`}>
                       <div className="flex flex-wrap items-center gap-2">
                         {unread ? <span className="rounded-full bg-brand-carmelita px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-[0.04em] text-brand-white">Nueva</span> : null}
-                        <h2 className="text-sm font-bold text-brand-green">{item.status === 'in_progress' ? 'Ruta en curso' : 'Mensajería asignada'}</h2>
+                        <h2 className="text-sm font-bold text-brand-green">{item.status === 'completed' ? 'Ruta terminada' : item.status === 'in_progress' ? 'Ruta en curso' : 'Mensajería asignada'}</h2>
                       </div>
                       <ul className="mt-3 space-y-2">
                         {(item.orders || []).map((order) => (
-                          <li key={order.id} className="rounded-xl bg-brand-white/80 px-3 py-2 text-sm text-brand-carmelita">
-                            <p className="font-semibold">#{order.code} · {order.buyer_name}</p>
-                            {(order.items || []).length ? <p className="mt-0.5">{order.items.map((product) => `${product.quantity}× ${product.name}`).join(', ')}</p> : null}
-                            {order.address ? <p className="mt-0.5">{order.address}</p> : null}
-                            {order.phone ? <p className="mt-0.5">{order.phone}</p> : null}
-                            <OrderCourierCost order={order} km={item.km} done={order.assignment_status === 'closed'} />
+                          <li key={order.id} className="rounded-xl bg-brand-white/80 px-3 py-2.5 text-brand-carmelita">
+                            <MessengerOrderFacts order={order} km={item.km} done={order.assignment_status === 'closed'} showItems />
                             <EvidenceGallery evidence={order.evidence} orderId={order.evidence ? order.id : ''} />
                           </li>
                         ))}
                       </ul>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button type="button" className={`${sellerBtnPrimary} !min-h-9 !w-auto !px-4 !py-2 !text-xs`} onClick={() => openNoticeRoute(item)}>Ver en rutas</button>
-                        {unread ? <button type="button" className={`${sellerBtnSecondary} !min-h-9 !w-auto !px-4 !py-2 !text-xs`} onClick={() => markRead(item).catch((err) => setError(err.message))}>Marcar como leída</button> : null}
                       </div>
                     </li>
+                    </SeenNotice>
                   )
                 })}
               </ul>
             ) : (
-              <p className="rounded-2xl bg-brand-white p-5 text-sm text-brand-carmelita/70">Aún no tienes avisos.</p>
+              <div className="flex flex-col items-center px-2 py-12 text-center">
+                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-yellow/20 text-brand-green">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                </div>
+                <p className="font-display text-lg font-bold text-brand-green">
+                  {noticeDatesActive ? 'Sin avisos' : 'Estás al día'}
+                </p>
+                <p className="mt-2 max-w-xs text-sm leading-relaxed text-brand-carmelita/85">
+                  {noticeDatesActive
+                    ? 'No hay avisos en esas fechas.'
+                    : 'Cuando te asignen una ruta, aparecerá aquí.'}
+                </p>
+              </div>
             )}
+            {showMoreNotices ? (
+              <button type="button" className={`${sellerBtnSecondary} mt-4 !min-h-10 !w-auto !px-4 !py-2 !text-sm`} onClick={() => setNoticeLimit((current) => current + 10)}>
+                Cargar más avisos
+              </button>
+            ) : null}
           </MessengerPane>
         </div>
         {presentedBatch ? (
@@ -551,9 +659,14 @@ export default function MensajeroPanel() {
                         <circle cx="7" cy="18" r="2" />
                       </svg>
                     )}
-                    {item.id === 'avisos' && unreadNotices.length > 0 ? (
+                    {item.id === 'rutas' && openRouteCount > 0 ? (
+                      <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-carmelita px-1 text-[0.6rem] font-bold leading-none text-brand-white" aria-label="Rutas pendientes">
+                        {openRouteCount > 9 ? '9+' : openRouteCount}
+                      </span>
+                    ) : null}
+                    {item.id === 'avisos' && unreadNoticeCount > 0 ? (
                       <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-carmelita px-1 text-[0.6rem] font-bold leading-none text-brand-white">
-                        {unreadNotices.length > 9 ? '9+' : unreadNotices.length}
+                        {unreadNoticeCount > 9 ? '9+' : unreadNoticeCount}
                       </span>
                     ) : null}
                   </span>
@@ -564,6 +677,7 @@ export default function MensajeroPanel() {
           })}
         </div>
       </nav>
+      {toastNode}
       <SellerNotificationToast
         toasts={toasts}
         aboveNav

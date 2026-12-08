@@ -7,7 +7,7 @@ import { useDisplayedLocation } from '../context/context.js'
 import { buildProductShareMessage, buildProductShareUrl } from '../utils/buyerShare.js'
 import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
 
-import { resolveDisplayPrices } from '../../shared/utils/displayPrice.js'
+import { priorityDisplay } from '../../shared/utils/displayPrice.js'
 import { productSaleAmount } from '../../products/context/context.js'
 
 import { formatPrice } from '../../shared/utils/money.js'
@@ -177,11 +177,12 @@ export default function BuyerProductDetailModal({
   const exitMs = useSheetExitMs()
   const { dismiss: onClose, closing, sheetProps } = useDismissibleModal(requestClose, exitMs, { motion: true })
 
-  const { currencies: displayCurrencies, cupPerUnit } = useBuyerDisplayCurrency()
+  const { cupPerUnit } = useBuyerDisplayCurrency()
   const location = useDisplayedLocation()
   const [shareOpen, setShareOpen] = useState(false)
 
-  const displayPrices = resolveDisplayPrices(product, displayCurrencies, cupPerUnit)
+  const { price: priorityPrice, others: otherCurrencies } = priorityDisplay(product, cupPerUnit)
+  const displayPrices = priorityPrice ? [priorityPrice] : []
   const convertedFromBase = displayPrices.some((price) => price.converted)
 
   const [descriptionExpanded, setDescriptionExpanded] = useState(false)
@@ -334,6 +335,9 @@ export default function BuyerProductDetailModal({
                 prices={displayPrices}
                 priceClassName={buyerProductDetailPrice}
               />
+              {otherCurrencies.length ? (
+                <p className="mt-1 text-sm font-medium text-brand-carmelita">También se acepta en {otherCurrencies.join(', ')}</p>
+              ) : null}
 
               {convertedFromBase ? (
 

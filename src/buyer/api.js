@@ -34,6 +34,10 @@ function appendDisplayCurrency(params, currency) {
   }
 }
 
+function appendFeedSort(params, sort) {
+  if (sort === 'price' || sort === 'popularity') params.set('sort', sort)
+}
+
 export function fetchMarketplaceBanners(provinceId = null) {
   const params = new URLSearchParams()
   if (provinceId) params.set('province_id', provinceId)
@@ -56,6 +60,7 @@ export function fetchMarketplaceFeed({
   municipalityId,
   additionalMunicipalityIds,
   currency,
+  sort = 'popularity',
   limitPerCategory = 20,
   limit = 4,
   offset = 0,
@@ -70,6 +75,7 @@ export function fetchMarketplaceFeed({
   })
   appendAdditionalMunicipalities(params, additionalMunicipalityIds)
   appendDisplayCurrency(params, currency)
+  appendFeedSort(params, sort)
   if (deliveryOnly) params.set('solo_domicilio', 'true')
   return request(`/api/marketplace/feed?${params}`)
 }
@@ -109,6 +115,7 @@ export function fetchMarketplaceSearch({
   storeSlug,
   gestorUsername,
   deliveryOnly = false,
+  sort = 'popularity',
 }) {
   const params = new URLSearchParams({
     province_id: provinceId,
@@ -122,6 +129,7 @@ export function fetchMarketplaceSearch({
   if (gestorUsername) params.set('gestor_username', gestorUsername)
   appendAdditionalMunicipalities(params, additionalMunicipalityIds)
   appendDisplayCurrency(params, currency)
+  appendFeedSort(params, sort)
   if (deliveryOnly && !storeSlug) params.set('solo_domicilio', 'true')
   return request(`/api/marketplace/search?${params}`)
 }
@@ -190,6 +198,7 @@ export function fetchMarketplaceCategoryProducts({
   municipalityId,
   additionalMunicipalityIds,
   currency,
+  sort = 'popularity',
   globalCategoryId,
   limit = 20,
   offset = 0,
@@ -204,6 +213,7 @@ export function fetchMarketplaceCategoryProducts({
   })
   appendAdditionalMunicipalities(params, additionalMunicipalityIds)
   appendDisplayCurrency(params, currency)
+  appendFeedSort(params, sort)
   if (deliveryOnly) params.set('solo_domicilio', 'true')
   return request(`/api/marketplace/products?${params}`)
 }

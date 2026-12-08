@@ -7,6 +7,7 @@ import DeadState from '../../shared/componentes/DeadState.jsx'
 import BuyerProductCard from './BuyerProductCard.jsx'
 import BuyerBusinessCard from './BuyerBusinessCard.jsx'
 import { buyerBusinessList, buyerProductGrid, buyerSearchInput } from './buyerStyles.js'
+import BuyerFeedFilterButton from './BuyerFeedFilter.jsx'
 import SearchBar from './SearchBar.jsx'
 
 const DEFAULT_SEARCH_HINTS = [

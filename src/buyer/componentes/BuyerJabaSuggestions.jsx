@@ -24,13 +24,13 @@ function mixSuggestions(offers, businesses) {
 
 export default function BuyerJabaSuggestions() {
   const location = useDisplayedLocation()
-  const { currencies } = useBuyerDisplayCurrency()
+  const { feedCurrencies } = useBuyerDisplayCurrency()
   const { items } = useBuyerJaba()
   const [offers, setOffers] = useState([])
   const [businesses, setBusinesses] = useState([])
   const provinceId = location?.province?.id
   const municipalityId = location?.municipality?.id
-  const currencyKey = currencies.join(',')
+  const currencyKey = feedCurrencies.join(',')
   const inJaba = useMemo(() => new Set(items.map((item) => item.id)), [items])
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export default function BuyerJabaSuggestions() {
       provinceId,
       municipalityId,
       additionalMunicipalityIds,
-      currency: currencies,
+      currency: feedCurrencies,
     }
 
     Promise.all([

@@ -10,13 +10,13 @@ import {
   sellerSectionGap,
 } from '../componentes/sellerStyles.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
 import NotificationBodyText from '../../shared/componentes/NotificationBodyText.jsx'
 import {
   fetchSellerNotifications,
   markSellerNotificationRead,
-  markSellerSystemNotificationsRead,
 } from '../../seller/api.js'
-import { formatRelativeTime } from '../../shared/utils/dates.js'
+import { formatRelativeTime, parseApiDateTime } from '../../shared/utils/dates.js'
 import { getSellerToken } from '../utils/sellerAuth.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useRegisterSectionRefresh } from '../../session/useSectionRefresh'
@@ -41,6 +41,38 @@ function orderCodeFromNotification(notification) {
 
 function notifyChanged() {
   window.dispatchEvent(new CustomEvent(SELLER_NOTIFICATIONS_CHANGED_EVENT))
+}
+
+function noticeOnLocalDay(value, from, to) {
+  const date = parseApiDateTime(value)
+  if (!date) return false
+  if (from && date < new Date(`${from}T00:00:00`)) return false
+  if (to && date > new Date(`${to}T23:59:59.999`)) return false
+  return true
+}
+
+async function fetchNoticesForDates(token, from, to) {
+  const collected = []
+  let before = ''
+  for (let page = 0; page < 20; page += 1) {
+    const result = await fetchSellerNotifications(token, {
+      unread: false,
+      before,
+      limit: 50,
+      paged: true,
+    })
+    const items = Array.isArray(result?.items) ? result.items : []
+    if (!items.length) break
+    let olderThanStart = false
+    for (const item of items) {
+      if (noticeOnLocalDay(item.created_at, from, to)) collected.push(item)
+      if (from && !noticeOnLocalDay(item.created_at, from, '')) olderThanStart = true
+    }
+    if (!result?.has_more || olderThanStart) break
+    before = items.at(-1)?.created_at || ''
+    if (!before) break
+  }
+  return collected
 }
 
 function NotificationIcon({ kind }) {
@@ -131,22 +163,13 @@ function NotificationCard({ notification, onMarkRead, storeName = '', onOpenOrde
               ) : null}
             </div>
           )}
-          {unread && !hasViewOrdersAction && !hasRenewAction ? (
-            <button
-              type="button"
-              onClick={handleOpen}
-              className={`mt-3 ${sellerBtnSecondary} !min-h-9 !w-auto !px-4 !py-2 !text-xs`}
-            >
-              Marcar como leída
-            </button>
-          ) : null}
         </div>
       </div>
     </article>
   )
 }
 
-export default function SellerNotifications() {
+export default function SellerNotifications({ active = true }) {
   const { profile, openOrders } = useSellerPanel()
   const storeName = profile?.store_name || ''
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'notifications')
@@ -157,8 +180,9 @@ export default function SellerNotifications() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [dateFrom, setDateFrom] = useState(snapshot?.query?.dateFrom ?? '')
   const [dateTo, setDateTo] = useState(snapshot?.query?.dateTo ?? '')
-  const [markingAll, setMarkingAll] = useState(false)
+  const [noticeLimit, setNoticeLimit] = useState(NOTIFICATION_PAGE)
   const notificationsRef = useRef(notifications)
+  const noticesRequestRef = useRef(0)
   useEffect(() => {
     notificationsRef.current = notifications
   }, [notifications])
@@ -167,38 +191,50 @@ export default function SellerNotifications() {
     () => notifications.filter((item) => !item.read_at).length,
     [notifications],
   )
-  const unreadSystemCount = useMemo(
-    () => notifications.filter((item) => !item.read_at && !item.from_admin).length,
-    [notifications],
-  )
   const datesActive = Boolean(dateFrom || dateTo)
+  const shownNotifications = dateFrom && dateTo ? notifications.slice(0, noticeLimit) : notifications
+  const showMore = Boolean(dateFrom && dateTo) && notifications.length > NOTIFICATION_PAGE && shownNotifications.length < notifications.length
 
-  const loadNotifications = useCallback(async ({ silent = false, append = false, offset = 0 } = {}) => {
+  const loadNotifications = useCallback(async ({ silent = false, append = false, before = '' } = {}) => {
     const token = getSellerToken()
     if (!token) return
+    const requestId = append ? noticesRequestRef.current : ++noticesRequestRef.current
+    const datesChosen = Boolean(dateFrom || dateTo)
     if (append) setLoadingMore(true)
     else if (!silent && notificationsRef.current.length === 0) setLoading(true)
     try {
+      if (datesChosen) {
+        const items = await fetchNoticesForDates(token, dateFrom, dateTo)
+        if (requestId !== noticesRequestRef.current) return
+        setNotifications(items)
+        setHasMore(false)
+        setNoticeLimit(NOTIFICATION_PAGE)
+        commit({ items, hasMore: false, total: items.length }, { dateFrom, dateTo })
+        return
+      }
       const page = await fetchSellerNotifications(token, {
-        dateFrom,
-        dateTo,
-        offset,
+        before: append ? before : '',
+        unread: true,
         limit: NOTIFICATION_PAGE,
         paged: true,
       })
+      if (requestId !== noticesRequestRef.current) return
       const items = Array.isArray(page?.items) ? page.items : []
       const next = append ? [...notificationsRef.current, ...items] : items
       setNotifications(next)
       setHasMore(Boolean(page?.has_more))
-      commit({ items: next, hasMore: Boolean(page?.has_more) }, { dateFrom, dateTo })
+      const total = Number(page?.total) || next.length
+      commit({ items: next, hasMore: Boolean(page?.has_more), total }, { dateFrom, dateTo })
     } catch {
-      if (!silent && !append) {
+      if (requestId === noticesRequestRef.current && !silent && !append) {
         setNotifications([])
         setHasMore(false)
       }
     } finally {
-      setLoading(false)
-      setLoadingMore(false)
+      if (requestId === noticesRequestRef.current) {
+        setLoading(false)
+        setLoadingMore(false)
+      }
     }
   }, [dateFrom, dateTo, commit])
 
@@ -234,27 +270,7 @@ export default function SellerNotifications() {
     }
   }
 
-  async function handleMarkAllSystemRead() {
-    const token = getSellerToken()
-    if (!token || unreadSystemCount === 0 || markingAll) return
-    setMarkingAll(true)
-    try {
-      const result = await markSellerSystemNotificationsRead(token)
-      if (result?.queuedOffline) {
-        const readAt = new Date().toISOString()
-        const next = notifications.map((item) => !item.from_admin ? { ...item, read_at: item.read_at || readAt, queuedOffline: true } : item)
-        setNotifications(next)
-        commit({ items: next, hasMore }, { dateFrom, dateTo })
-      } else {
-        await loadNotifications()
-      }
-      notifyChanged()
-    } catch {
-      notifyChanged()
-    } finally {
-      setMarkingAll(false)
-    }
-  }
+  const markSeen = useCallback((id) => { void handleMarkRead(id) }, [notifications, hasMore, dateFrom, dateTo, commit])
 
   return (
     <div className={`${sellerPageWrap} ${sellerSectionGap}`}>
@@ -277,19 +293,6 @@ export default function SellerNotifications() {
           setDateTo(to)
         }}
       />
-
-      {!loading && unreadSystemCount > 0 ? (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={handleMarkAllSystemRead}
-            disabled={markingAll}
-            className={`${sellerBtnSecondary} !min-h-9 !w-auto !px-3 !py-2 !text-xs`}
-          >
-            {markingAll ? 'Marcando…' : 'Marcar todas como leídas'}
-          </button>
-        </div>
-      ) : null}
 
       {loading && notifications.length === 0 ? (
         <LoadingState variant="compact" message="Cargando avisos…" className="py-14" />
@@ -314,27 +317,32 @@ export default function SellerNotifications() {
         </div>
       ) : null}
 
-      {notifications.length > 0 ? (
+      {shownNotifications.length > 0 ? (
         <ul className="flex flex-col divide-y divide-neutral-300">
-          {notifications.map((notification) => (
+          {shownNotifications.map((notification) => (
             <li key={notification.id}>
-              <NotificationCard
-                notification={notification}
-                onMarkRead={handleMarkRead}
-                storeName={storeName}
-                onOpenOrders={() => openOrders({
-                  query: orderCodeFromNotification(notification),
-                  status: notification.order_status || '',
-                })}
-              />
+              <SeenNotice active={active} noticeId={notification.id} onSeen={markSeen}>
+                <NotificationCard
+                  notification={notification}
+                  onMarkRead={handleMarkRead}
+                  storeName={storeName}
+                  onOpenOrders={() => openOrders({
+                    query: orderCodeFromNotification(notification),
+                    status: notification.order_status || '',
+                  })}
+                />
+              </SeenNotice>
             </li>
           ))}
         </ul>
       ) : null}
-      {hasMore ? (
+      {showMore ? (
         <button
           type="button"
-          onClick={() => loadNotifications({ append: true, offset: notifications.length, silent: true })}
+          onClick={() => {
+            if (dateFrom && dateTo) setNoticeLimit((current) => current + NOTIFICATION_PAGE)
+            else void loadNotifications({ append: true, before: notifications.at(-1)?.created_at || '', silent: true })
+          }}
           disabled={loadingMore}
           className={`${sellerBtnSecondary} mx-auto !min-h-10 !w-auto !px-4 !py-2 !text-sm`}
         >

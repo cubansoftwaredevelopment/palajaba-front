@@ -39,7 +39,7 @@ export default function PublicStoreRoute() {
 function StoreSecondSegment({ storeSlug, segment }) {
   const navigation = useLocation()
   const hinted = navigation.state
-  const { currencies } = useBuyerDisplayCurrency()
+  const { feedCurrencies } = useBuyerDisplayCurrency()
   const { location, resolvingLocation, locationError } = usePublicStoreLocation(storeSlug)
   const additionalMunicipalityIds = location?.province?.id
     ? getAdditionalMunicipalities(location.province.id)
@@ -72,7 +72,7 @@ function StoreSecondSegment({ storeSlug, segment }) {
       provinceId: location.province.id,
       municipalityId: location.municipality.id,
       additionalMunicipalityIds,
-      currency: currencies,
+      currency: feedCurrencies,
       limitPerCategory: 1,
     })
       .then((data) => {
@@ -90,7 +90,7 @@ function StoreSecondSegment({ storeSlug, segment }) {
     return () => {
       cancelled = true
     }
-  }, [additionalMunicipalityKey, currencies, kind, location, segment, storeSlug])
+  }, [additionalMunicipalityKey, feedCurrencies, kind, location, segment, storeSlug])
 
   if (kind === 'category') {
     return <BuyerStoreCategoryPage categorySlug={segment} />

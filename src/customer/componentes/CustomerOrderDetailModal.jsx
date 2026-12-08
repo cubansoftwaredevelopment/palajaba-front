@@ -9,6 +9,7 @@ import { formatDate, getBuyerOrderStatusLabel, getEvidenceSupportWhatsAppUrl } f
 import { getCustomerToken } from '../utils/customerAuth.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { formatPrice } from '../../shared/utils/money.js'
+import { formatPhoneDisplay } from '../../shared/utils/phone.js'
 import { canRespondToQvaPayEvidence, QVAPAY_EVIDENCE_WARNING } from '../../subscriptions/utils/qvapayEvidence.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { fetchRenewalContactPhone } from '../../subscriptions/api.js'
@@ -148,6 +149,23 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
           <span className="text-sm font-semibold">Estado</span>
           <span className="rounded-full bg-brand-green/10 px-3 py-1 text-xs font-bold text-brand-green">{getBuyerOrderStatusLabel(order)}</span>
         </div>
+
+        {order.store_phone || order.messenger_phone ? (
+          <dl className="mt-4 divide-y divide-brand-green/10 rounded-xl border border-brand-green/10 px-3">
+            {order.store_phone ? (
+              <div className="flex items-baseline justify-between gap-3 py-3 text-sm">
+                <dt className="text-brand-carmelita/70">Tienda</dt>
+                <dd><a href={`tel:${order.store_phone}`} className="font-bold text-brand-green">{formatPhoneDisplay(order.store_phone)}</a></dd>
+              </div>
+            ) : null}
+            {order.messenger_phone ? (
+              <div className="flex items-baseline justify-between gap-3 py-3 text-sm">
+                <dt className="text-brand-carmelita/70">Mensajero</dt>
+                <dd><a href={`tel:${order.messenger_phone}`} className="font-bold text-brand-green">{formatPhoneDisplay(order.messenger_phone)}</a></dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
 
         {order.payment_method === 'qvapay' ? (
           <section className="mt-4 rounded-2xl border border-brand-green/12 bg-brand-green/[0.035] p-4">

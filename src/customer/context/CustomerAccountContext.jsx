@@ -11,6 +11,7 @@ import { needsBuyerOrderAttention } from '../utils/constants.js'
 import { getBuyerLocation } from '../../buyer/utils/buyerLocation.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
+import { parseApiDateTime } from '../../shared/utils/dates.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { isCustomerAccountPath } from '../../motion/RouteMotion'
 import {
@@ -46,6 +47,38 @@ function applyCustomerRouteState(state, api) {
   }
 }
 
+function noticeOnLocalDay(value, from, to) {
+  const date = parseApiDateTime(value)
+  if (!date) return false
+  if (from && date < new Date(`${from}T00:00:00`)) return false
+  if (to && date > new Date(`${to}T23:59:59.999`)) return false
+  return true
+}
+
+async function fetchCustomerNoticesForDates(token, from, to) {
+  const collected = []
+  let before = ''
+  for (let page = 0; page < 20; page += 1) {
+    const result = await fetchCustomerPaymentNotifications(token, {
+      unread: false,
+      before,
+      limit: 50,
+      paged: true,
+    })
+    const items = Array.isArray(result?.items) ? result.items : []
+    if (!items.length) break
+    let olderThanStart = false
+    for (const item of items) {
+      if (noticeOnLocalDay(item.created_at, from, to)) collected.push(item)
+      if (from && !noticeOnLocalDay(item.created_at, from, '')) olderThanStart = true
+    }
+    if (!result?.has_more || olderThanStart) break
+    before = items.at(-1)?.created_at || ''
+    if (!before) break
+  }
+  return collected
+}
+
 const CustomerAccountContext = createContext(null)
 
 export function CustomerAccountProvider({ children }) {
@@ -77,6 +110,9 @@ export function CustomerAccountProvider({ children }) {
   const [noticeDateFrom, setNoticeDateFrom] = useState(savedNoticeQuery.noticeDateFrom ?? '')
   const [noticeDateTo, setNoticeDateTo] = useState(savedNoticeQuery.noticeDateTo ?? '')
   const [noticesHasMore, setNoticesHasMore] = useState(cachedAccount?.noticesHasMore ?? false)
+  const [noticesRangeTotal, setNoticesRangeTotal] = useState(cachedAccount?.noticesRangeTotal ?? 0)
+  const [noticesUnreadTotal, setNoticesUnreadTotal] = useState(cachedAccount?.noticesUnreadTotal ?? 0)
+  const [pendingOrderCount, setPendingOrderCount] = useState(cachedAccount?.pendingOrderCount ?? 0)
   const [loadingMoreNotices, setLoadingMoreNotices] = useState(false)
   const [favoriteProducts, setFavoriteProducts] = useState(cachedAccount?.favoriteProducts ?? [])
   const [loading, setLoading] = useState(cachedProfile == null)
@@ -87,40 +123,70 @@ export function CustomerAccountProvider({ children }) {
     hasAccountRef.current = Boolean(profile)
   }, [profile])
 
-  const loadPaymentNotifications = useCallback(async ({ append = false, offset = 0, silent = false } = {}) => {
+  const noticesRequestRef = useRef(0)
+  const loadPaymentNotifications = useCallback(async ({ append = false, before = '', silent = false } = {}) => {
+    const requestId = append ? noticesRequestRef.current : ++noticesRequestRef.current
     if (append) setLoadingMoreNotices(true)
     else if (!silent) {
       setNotificationsLoading(true)
       setNotificationsError('')
     }
     try {
+      const datesChosen = Boolean(noticeDateFrom || noticeDateTo)
+      if (datesChosen && !append) {
+        const [items, unreadPage] = await Promise.all([
+          fetchCustomerNoticesForDates(token, noticeDateFrom, noticeDateTo),
+          fetchCustomerPaymentNotifications(token, { paged: true, unread: true, limit: 1 }).catch(() => null),
+        ])
+        if (requestId !== noticesRequestRef.current) return
+        setPaymentNotifications(items)
+        setNoticesHasMore(false)
+        setNoticesRangeTotal(items.length)
+        if (unreadPage && !Array.isArray(unreadPage)) {
+          setNoticesUnreadTotal(Number(unreadPage.unread_total) || 0)
+        }
+        return
+      }
       const page = await fetchCustomerPaymentNotifications(token, {
         paged: true,
-        offset,
+        unread: true,
+        before: append ? before : '',
         limit: CUSTOMER_NOTICE_PAGE,
-        dateFrom: noticeDateFrom,
-        dateTo: noticeDateTo,
       })
       const items = Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : [])
+      if (!append && requestId !== noticesRequestRef.current) return
       setPaymentNotifications((current) => (append ? [...current, ...items] : items))
       setNoticesHasMore(Boolean(page?.has_more))
+      if (!append && page && !Array.isArray(page)) {
+        setNoticesRangeTotal(Number(page.total) || 0)
+        setNoticesUnreadTotal(Number(page.unread_total) || 0)
+      }
     } catch (cause) {
-      if (!append && !silent) {
+      if (!append && !silent && requestId === noticesRequestRef.current) {
         setNotificationsError(getUserFacingMessage(cause, 'No pudimos cargar tus avisos.'))
         setPaymentNotifications([])
         setNoticesHasMore(false)
       }
     } finally {
-      setNotificationsLoading(false)
-      setLoadingMoreNotices(false)
+      if (append || requestId === noticesRequestRef.current) {
+        setNotificationsLoading(false)
+        setLoadingMoreNotices(false)
+      }
     }
   }, [noticeDateFrom, noticeDateTo, token])
+
+  useEffect(() => {
+    if (!token) return undefined
+    void loadPaymentNotifications()
+    return undefined
+  }, [loadPaymentNotifications, token])
 
   const applyCustomerOrders = useCallback((page, { append = false } = {}) => {
     const items = Array.isArray(page?.items) ? page.items : []
     setOrders((current) => append ? [...current, ...items] : items)
     setOrdersHasMore(Boolean(page?.has_more))
     setOrdersAttention(Boolean(page?.has_attention))
+    if (!append && Number.isFinite(Number(page?.pending_count))) setPendingOrderCount(Number(page.pending_count))
     if (!append) {
       setSelectedOrder((current) => current ? items.find((order) => order.id === current.id) ?? current : current)
     }
@@ -184,11 +250,12 @@ export function CustomerAccountProvider({ children }) {
       }
       if (record.sections?.pedidos?.data) applyCustomerOrders(record.sections.pedidos.data)
       const notices = record.sections?.avisos?.data
-      if (Array.isArray(notices)) setPaymentNotifications(notices)
+      if (Array.isArray(notices) && notices.length && noticesRequestRef.current === 0) {
+        setPaymentNotifications(notices)
+      }
       const favorites = record.sections?.favoritos?.data?.favorites
       if (Array.isArray(favorites)) setFavoriteProducts(favorites)
       setLoading(false)
-      setNotificationsLoading(false)
     }
     readAccount('customer', accountId).then(applyRecord)
     return () => { cancel = true }
@@ -209,9 +276,12 @@ export function CustomerAccountProvider({ children }) {
       ordersAttention,
       paymentNotifications,
       noticesHasMore,
+      noticesRangeTotal,
+      noticesUnreadTotal,
+      pendingOrderCount,
       favoriteProducts,
     }, { noticeDateFrom, noticeDateTo })
-  }, [profile, orders, ordersHasMore, ordersAttention, paymentNotifications, noticesHasMore, favoriteProducts, noticeDateFrom, noticeDateTo, commit])
+  }, [profile, orders, ordersHasMore, ordersAttention, paymentNotifications, noticesHasMore, noticesRangeTotal, noticesUnreadTotal, pendingOrderCount, favoriteProducts, noticeDateFrom, noticeDateTo, commit])
 
   const refreshVisibleSection = useCallback(() => {
     const task = section === 'avisos'
@@ -259,6 +329,7 @@ export function CustomerAccountProvider({ children }) {
       setPaymentNotifications((current) => {
         if (current.some((item) => item.id === notification.id)) return current
         queueMicrotask(() => showCustomerBrowserNotice(notification))
+        setNoticesUnreadTotal((count) => count + 1)
         return [notification, ...current]
       })
       if (!isCustomerAccountPath(window.location.pathname)) return
@@ -274,8 +345,9 @@ export function CustomerAccountProvider({ children }) {
     if (!notification || notification.read_at) return notification
     const updated = await markCustomerPaymentNotificationRead(token, notification.id)
     setPaymentNotifications((current) =>
-      current.map((item) => (item.id === notification.id ? updated : item)),
+      current.map((item) => (item.id === notification.id ? { ...item, ...updated, read_at: updated?.read_at || item.read_at || new Date().toISOString() } : item)),
     )
+    setNoticesUnreadTotal((count) => Math.max(0, count - 1))
     return updated
   }
 
@@ -323,7 +395,7 @@ export function CustomerAccountProvider({ children }) {
     }
   }
 
-  const unreadNotificationCount = paymentNotifications.filter((notification) => !notification.read_at).length
+  const unreadNotificationCount = noticesUnreadTotal
 
   useEffect(() => {
     window.dispatchEvent(new Event(CUSTOMER_NOTICES_EVENT))
@@ -355,6 +427,7 @@ export function CustomerAccountProvider({ children }) {
     notificationsLoading,
     notificationsError,
     noticesHasMore,
+    noticesRangeTotal,
     loadingMoreNotices,
     noticeDateFrom,
     setNoticeDateFrom,
@@ -370,6 +443,7 @@ export function CustomerAccountProvider({ children }) {
     selectedOrder,
     setSelectedOrder,
     hasOrderWarning,
+    pendingOrderCount,
     load,
     refreshVisibleSection,
   }

@@ -27,9 +27,10 @@ export default function SearchBar({
   phrases,
   filter = null,
   onGo = null,
+  action = null,
 }) {
   const hint = useTypingPlaceholder(phrases)
-  const showAction = Boolean(filter || onGo)
+  const showAction = Boolean(filter || onGo || action)
 
   return (
     <div className="relative w-full">
@@ -63,7 +64,9 @@ export default function SearchBar({
         className={`h-12 w-full rounded-full border border-brand-green/15 bg-brand-white pl-9 text-sm text-brand-green shadow-[0_2px_10px_rgba(89,128,44,0.08)] focus:border-brand-green/35 focus:outline-none focus:ring-2 focus:ring-brand-green/10 ${showAction ? 'pr-14' : 'pr-4'}`}
       />
       {value ? null : <SearchHint text={hint} className={`left-9 top-0 h-full ${showAction ? 'right-14' : 'right-4'}`} />}
-      {filter ? (
+      {action ? (
+        <div className="absolute right-1 top-1/2 z-10 -translate-y-1/2">{action}</div>
+      ) : filter ? (
         <button
           type="button"
           onClick={filter.onClick}

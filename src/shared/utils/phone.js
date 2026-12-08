@@ -18,3 +18,9 @@ export function getPhoneDigits(value) {
 export function phoneDigitsFromStored(phone) {
   return getPhoneDigits(phone)
 }
+
+export function formatPhoneDisplay(phone) {
+  const digits = getPhoneDigits(phone)
+  if (!digits) return String(phone || '').trim()
+  return `${PHONE_PREFIX} ${formatPhoneDigits(digits)}`
+}

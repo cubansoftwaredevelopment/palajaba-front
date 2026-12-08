@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { PresenceContext, motion, useReducedMotion } from "framer-motion";
 import { offerEnterTransition, offerPop } from "../../motion/presets";
+import BuyerFeedFilterButton from "./BuyerFeedFilter.jsx";
 import BuyerProductDetailModal from "./BuyerProductDetailModal.jsx";
 import { DEAD_MASCOT } from "../../shared/utils/branding.js";
 import { fetchMarketplaceBusinesses, fetchMarketplaceSearch } from "../api.js";
@@ -137,7 +138,7 @@ export default function BuyerHeaderSearch({
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
   const { isInJaba, addProduct, buyProduct } = useBuyerJaba();
-  const { currencies } = useBuyerDisplayCurrency();
+  const { feedCurrencies, feedSort } = useBuyerDisplayCurrency();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
   const [query, setQuery] = useState("");
@@ -200,7 +201,8 @@ export default function BuyerHeaderSearch({
         provinceId,
         municipalityId,
         additionalMunicipalityIds,
-        currency: currencies,
+        currency: feedCurrencies,
+        sort: feedSort,
         query: text,
         limit: 8,
         offset: 0,
@@ -213,7 +215,7 @@ export default function BuyerHeaderSearch({
             provinceId,
             municipalityId,
             additionalMunicipalityIds,
-            currency: currencies,
+            currency: feedCurrencies,
             query: text,
             limit: 5,
             offset: 0,
@@ -239,7 +241,8 @@ export default function BuyerHeaderSearch({
     };
   }, [
     additionalMunicipalityKey,
-    currencies,
+    feedCurrencies,
+    feedSort,
     gestorUsername,
     municipalityId,
     open,
@@ -480,16 +483,9 @@ export default function BuyerHeaderSearch({
         />
         <SearchHint text={hint} className={`left-9 ${showGo ? 'right-14' : 'right-3'} top-0 h-full`} />
         {showGo ? (
-          <button
-            type="button"
-            onClick={openSearch}
-            className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-brand-green text-brand-white shadow-[0_4px_12px_rgba(89,128,44,0.28)] touch-manipulation active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
-            aria-label="Buscar"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </button>
+          <div className="absolute right-1 top-1/2 z-10 -translate-y-1/2">
+            <BuyerFeedFilterButton />
+          </div>
         ) : null}
       </div>
       {overlay}

@@ -1,8 +1,6 @@
 import { useContext } from 'react'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
 import { Link } from 'react-router-dom'
-import { BuyerDisplayCurrencyContext } from '../context/context.js'
-import BuyerCurrencyTag from './BuyerCurrencyTag.jsx'
 import BuyerHeaderTools from './BuyerHeaderTools.jsx'
 import { buyerMarketplaceScrollPadding } from './buyerStyles.js'
 import {
@@ -37,8 +35,6 @@ export default function BuyerShell({
   const embedded = useContext(BuyerEmbeddedContext)
   const accountChrome = useContext(BuyerAccountChromeContext)
   const marketplaceHub = useBuyerMarketplaceHub()
-  const currencyContext = useContext(BuyerDisplayCurrencyContext)
-  const showCurrencyTag = marketplaceHub && !isSellerPreview && Boolean(currencyContext)
   const sellerBrowsing = isSellerBrowsingMarketplace() && !isSellerPreview
   const { handlers: pullHandlers } = usePullToRefresh(onPullRefresh)
   const pageFooter = Boolean(footer)
@@ -111,8 +107,6 @@ export default function BuyerShell({
         </div>
       </header>
 
-      {showCurrencyTag && !flushTop ? <BuyerCurrencyTag /> : null}
-
       <div className="relative z-0 min-h-0 flex-1">
       <div className={`page-scroll buyer-scroll h-full min-h-0 overscroll-y-contain ${embedded ? 'overflow-x-clip overflow-y-auto' : 'overflow-y-auto touch-pan-y'}`} {...(onPullRefresh ? pullHandlers : {})}>
         <div className={`mx-auto w-full max-w-md px-5 sm:px-6 lg:max-w-5xl lg:px-10 ${flushTop ? 'pt-0' : 'pt-4 lg:pt-8'} ${flushBottom || pageFooter ? 'flex min-h-full flex-col' : ''} ${scrollPaddingClass}`}>
@@ -120,13 +114,6 @@ export default function BuyerShell({
           {pageFooter ? <div className={`mt-auto ${footerPaddingClass}`}>{footer}</div> : null}
         </div>
       </div>
-      {showCurrencyTag && flushTop ? (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
-          <div className="pointer-events-auto">
-            <BuyerCurrencyTag overlay />
-          </div>
-        </div>
-      ) : null}
       </div>
 
       {!isSellerPreview ? <BuyerSellerReturnFooter /> : null}

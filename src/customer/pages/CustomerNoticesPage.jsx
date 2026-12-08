@@ -1,31 +1,125 @@
+import { useCallback, useMemo, useState } from 'react'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
+import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
-import DeadState from '../../shared/componentes/DeadState.jsx'
 import NotificationBodyText from '../../shared/componentes/NotificationBodyText.jsx'
+import SellerPageHeader from '../../seller/componentes/SellerPageHeader.jsx'
+import { sellerBtnPrimary, sellerBtnSecondary, sellerSectionGap } from '../../seller/componentes/sellerStyles.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
-import { formatDate } from '../utils/constants.js'
+import { formatRelativeTime } from '../../shared/utils/dates.js'
 import { useCustomerAccount } from '../context/CustomerAccountContext.jsx'
 
-export default function CustomerNoticesPage() {
+const NOTICE_PAGE = 10
+
+function NoticeIcon({ hasOrder }) {
+  return (
+    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${hasOrder ? 'bg-brand-yellow/20 text-brand-green' : 'bg-brand-green/10 text-brand-green'}`} aria-hidden="true">
+      {hasOrder ? (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+          <path d="M3 6h18M16 10a4 4 0 0 1-8 0" />
+        </svg>
+      ) : (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      )}
+    </div>
+  )
+}
+
+function NoticeCard({ notification, onOpenOrder }) {
+  const unread = !notification.read_at
+  return (
+    <article className="py-4">
+      <div className="flex items-start gap-3">
+        <NoticeIcon hasOrder={Boolean(notification.order_id)} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {unread ? (
+              <span className="rounded-full bg-brand-carmelita px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-[0.04em] text-brand-white">
+                Nueva
+              </span>
+            ) : null}
+            <h3 className="text-sm font-bold text-brand-green">{notification.title}</h3>
+          </div>
+          {notification.store_name ? (
+            <p className="mt-1 text-[0.7rem] font-semibold text-brand-carmelita/70">{notification.store_name}</p>
+          ) : null}
+          <p className="mt-1 text-[0.7rem] font-medium text-brand-carmelita/70">
+            {formatRelativeTime(notification.created_at)}
+          </p>
+          <NotificationBodyText
+            text={notification.content}
+            className="mt-2 whitespace-pre-line text-sm leading-relaxed text-brand-carmelita/90"
+          />
+          {Array.isArray(notification.images) && notification.images.length ? (
+            <span className="mt-3 flex flex-wrap gap-2">
+              {notification.images.map((image) => (
+                <img key={image} src={resolveMediaUrl(image)} alt="" className="h-20 w-20 rounded-xl object-cover" />
+              ))}
+            </span>
+          ) : null}
+          {notification.order_id ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => onOpenOrder(notification)} className={`${sellerBtnPrimary} !min-h-9 !w-auto !px-4 !py-2 !text-xs`}>
+                Ver pedido
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </article>
+  )
+}
+
+export default function CustomerNoticesPage({ active = true }) {
   const {
     paymentNotifications,
     notificationsLoading,
     notificationsError,
-    noticesHasMore,
-    loadingMoreNotices,
     noticeDateFrom,
     setNoticeDateFrom,
     noticeDateTo,
     setNoticeDateTo,
     loadPaymentNotifications,
     handleMarkNotificationRead,
-    handleMarkAllNotificationsRead,
     openPaymentNotification,
-    unreadNotificationCount,
   } = useCustomerAccount()
+  const datesActive = Boolean(noticeDateFrom || noticeDateTo)
+  const bothDates = Boolean(noticeDateFrom && noticeDateTo)
+  const datesKey = `${noticeDateFrom}|${noticeDateTo}`
+  const [limitKey, setLimitKey] = useState(datesKey)
+  const [noticeLimit, setNoticeLimit] = useState(NOTICE_PAGE)
+  if (limitKey !== datesKey) {
+    setLimitKey(datesKey)
+    setNoticeLimit(NOTICE_PAGE)
+  }
+  const shownNotifications = bothDates ? paymentNotifications.slice(0, noticeLimit) : paymentNotifications
+  const showMore = bothDates && paymentNotifications.length > NOTICE_PAGE && shownNotifications.length < paymentNotifications.length
+  const unreadCount = useMemo(
+    () => paymentNotifications.filter((item) => !item.read_at).length,
+    [paymentNotifications],
+  )
+  const markSeen = useCallback((id) => {
+    const notification = paymentNotifications.find((item) => item.id === id)
+    if (notification) void handleMarkNotificationRead(notification)
+  }, [handleMarkNotificationRead, paymentNotifications])
 
   return (
-    <section className="space-y-3">
+    <div className={sellerSectionGap}>
+      <SellerPageHeader
+        title="Avisos"
+        subtitle="Pedidos, pagos y novedades de tus compras."
+        align="start"
+        action={unreadCount > 0 ? (
+          <span className="rounded-full bg-brand-carmelita px-2.5 py-0.5 text-[0.65rem] font-bold text-brand-white">
+            {unreadCount} sin leer
+          </span>
+        ) : null}
+      />
+
       <NoticeDateFilter
         from={noticeDateFrom}
         to={noticeDateTo}
@@ -34,61 +128,61 @@ export default function CustomerNoticesPage() {
           setNoticeDateTo(to)
         }}
       />
-      {notificationsLoading && paymentNotifications.length === 0 ? <LoadingState message="Cargando avisos…" size="sm" /> : null}
+
+      {notificationsLoading && paymentNotifications.length === 0 ? (
+        <LoadingState variant="compact" message="Cargando avisos…" className="py-14" />
+      ) : null}
+
       {!notificationsLoading && notificationsError ? (
-        <DeadState variant="panel" title="Sin resultados" message={notificationsError}>
-          <button type="button" onClick={loadPaymentNotifications} className="min-h-10 rounded-xl bg-brand-green px-4 text-sm font-bold text-brand-white">Reintentar</button>
-        </DeadState>
-      ) : null}
-      {!notificationsLoading && !notificationsError && unreadNotificationCount > 0 ? (
-        <div className="flex justify-end">
-          <button type="button" onClick={handleMarkAllNotificationsRead} className="min-h-9 rounded-full border border-brand-green/20 bg-brand-white px-3 text-xs font-semibold text-brand-green touch-manipulation active:bg-brand-green/8">
-            Marcar todas como leídas
+        <div className="flex flex-col items-center px-2 py-12 text-center">
+          <p className="font-display text-lg font-bold text-brand-green">Sin resultados</p>
+          <p className="mt-2 max-w-xs text-sm leading-relaxed text-brand-carmelita/85">{notificationsError}</p>
+          <button type="button" onClick={() => loadPaymentNotifications()} className={`${sellerBtnPrimary} mt-4 !min-h-10 !w-auto !px-4 !py-2 !text-sm`}>
+            Reintentar
           </button>
         </div>
       ) : null}
-      {!notificationsError && paymentNotifications.length ? paymentNotifications.map((notification) => (
-        <article key={notification.id} className={`w-full rounded-2xl border p-4 text-left ${notification.read_at ? 'border-brand-green/10 bg-brand-white' : 'border-brand-green/25 bg-brand-green/[0.04]'}`}>
-          <div className="flex items-start justify-between gap-3">
-            <span className="min-w-0">
-              {notification.store_name ? <span className="block text-xs font-semibold text-brand-carmelita/70">{notification.store_name}</span> : null}
-              <strong className="text-brand-green">{notification.title}</strong>
-            </span>
-            {!notification.read_at ? <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-green" aria-label="Sin leer" /> : null}
+
+      {!notificationsLoading && !notificationsError && paymentNotifications.length === 0 ? (
+        <div className="flex flex-col items-center px-2 py-12 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-yellow/20 text-brand-green">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
           </div>
-          <NotificationBodyText text={notification.content} className="mt-1 whitespace-pre-line text-sm text-brand-carmelita" />
-          {Array.isArray(notification.images) && notification.images.length ? (
-            <span className="mt-3 flex flex-wrap gap-2">
-              {notification.images.map((image) => (
-                <img key={image} src={resolveMediaUrl(image)} alt="" className="h-20 w-20 rounded-xl object-cover" />
-              ))}
-            </span>
-          ) : null}
-          <p className="mt-2 text-xs text-brand-carmelita/60">{formatDate(notification.created_at)}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {notification.order_id ? (
-              <button type="button" onClick={() => openPaymentNotification(notification)} className="min-h-9 rounded-xl bg-brand-green px-3 text-xs font-bold text-brand-white touch-manipulation">
-                Ver pedido
-              </button>
-            ) : null}
-            {!notification.read_at ? (
-              <button type="button" onClick={() => handleMarkNotificationRead(notification)} className="min-h-9 rounded-xl border border-brand-green/20 bg-brand-white px-3 text-xs font-semibold text-brand-green touch-manipulation active:bg-brand-green/8">
-                Marcar como leída
-              </button>
-            ) : null}
-          </div>
-        </article>
-      )) : null}
-      {!notificationsLoading && !notificationsError && !paymentNotifications.length ? (
-        <DeadState variant="panel" title="Sin resultados" message={noticeDateFrom || noticeDateTo ? 'No hay avisos en esas fechas.' : 'No tienes avisos.'} />
-      ) : null}
-      {!notificationsError && noticesHasMore ? (
-        <div className="flex justify-center">
-          <button type="button" onClick={() => loadPaymentNotifications({ append: true, offset: paymentNotifications.length })} disabled={loadingMoreNotices} className="min-h-11 rounded-xl border border-brand-green/20 bg-brand-white px-5 text-sm font-semibold text-brand-green disabled:opacity-60">
-            {loadingMoreNotices ? 'Cargando…' : 'Cargar más avisos'}
-          </button>
+          <p className="font-display text-lg font-bold text-brand-green">
+            {datesActive ? 'Sin avisos' : 'Estás al día'}
+          </p>
+          <p className="mt-2 max-w-xs text-sm leading-relaxed text-brand-carmelita/85">
+            {datesActive
+              ? 'No hay avisos en esas fechas.'
+              : 'Cuando haya novedades de un pedido o un pago, aparecerán aquí.'}
+          </p>
         </div>
       ) : null}
-    </section>
+
+      {!notificationsError && shownNotifications.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-neutral-300">
+          {shownNotifications.map((notification) => (
+            <li key={notification.id}>
+              <SeenNotice active={active} noticeId={notification.id} onSeen={markSeen}>
+                <NoticeCard notification={notification} onOpenOrder={openPaymentNotification} />
+              </SeenNotice>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {!notificationsError && showMore ? (
+        <button
+          type="button"
+          onClick={() => setNoticeLimit((current) => current + NOTICE_PAGE)}
+          className={`${sellerBtnSecondary} mx-auto !min-h-10 !w-auto !px-4 !py-2 !text-sm`}
+        >
+          Cargar más avisos
+        </button>
+      ) : null}
+    </div>
   )
 }

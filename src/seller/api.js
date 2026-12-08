@@ -143,13 +143,15 @@ export async function uploadSellerStoreBanner(token, file) {
   return { ...updated, queuedOffline: true }
 }
 
-export function fetchSellerNotifications(token, { dateFrom = '', dateTo = '', offset = 0, limit = 10, paged = false } = {}) {
+export function fetchSellerNotifications(token, { dateFrom = '', dateTo = '', offset = 0, limit = 10, before = '', unread = false, paged = false } = {}) {
   const params = new URLSearchParams()
   if (dateFrom) params.set('date_from', dateFrom)
   if (dateTo) params.set('date_to', dateTo)
   if (paged) {
-    params.set('offset', String(offset))
     params.set('limit', String(limit))
+    if (before) params.set('before', before)
+    else params.set('offset', String(offset))
+    if (unread) params.set('unread', 'true')
   }
   const suffix = params.toString() ? `?${params}` : ''
   return request(`/api/auth/me/notifications${suffix}`, {

@@ -2,7 +2,10 @@ import { DEFAULT_DISPLAY_CURRENCY, DISPLAY_CURRENCIES } from '../../shared/utils
 
 const STORAGE_KEY = 'pala-jaba-buyer-display-currencies'
 const LEGACY_KEY = 'pala-jaba-buyer-display-currency'
+const FEED_CURRENCY_KEY = 'pala_jaba_feed_accepted_currencies'
+const FEED_SORT_KEY = 'pala_jaba_feed_sort'
 export const BUYER_DISPLAY_CURRENCY_EVENT = 'buyer-display-currency-change'
+export const BUYER_FEED_FILTER_EVENT = 'buyer-feed-filter-change'
 
 const VALID_CODES = new Set(DISPLAY_CURRENCIES.map((item) => item.code))
 
@@ -47,6 +50,33 @@ export function setBuyerDisplayCurrencies(codes) {
 
 export function setBuyerDisplayCurrency(code) {
   return setBuyerDisplayCurrencies([code])
+}
+
+export function getFeedAcceptedCurrencies() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(FEED_CURRENCY_KEY) || '[]')
+    return uniqueValid(Array.isArray(parsed) ? parsed : [])
+  } catch {
+    return []
+  }
+}
+
+export function setFeedAcceptedCurrencies(codes) {
+  const next = uniqueValid(codes)
+  localStorage.setItem(FEED_CURRENCY_KEY, JSON.stringify(next))
+  window.dispatchEvent(new CustomEvent(BUYER_FEED_FILTER_EVENT))
+  return next
+}
+
+export function getFeedSort() {
+  return localStorage.getItem(FEED_SORT_KEY) === 'price' ? 'price' : 'popularity'
+}
+
+export function setFeedSort(sort) {
+  const next = sort === 'price' ? 'price' : 'popularity'
+  localStorage.setItem(FEED_SORT_KEY, next)
+  window.dispatchEvent(new CustomEvent(BUYER_FEED_FILTER_EVENT))
+  return next
 }
 
 export function toggleBuyerDisplayCurrency(code) {

@@ -6,7 +6,7 @@ import { sellerBtnPrimary, sellerInput } from '../../seller/componentes/sellerSt
 import { submitMensajeroEvidence } from '../api'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import { IMAGE_TOO_LARGE_MESSAGE, prepareUploadImage } from '../../shared/utils/imageUpload.js'
-import OrderCourierCost from './OrderCourierCost.jsx'
+import MessengerOrderFacts from './MessengerOrderFacts.jsx'
 import { vehicleLabel } from '../utils/constants.js'
 
 function mergeTrail(server, pending) {
@@ -170,9 +170,12 @@ export default function MensajeroRouteView({ batch, vehicles, onBack, onStart, o
       <ul className="mt-3 space-y-2">
         {(batch.orders || []).map((order) => (
           <li key={order.id} className="rounded-2xl border border-brand-green/12 bg-brand-white px-3 py-2">
-            <p className="font-semibold text-brand-carmelita">#{order.code} · {order.buyer_name}</p>
-            <p className="text-sm text-brand-carmelita">{order.address || 'Este pedido no tiene pin: solo dirección de texto.'}</p>
-            <OrderCourierCost order={order} km={km} done={order.assignment_status === 'closed'} />
+            <MessengerOrderFacts
+              order={order}
+              km={km}
+              done={order.assignment_status === 'closed'}
+              addressFallback="Este pedido no tiene pin: solo dirección de texto."
+            />
             <EvidenceGallery evidence={order.evidence} orderId={order.evidence ? order.id : ''} />
           </li>
         ))}

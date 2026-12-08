@@ -94,6 +94,7 @@ export default function NoticeDateFilter({ from, to, onChange }) {
 
   return (
     <div ref={rootRef} className="w-full">
+      <div className="flex justify-end">
       <button
         type="button"
         onClick={() => setShown((current) => !current)}
@@ -108,6 +109,7 @@ export default function NoticeDateFilter({ from, to, onChange }) {
         <CalendarIcon />
         {active ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand-carmelita" aria-hidden="true" /> : null}
       </button>
+      </div>
       <AnimatePresence initial={false}>
         {shown ? (
           <motion.div

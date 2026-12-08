@@ -199,7 +199,7 @@ function BuyerMarketplaceNavContent({
   const navigate = useNavigate()
   const embedded = useContext(BuyerEmbeddedContext)
   const location = getBuyerLocation()
-  const { currencies } = useBuyerDisplayCurrency()
+  const { feedCurrencies, feedSort } = useBuyerDisplayCurrency()
   const provinceId = location?.province?.id ?? ''
   const municipalityId = location?.municipality?.id ?? ''
   const isCatalog = catalogCategories !== undefined
@@ -267,13 +267,13 @@ function BuyerMarketplaceNavContent({
 
   useEffect(() => {
     if (isCatalog || !categoryOpen || !provinceId || !municipalityId) return undefined
-    const key = `${provinceId}|${municipalityId}|${currencies.join(',')}`
+    const key = `${provinceId}|${municipalityId}|${feedCurrencies.join(',')}|${feedSort}`
     const persistentKey = `local:marketplace-categories:${key}`
     let cancelled = false
     const home = readMatchingSnapshot(readSection('customer', 'marketplace-home'), {
       provinceId,
       municipalityId,
-      currencyKey: currencies.join(','),
+      currencyKey: `${feedCurrencies.join(',')}|${feedSort}`,
     })
     if (home?.sections && home.has_more === false) {
       const stocked = stockedCategories(home.sections)
@@ -308,7 +308,8 @@ function BuyerMarketplaceNavContent({
           provinceId,
           municipalityId,
           additionalMunicipalityIds: getAdditionalMunicipalities(provinceId),
-          currency: currencies,
+          currency: feedCurrencies,
+          sort: feedSort,
           limitPerCategory: 1,
           limit: 50,
           offset: 0,
@@ -328,7 +329,7 @@ function BuyerMarketplaceNavContent({
     return () => {
       cancelled = true
     }
-  }, [categoryOpen, currencies, isCatalog, municipalityId, provinceId])
+  }, [categoryOpen, feedCurrencies, feedSort, isCatalog, municipalityId, provinceId])
 
   useEffect(() => {
     function onKeyDown(event) {

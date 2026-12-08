@@ -44,7 +44,7 @@ export default function BuyerBusinessesPage() {
 
 function BuyerBusinessesPageContent() {
   const location = getBuyerLocation()
-  const { currencies } = useBuyerDisplayCurrency()
+  const { feedCurrencies, feedSort } = useBuyerDisplayCurrency()
   const sentinelRef = useRef(null)
   const loadingMoreRef = useRef(false)
 
@@ -103,7 +103,7 @@ function BuyerBusinessesPageContent() {
           provinceId: location.province.id,
           municipalityId: location.municipality.id,
           additionalMunicipalityIds,
-          currency: currencies,
+          currency: feedCurrencies,
           limit: PAGE_SIZE,
           offset,
         })
@@ -137,7 +137,7 @@ function BuyerBusinessesPageContent() {
         }
       }
     },
-    [additionalMunicipalityIds, currencies, location.municipality.id, location.province.id],
+    [additionalMunicipalityIds, feedCurrencies, location.municipality.id, location.province.id],
   )
 
   useEffect(() => {
@@ -154,7 +154,8 @@ function BuyerBusinessesPageContent() {
       provinceId: location.province.id,
       municipalityId: location.municipality.id,
       additionalMunicipalityIds,
-      currency: currencies,
+      currency: feedCurrencies,
+      sort: feedSort,
       limitPerCategory: 1,
       limit: 50,
       offset: 0,
@@ -177,7 +178,7 @@ function BuyerBusinessesPageContent() {
     return () => {
       cancelled = true
     }
-  }, [additionalMunicipalityIds, currencies, location.municipality.id, location.province.id])
+  }, [additionalMunicipalityIds, feedCurrencies, feedSort, location.municipality.id, location.province.id])
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -211,7 +212,7 @@ function BuyerBusinessesPageContent() {
           provinceId: location.province.id,
           municipalityId: location.municipality.id,
           additionalMunicipalityIds,
-          currency: currencies,
+          currency: feedCurrencies,
           query: debouncedQuery,
           categoryId: searchCategoryId || undefined,
           limit: PAGE_SIZE,
@@ -244,7 +245,7 @@ function BuyerBusinessesPageContent() {
     },
     [
       additionalMunicipalityIds,
-      currencies,
+      feedCurrencies,
       debouncedQuery,
       location.municipality.id,
       location.province.id,

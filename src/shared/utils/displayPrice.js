@@ -1,3 +1,4 @@
+import { CURRENCY_PRIORITY, DISPLAY_CURRENCIES } from './currencies.js'
 import { formatPrice } from './money.js'
 import { areExchangeRatesAvailable, getCupPerUnit } from './exchangeRates.js'
 import { productDiscountPercent, productSaleAmount } from '../../products/context/context.js'
@@ -58,6 +59,30 @@ function applyServiceFee(price, product) {
     originalAmount,
     originalLabel: formatPrice(originalAmount, price.currency),
   }
+}
+
+export function priorityAcceptedCurrencies(product) {
+  const accepted = productAcceptedCurrencies(product)
+  const ranked = []
+  for (const code of CURRENCY_PRIORITY) {
+    const match = accepted.find((item) => samePaymentCurrency(item, code))
+    if (match && !ranked.some((item) => samePaymentCurrency(item, match))) ranked.push(match)
+  }
+  for (const code of accepted) {
+    if (!ranked.some((item) => samePaymentCurrency(item, code))) ranked.push(code)
+  }
+  return ranked
+}
+
+function currencyLabel(code) {
+  const normalized = String(code || '').toUpperCase()
+  return DISPLAY_CURRENCIES.find((item) => item.code === normalized)?.label || normalized
+}
+
+export function priorityDisplay(product, cupPerUnit = getCupPerUnit(), options) {
+  const [primary, ...others] = priorityAcceptedCurrencies(product)
+  const price = primary ? resolveDisplayPrice(product, primary, cupPerUnit, options) : null
+  return { price, others: others.map(currencyLabel) }
 }
 
 export function resolveDisplayPrices(product, displayCurrency, cupPerUnit = getCupPerUnit(), options) {

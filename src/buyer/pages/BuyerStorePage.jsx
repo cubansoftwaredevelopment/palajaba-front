@@ -99,14 +99,14 @@ export default function BuyerStorePage() {
 
 function BuyerStorePageContent({ embedded = false, location, gestorUsername = null }) {
   const { storeSlug } = useParams();
-  const { currencies } = useBuyerDisplayCurrency();
+  const { feedCurrencies } = useBuyerDisplayCurrency();
   const [additionalMunicipalityIds] = useState(() =>
     getAdditionalMunicipalities(location.province.id),
   );
   const placeQuery = {
     provinceId: location.province.id,
     municipalityId: location.municipality.id,
-    currencyKey: currencies.join(","),
+    currencyKey: feedCurrencies.join(","),
     gestor: gestorUsername || "",
   };
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot(
@@ -131,7 +131,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
             provinceId: location.province.id,
             municipalityId: location.municipality.id,
             additionalMunicipalityIds,
-            currency: currencies,
+            currency: feedCurrencies,
             limitPerCategory: PAGE_SIZE,
           })
         : await fetchMarketplaceStoreCatalog({
@@ -139,7 +139,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
             provinceId: location.province.id,
             municipalityId: location.municipality.id,
             additionalMunicipalityIds,
-            currency: currencies,
+            currency: feedCurrencies,
             limitPerCategory: PAGE_SIZE,
           });
       setCatalog(data);
@@ -175,7 +175,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
     }
   }, [
     additionalMunicipalityIds,
-    currencies,
+    feedCurrencies,
     isGestorCatalog,
     commit,
     gestorUsername,
@@ -210,7 +210,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
             provinceId: location.province.id,
             municipalityId: location.municipality.id,
             additionalMunicipalityIds,
-            currency: currencies,
+            currency: feedCurrencies,
             limit: PAGE_SIZE,
             offset,
           })
@@ -220,7 +220,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
             provinceId: location.province.id,
             municipalityId: location.municipality.id,
             additionalMunicipalityIds,
-            currency: currencies,
+            currency: feedCurrencies,
             limit: PAGE_SIZE,
             offset,
           });
@@ -231,7 +231,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
     },
     [
       additionalMunicipalityIds,
-      currencies,
+      feedCurrencies,
       isGestorCatalog,
       gestorUsername,
       location.municipality.id,
@@ -359,7 +359,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                     Sin productos disponibles
                   </p>
                   <p className="mt-2 max-w-xs text-sm leading-relaxed text-brand-carmelita/90">
-                    {emptyCatalogMessage(currencies, isGestorCatalog)}
+                    {emptyCatalogMessage(feedCurrencies, isGestorCatalog)}
                   </p>
                 </div>
               )}

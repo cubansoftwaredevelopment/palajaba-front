@@ -89,10 +89,6 @@ function LockMark({ className = '' }) {
   )
 }
 
-function PendingOrderMark() {
-  return <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[0.65rem] font-extrabold leading-none text-white ring-2 ring-brand-white" aria-label="Pedidos que requieren atención" title="Pedidos que requieren atención">!</span>
-}
-
 function CountMark({ count, label }) {
   if (!count) return null
   return (
@@ -161,7 +157,7 @@ export function SellerBottomNav({
                 }`}
               >
                 <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
-                {item.id === 'pedidos' && pendingOrderCount > 0 ? <PendingOrderMark /> : null}
+                {item.id === 'pedidos' ? <CountMark count={pendingOrderCount} label="Pedidos pendientes" /> : null}
                 {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
                 {isLocked ? <LockMark className="-right-1 -top-1" /> : null}
               </span>
@@ -203,7 +199,7 @@ export function SellerSidebarNav({
         >
           <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center ${showStorePhoto ? 'overflow-hidden rounded-full ring-2 ring-brand-white/80' : `rounded-lg ${isLocked ? 'bg-zinc-100' : 'bg-current/10'}`}`}>
             <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
-            {item.id === 'pedidos' && pendingOrderCount > 0 ? <PendingOrderMark /> : null}
+            {item.id === 'pedidos' ? <CountMark count={pendingOrderCount} label="Pedidos pendientes" /> : null}
             {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
             {isLocked ? <LockMark className="-right-1 -top-1" /> : null}
           </span>

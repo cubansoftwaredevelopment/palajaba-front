@@ -12,7 +12,7 @@ import {
   resolveBuyerProductStorePath,
 } from '../utils/buyerProductCardView.js'
 import { productDiscountPercent } from '../../products/context/context.js'
-import { resolveDisplayPrices } from '../../shared/utils/displayPrice.js'
+import { priorityDisplay } from '../../shared/utils/displayPrice.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { isProductPurchasable, isProductSoldOut, productStockLabel } from '../../products/utils/marketplaceProduct.js'
 import BuyerProductDetailModal from './BuyerProductDetailModal.jsx'
@@ -62,11 +62,12 @@ function JabaBagIcon() {
 export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null }) {
   const navigate = useNavigate()
   const route = useLocation()
-  const { currencies: displayCurrencies, cupPerUnit } = useBuyerDisplayCurrency()
+  const { cupPerUnit } = useBuyerDisplayCurrency()
   const location = useDisplayedLocation()
   const { isInJaba: checkInJaba, addProduct, buyProduct, showNotice } = useBuyerJaba()
   const imageSrc = resolveMediaUrl(product.image_url, { width: 400 })
-  const displayPrices = resolveDisplayPrices(product, displayCurrencies, cupPerUnit)
+  const { price: priorityPrice, others: otherCurrencies } = priorityDisplay(product, cupPerUnit)
+  const displayPrices = priorityPrice ? [priorityPrice] : []
   const discountPercent = productDiscountPercent(product)
   const [buyPulse, setBuyPulse] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -211,6 +212,11 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
                 prices={displayPrices}
                 priceClassName={`${buyerProductPrice} !mt-0`}
               />
+              {otherCurrencies.length ? (
+                <p className="mt-0.5 text-[0.68rem] font-medium text-brand-carmelita/80">
+                  También se acepta en {otherCurrencies.join(', ')}
+                </p>
+              ) : null}
               {productStockLabel(product) ? (
                 <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
                   Stock: {productStockLabel(product)}

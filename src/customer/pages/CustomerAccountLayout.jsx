@@ -312,9 +312,8 @@ function CustomerAccountFrame() {
                 </div>
               </AccountPane>
               <AccountPane id="avisos" quiet={quiet('avisos')}>
-                <div className="mx-auto w-full max-w-5xl px-4 py-6 pb-[calc(5.5rem+var(--safe-bottom))] sm:px-6">
-                  <PaneHeading id="avisos" />
-                  {profile ? <CustomerNoticesPage /> : null}
+                <div className="mx-auto w-full max-w-5xl px-4 pt-4 pb-[calc(5.5rem+var(--safe-bottom))] sm:px-6 lg:px-8 lg:py-8">
+                  {profile ? <CustomerNoticesPage active={!quiet('avisos')} /> : null}
                 </div>
               </AccountPane>
             </div>

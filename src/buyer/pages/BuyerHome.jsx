@@ -88,11 +88,11 @@ export default function BuyerHome() {
 
 function BuyerHomeContent({ preview = null }) {
   const location = preview ?? getBuyerLocation();
-  const { currencies, toggleCurrency } = useBuyerDisplayCurrency();
+  const { feedCurrencies, feedSort, toggleCurrency } = useBuyerDisplayCurrency();
   const placeQuery = {
     provinceId: location.province.id,
     municipalityId: location.municipality.id,
-    currencyKey: currencies.join(","),
+    currencyKey: `${feedCurrencies.join(",")}|${feedSort}`,
   };
   const { snapshot, commit } = useSectionSnapshot("customer", preview ? "marketplace-preview" : "marketplace-home");
   const cachedFeed = preview ? null : readMatchingSnapshot(snapshot, placeQuery);
@@ -161,7 +161,8 @@ function BuyerHomeContent({ preview = null }) {
           provinceId: location.province.id,
           municipalityId: location.municipality.id,
           additionalMunicipalityIds,
-          currency: currencies,
+          currency: feedCurrencies,
+          sort: feedSort,
           limitPerCategory: ROW_PAGE_SIZE,
           limit: SECTION_PAGE_SIZE,
           offset,
@@ -202,7 +203,7 @@ function BuyerHomeContent({ preview = null }) {
         }
       }
     },
-    [additionalMunicipalityIds, commit, currencies, location.municipality.id, location.province.id, preview],
+    [additionalMunicipalityIds, commit, feedCurrencies, feedSort, location.municipality.id, location.province.id, preview],
   );
 
   useEffect(() => {
@@ -246,7 +247,8 @@ function BuyerHomeContent({ preview = null }) {
           provinceId: location.province.id,
           municipalityId: location.municipality.id,
           additionalMunicipalityIds,
-          currency: currencies,
+          currency: feedCurrencies,
+          sort: feedSort,
           query: "",
           globalCategoryId: searchCategoryId || undefined,
           limit: SEARCH_PAGE_SIZE,
@@ -282,7 +284,8 @@ function BuyerHomeContent({ preview = null }) {
     },
     [
       additionalMunicipalityIds,
-      currencies,
+      feedCurrencies,
+      feedSort,
       location.municipality.id,
       location.province.id,
       searchCategoryId,
@@ -336,7 +339,7 @@ function BuyerHomeContent({ preview = null }) {
     fetchMarketplaceAvailabilityHints({
       provinceId: location.province.id,
       municipalityIds,
-      currency: currencies,
+      currency: feedCurrencies,
       globalCategoryId: showSearchGrid ? searchCategoryId || undefined : undefined,
     })
       .then((data) => {
@@ -349,7 +352,7 @@ function BuyerHomeContent({ preview = null }) {
       cancelled = true;
     };
   }, [
-    currencies,
+    feedCurrencies,
     location.province.id,
     municipalityIds,
     showSearchGrid,
@@ -508,7 +511,8 @@ function BuyerHomeContent({ preview = null }) {
                       provinceId: location.province.id,
                       municipalityId: location.municipality.id,
                       additionalMunicipalityIds,
-                      currency: currencies,
+                      currency: feedCurrencies,
+                      sort: feedSort,
                       globalCategoryId: section.category_id,
                       limit: ROW_PAGE_SIZE,
                       offset,

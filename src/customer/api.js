@@ -15,14 +15,16 @@ export function decideCustomerOrderEvidence(orderId, accept, token) {
   })
 }
 
-export function fetchCustomerPaymentNotifications(token, { offset, limit, dateFrom = '', dateTo = '', paged = false } = {}) {
+export function fetchCustomerPaymentNotifications(token, { offset, limit, dateFrom = '', dateTo = '', before = '', unread = false, paged = false } = {}) {
   if (!paged) {
     return request('/api/customers/me/notifications', { headers: authHeaders(token) })
   }
   const params = new URLSearchParams({
-    offset: String(offset || 0),
     limit: String(limit || 10),
   })
+  if (before) params.set('before', before)
+  else params.set('offset', String(offset || 0))
+  if (unread) params.set('unread', 'true')
   if (dateFrom) params.set('date_from', dateFrom)
   if (dateTo) params.set('date_to', dateTo)
   return request(`/api/customers/me/notifications?${params}`, { headers: authHeaders(token) })

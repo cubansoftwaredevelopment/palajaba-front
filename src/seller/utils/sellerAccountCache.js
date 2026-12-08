@@ -55,7 +55,7 @@ function openQuery(name, query) {
 }
 
 function mergeSnapshot(name, previous, next, query) {
-  if (previous == null || (openQuery(name, query) && name !== 'clientes')) return next
+  if (name === 'avisos' || previous == null || (openQuery(name, query) && name !== 'clientes')) return next
   const previousItems = listItems(previous)
   const nextItems = listItems(next)
   if (!previousItems || !nextItems) return next

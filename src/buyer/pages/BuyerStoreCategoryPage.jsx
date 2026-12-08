@@ -76,7 +76,7 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
   const route = useLocation()
   const navigate = useNavigate()
   const hintedCategory = route.state
-  const { currencies } = useBuyerDisplayCurrency()
+  const { feedCurrencies } = useBuyerDisplayCurrency()
   const [additionalMunicipalityIds] = useState(() =>
     getAdditionalMunicipalities(location.province.id),
   )
@@ -123,7 +123,7 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
       provinceId: location.province.id,
       municipalityId: location.municipality.id,
       additionalMunicipalityIds,
-      currency: currencies,
+      currency: feedCurrencies,
       limitPerCategory: 1,
     })
       .then((data) => {
@@ -159,7 +159,7 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
   }, [
     additionalMunicipalityIds,
     categorySlug,
-    currencies,
+    feedCurrencies,
     gestorUsername,
     hintedCategory?.categoryId,
     hintedCategory?.categoryName,
@@ -190,7 +190,7 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
               provinceId: location.province.id,
               municipalityId: location.municipality.id,
               additionalMunicipalityIds,
-              currency: currencies,
+              currency: feedCurrencies,
               limit: PAGE_SIZE,
               offset,
             })
@@ -200,7 +200,7 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
               provinceId: location.province.id,
               municipalityId: location.municipality.id,
               additionalMunicipalityIds,
-              currency: currencies,
+              currency: feedCurrencies,
               limit: PAGE_SIZE,
               offset,
             })
@@ -231,7 +231,7 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
     [
       additionalMunicipalityIds,
       category?.id,
-      currencies,
+      feedCurrencies,
       gestorUsername,
       isGestorCatalog,
       location.municipality.id,

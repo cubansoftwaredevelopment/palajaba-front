@@ -6,6 +6,11 @@ import {
   setBuyerDisplayCurrencies,
   setBuyerDisplayCurrency,
   toggleBuyerDisplayCurrency,
+  getFeedAcceptedCurrencies,
+  setFeedAcceptedCurrencies,
+  getFeedSort,
+  setFeedSort,
+  BUYER_FEED_FILTER_EVENT,
 } from '../utils/buyerDisplayCurrency.js'
 import {
   areExchangeRatesAvailable,
@@ -63,6 +68,8 @@ const BuyerDisplayedLocationContext = createContext(null)
 
 export function BuyerDisplayCurrencyProvider({ children }) {
   const [currencies, setCurrenciesState] = useState(getBuyerDisplayCurrencies)
+  const [feedCurrencies, setFeedCurrenciesState] = useState(getFeedAcceptedCurrencies)
+  const [feedSort, setFeedSortState] = useState(getFeedSort)
   const [cupPerUnit, setCupPerUnitState] = useState(getCupPerUnit)
   const [ratesReady, setRatesReady] = useState(areExchangeRatesAvailable)
   const [ratesMeta, setRatesMeta] = useState(getExchangeRatesMeta)
@@ -94,16 +101,29 @@ export function BuyerDisplayCurrencyProvider({ children }) {
     return () => window.removeEventListener(BUYER_DISPLAY_CURRENCY_EVENT, onChange)
   }, [])
 
+  useEffect(() => {
+    function onFilter() {
+      setFeedCurrenciesState(getFeedAcceptedCurrencies())
+      setFeedSortState(getFeedSort())
+    }
+    window.addEventListener(BUYER_FEED_FILTER_EVENT, onFilter)
+    return () => window.removeEventListener(BUYER_FEED_FILTER_EVENT, onFilter)
+  }, [])
+
   const value = useMemo(() => ({
     currencies,
     currency: currencies[0],
     cupPerUnit,
     ratesReady,
     ratesMeta,
+    feedCurrencies,
+    feedSort,
     setCurrency: (code) => setCurrenciesState(setBuyerDisplayCurrency(code)),
     setCurrencies: (codes) => setCurrenciesState(setBuyerDisplayCurrencies(codes)),
     toggleCurrency: (code) => setCurrenciesState(toggleBuyerDisplayCurrency(code)),
-  }), [currencies, cupPerUnit, ratesMeta, ratesReady])
+    setFeedCurrencies: (codes) => setFeedCurrenciesState(setFeedAcceptedCurrencies(codes)),
+    setFeedSort: (sort) => setFeedSortState(setFeedSort(sort)),
+  }), [currencies, cupPerUnit, ratesMeta, ratesReady, feedCurrencies, feedSort])
 
   return createElement(BuyerDisplayCurrencyContext.Provider, { value }, children)
 }

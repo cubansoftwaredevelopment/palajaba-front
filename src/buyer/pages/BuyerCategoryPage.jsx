@@ -45,14 +45,14 @@ function BuyerCategoryPageContent() {
   const navigate = useNavigate()
   const hintedCategory = route.state
   const location = getBuyerLocation()
-  const { currencies } = useBuyerDisplayCurrency()
+  const { feedCurrencies, feedSort } = useBuyerDisplayCurrency()
   const sentinelRef = useRef(null)
   const loadingMoreRef = useRef(false)
 
   const placeQuery = {
     provinceId: location.province.id,
     municipalityId: location.municipality.id,
-    currencyKey: currencies.join(','),
+    currencyKey: `${feedCurrencies.join(',')}|${feedSort}`,
     slug: categorySlug || '',
   }
   const { snapshot, commit } = useSectionSnapshot('customer', `marketplace-category:${categorySlug || ''}`)
@@ -132,7 +132,8 @@ function BuyerCategoryPageContent() {
           provinceId: location.province.id,
           municipalityId: location.municipality.id,
           additionalMunicipalityIds,
-          currency: currencies,
+          currency: feedCurrencies,
+          sort: feedSort,
           globalCategoryId: category.id,
           limit: PAGE_SIZE,
           offset,
@@ -173,7 +174,8 @@ function BuyerCategoryPageContent() {
       category,
       category?.id,
       commit,
-      currencies,
+      feedCurrencies,
+      feedSort,
       location.municipality.id,
       location.province.id,
       placeKey,
