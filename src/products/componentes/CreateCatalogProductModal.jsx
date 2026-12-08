@@ -891,7 +891,7 @@ export default function CreateCatalogProductModal({
 
               onChange={(event) => setDescription(event.target.value)}
 
-              maxLength={500}
+              maxLength={1000}
 
               placeholder="Ingredientes, tallas, detalles…"
 
@@ -901,7 +901,7 @@ export default function CreateCatalogProductModal({
 
             />
 
-            <p className={`mt-1 ${sellerCharCounter}`}>{description.length}/500</p>
+            <p className={`mt-1 ${sellerCharCounter}`}>{description.length}/1000</p>
 
 
 
