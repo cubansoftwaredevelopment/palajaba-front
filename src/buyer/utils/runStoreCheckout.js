@@ -75,6 +75,10 @@ export async function runStoreCheckout({
     }
   }
 
+  if (order?.queuedOffline) {
+    return { ok: true, order, whatsappOpened: false, queuedOffline: true }
+  }
+
   if (!isSavedMarketplaceOrder(order)) {
     return {
       ok: false,

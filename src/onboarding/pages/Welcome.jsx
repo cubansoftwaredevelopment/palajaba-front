@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Button from '../../shared/componentes/Button.jsx'
 import Logo from '../../shared/componentes/Logo.jsx'
 import { BUY_ENTRY_LABEL, LOGO_HERO_CLASS } from '../../shared/utils/branding.js'
@@ -30,10 +30,12 @@ export default function Welcome() {
           <h1 id="welcome-title" className="sr-only">
             Pa&apos; La Jaba
           </h1>
-          <Logo
-            priority
-            className={`mb-1 drop-shadow-[0_16px_32px_rgba(89,128,44,0.18)] ${LOGO_HERO_CLASS}`}
-          />
+          <Link to="/comprar" className="inline-flex" aria-label="Ir a comprar">
+            <Logo
+              priority
+              className={`mb-1 drop-shadow-[0_16px_32px_rgba(89,128,44,0.18)] ${LOGO_HERO_CLASS}`}
+            />
+          </Link>
           <p className="max-w-xs font-display text-sm leading-relaxed text-brand-carmelita/90 sm:text-base">
             Compra, vende y descubre lo mejor de Cuba.
           </p>

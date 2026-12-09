@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
 import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
@@ -250,7 +250,9 @@ function CustomerAccountFrame() {
                 <div className="mx-auto flex w-full max-w-md items-center gap-2.5 lg:max-w-none">
                   <div className="flex shrink-0 flex-col items-center gap-px">
                     <div className="flex items-center gap-1.5">
-                      <Logo tight className={TIGHT_HEADER_LOGO} />
+                      <Link to="/comprar" className="inline-flex" aria-label="Ir a comprar">
+                        <Logo tight className={TIGHT_HEADER_LOGO} />
+                      </Link>
                       <NetworkStatusIndicator />
                     </div>
                     <AppVersionBadge />

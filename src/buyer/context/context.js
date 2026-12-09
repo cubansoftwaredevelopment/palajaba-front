@@ -370,6 +370,14 @@ export function BuyerJabaProvider({ children }) {
         return false
       }
 
+      if (result.queuedOffline) {
+        setJabaToast({
+          id: Date.now(),
+          message: 'El pedido se enviará cuando tengas conexión.',
+        })
+        return true
+      }
+
       window.dispatchEvent(new Event(CUSTOMER_ORDERS_CHANGED_EVENT))
 
       if (paymentMethod === 'qvapay') {

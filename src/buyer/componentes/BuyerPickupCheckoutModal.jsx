@@ -211,7 +211,7 @@ export default function BuyerPickupCheckoutModal({
             {shownCheckout.whatsappOrdersEnabled === false ? null : (
             <button type="submit" disabled={checkoutSubmitting} className={buyerJabaWhatsAppBtn}>
               <WhatsAppIcon />
-              {checkoutSubmitting ? 'Registrando pedido…' : 'Contactar directamente a la tienda'}
+              {checkoutSubmitting ? 'Enviando pedido…' : 'Enviar pedido'}
             </button>
             )}
           </div>

@@ -69,6 +69,8 @@ export async function submitStoreOrder({
 
   const order = await createMarketplaceOrder(body, getCustomerToken())
 
+  if (order?.queuedOffline) return order
+
   if (!isSavedMarketplaceOrder(order)) {
     throw new ApiError(CHECKOUT_SAVE_FAILED_MESSAGE)
   }

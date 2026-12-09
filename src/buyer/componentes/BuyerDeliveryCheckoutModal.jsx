@@ -470,7 +470,7 @@ export default function BuyerDeliveryCheckoutModal({
                   className={`${buyerJabaWhatsAppBtn} w-full px-3 text-center leading-tight`}
                 >
                   <WhatsAppIcon />
-                  {checkoutSubmitting ? 'Registrando pedido…' : 'Contactar directamente a la tienda'}
+                  {checkoutSubmitting ? 'Enviando pedido…' : 'Enviar pedido'}
                 </button>
                 )}
               </div>

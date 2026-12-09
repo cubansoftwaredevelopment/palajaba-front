@@ -58,7 +58,11 @@ export default function AuthShell({
                 {backContent}
               </Link>
             )}
-            {!hideLogo ? <Logo className="h-9 w-9 lg:h-10 lg:w-10" /> : null}
+            {!hideLogo ? (
+              <Link to="/comprar" className="inline-flex shrink-0" aria-label="Ir a comprar">
+                <Logo className="h-9 w-9 lg:h-10 lg:w-10" />
+              </Link>
+            ) : null}
           </div>
         </header>
       ) : null}

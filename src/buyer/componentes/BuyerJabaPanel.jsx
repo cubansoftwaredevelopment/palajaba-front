@@ -534,7 +534,9 @@ export default function BuyerCartPage() {
             </svg>
           </button>
           <div className="flex shrink-0 items-center gap-1.5">
-            <Logo className="h-9 w-9 sm:h-10 sm:w-10" />
+            <Link to="/comprar" className="inline-flex" aria-label="Ir a comprar">
+              <Logo className="h-9 w-9 sm:h-10 sm:w-10" />
+            </Link>
             <NetworkStatusIndicator />
           </div>
         </div>
