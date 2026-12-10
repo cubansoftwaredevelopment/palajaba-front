@@ -37,12 +37,26 @@ const VARIANT_CLASS = {
   },
 }
 
+function MascotHalo({ children }) {
+  return (
+    <span className="relative inline-grid place-items-center">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-1.5 rounded-full bg-[conic-gradient(from_0deg,transparent_0_58%,rgb(89_128_44)_82%,rgb(253_251_242)_100%)] opacity-90 motion-safe:animate-spin [mask:radial-gradient(farthest-side,transparent_calc(100%-3px),#000_calc(100%-2.5px))]"
+      />
+      <span aria-hidden="true" className="pointer-events-none absolute -inset-2 rounded-full bg-brand-green/20 blur-md motion-safe:animate-pulse" />
+      <span className="relative animate-levitate">{children}</span>
+    </span>
+  )
+}
+
 export default function LoadingState({
   message = 'Cargando…',
   variant = 'inline',
   size = 'md',
   className = '',
   showMessage = true,
+  halo = false,
 }) {
   const styles = VARIANT_CLASS[variant] || VARIANT_CLASS.inline
   const sizeKey = SIZE_CLASS[size] ? size : 'md'
@@ -50,14 +64,27 @@ export default function LoadingState({
 
   return (
     <div className={`${styles.wrap} ${className}`.trim()} role="status" aria-live="polite">
-      <img
-        src={LOADING_MASCOT.src}
-        alt=""
-        width={pixelSize}
-        height={pixelSize}
-        className={`${SIZE_CLASS[sizeKey]} animate-levitate object-contain`}
-        decoding="async"
-      />
+      {halo ? (
+        <MascotHalo>
+          <img
+            src={LOADING_MASCOT.src}
+            alt=""
+            width={pixelSize}
+            height={pixelSize}
+            className={`${SIZE_CLASS[sizeKey]} object-contain`}
+            decoding="async"
+          />
+        </MascotHalo>
+      ) : (
+        <img
+          src={LOADING_MASCOT.src}
+          alt=""
+          width={pixelSize}
+          height={pixelSize}
+          className={`${SIZE_CLASS[sizeKey]} animate-levitate object-contain`}
+          decoding="async"
+        />
+      )}
       {showMessage && message ? (
         <p className={styles.message}>{message}</p>
       ) : (

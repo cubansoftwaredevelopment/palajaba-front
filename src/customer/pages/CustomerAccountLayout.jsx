@@ -261,14 +261,16 @@ function CustomerAccountFrame() {
             <div className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${onMarketplace ? '-translate-y-full' : 'translate-y-0'}`}>
               <header className="z-20 shrink-0 border-b border-brand-green/8 bg-brand-white/95 px-4 pt-[max(0.75rem,var(--safe-top))] pb-3 backdrop-blur-md sm:px-5">
                 <div className="mx-auto flex w-full max-w-md items-center gap-2.5 lg:max-w-none">
-                  <div className="flex shrink-0 flex-col items-center gap-px">
-                    <div className="flex items-center gap-1.5">
-                      <Link to="/comprar" className="inline-flex" aria-label="Ir a comprar">
-                        <Logo tight className={TIGHT_HEADER_LOGO} />
-                      </Link>
+                  <div className="grid shrink-0 grid-cols-[auto_auto] items-center gap-x-1.5">
+                    <Link to="/comprar" className="col-start-1 row-start-1 inline-flex" aria-label="Ir a comprar">
+                      <Logo tight className={TIGHT_HEADER_LOGO} />
+                    </Link>
+                    <span className="col-start-2 row-start-1">
                       <NetworkStatusIndicator />
-                    </div>
-                    <AppVersionBadge />
+                    </span>
+                    <span className="col-start-1 row-start-2 mt-px justify-self-center">
+                      <AppVersionBadge />
+                    </span>
                   </div>
                   <div className="ml-auto flex shrink-0 items-center gap-2">
                     {onMarketplace ? null : accountTools}

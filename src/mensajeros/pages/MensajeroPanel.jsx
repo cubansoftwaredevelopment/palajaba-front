@@ -437,12 +437,14 @@ export default function MensajeroPanel() {
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-brand-white">
       <header className={sellerHeader}>
         <div className={`${sellerHeaderInner} relative`}>
-          <div className="flex shrink-0 flex-col items-center gap-px">
-            <div className="flex items-center gap-1.5">
-              <Logo tight priority className={TIGHT_HEADER_LOGO} />
+          <div className="grid shrink-0 grid-cols-[auto_auto] items-center gap-x-1.5">
+            <Logo tight priority className={`col-start-1 row-start-1 ${TIGHT_HEADER_LOGO}`} />
+            <span className="col-start-2 row-start-1">
               <NetworkStatusIndicator />
-            </div>
-            <AppVersionBadge />
+            </span>
+            <span className="col-start-1 row-start-2 mt-px justify-self-center">
+              <AppVersionBadge />
+            </span>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <DarkModeSwitch
