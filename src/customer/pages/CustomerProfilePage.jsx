@@ -321,7 +321,7 @@ export default function CustomerProfilePage() {
         <DevicePermissions onNotificationGranted={() => startCustomerPush(token)} />
       </section>
 
-      <div className="mt-8 flex flex-row flex-wrap items-center gap-3">
+      <div className="flex flex-row flex-wrap items-center gap-3">
         <button type="button" onClick={() => { setDeleteError(''); setDeleteOpen(true) }} className="min-h-11 rounded-xl bg-red-700 px-4 font-bold text-white">
           Eliminar cuenta
         </button>

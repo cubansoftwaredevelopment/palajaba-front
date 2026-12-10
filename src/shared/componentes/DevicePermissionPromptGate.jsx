@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { isInNativeApp } from '../../appReleases/utils/releases.js'
 import { ensureCustomerNotices } from '../../buyer/componentes/BuyerHeaderTools.jsx'
 import { getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
-import { buzzStoredCustomerNotices, requestCustomerNoticePermission, WEB_NOTICE_CHOICE_KEY } from '../../customer/utils/customerNotices.js'
+import { buzzStoredCustomerNotices } from '../../customer/utils/customerNotices.js'
 import {
   enableLocationPermission,
   enableNotificationPermission,
@@ -37,17 +37,17 @@ function requestMissingNativePermissions() {
   return nativePermissionRequestInFlight
 }
 
-function savedNoticeChoice() {
-  try { return localStorage.getItem(WEB_NOTICE_CHOICE_KEY) } catch { return null }
-}
-
-function rememberNoticeChoice(choice) {
-  try { localStorage.setItem(WEB_NOTICE_CHOICE_KEY, choice) } catch { /* la pregunta puede volver */ }
+async function showGrantedCustomerNotices() {
+  if (!isCustomerAuthenticated()) return
+  try {
+    const notices = await ensureCustomerNotices(getCustomerToken())
+    buzzStoredCustomerNotices(notices)
+  } catch {
+    /* los avisos se avisan al cargar la cuenta */
+  }
 }
 
 export default function DevicePermissionPromptGate() {
-  const [askNotice, setAskNotice] = useState(false)
-
   useEffect(() => {
     if (!isInNativeApp()) {
       let active = true
@@ -70,14 +70,21 @@ export default function DevicePermissionPromptGate() {
         }
       }
 
-      function requestNextPermissionFromGesture(event) {
-        if (event.target instanceof Element && event.target.closest('[data-notice-prompt]')) return
-        if (!active || !permissionsReady || permissionRequestInFlight) return
-        const nextPermission = ['location'].find((permission) => {
-          return permissionStates[permission] !== 'granted'
-            && permissionStates[permission] !== 'unsupported'
-            && !attemptedThisEntry.has(permission)
-        })
+      function needsNativePrompt(permission) {
+        const state = permissionStates[permission]
+        if (attemptedThisEntry.has(permission)) return false
+        if (permission === 'notifications') return state === 'prompt'
+        return state !== 'granted' && state !== 'unsupported'
+      }
+
+      function requestNextPermissionFromGesture() {
+        if (!active || permissionRequestInFlight) return
+        if (!permissionsReady && typeof Notification !== 'undefined' && Notification.permission === 'default' && !attemptedThisEntry.has('notifications')) {
+          permissionStates = { ...permissionStates, notifications: 'prompt' }
+        } else if (!permissionsReady) {
+          return
+        }
+        const nextPermission = ['notifications', 'location'].find(needsNativePrompt)
         if (!nextPermission) return
 
         attemptedThisEntry.add(nextPermission)
@@ -88,6 +95,9 @@ export default function DevicePermissionPromptGate() {
         void request
           .then((state) => {
             permissionStates[nextPermission] = state
+            if (nextPermission === 'notifications' && state === 'granted') {
+              void showGrantedCustomerNotices()
+            }
           })
           .catch(() => {})
           .finally(() => {
@@ -96,10 +106,7 @@ export default function DevicePermissionPromptGate() {
       }
 
       void readPermissions().catch(() => {})
-      if (savedNoticeChoice() !== 'no' && typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        setAskNotice(true)
-      }
-      // Web browsers require a user gesture before showing permission prompts.
+      // El navegador solo muestra el diálogo nativo dentro de un gesto del usuario.
       document.addEventListener('pointerdown', requestNextPermissionFromGesture, true)
       document.addEventListener('keydown', requestNextPermissionFromGesture, true)
       const onVisibilityChange = () => {
@@ -142,39 +149,5 @@ export default function DevicePermissionPromptGate() {
     }
   }, [])
 
-  async function acceptNotices() {
-    setAskNotice(false)
-    rememberNoticeChoice('yes')
-    const permission = await requestCustomerNoticePermission()
-    if (permission !== 'granted' || !isCustomerAuthenticated()) return
-    try {
-      const notices = await ensureCustomerNotices(getCustomerToken())
-      buzzStoredCustomerNotices(notices)
-    } catch {
-      /* los avisos se avisan al cargar la cuenta */
-    }
-  }
-
-  function declineNotices() {
-    rememberNoticeChoice('no')
-    setAskNotice(false)
-  }
-
-  if (!askNotice) return null
-
-  return (
-    <div data-notice-prompt className="fixed inset-x-0 bottom-[calc(var(--buyer-nav-space)+0.75rem)] z-[90] px-4">
-      <div className="mx-auto flex w-full max-w-md flex-col gap-3 rounded-2xl border border-brand-green/15 bg-brand-white p-4 shadow-[0_16px_40px_rgba(89,128,44,0.18)]">
-        <p className="text-sm font-semibold text-brand-carmelita">¿Quieres recibir avisos en este sitio?</p>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => { void acceptNotices() }} className="min-h-10 flex-1 rounded-full bg-brand-green px-4 text-sm font-bold text-brand-white touch-manipulation">
-            Sí, avisarme
-          </button>
-          <button type="button" onClick={declineNotices} className="min-h-10 flex-1 rounded-full border border-brand-green/20 px-4 text-sm font-semibold text-brand-carmelita touch-manipulation">
-            Ahora no
-          </button>
-        </div>
-      </div>
-    </div>
-  )
+  return null
 }

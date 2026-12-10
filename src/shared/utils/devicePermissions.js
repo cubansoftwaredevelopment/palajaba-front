@@ -1,4 +1,6 @@
-import { isInNativeApp } from '../../appReleases/utils/releases.js'
+import { Capacitor } from '@capacitor/core'
+import { isNativeAppShell } from '../../appReleases/utils/nativeApp.js'
+import { getNativePlatformKey, isInNativeApp } from '../../appReleases/utils/releases.js'
 
 function asState(value) {
   if (value === 'granted' || value === 'denied') return value
@@ -73,6 +75,199 @@ export function enableLocationPermission() {
       { enableHighAccuracy: true, maximumAge: Infinity, timeout: 15000 },
     )
   })
+}
+
+export function isSafariBrowser() {
+  const ua = navigator.userAgent || ''
+  if (/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/i.test(ua)) return false
+  return /Safari/i.test(ua)
+}
+
+function isIosBrowser() {
+  const ua = navigator.userAgent || ''
+  if (/iPhone|iPad|iPod/i.test(ua)) return true
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+}
+
+function permissionName(kind) {
+  return kind === 'notifications' ? 'Notificaciones' : 'Ubicación'
+}
+
+function enableStep(kind) {
+  return kind === 'notifications' ? 'Habilita Notificaciones.' : 'Habilita Ubicación.'
+}
+
+function safariGuide(kind) {
+  if (!isIosBrowser()) {
+    return {
+      title: `${permissionName(kind)} en Safari`,
+      steps: [
+        'Abre el menú Safari, en la barra de arriba.',
+        'Toca Ajustes.',
+        'Toca Sitios web.',
+        `Toca ${permissionName(kind)}.`,
+        'En la lista, elige Permitir.',
+      ],
+    }
+  }
+  if (kind === 'notifications') {
+    return {
+      title: 'Avisos en Safari',
+      steps: [
+        'Toca el botón Compartir: el cuadrado con la flecha hacia arriba.',
+        'Toca Añadir a pantalla de inicio.',
+        'Toca Añadir.',
+        'Abre la app Ajustes.',
+        'Toca Notificaciones.',
+        'Toca Pa\' La Jaba.',
+        'Activa Permitir notificaciones.',
+      ],
+    }
+  }
+  return {
+    title: 'Ubicación en Safari',
+    steps: [
+      'Abre la app Ajustes.',
+      'Busca la app Safari.',
+      'Busca Pa\' La Jaba.',
+      'Habilita la ubicación.',
+    ],
+  }
+}
+
+function chromeGuide(kind) {
+  return {
+    title: `${permissionName(kind)} en Chrome`,
+    steps: [
+      'Toca los 3 puntitos, arriba a la derecha.',
+      'Toca Controles del sitio.',
+      'Toca Permisos.',
+      enableStep(kind),
+    ],
+  }
+}
+
+function nativePhoneGuide(kind) {
+  const name = permissionName(kind)
+  if (getNativePlatformKey() === 'ios') {
+    return {
+      title: `${name} en el iPhone`,
+      steps: [
+        'Abre Ajustes del iPhone.',
+        'Toca Pa\' La Jaba.',
+        kind === 'notifications' ? 'Toca Notificaciones.' : 'Toca Ubicación.',
+        'Habilítalo.',
+      ],
+    }
+  }
+  return {
+    title: `${name} en Android`,
+    steps: [
+      'Abre Ajustes del teléfono.',
+      'Toca Aplicaciones.',
+      'Toca Pa\' La Jaba.',
+      'Toca Permisos.',
+      enableStep(kind),
+    ],
+  }
+}
+
+export function permissionSettingsGuide(kind) {
+  const ua = navigator.userAgent || ''
+  if (isInNativeApp()) return nativePhoneGuide(kind)
+  if (isIosBrowser() || isSafariBrowser()) return safariGuide(kind)
+  if (/Firefox|FxiOS/i.test(ua)) {
+    return {
+      title: `${permissionName(kind)} en Firefox`,
+      steps: [
+        'Toca los 3 puntitos, arriba a la derecha.',
+        'Toca Ajustes.',
+        'Toca Permisos de sitios.',
+        `Toca ${permissionName(kind)}.`,
+        enableStep(kind),
+      ],
+    }
+  }
+  if (/SamsungBrowser/i.test(ua)) {
+    return {
+      title: `${permissionName(kind)} en Samsung`,
+      steps: [
+        'Toca las 3 rayitas, abajo a la derecha.',
+        'Toca Configuración.',
+        'Toca Sitios y descargas.',
+        'Toca Permisos del sitio.',
+        `Toca ${permissionName(kind)}.`,
+        enableStep(kind),
+      ],
+    }
+  }
+  if (/Edg|EdgiOS/i.test(ua)) {
+    return {
+      title: `${permissionName(kind)} en Edge`,
+      steps: [
+        'Toca los 3 puntitos, arriba a la derecha.',
+        'Toca Información del sitio.',
+        'Toca Permisos.',
+        enableStep(kind),
+      ],
+    }
+  }
+  return chromeGuide(kind)
+}
+
+function browserSiteSettingsUrl() {
+  if (isSafariBrowser()) return ''
+  const site = encodeURIComponent(window.location.origin)
+  const ua = navigator.userAgent || ''
+  if (/Edg\//.test(ua)) return `edge://settings/content/siteDetails?site=${site}`
+  if (/Chrome\//.test(ua)) return `chrome://settings/content/siteDetails?site=${site}`
+  if (/Firefox\//.test(ua)) return 'about:preferences#privacy'
+  return ''
+}
+
+function openBrowserSiteSettings() {
+  const url = browserSiteSettingsUrl()
+  if (!url) return false
+  const popup = window.open(url, '_blank')
+  if (!popup) return false
+  try {
+    const href = popup.location.href || ''
+    const openedSettings = href.startsWith('chrome:') || href.startsWith('edge:') || href.startsWith('about:preferences')
+    if (!openedSettings) {
+      popup.close()
+      return false
+    }
+  } catch {
+    return true
+  }
+  return true
+}
+
+async function openPhoneAppSettings(kind) {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const { NativeSettings, AndroidSettings, IOSSettings } = await import('capacitor-native-settings')
+      const optionAndroid = kind === 'notifications'
+        ? AndroidSettings.AppNotification
+        : AndroidSettings.ApplicationDetails
+      const optionIOS = kind === 'notifications' ? IOSSettings.AppNotification : IOSSettings.App
+      const result = await NativeSettings.open({ optionAndroid, optionIOS })
+      return result?.status !== false
+    } catch {
+      return false
+    }
+  }
+  if (isNativeAppShell()) {
+    window.PalaJabaApp.postMessage(JSON.stringify({ action: 'openAppSettings', kind }))
+    return true
+  }
+  return false
+}
+
+/** Abre los ajustes donde se cambia el permiso: la app en el teléfono, el sitio en el navegador. */
+export async function openPermissionSettings(kind) {
+  if (isInNativeApp()) return openPhoneAppSettings(kind)
+  return openBrowserSiteSettings()
 }
 
 async function enableNativeLocationPermission() {

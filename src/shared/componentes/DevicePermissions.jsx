@@ -1,11 +1,67 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { isInNativeApp } from '../../appReleases/utils/releases.js'
+import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet.jsx'
 import {
   enableLocationPermission,
   enableNotificationPermission,
+  isSafariBrowser,
+  openPermissionSettings,
+  permissionSettingsGuide,
   readLocationPermission,
   readNotificationPermission,
 } from '../utils/devicePermissions.js'
+
+function PermissionGuideModal({ guide, onClose: requestClose }) {
+  const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = ''
+    }
+  }, [onClose])
+
+  return createPortal(
+    <SellerMotionSheet
+      onClose={onClose}
+      closing={closing}
+      sheetProps={sheetProps}
+      variant="dialog"
+      labelledBy="permission-guide-title"
+      overlayClassName="fixed inset-0 z-[100] flex items-end justify-center bg-brand-green/25 px-4 pt-[max(1rem,var(--safe-top))] pb-[max(1rem,calc(var(--safe-bottom)+0.5rem))] backdrop-blur-sm sm:items-center sm:py-4"
+      panelClassName="relative w-full max-w-md overflow-hidden rounded-3xl border border-brand-green/15 bg-brand-white p-6 shadow-[0_24px_60px_rgba(89,128,44,0.22)]"
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        className="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full text-brand-carmelita/50 touch-manipulation active:bg-brand-green/8 active:text-brand-carmelita"
+        aria-label="Cerrar"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+      <h2 id="permission-guide-title" className="pr-10 font-display text-2xl font-bold text-brand-green">{guide.title}</h2>
+      <ol className="mt-5 space-y-3">
+        {guide.steps.map((step, index) => (
+          <li key={step} className="flex gap-3 text-sm leading-relaxed text-brand-carmelita">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-green text-xs font-bold text-brand-white">{index + 1}</span>
+            <span className="pt-0.5">{step}</span>
+          </li>
+        ))}
+      </ol>
+      <button type="button" onClick={onClose} className="mt-6 min-h-11 w-full rounded-full bg-brand-green px-4 text-sm font-bold text-brand-white touch-manipulation">
+        Entendido
+      </button>
+    </SellerMotionSheet>,
+    document.body,
+  )
+}
 
 function PermissionSwitch({ on, disabled, label, onToggle }) {
   return (
@@ -36,7 +92,10 @@ export default function DevicePermissions({ heading = true, onNotificationGrante
   const [notifications, setNotifications] = useState(initialNotificationPermission)
   const [location, setLocation] = useState('prompt')
   const [busy, setBusy] = useState('')
-  const [note, setNote] = useState('')
+  const [guide, setGuide] = useState(null)
+  const notificationsRef = useRef(notifications)
+  const onGrantedRef = useRef(onNotificationGranted)
+  onGrantedRef.current = onNotificationGranted
 
   useEffect(() => {
     let cancel = false
@@ -48,6 +107,10 @@ export default function DevicePermissions({ heading = true, onNotificationGrante
         readLocationPermission(),
       ])
       if (cancel) return
+      if (notificationsRef.current !== 'granted' && nextNotifications === 'granted') {
+        void onGrantedRef.current?.()
+      }
+      notificationsRef.current = nextNotifications
       setNotifications(nextNotifications)
       setLocation(nextLocation)
     }
@@ -78,25 +141,44 @@ export default function DevicePermissions({ heading = true, onNotificationGrante
     }
   }, [])
 
+  function applyPermission(kind, next) {
+    if (kind === 'notifications') {
+      notificationsRef.current = next
+      setNotifications(next)
+      if (next === 'granted') void onNotificationGranted?.()
+      return
+    }
+    setLocation(next)
+  }
+
+  async function requestPermission(kind) {
+    return kind === 'notifications' ? enableNotificationPermission() : enableLocationPermission()
+  }
+
   async function toggle(kind) {
     if (busy) return
     const value = kind === 'notifications' ? notifications : location
-    if (value === 'unsupported') return
-    if (value === 'granted') {
-      setNote('Este permiso sigue activo en el sistema. Para quitarlo, cámbialo en los ajustes del navegador o del teléfono.')
+    if (value === 'unsupported' && !isSafariBrowser()) return
+    setBusy(kind)
+    setGuide(null)
+
+    if (!isInNativeApp() && value === 'prompt') {
+      applyPermission(kind, await requestPermission(kind))
+      setBusy('')
       return
     }
-    setBusy(kind)
-    setNote('')
-    const next = kind === 'notifications'
-      ? await enableNotificationPermission()
-      : await enableLocationPermission()
-    if (kind === 'notifications') setNotifications(next)
-    else setLocation(next)
-    if (next === 'granted' && kind === 'notifications') await onNotificationGranted?.()
-    if (next === 'denied') {
-      setNote('El sistema bloqueó este permiso. Actívalo en los ajustes del navegador o del teléfono.')
+
+    const opened = await openPermissionSettings(kind)
+    if (opened) {
+      setBusy('')
+      return
     }
+    if (value === 'prompt') {
+      applyPermission(kind, await requestPermission(kind))
+      setBusy('')
+      return
+    }
+    setGuide(permissionSettingsGuide(kind))
     setBusy('')
   }
 
@@ -116,14 +198,14 @@ export default function DevicePermissions({ heading = true, onNotificationGrante
             <span className="text-sm font-semibold text-brand-carmelita">{row.label}</span>
             <PermissionSwitch
               on={row.value === 'granted'}
-              disabled={row.value === 'unsupported' || busy === row.id}
+              disabled={(row.value === 'unsupported' && !isSafariBrowser()) || busy === row.id}
               label={row.label}
               onToggle={() => { void toggle(row.id) }}
             />
           </li>
         ))}
       </ul>
-      {note ? <p className="mt-3 text-sm text-brand-carmelita/75">{note}</p> : null}
+      {guide ? <PermissionGuideModal guide={guide} onClose={() => setGuide(null)} /> : null}
     </section>
   )
 }

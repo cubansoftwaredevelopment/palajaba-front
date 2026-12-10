@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
 import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
@@ -107,6 +107,9 @@ function CustomerAccountFrame() {
   const [iosHint, setIosHint] = useState(shouldSuggestIosHomeScreen)
   const [shownStore, setShownStore] = useState(storePath)
   const [storeLeaving, setStoreLeaving] = useState(false)
+  const [presentedProfile, setPresentedProfile] = useState(screen === 'perfil')
+  const [profileLeaving, setProfileLeaving] = useState(false)
+  const screenRef = useRef(screen)
   const navCovered = Boolean(screen)
 
   const returnToMarketplace = useCallback(() => {
@@ -150,6 +153,16 @@ function CustomerAccountFrame() {
   } else if (shownStore && !storeLeaving) {
     if (prefersReducedMotion()) setShownStore('')
     else setStoreLeaving(true)
+  }
+  screenRef.current = screen
+  if (screen === 'perfil') {
+    if (!presentedProfile || profileLeaving) {
+      setPresentedProfile(true)
+      setProfileLeaving(false)
+    }
+  } else if (presentedProfile && !profileLeaving) {
+    if (prefersReducedMotion()) setPresentedProfile(false)
+    else setProfileLeaving(true)
   }
 
   useEffect(() => {
@@ -378,8 +391,18 @@ function CustomerAccountFrame() {
             {profile ? <CustomerAddressesPage /> : null}
           </SlideOffcanvas>
         ) : null}
-        {screen === 'perfil' ? (
-          <SlideOffcanvas title="Perfil" onBack={closeScreen} contentClassName="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 lg:px-8">
+        {presentedProfile ? (
+          <SlideOffcanvas
+            title="Perfil"
+            onBack={closeScreen}
+            leaving={profileLeaving}
+            onExited={() => {
+              if (screenRef.current === 'perfil') return
+              setPresentedProfile(false)
+              setProfileLeaving(false)
+            }}
+            contentClassName="mx-auto flex w-full max-w-5xl flex-col gap-4 px-5 py-5 sm:px-6 lg:px-8"
+          >
             <CustomerProfilePage />
           </SlideOffcanvas>
         ) : null}
