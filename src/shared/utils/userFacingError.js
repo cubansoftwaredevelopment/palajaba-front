@@ -153,7 +153,7 @@ export function resolveUserFacingError(err, options = {}) {
     }
   }
 
-  const rawMessage = (err?.message || '').trim()
+  const rawMessage = (err?.message || '').trim().replace(/^value error[.,]?\s*/i, '')
 
   if (isNotFoundError(err)) {
     return {

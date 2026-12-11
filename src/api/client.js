@@ -36,8 +36,12 @@ export function assertOnlineForUncachedRequest() {
   throw new ApiError("Este archivo no está guardado y requiere conexión para descargarse.", { code: OFFLINE_CACHE_MISS_CODE })
 }
 
+function withoutValidationPrefix(message) {
+  return String(message || "").trim().replace(/^value error[.,]?\s*/i, "");
+}
+
 function mapValidationMessage(msg) {
-  const text = String(msg || "").trim();
+  const text = withoutValidationPrefix(msg);
   if (!text) return "Revisa los datos e inténtalo de nuevo.";
   if (/field required|field_required|missing/i.test(text)) {
     return "Falta un dato obligatorio.";
