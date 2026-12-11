@@ -59,7 +59,7 @@ export default function RegisterOtp() {
 
   const [emailCode, setEmailCode] = useState('')
   const [phoneCode, setPhoneCode] = useState('')
-  const { showError, toastNode } = useFormErrorToast({ aboveNav: true })
+  const { showError, showWarning, toastNode } = useFormErrorToast({ aboveNav: true })
   const [info, setInfo] = useState(location.state?.message || '')
   const [loading, setLoading] = useState(false)
   const [resending, setResending] = useState('')
@@ -74,6 +74,12 @@ export default function RegisterOtp() {
   const remaining = Math.max(emailRemaining, phoneRemaining)
   const expired = remaining <= 0
   const phoneResendLocked = phoneRemaining > 0 || smsCooldownRemaining > 0
+
+  useEffect(() => {
+    if (location.state?.codesAlreadySent) {
+      showWarning('Ya existen códigos para este correo y este número.')
+    }
+  }, [location.state?.codesAlreadySent, showWarning])
 
   useEffect(() => {
     if (!challengeId) {

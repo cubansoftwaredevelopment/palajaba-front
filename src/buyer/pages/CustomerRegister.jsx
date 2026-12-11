@@ -26,7 +26,7 @@ export default function CustomerRegister() {
   const [emailCode, setEmailCode] = useState('')
   const [phoneCode, setPhoneCode] = useState('')
   const [loading, setLoading] = useState(false)
-  const { showError, toastNode } = useFormErrorToast()
+  const { showError, showWarning, toastNode } = useFormErrorToast()
   const [info, setInfo] = useState('')
   const backTo = location.state?.backTo || '/cliente'
   const reduced = useReducedMotion()
@@ -75,7 +75,12 @@ export default function CustomerRegister() {
         await finishRegistration(confirmed)
       } else {
         setChallenge(result)
-        setInfo(result.message)
+        if (result.codes_already_sent) {
+          showWarning('Ya existen códigos para este correo y este número.')
+          setInfo('')
+        } else {
+          setInfo(result.message)
+        }
       }
     } catch (cause) {
       showError(getUserFacingMessage(cause, 'No pudimos enviar los códigos de verificación.'))

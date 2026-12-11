@@ -8,7 +8,7 @@ export function useFormErrorToast({
 } = {}) {
   const [toast, setToast] = useState(null)
 
-  const showError = useCallback((message, nextTitle) => {
+  const showToast = useCallback((message, tone, nextTitle) => {
     if (!message) {
       setToast(null)
       return
@@ -16,13 +16,21 @@ export function useFormErrorToast({
     const text = String(message)
     setToast({
       id: `${Date.now()}`,
-      tone: 'error',
-      type: 'error',
+      tone,
+      type: tone,
       title: text,
       content: nextTitle && nextTitle !== text ? nextTitle : '',
       message: text,
     })
   }, [])
+
+  const showError = useCallback((message, nextTitle) => {
+    showToast(message, 'error', nextTitle)
+  }, [showToast])
+
+  const showWarning = useCallback((message, nextTitle) => {
+    showToast(message, 'warning', nextTitle)
+  }, [showToast])
 
   const dismiss = useCallback((id) => {
     setToast((current) => (current?.id === id ? null : current))
@@ -39,5 +47,5 @@ export function useFormErrorToast({
     />
   )
 
-  return { showError, toastNode }
+  return { showError, showWarning, toastNode }
 }

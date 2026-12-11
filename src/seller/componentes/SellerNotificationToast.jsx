@@ -15,6 +15,7 @@ const EXIT_MS = 260
 function NoticeToastCard({ toast, onDone, onOpen, paused, onPress }) {
   const [leaving, setLeaving] = useState(false)
   const isError = toast?.tone === 'error'
+  const isWarning = toast?.tone === 'warning'
 
   useEffect(() => {
     if (paused) return undefined
@@ -36,7 +37,7 @@ function NoticeToastCard({ toast, onDone, onOpen, paused, onPress }) {
     <button
       type="button"
       className={`${leaving ? sellerNoticeToastLeave : sellerNoticeToastEnter} ${
-        isError ? 'border-brand-carmelita/25' : ''
+        isError ? 'border-brand-carmelita/25' : isWarning ? 'border-brand-yellow' : ''
       }`}
       onClick={() => {
         if (onPress?.()) return
@@ -58,7 +59,7 @@ function NoticeToastCard({ toast, onDone, onOpen, paused, onPress }) {
           ) : null}
           <span
             className={`block font-display text-sm font-bold leading-snug ${
-              isError ? 'text-brand-carmelita' : 'text-brand-green'
+              isError ? 'text-brand-carmelita' : isWarning ? 'text-brand-carmelita' : 'text-brand-green'
             }`}
           >
             {toast.title}
