@@ -61,6 +61,7 @@ const BEATS = [
   'Otro vende tu catálogo',
   'El pedido va en la ruta',
   'El dinero espera a que reciba',
+  'Cancelar antes de salir',
   'Si no cuadra, se revisa',
   'Cómo va la tienda',
   'Reels, posts e historias',
@@ -721,6 +722,47 @@ function messengerBlocks() {
   ]
 }
 
+function cancelBlocks() {
+  const refunded = pitchOrder({
+    status: 'cancelled',
+    updated_at: '2026-11-26T16:00:00Z',
+    payment_method: 'qvapay',
+    payment_currency: 'USD',
+    subtotals: [{ currency: 'USD', amount: 8 }],
+    qvapay: { payment_status: 'refunded' },
+  })
+  const started = pitchOrder({
+    status: 'in_transit',
+    payment_method: 'qvapay',
+    payment_currency: 'USD',
+    subtotals: [{ currency: 'USD', amount: 8 }],
+    qvapay: { payment_status: 'paid' },
+  })
+  return [
+    { key: 'rule-text', node: <PitchText>José cancela mientras Rocío <PitchMark>no haya salido</PitchMark>. Que ya tenga el pedido asignado no importa.</PitchText> },
+    {
+      key: 'cases',
+      node: (
+        <PitchVisual>
+          <div className="flex flex-col gap-3">
+            <article className="rounded-2xl border border-brand-green/12 bg-brand-white px-4 py-4">
+              <p className="text-sm font-bold uppercase tracking-[0.08em] text-brand-green">Sin QvaPay</p>
+              <p className="mt-2 text-base leading-relaxed text-brand-carmelita/85">José pidió malanga y paga al recoger. Cancela. El pedido se cae. No hay dinero que devolver.</p>
+            </article>
+            <article className="rounded-2xl border border-brand-green/12 bg-brand-white px-4 py-4">
+              <p className="text-sm font-bold uppercase tracking-[0.08em] text-brand-green">Con QvaPay</p>
+              <p className="mt-2 text-base leading-relaxed text-brand-carmelita/85">José pagó 8 USD. Rocío no ha deslizado. Cancela y esos 8 USD vuelven enteros a su QvaPay.</p>
+            </article>
+            <OrderMock order={refunded} variant="completed" note="Devuelto" />
+          </div>
+        </PitchVisual>
+      ),
+    },
+    { key: 'started-text', node: <PitchText>Si Rocío <PitchStrong>ya comenzó la ruta</PitchStrong>, José no cancela. Da igual si pagó por QvaPay o en la tienda. Tampoco puede si ya le llegó la evidencia.</PitchText> },
+    { key: 'started', node: <PitchVisual><OrderMock order={started} note="Ruta en curso" /></PitchVisual> },
+  ]
+}
+
 function qvapayBlocks() {
   const due = pitchOrder({ payment_method: 'qvapay', payment_currency: 'USD', subtotals: [{ currency: 'USD', amount: 8 }] })
   const held = pitchOrder({
@@ -1019,11 +1061,12 @@ function Pitch() {
         <Story title="Gestores" active={index === 5} reduced={reduced} blocks={gestorBlocks()} />
         <Story title="Mensajeros" active={index === 6} reduced={reduced} blocks={messengerBlocks()} />
         <Story title="QvaPay" active={index === 7} reduced={reduced} blocks={qvapayBlocks()} />
-        <Story title="Disputas y reembolsos" active={index === 8} reduced={reduced} blocks={disputeBlocks()} />
-        <Story title="Estadísticas" active={index === 9} reduced={reduced} blocks={statsBlocks()} />
-        <Story title="Que te vean" active={index === 10} reduced={reduced} blocks={adBlocks()} />
-        <Story title="Tu tienda, con tu cara" active={index === 11} reduced={reduced} blocks={storeBlocks()} />
-        <Story title="El plan lo armas tú" active={index === 12} reduced={reduced} blocks={planBlocks()} />
+        <Story title="Cancelar a tiempo" active={index === 8} reduced={reduced} blocks={cancelBlocks()} />
+        <Story title="Disputas y reembolsos" active={index === 9} reduced={reduced} blocks={disputeBlocks()} />
+        <Story title="Estadísticas" active={index === 10} reduced={reduced} blocks={statsBlocks()} />
+        <Story title="Que te vean" active={index === 11} reduced={reduced} blocks={adBlocks()} />
+        <Story title="Tu tienda, con tu cara" active={index === 12} reduced={reduced} blocks={storeBlocks()} />
+        <Story title="El plan lo armas tú" active={index === 13} reduced={reduced} blocks={planBlocks()} />
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--buyer-nav-space)+1.25rem)] z-20 px-5">
         <div className="mb-2.5 flex items-center justify-center gap-0.5" aria-label="Diapositivas">

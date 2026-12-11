@@ -1,4 +1,4 @@
-export const PLATFORM_TERMS_VERSION = '2026-03-13'
+export const PLATFORM_TERMS_VERSION = '2026-12-11'
 export const PLATFORM_TERMS_PATH = '/terminos'
 
 export const PLATFORM_TERMS_SECTIONS = [
@@ -279,6 +279,26 @@ export const PLATFORM_TERMS_SECTIONS = [
       {
         type: 'p',
         text: 'Como regla general, el reembolso se procesará mediante el método de pago original, siempre que el proveedor financiero lo permita. Los plazos de acreditación dependen del proveedor y de la entidad emisora del medio de pago. Palajaba proporcionará asistencia y seguimiento dentro de sus posibilidades.',
+      },
+      { type: 'h', text: '9.6. Cancelación del pedido por el cliente' },
+      {
+        type: 'p',
+        text: 'El cliente puede cancelar su pedido desde su cuenta mientras la ruta de entrega no haya comenzado y no se le haya entregado la evidencia. Que el pedido ya esté asignado a un mensajero no impide la cancelación si ese mensajero no ha iniciado la ruta. La ruta ha comenzado cuando el mensajero inicia el recorrido, el pedido pasa a tránsito o la entrega de esa ruta ya se cerró. La evidencia se considera entregada cuando se pone a disposición del cliente, aunque esté pendiente, aceptada o rechazada.',
+      },
+      { type: 'h', text: '9.6.1. Pago electrónico y ruta sin comenzar' },
+      {
+        type: 'p',
+        text: 'Si el cliente pagó el pedido por QvaPay y cancela antes de que comience la ruta, Palajaba le devuelve la totalidad de lo cobrado en esa operación: el precio de los productos, el coste de envío y el cargo de servicio. La devolución se acredita en el usuario QvaPay del cliente. Si el pago electrónico todavía no se había cobrado, el pedido se cancela y no hay reembolso.',
+      },
+      { type: 'h', text: '9.6.2. Sin pago electrónico y ruta sin comenzar' },
+      {
+        type: 'p',
+        text: 'Si el pedido no se pagó por QvaPay y la ruta no ha comenzado, el cliente puede cancelarlo. Como no hubo cobro electrónico, Palajaba no devuelve dinero. Lo que el cliente haya acordado pagar directamente a la tienda queda fuera de este reembolso.',
+      },
+      { type: 'h', text: '9.6.3. Ruta comenzada' },
+      {
+        type: 'p',
+        text: 'Si la ruta ya comenzó, el cliente no puede cancelar el pedido por esta vía, haya pagado por QvaPay o no. Si hubo pago electrónico, el dinero sigue retenido y se liquida o se revisa conforme a las reglas de entrega, evidencia y reclamación de estas condiciones.',
       },
     ],
   },

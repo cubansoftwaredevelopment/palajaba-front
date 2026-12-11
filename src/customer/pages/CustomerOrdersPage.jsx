@@ -3,8 +3,9 @@ import SearchBar from '../../buyer/componentes/SearchBar.jsx'
 import FilterModal from '../../shared/componentes/FilterModal.jsx'
 import { clearedDateFilter, countActiveFilters } from '../../shared/componentes/filterState.js'
 import { rangeForPeriod } from '../../admin/componentes/AdminDateRangeControls.jsx'
+import CustomerCancelOrderModal from '../componentes/CustomerCancelOrderModal.jsx'
 import QvaPayReleaseCountdown from '../componentes/QvaPayReleaseCountdown.jsx'
-import { formatDate, getBuyerOrderStatusLabel, needsBuyerOrderAttention, orderIsInRange } from '../utils/constants.js'
+import { canCancelBuyerOrder, formatDate, getBuyerOrderStatusLabel, needsBuyerOrderAttention, orderIsInRange } from '../utils/constants.js'
 import { formatPrice } from '../../shared/utils/money.js'
 import { formatPhoneDisplay } from '../../shared/utils/phone.js'
 import { useCustomerAccount } from '../context/CustomerAccountContext.jsx'
@@ -22,6 +23,7 @@ export default function CustomerOrdersPage() {
     loadingMoreOrders,
     loadMoreOrders,
     setSelectedOrder,
+    load,
   } = useCustomerAccount()
   const [orderSearch, setOrderSearch] = useState('')
   const [orderFiltersOpen, setOrderFiltersOpen] = useState(false)
@@ -33,6 +35,7 @@ export default function CustomerOrdersPage() {
   const [datePeriod, setDatePeriod] = useState('daily')
   const [dateRange, setDateRange] = useState(() => rangeForPeriod('daily'))
   const [dateFilterEnabled, setDateFilterEnabled] = useState(false)
+  const [orderToCancel, setOrderToCancel] = useState(null)
 
   const orderFilterOptions = useMemo(() => ({
     stores: [...new Set(orders.map((order) => order.store_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
@@ -131,9 +134,11 @@ export default function CustomerOrdersPage() {
                         ? 'text-yellow-600'
                         : 'text-amber-800'
                   const orderCode = String(order.id || '').slice(-6).toUpperCase()
+                  const canCancel = canCancelBuyerOrder(order)
                   return (
                     <li key={order.id}>
-                      <button type="button" onClick={() => setSelectedOrder(order)} aria-label={`Ver detalle del pedido de ${order.store_name}`} className="flex w-full items-stretch text-left transition active:bg-black/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40">
+                      <div className="flex w-full items-stretch">
+                      <button type="button" onClick={() => setSelectedOrder(order)} aria-label={`Ver detalle del pedido de ${order.store_name}`} className="flex min-w-0 flex-1 items-stretch text-left transition active:bg-black/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40">
                         <span className={`my-3.5 w-1 shrink-0 rounded-full ${statusTone}`} aria-hidden="true" />
                         <span className="min-w-0 flex-1 py-3.5 pl-3">
                           <div className="flex justify-between gap-3">
@@ -154,6 +159,21 @@ export default function CustomerOrdersPage() {
                           <p className="mt-2 text-xs text-brand-carmelita/70">{order.subtotals?.map((entry) => formatPrice(entry.amount, entry.currency)).join(' · ')}</p>
                         </span>
                       </button>
+                      {canCancel ? (
+                        <button
+                          type="button"
+                          onClick={() => setOrderToCancel(order)}
+                          aria-label={`Cancelar pedido ${orderCode}`}
+                          title="Cancelar pedido"
+                          className="my-3.5 mr-1 grid h-11 w-11 shrink-0 place-items-center self-center rounded-full text-red-700 touch-manipulation hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                        >
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M9 9l6 6M15 9l-6 6" />
+                          </svg>
+                        </button>
+                      ) : null}
+                      </div>
                     </li>
                   )
                 })}
@@ -192,6 +212,13 @@ export default function CustomerOrdersPage() {
         dateLabel="Fecha del pedido"
         emptyValues={emptyOrderFilters}
       />
+      {orderToCancel ? (
+        <CustomerCancelOrderModal
+          order={orderToCancel}
+          onClose={() => setOrderToCancel(null)}
+          onCancelled={load}
+        />
+      ) : null}
     </>
   )
 }
