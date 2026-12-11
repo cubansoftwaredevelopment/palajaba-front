@@ -13,6 +13,7 @@ import {
   labelClass,
 } from '../componentes/formStyles.js'
 import { confirmRegisterOtp, resendRegisterOtp } from '../api.js'
+import { clearRegisterDraft } from '../utils/registerDraft.js'
 import { setSellerSession } from '../../seller/utils/sellerAuth.js'
 import { getRegisterSteps } from '../utils/constants.js'
 import {
@@ -101,6 +102,7 @@ export default function RegisterOtp() {
         email_code: emailCode,
         phone_code: phoneCode,
       })
+      clearRegisterDraft()
       if (kind === 'paid') {
         navigate('/registro/pago', {
           replace: true,
@@ -163,11 +165,26 @@ export default function RegisterOtp() {
     }
   }
 
+  function goBack() {
+    const previous = location.state || {}
+    navigate('/registro', {
+      state: {
+        kind,
+        billing: previous.billing,
+        planTier: previous.planTier,
+        qvapayPurchaseId: previous.qvapayPurchaseId,
+        discountCode: previous.discountCode,
+        discountPercent: previous.discountPercent,
+        draft: previous.draft,
+      },
+    })
+  }
+
   if (!challengeId) return null
 
   return (
     <>
-    <AuthShell backTo="/registro" backLabel="Datos">
+    <AuthShell onBack={goBack} backLabel="Volver">
       <section className="animate-fade-in" aria-labelledby="register-otp-title">
         <div className={authPageIntro}>
           <AuthHeader

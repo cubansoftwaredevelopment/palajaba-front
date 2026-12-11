@@ -29,6 +29,7 @@ import {
   useCountdown,
 } from '../context/context.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
+import { clearRegisterDraft, readRegisterDraft, writeRegisterDraft } from '../utils/registerDraft.js'
 
 function RequiredLabel({ htmlFor, children }) {
   return (
@@ -78,16 +79,17 @@ export default function RegisterForm() {
   const discountCode = kind === 'trial' || kind === 'account' ? null : location.state?.discountCode ?? null
   const discountPercent = kind === 'trial' || kind === 'account' ? null : location.state?.discountPercent ?? null
 
-  const [storeName, setStoreName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phoneDigits, setPhoneDigits] = useState(() => getActiveSmsCooldownPhone())
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [acceptedTerms, setAcceptedTerms] = useState(false)
-  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false)
+  const draft = location.state?.draft?.kind === kind ? location.state.draft : readRegisterDraft(kind)
+  const [storeName, setStoreName] = useState(draft?.storeName || '')
+  const [email, setEmail] = useState(draft?.email || '')
+  const [phoneDigits, setPhoneDigits] = useState(draft?.phone || getActiveSmsCooldownPhone())
+  const [password, setPassword] = useState(draft?.password || '')
+  const [confirmPassword, setConfirmPassword] = useState(draft?.confirmPassword || '')
+  const [acceptedTerms, setAcceptedTerms] = useState(Boolean(draft?.acceptedTerms))
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(Boolean(draft?.acceptedPrivacy))
   const { showError, toastNode } = useFormErrorToast({ aboveNav: true })
   const [loading, setLoading] = useState(false)
-  const [smsCooldownEndsAt, setSmsCooldownEndsAt] = useState(() => getSmsCooldownUntil(getActiveSmsCooldownPhone()))
+  const [smsCooldownEndsAt, setSmsCooldownEndsAt] = useState(() => getSmsCooldownUntil(draft?.phone || getActiveSmsCooldownPhone()))
   const smsCooldownRemaining = useCountdown(smsCooldownEndsAt)
   const canGoBack = location.key !== 'default'
 
@@ -154,7 +156,20 @@ export default function RegisterForm() {
         ...(discountCode ? { discount_code: discountCode } : {}),
       })
 
+      const draftToKeep = {
+        kind,
+        storeName: storeName.trim(),
+        email: email.trim().toLowerCase(),
+        phone: phoneDigits,
+        password,
+        confirmPassword,
+        acceptedTerms,
+        acceptedPrivacy,
+      }
+      writeRegisterDraft(draftToKeep)
+
       if (result.otp_bypassed) {
+        clearRegisterDraft()
         const confirmed = await confirmRegisterOtp({
           challenge_id: result.challenge_id,
           email_code: '000000',
@@ -188,6 +203,7 @@ export default function RegisterForm() {
           challengeId: result.challenge_id,
           email: email.trim().toLowerCase(),
           phone: phoneDigits,
+          draft: draftToKeep,
           message: result.codes_already_sent ? '' : result.message,
           codesAlreadySent: Boolean(result.codes_already_sent),
           emailExpiresAt: result.email_expires_at,
