@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { AnimatePresence, PresenceContext, motion, useReducedMotion } from 'framer-motion'
 import PhoneField from '../../auth/componentes/PhoneField.jsx'
 import {
   getBuyerDeliveryDefaults,
@@ -20,7 +21,7 @@ import CheckoutStoreAgreements from './CheckoutStoreAgreements.jsx'
 import { useOrderModalPresence, useSwipeDownSheet } from './useOrderModalPresence.js'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
-import { useSheetExitMs } from '../../motion/presets'
+import { monthPageShift, useSheetExitMs } from '../../motion/presets'
 import {
   buyerDeliveryFieldLabel,
   buyerDeliveryInput,
@@ -69,6 +70,8 @@ export default function BuyerDeliveryCheckoutModal({
   const [point, setPoint] = useState(null)
   const [mapSession, setMapSession] = useState(0)
   const [step, setStep] = useState(1)
+  const [stepDirection, setStepDirection] = useState(1)
+  const reducedMotion = useReducedMotion()
   const [pickup, setPickup] = useState(false)
   const open = Boolean(checkout)
   const shownCheckoutRef = useRef(checkout)
@@ -85,6 +88,7 @@ export default function BuyerDeliveryCheckoutModal({
       setPoint(null)
       setPickup(false)
       setStep(1)
+      setStepDirection(1)
     }
   }
   const mapUrl = buildOpenStreetMapUrl(point?.lat, point?.lng)
@@ -131,6 +135,7 @@ export default function BuyerDeliveryCheckoutModal({
   function goBack() {
     showError('')
     if (step === 3) setPickup(false)
+    setStepDirection(-1)
     setStep((current) => Math.max(1, current - 1))
   }
 
@@ -141,6 +146,7 @@ export default function BuyerDeliveryCheckoutModal({
       return
     }
     showError('')
+    setStepDirection(1)
     setStep(2)
   }
 
@@ -155,6 +161,7 @@ export default function BuyerDeliveryCheckoutModal({
     if (skipLocation) setPoint(null)
     setPickup(skipLocation)
     showError('')
+    setStepDirection(1)
     setStep(3)
   }
 
@@ -284,7 +291,14 @@ export default function BuyerDeliveryCheckoutModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className={`${buyerDeliveryModalBody} ${step === 2 ? 'flex flex-col' : ''}`}>
+          <div className={`${buyerDeliveryModalBody} overflow-x-hidden ${step === 2 ? 'flex flex-col' : ''}`}>
+            <PresenceContext.Provider value={null}>
+            <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={step}
+              className={step === 2 ? 'flex min-h-0 flex-1 flex-col' : ''}
+              {...monthPageShift(stepDirection, reducedMotion)}
+            >
             {step === 1 ? (
               <div className="flex flex-col gap-4">
                 <div>
@@ -417,6 +431,9 @@ export default function BuyerDeliveryCheckoutModal({
                 )}
               </div>
             ) : null}
+            </motion.div>
+            </AnimatePresence>
+            </PresenceContext.Provider>
           </div>
 
           <div className={buyerDeliveryModalFooter}>

@@ -17,7 +17,8 @@ export default function MessengerOrderFacts({ order, km = 0, done = false, showI
   const items = Array.isArray(order?.items) ? order.items : []
   const address = order?.address || addressFallback
   const phones = [
-    order?.phone ? ['Cliente', order.phone] : null,
+    order?.phone ? ['Teléfono', order.phone] : null,
+    order?.phone_secondary ? ['Teléfono adicional', order.phone_secondary] : null,
     order?.store_phone ? ['Tienda', order.store_phone] : null,
   ].filter(Boolean)
 
@@ -26,6 +27,7 @@ export default function MessengerOrderFacts({ order, km = 0, done = false, showI
       <p className="text-xs font-bold tracking-wide text-brand-green">#{order?.code}</p>
       {order?.buyer_name ? <p className="mt-0.5 text-sm font-bold leading-snug text-brand-carmelita">{order.buyer_name}</p> : null}
       {address ? <p className="mt-1 text-sm leading-snug text-brand-carmelita/85">{address}</p> : null}
+      {order?.notes ? <p className="mt-1 text-sm leading-snug text-brand-carmelita/85">{order.notes}</p> : null}
       {showItems && items.length ? (
         <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/75">
           {items.map((product) => `${product.quantity} × ${product.name}`).join(', ')}

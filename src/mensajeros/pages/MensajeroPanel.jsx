@@ -27,6 +27,7 @@ import { useRouteTelemetry } from '../utils/useRouteTelemetry.js'
 import { startMensajeroPush } from '../../live/utils'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
+import { isInNativeApp } from '../../appReleases/utils/releases.js'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSectionSnapshot'
@@ -109,7 +110,7 @@ export default function MensajeroPanel() {
   const [data, setData] = useState(snapshot?.data ?? null)
   const summaryLoadedAtRef = useRef(0)
   const [error, setError] = useState('')
-  const { showError, toastNode } = useFormErrorToast({ layerClassName: '!z-[260]' })
+  const { showError, showWarning, toastNode } = useFormErrorToast({ layerClassName: '!z-[260]' })
   const [batch, setBatch] = useState(null)
   const [presentedBatch, setPresentedBatch] = useState(null)
   const [batchLeaving, setBatchLeaving] = useState(false)
@@ -424,6 +425,9 @@ export default function MensajeroPanel() {
       const next = await startMensajeroBatch(batch.id, vehicleId)
       setBatch(next)
       load()
+      if (!isInNativeApp()) {
+        showWarning('No salgas del navegador ni apagues la pantalla para poder emitir tu ubicación en tiempo real.')
+      }
     } catch (err) {
       const message = err?.message || 'No pudimos comenzar la ruta.'
       if (err?.status === 409 && String(message).includes('ruta en curso')) showError(message)
