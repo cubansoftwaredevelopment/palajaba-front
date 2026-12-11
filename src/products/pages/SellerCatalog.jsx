@@ -30,7 +30,6 @@ import { sellerHasProductDiscounts } from '../../subscriptions/utils/constants.j
 import { createCatalogProduct, fetchSellerCatalog, updateCatalogProduct, warmCatalogProductLookups } from '../api.js'
 import { SELLER_PRODUCTS_REFRESH_EVENT } from '../../seller/utils/sellerProductsRefresh.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
-import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useRegisterSectionRefresh } from '../../session/useSectionRefresh'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
@@ -105,7 +104,6 @@ export default function SellerCatalog() {
     [loadCatalog],
   )
   useRegisterSectionRefresh(refreshCatalog)
-  const { handlers: pullHandlers } = usePullToRefresh(refreshCatalog)
 
   useEffect(() => {
     const onWriteSynced = (event) => {
@@ -260,7 +258,7 @@ export default function SellerCatalog() {
 
   return (
     <>
-    <section className={sellerCatalogSection} {...pullHandlers}>
+    <section className={sellerCatalogSection}>
       <div className={`${sellerPageWrap} ${sellerSectionGap}`}>
         <SellerPageHeader
           eyebrow="Catálogo"

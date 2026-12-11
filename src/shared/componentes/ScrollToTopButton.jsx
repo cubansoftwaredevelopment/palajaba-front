@@ -4,7 +4,7 @@ import { isScrollToTopPath } from '../../buyer/utils/buyerMarketplaceHub.js'
 import { animateScrollTop } from '../utils/smoothScroll.js'
 import { subscribeOptionsFab } from '../utils/optionsFabVisibility.js'
 
-const PAGE_SCROLL_SELECTOR = '.page-scroll, .buyer-scroll, .seller-scroll, .seller-catalog-scroll, .auth-scroll'
+const PAGE_SCROLL_SELECTOR = '.page-scroll, .buyer-scroll, .seller-scroll, .auth-scroll'
 const SHOW_AFTER_PX = 96
 const HIDE_AFTER_MS = 1000
 

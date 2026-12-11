@@ -9,7 +9,7 @@ import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { useSectionRefresh } from '../../session/useSectionRefresh'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
-import { sellerMain, sellerMainCatalog, sellerMainWithNav } from './sellerStyles.js'
+import { sellerMain, sellerMainWithNav } from './sellerStyles.js'
 import { SELLER_PANES } from '../utils/sellerNav.js'
 import { SellerPanelContext } from './sellerPanel.js'
 import SellerGestores from '../pages/SellerGestores.jsx'
@@ -87,19 +87,16 @@ function visibleSectionKey({ screen, catalogPreview, activeId }) {
 
 function SellerPane({ id, quiet = false, children }) {
   const refresh = useSectionRefresh()
-  const isCatalog = id === 'catalogo'
-  const { handlers } = usePullToRefresh(isCatalog ? null : refresh)
+  const { handlers } = usePullToRefresh(refresh)
   return (
     <section
       data-seller-pane={id}
       aria-hidden={quiet ? true : undefined}
       inert={quiet || undefined}
-      className={isCatalog
-        ? 'flex h-full min-h-0 w-full shrink-0 snap-start snap-always flex-col overflow-hidden'
-        : 'h-full w-full shrink-0 snap-start snap-always overflow-y-auto overscroll-y-contain'}
+      className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto overscroll-y-contain"
       {...handlers}
     >
-      <div className={isCatalog ? sellerMainCatalog : sellerMainWithNav}>{children}</div>
+      {id === 'catalogo' ? children : <div className={sellerMainWithNav}>{children}</div>}
     </section>
   )
 }

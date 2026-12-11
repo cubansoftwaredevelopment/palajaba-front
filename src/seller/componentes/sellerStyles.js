@@ -28,7 +28,7 @@ export const sellerMain =
 export const sellerMainWithNav =
   'mx-auto w-full max-w-md px-4 pb-[calc(4.75rem+var(--safe-bottom))] pt-4 sm:px-5 lg:mx-0 lg:max-w-none lg:px-8 lg:py-8 lg:pb-8'
 
-/** Main del catálogo: mismo fondo crema que el inicio; el scroll va en sellerCatalogSection */
+/** Main del catálogo cuando el shell no usa los paneles (el scroll lo hace el panel) */
 export const sellerMainCatalog =
   'mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col overflow-hidden bg-transparent p-0 lg:mx-0 lg:max-w-none'
 
@@ -63,9 +63,9 @@ export const sellerTitleOnDark =
 export const sellerSubtitleOnDark =
   'mt-1 text-xs leading-relaxed text-brand-white/75 sm:text-sm'
 
-/** Contenido scrolleable del catálogo */
+/** Relleno del catálogo. El scroll vertical lo hace el panel, como en el resto de secciones. */
 export const sellerCatalogSection =
-  'page-scroll seller-catalog-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-4 pt-4 pb-[calc(8rem+max(0.6rem,var(--safe-bottom)))] sm:px-5 lg:overflow-y-auto lg:px-8 lg:pb-32 lg:pt-8'
+  'px-4 pt-4 pb-[calc(8rem+max(0.6rem,var(--safe-bottom)))] sm:px-5 lg:px-8 lg:pb-32 lg:pt-8'
 
 export const sellerSection =
   'rounded-2xl border border-brand-green/12 bg-brand-white p-3.5 shadow-[0_2px_12px_rgba(89,128,44,0.06)] sm:p-4'
