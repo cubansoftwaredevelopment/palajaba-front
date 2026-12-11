@@ -164,7 +164,7 @@ export default function RegistrationDetailModal({
         )}
         <DetailRow label="Plan contratado">
           {item.is_trial
-            ? 'Prueba · 15 días'
+            ? 'Prueba · 7 días'
             : `${PLAN_TIER_LABELS[normalizePlanTier(item.plan_tier)]} · ${BILLING_LABELS[item.billing_period]}`}
         </DetailRow>
         {item.discount_code ? (

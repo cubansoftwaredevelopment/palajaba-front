@@ -97,7 +97,7 @@ export const TRIAL_PLAN = Object.freeze({
   id: 'trial',
   name: 'Prueba',
   recommended: false,
-  description: '15 días con las herramientas del plan Pro. Puedes pasar a Básico, Pro o Premium cuando quieras.',
+  description: '7 días con las herramientas del plan Pro. Puedes pasar a Básico, Pro o Premium cuando quieras.',
   features: [QVAPAY_ESCROW_FEATURE],
 })
 

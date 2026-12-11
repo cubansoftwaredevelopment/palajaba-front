@@ -75,7 +75,7 @@ export default function RegisterPlan() {
           <AuthHeader
             eyebrow="Crear cuenta"
             title="Elige tu plan"
-            description="El plan Prueba dura 15 días con las prestaciones del plan Pro. También puedes elegir Básico, Pro o Premium y continuar al pago."
+            description="El plan Prueba dura 7 días con las prestaciones del plan Pro. También puedes elegir Básico, Pro o Premium y continuar al pago."
             layout="desktop-left"
           />
           <RegisterProgress currentStep={1} steps={getRegisterSteps('paid')} className="mx-auto mb-4 w-full max-w-sm lg:mb-6" />

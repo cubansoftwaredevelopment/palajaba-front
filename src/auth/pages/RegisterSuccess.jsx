@@ -32,7 +32,7 @@ export default function RegisterSuccess() {
             {isTrial ? (
               <>
                 Tu tienda quedó en el plan{' '}
-                <strong className="text-brand-green">Prueba</strong> por 15 días, con las
+                <strong className="text-brand-green">Prueba</strong> por 7 días, con las
                 prestaciones del plan Pro. Luego puedes pasar a Básico, Pro o Premium.
               </>
             ) : (
