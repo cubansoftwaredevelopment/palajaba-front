@@ -47,7 +47,7 @@ function PermissionGuideModal({ guide, onClose: requestClose }) {
         </svg>
       </button>
       <h2 id="permission-guide-title" className="pr-10 font-display text-2xl font-bold text-brand-green">{guide.title}</h2>
-      <ol className="mt-5 space-y-3">
+      <ol className="mt-5 max-h-[min(22rem,calc(100dvh-13rem))] space-y-3 overflow-y-auto overscroll-contain">
         {guide.steps.map((step, index) => (
           <li key={step} className="flex gap-3 text-sm leading-relaxed text-brand-carmelita">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-green text-xs font-bold text-brand-white">{index + 1}</span>
@@ -71,6 +71,7 @@ function PermissionSwitch({ on, disabled, label, onToggle }) {
       aria-checked={on}
       aria-label={label}
       disabled={disabled}
+      data-permission-switch=""
       onClick={onToggle}
       className={`relative h-5 w-9 shrink-0 rounded-full transition-colors touch-manipulation disabled:opacity-50 ${on ? 'bg-[#59802c]' : 'bg-[#7b4c38]/25'}`}
     >
@@ -157,15 +158,18 @@ export default function DevicePermissions({ heading = true, onNotificationGrante
 
   async function toggle(kind) {
     if (busy) return
-    const value = kind === 'notifications' ? notifications : location
+    let value = kind === 'notifications' ? notifications : location
     if (value === 'unsupported' && !isSafariBrowser()) return
     setBusy(kind)
     setGuide(null)
 
     if (!isInNativeApp() && value === 'prompt') {
-      applyPermission(kind, await requestPermission(kind))
-      setBusy('')
-      return
+      value = await requestPermission(kind)
+      applyPermission(kind, value)
+      if (value === 'granted' || value === 'unsupported' || value === 'prompt') {
+        setBusy('')
+        return
+      }
     }
 
     const opened = await openPermissionSettings(kind)
@@ -173,11 +177,16 @@ export default function DevicePermissions({ heading = true, onNotificationGrante
       setBusy('')
       return
     }
-    if (value === 'prompt') {
-      applyPermission(kind, await requestPermission(kind))
-      setBusy('')
-      return
+
+    if (isInNativeApp() && value === 'prompt') {
+      value = await requestPermission(kind)
+      applyPermission(kind, value)
+      if (value === 'granted' || value === 'prompt') {
+        setBusy('')
+        return
+      }
     }
+
     setGuide(permissionSettingsGuide(kind))
     setBusy('')
   }

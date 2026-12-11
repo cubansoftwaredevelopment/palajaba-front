@@ -97,6 +97,11 @@ function enableStep(kind) {
   return kind === 'notifications' ? 'Habilita Notificaciones.' : 'Habilita Ubicación.'
 }
 
+function safariSiteName() {
+  const host = window.location.hostname.replace(/^www\./, '')
+  return host || 'palajaba.com'
+}
+
 function safariGuide(kind) {
   if (!isIosBrowser()) {
     return {
@@ -124,13 +129,20 @@ function safariGuide(kind) {
       ],
     }
   }
+  const site = safariSiteName()
   return {
     title: 'Ubicación en Safari',
     steps: [
       'Abre la app Ajustes.',
-      'Busca la app Safari.',
-      'Busca Pa\' La Jaba.',
-      'Habilita la ubicación.',
+      'Toca Privacidad y seguridad.',
+      'Toca Localización y actívala.',
+      'Toca Sitios web de Safari.',
+      'Elige Al usar la app.',
+      'Vuelve a Ajustes y toca Safari.',
+      'Baja hasta Ajustes para sitios web.',
+      'Toca Ubicación.',
+      `Toca ${site}.`,
+      'Elige Permitir.',
     ],
   }
 }

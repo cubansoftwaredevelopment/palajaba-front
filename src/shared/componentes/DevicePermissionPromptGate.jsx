@@ -77,7 +77,8 @@ export default function DevicePermissionPromptGate() {
         return state !== 'granted' && state !== 'unsupported'
       }
 
-      function requestNextPermissionFromGesture() {
+      function requestNextPermissionFromGesture(event) {
+        if (event?.target instanceof Element && event.target.closest('[data-permission-switch]')) return
         if (!active || permissionRequestInFlight) return
         if (!permissionsReady && typeof Notification !== 'undefined' && Notification.permission === 'default' && !attemptedThisEntry.has('notifications')) {
           permissionStates = { ...permissionStates, notifications: 'prompt' }
