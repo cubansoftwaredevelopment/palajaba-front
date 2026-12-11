@@ -51,7 +51,7 @@ function CodeField({ id, label, hint, value, onChange }) {
 export default function RegisterOtp() {
   const navigate = useNavigate()
   const location = useLocation()
-  const kind = location.state?.kind === 'trial' || location.state?.kind === 'paid'
+  const kind = location.state?.kind === 'trial' || location.state?.kind === 'paid' || location.state?.kind === 'custom'
     ? location.state.kind
     : 'account'
   const challengeId = location.state?.challengeId
@@ -166,10 +166,14 @@ export default function RegisterOtp() {
   }
 
   function goBack() {
+    if (location.key !== 'default') {
+      navigate(-1)
+      return
+    }
     const previous = location.state || {}
     navigate('/registro', {
       state: {
-        kind,
+        kind: previous.kind || kind,
         billing: previous.billing,
         planTier: previous.planTier,
         qvapayPurchaseId: previous.qvapayPurchaseId,

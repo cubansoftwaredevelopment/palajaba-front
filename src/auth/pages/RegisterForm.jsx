@@ -91,14 +91,15 @@ export default function RegisterForm() {
   const [loading, setLoading] = useState(false)
   const [smsCooldownEndsAt, setSmsCooldownEndsAt] = useState(() => getSmsCooldownUntil(draft?.phone || getActiveSmsCooldownPhone()))
   const smsCooldownRemaining = useCountdown(smsCooldownEndsAt)
-  const canGoBack = location.key !== 'default'
 
   function goBack() {
-    if (canGoBack) {
-      navigate(-1)
+    if (kind === 'custom') {
+      navigate('/registro/planes/personalizar')
       return
     }
-    navigate('/registro/planes')
+    navigate('/registro/planes', {
+      state: location.state?.backTo ? { backTo: location.state.backTo } : undefined,
+    })
   }
 
   useEffect(() => {
