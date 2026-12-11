@@ -23,6 +23,18 @@ export function isBuyerOrderProcessing(order) {
   return getBuyerOrderStatusLabel(order) === 'Por procesar'
 }
 
+function evidenceWasDelivered(order) {
+  const qvapay = order?.payment_method === 'qvapay' ? order.qvapay : null
+  if (!qvapay) return false
+  const status = qvapay.evidence?.status
+  if (qvapay.evidence?.sent_at || ['pending', 'accepted', 'rejected', 'expired', 'closed'].includes(status)) return true
+  return Array.isArray(qvapay.evidence_history) && qvapay.evidence_history.length > 0
+}
+
+export function canCancelBuyerOrder(order) {
+  return order?.status === 'pending_confirmation' && !order?.route_started && !evidenceWasDelivered(order)
+}
+
 export const CUSTOMER_ORDERS_CHANGED_EVENT = 'pala-jaba-customer-orders-changed'
 
 export function orderIsInRange(order, range) {

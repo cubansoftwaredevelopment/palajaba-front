@@ -43,6 +43,10 @@ export function customerEventsUrl(accessToken) {
   return eventsUrl('/api/live/customer-events', accessToken)
 }
 
+export function mensajeroEventsUrl(accessToken) {
+  return eventsUrl('/api/live/mensajero-events', accessToken)
+}
+
 function eventsUrl(endpoint, accessToken) {
   const params = new URLSearchParams({ token: accessToken })
   const path = `${endpoint}?${params}`

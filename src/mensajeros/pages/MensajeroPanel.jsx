@@ -14,7 +14,7 @@ import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import SellerNotificationToast from '../../seller/componentes/SellerNotificationToast.jsx'
 import { sellerBtnPrimary, sellerBtnSecondary, sellerHeader, sellerHeaderInner } from '../../seller/componentes/sellerStyles.js'
 import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerDark } from '../../seller/componentes/sellerTheme.js'
-import { fetchMensajeroMe, fetchMensajeroSummary, markMensajeroNoticeRead, startMensajeroBatch } from '../api'
+import { fetchMensajeroMe, fetchMensajeroSummary, markMensajeroAlertRead, markMensajeroNoticeRead, startMensajeroBatch } from '../api'
 import CompletedRouteModal from '../componentes/CompletedRouteModal.jsx'
 import EvidenceGallery from '../componentes/EvidenceGallery.jsx'
 import MessengerOrderFacts from '../componentes/MessengerOrderFacts.jsx'
@@ -24,7 +24,7 @@ import MensajeroOnboardingSheet from '../componentes/MensajeroOnboardingSheet.js
 import { clearMensajeroOnboarding, clearMensajeroSession, getMensajeroProfile, getMensajeroToken, MENSAJERO_PROFILE_CHANGE_EVENT, MENSAJERO_REVOKED_EVENT, mensajeroLoginPath, needsMensajeroOnboarding, revokeMensajeroSession, updateMensajeroProfile } from '../utils/session.js'
 import { QUEUED_WRITE_SENT_EVENT } from '../../syncManager/index.js'
 import { useRouteTelemetry } from '../utils/useRouteTelemetry.js'
-import { startMensajeroPush } from '../../live/utils'
+import { connectMensajeroEvents, startMensajeroPush } from '../../live/utils'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import { isInNativeApp } from '../../appReleases/utils/releases.js'
@@ -273,10 +273,26 @@ export default function MensajeroPanel() {
   }, [])
 
   useEffect(() => {
+    const token = getMensajeroToken()
+    if (!token) return undefined
+    return connectMensajeroEvents(token, (notification) => {
+      setToasts((current) => (
+        current.some((item) => item.id === notification.id)
+          ? current
+          : [{ id: notification.id, title: notification.title, content: notification.content, senderMascot: true, notice: notification }, ...current]
+      ))
+      void load()
+    }, () => {
+      void load()
+    })
+  }, [load])
+
+  useEffect(() => {
     scrollToPane(pane)
   }, [pane, scrollToPane])
 
   const allBatches = data?.batches || []
+  const alerts = data?.notices || []
   const runningBatch = allBatches.find((item) => item.status === 'in_progress') || (batch?.status === 'in_progress' ? batch : null)
   const seedRef = useRouteTelemetry(runningBatch?.id || '', Boolean(runningBatch), {
     onFix: setLiveFix,
@@ -318,6 +334,7 @@ export default function MensajeroPanel() {
   }
 
   const unreadNoticeCount = allBatches.filter((item) => item.status !== 'completed' && !item.notice_read_at).length
+    + alerts.filter((item) => !item.read_at).length
   const openRouteCount = allBatches.filter((item) => item.status === 'assigned' || item.status === 'in_progress').length
   const noticeDatesActive = Boolean(noticeFrom || noticeTo)
   const notices = allBatches.filter((item) => {
@@ -330,6 +347,11 @@ export default function MensajeroPanel() {
     return noticeMatchesDates(item, noticeFrom, noticeTo)
   })
   const visibleNotices = notices.slice(0, noticeLimit)
+  const visibleAlerts = alerts.filter((item) => {
+    if (noticeDatesActive) return noticeCreatedInRange(item.created_at, noticeFrom, noticeTo)
+    if (item.read_at && !seenNoticeIds.includes(item.id)) return false
+    return true
+  })
   const showMoreNotices = Boolean(noticeFrom && noticeTo) && notices.length > 10 && visibleNotices.length < notices.length
   const routeDatesActive = Boolean(from || to)
   const batches = allBatches.filter((item) => {
@@ -392,6 +414,22 @@ export default function MensajeroPanel() {
     setData(updated)
     commit(updated, { from, to })
     setBatch((current) => current?.id === next.id ? next : current)
+  }
+
+  async function markAlertRead(item) {
+    if (!item || item.read_at) return item
+    setSeenNoticeIds((current) => current.includes(item.id) ? current : [...current, item.id])
+    const next = await markMensajeroAlertRead(item.id)
+    if (data) {
+      const updated = {
+        ...data,
+        notices: (data.notices || []).map((notice) => notice.id === item.id ? { ...notice, ...next } : notice),
+      }
+      setData(updated)
+      commit(updated)
+    }
+    setToasts((current) => current.filter((toast) => toast.id !== item.id))
+    return next
   }
 
   async function markRead(item) {
@@ -537,8 +575,35 @@ export default function MensajeroPanel() {
             {error ? <p className="mb-3 text-sm font-semibold text-red-700">{error}</p> : null}
             <h1 className="mb-5 text-center font-script text-7xl leading-[1.05] text-brand-carmelita sm:text-8xl">Avisos</h1>
             <NoticeDateFilter from={noticeFrom} to={noticeTo} onChange={(nextFrom, nextTo) => { setNoticeFrom(nextFrom || ''); setNoticeTo(nextTo || ''); setNoticeLimit(10) }} />
-            {visibleNotices.length ? (
-              <ul className="mt-4 space-y-3">
+            {visibleAlerts.length || visibleNotices.length ? (
+              <>
+                {visibleAlerts.length ? (
+                  <ul className="mt-4 space-y-3">
+                    {visibleAlerts.map((item) => {
+                      const unread = !item.read_at
+                      const route = allBatches.find((entry) => entry.id === item.batch_id && entry.status !== 'cancelled')
+                      return (
+                        <SeenNotice key={item.id} active={!quiet('avisos')} noticeId={item.id} onSeen={(id) => { const notice = visibleAlerts.find((entry) => entry.id === id); if (notice) markAlertRead(notice).catch((err) => setError(err.message)) }}>
+                          <li className={`rounded-2xl border p-4 ${unread ? 'border-brand-carmelita/25 border-l-[3px] bg-brand-yellow/10' : 'border-brand-green/12 bg-brand-white'}`}>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {unread ? <span className="rounded-full bg-brand-carmelita px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-[0.04em] text-brand-white">Nueva</span> : null}
+                              <h2 className="text-sm font-bold text-brand-green">{item.title}</h2>
+                            </div>
+                            <p className="mt-2 text-sm leading-relaxed text-brand-carmelita">{item.content}</p>
+                            <p className="mt-2 text-xs text-brand-carmelita/70">{formatOrderDateTime(item.created_at)}</p>
+                            {route ? (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <button type="button" className={`${sellerBtnPrimary} !min-h-9 !w-auto !px-4 !py-2 !text-xs`} onClick={() => { markAlertRead(item).catch((err) => setError(err.message)); setScreen(null); setPane('rutas'); openBatch(route) }}>Ver en rutas</button>
+                              </div>
+                            ) : null}
+                          </li>
+                        </SeenNotice>
+                      )
+                    })}
+                  </ul>
+                ) : null}
+                {visibleNotices.length ? (
+              <ul className={`${visibleAlerts.length ? 'mt-3' : 'mt-4'} space-y-3`}>
                 {visibleNotices.map((item) => {
                   const unread = !item.notice_read_at
                   return (
@@ -564,6 +629,8 @@ export default function MensajeroPanel() {
                   )
                 })}
               </ul>
+                ) : null}
+              </>
             ) : (
               <div className="flex flex-col items-center px-2 py-12 text-center">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-yellow/20 text-brand-green">
@@ -689,8 +756,15 @@ export default function MensajeroPanel() {
         aboveNav
         onDone={(id) => setToasts((current) => current.filter((item) => item.id !== id))}
         onOpen={(toast) => {
-          const item = toast?.batch
           setToasts([])
+          if (toast?.notice) {
+            setPane('avisos')
+            setSettledId('avisos')
+            scrollToPane('avisos')
+            markAlertRead(toast.notice).catch((err) => setError(err.message))
+            return
+          }
+          const item = toast?.batch
           if (!item) return
           openNoticeRoute(item)
         }}

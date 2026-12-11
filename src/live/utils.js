@@ -3,6 +3,7 @@ import { Geolocation } from '@capacitor/geolocation'
 import { LIVE_EVENT_NOTIFICATION } from './constants'
 import {
   customerEventsUrl,
+  mensajeroEventsUrl,
   registerAppPushDevice,
   registerSellerDevice,
   sellerEventsUrl,
@@ -79,6 +80,40 @@ export function connectCustomerEvents(accessToken, onNotification, onDataUpdate)
               version: data.release.version || '',
             },
           }))
+        }
+      } catch {
+        /* mensaje ignorado */
+      }
+    }
+    socket.onclose = () => {
+      if (!stopped) retryId = window.setTimeout(open, 3000)
+    }
+    socket.onerror = () => socket?.close()
+  }
+
+  open()
+  return () => {
+    stopped = true
+    window.clearTimeout(retryId)
+    socket?.close()
+  }
+}
+
+export function connectMensajeroEvents(accessToken, onNotification, onDataUpdate) {
+  let socket
+  let retryId
+  let stopped = false
+
+  function open() {
+    if (stopped) return
+    socket = new WebSocket(mensajeroEventsUrl(accessToken))
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data)
+        if (data?.type === 'mensajero_notification' && data.notification) {
+          onNotification?.(data.notification)
+        } else if (data?.type === 'mensajero_data_update') {
+          onDataUpdate?.(data)
         }
       } catch {
         /* mensaje ignorado */

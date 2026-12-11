@@ -250,6 +250,13 @@ export function markMensajeroNoticeRead(batchId) {
   })
 }
 
+export function markMensajeroAlertRead(noticeId) {
+  return request(`/api/mensajeros/me/notices/${encodeURIComponent(noticeId)}/read`, {
+    method: 'POST',
+    headers: authHeaders(getMensajeroToken()),
+  })
+}
+
 export function startMensajeroBatch(batchId, vehicleId) {
   const clientId = crypto.randomUUID()
   return request(`/api/mensajeros/batches/${batchId}/start`, {

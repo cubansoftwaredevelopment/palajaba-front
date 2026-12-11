@@ -111,6 +111,13 @@ export function fetchCustomerOrders(token, { offset = 0, limit = 10 } = {}) {
   return request(`/api/customers/me/orders?${params}`, { headers: authHeaders(token) })
 }
 
+export function cancelCustomerOrder(token, orderId) {
+  return request(`/api/customers/me/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: 'POST',
+    headers: authHeaders(token),
+  })
+}
+
 export function addCustomerAddress(token, address) {
   return request('/api/customers/me/addresses', { method: 'POST', headers: authHeaders(token), body: JSON.stringify(address) })
 }

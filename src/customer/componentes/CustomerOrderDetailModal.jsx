@@ -3,9 +3,9 @@ import BuyerModalPortal from '../../buyer/componentes/BuyerModalPortal.jsx'
 import { useDismissibleModal } from '../../buyer/componentes/useOrderModalPresence.js'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
-import { decideCustomerOrderEvidence, openCustomerOrderDispute, uploadCustomerDisputeImage } from '../api.js'
+import { cancelCustomerOrder, decideCustomerOrderEvidence, openCustomerOrderDispute, uploadCustomerDisputeImage } from '../api.js'
 import DisputeSupportModal from '../../buyer/componentes/DisputeSupportModal.jsx'
-import { formatDate, getBuyerOrderStatusLabel, getEvidenceSupportWhatsAppUrl } from '../utils/constants.js'
+import { canCancelBuyerOrder, formatDate, getBuyerOrderStatusLabel, getEvidenceSupportWhatsAppUrl } from '../utils/constants.js'
 import { getCustomerToken } from '../utils/customerAuth.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { formatPrice } from '../../shared/utils/money.js'
@@ -46,11 +46,18 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
   const [supportReportedOrderId, setSupportReportedOrderId] = useState('')
   const [documentDownload, setDocumentDownload] = useState(null)
   const [documentError, setDocumentError] = useState('')
+  const [cancelConfirm, setCancelConfirm] = useState(false)
+  const [cancelLoading, setCancelLoading] = useState(false)
+  const [cancelError, setCancelError] = useState('')
+  const [cancelNotice, setCancelNotice] = useState('')
   const qvapay = order.qvapay
   const evidence = qvapay?.evidence
   if (trackedOrderId !== order.id) {
     setTrackedOrderId(order.id)
     setRejectedLocally(false)
+    setCancelConfirm(false)
+    setCancelError('')
+    setCancelNotice('')
   }
   const supportAvailable = rejectedLocally || evidence?.status === 'rejected'
   const supportReported = Boolean(qvapay?.buyer_support_reported) || supportReportedOrderId === order.id
@@ -92,6 +99,29 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
       setDocumentError(getUserFacingMessage(cause, 'No pudimos descargar el PDF.'))
     } finally {
       setDocumentDownload(null)
+    }
+  }
+
+  const refundOnCancel = order.payment_method === 'qvapay' && qvapay?.payment_status === 'paid'
+  const canCancel = canCancelBuyerOrder(order)
+
+  async function confirmCancel() {
+    setCancelLoading(true)
+    setCancelError('')
+    try {
+      const result = await cancelCustomerOrder(getCustomerToken(), order.id)
+      const refunded = Number(result?.refund_amount_usd)
+      setCancelNotice(
+        result?.refunded && Number.isFinite(refunded)
+          ? `Pedido cancelado. Te devolvimos ${formatPrice(refunded, 'USD')}.`
+          : 'Pedido cancelado.',
+      )
+      setCancelConfirm(false)
+      await onUpdated?.()
+    } catch (cause) {
+      setCancelError(getUserFacingMessage(cause, 'No pudimos cancelar el pedido.'))
+    } finally {
+      setCancelLoading(false)
     }
   }
 
@@ -244,6 +274,27 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
           downloading={documentDownload}
           onDownload={downloadDocument}
         />
+        {canCancel ? (
+          <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4">
+            {cancelConfirm ? (
+              <>
+                <p className="text-sm leading-relaxed text-red-950">
+                  {refundOnCancel
+                    ? 'Se cancelará el pedido y te devolveremos todo lo cobrado por QvaPay.'
+                    : 'Se cancelará el pedido. La ruta todavía no ha comenzado.'}
+                </p>
+                {cancelError ? <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{cancelError}</p> : null}
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" disabled={cancelLoading} onClick={() => { setCancelConfirm(false); setCancelError('') }} className="min-h-11 rounded-xl border border-brand-green/20 bg-brand-white px-3 text-sm font-bold text-brand-green disabled:opacity-50">Volver</button>
+                  <button type="button" disabled={cancelLoading} onClick={confirmCancel} className="min-h-11 rounded-xl bg-red-700 px-3 text-sm font-bold text-white disabled:opacity-50">{cancelLoading ? 'Cancelando…' : 'Sí, cancelar'}</button>
+                </div>
+              </>
+            ) : (
+              <button type="button" onClick={() => { setCancelError(''); setCancelConfirm(true) }} className="min-h-11 w-full rounded-xl border border-red-300 bg-brand-white px-4 text-sm font-bold text-red-700">Cancelar pedido</button>
+            )}
+          </div>
+        ) : null}
+        {cancelNotice ? <p role="status" className="mt-3 text-sm font-semibold text-brand-green">{cancelNotice}</p> : null}
         <OrderPlatformTerms terms={order.platform_terms} />
         {documentError ? <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{documentError}</p> : null}
         {order.completed_at ? <p className="mt-4 text-xs text-brand-carmelita/65">Completado: {formatDate(order.completed_at)}</p> : null}
