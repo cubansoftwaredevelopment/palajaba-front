@@ -86,15 +86,16 @@ export default function BuyerJabaSuggestions() {
       <div className="w-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain overscroll-y-auto py-1 [touch-action:pan-x_pan-y] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x snap-mandatory">
         <div className="flex w-max items-stretch gap-3">
           {suggestions.map((entry) => (
-            entry.kind === 'offer' ? (
-              <div key={`offer-${entry.item.id}`} className={buyerProductRowItem}>
-                <BuyerProductCard product={entry.item} compact />
-              </div>
-            ) : (
-              <div key={`business-${entry.item.store?.id || entry.item.store?.store_slug}`} className={buyerProductRowItem}>
-                <BuyerBusinessCard business={entry.item} />
-              </div>
-            )
+            <div
+              key={entry.kind === 'offer' ? `offer-${entry.item.id}` : `business-${entry.item.store?.id || entry.item.store?.store_slug}`}
+              className={`${buyerProductRowItem} max-w-[11rem] min-w-[11rem] sm:max-w-[11.5rem] sm:min-w-[11.5rem] [&>*]:h-full [&>*]:min-h-full [&>*]:flex-1`}
+            >
+              {entry.kind === 'offer' ? (
+                <BuyerProductCard product={entry.item} compact showBuy={false} />
+              ) : (
+                <BuyerBusinessCard business={entry.item} compact />
+              )}
+            </div>
           ))}
         </div>
       </div>

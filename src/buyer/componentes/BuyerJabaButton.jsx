@@ -1,4 +1,3 @@
-import { Link, useLocation } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { JABA_BAG } from '../../shared/utils/branding.js'
 import { badgeSpring } from '../../motion/presets'
@@ -8,17 +7,16 @@ import { buyerJabaBadge, buyerJabaTrigger } from './buyerStyles.js'
 export default function BuyerJabaButton() {
   const reduced = useReducedMotion()
   const jaba = useOptionalBuyerJaba()
-  const location = useLocation()
   if (!jaba) return null
-  const { count } = jaba
-  const onCart = location.pathname === '/cart'
+  const { count, open, togglePanel } = jaba
 
   return (
-    <Link
-      to="/cart"
+    <button
+      type="button"
+      onClick={togglePanel}
       className={buyerJabaTrigger}
       aria-label={count > 0 ? `Tu jaba, ${count} productos` : 'Abrir tu jaba'}
-      aria-current={onCart ? 'page' : undefined}
+      aria-expanded={open}
     >
       <img
         src={JABA_BAG.src}
@@ -40,6 +38,6 @@ export default function BuyerJabaButton() {
           {count > 99 ? '99+' : count}
         </motion.span>
       ) : null}
-    </Link>
+    </button>
   )
 }

@@ -45,7 +45,6 @@ import AdminSettings from './admin/pages/AdminSettings.jsx'
 import AdminFinance from './admin/pages/AdminFinance.jsx'
 import RejectSellerMarketplace from './buyer/componentes/RejectSellerMarketplace.jsx'
 import BuyerJabaLayout from './layouts/BuyerJabaLayout'
-import BuyerCartPage from './buyer/componentes/BuyerJabaPanel.jsx'
 import BuyerMarketplaceStage from './layouts/BuyerMarketplaceStage.jsx'
 import BuyerPitchPage from './buyer/pages/BuyerPitchPage.jsx'
 import OfertaEspecialPage from './buyer/pages/OfertaEspecialPage.jsx'
@@ -150,7 +149,6 @@ const router = createBrowserRouter([
       {
         path: 'cart',
         element: <BuyerJabaLayout />,
-        children: [{ index: true, element: <BuyerCartPage /> }],
       },
       { path: 'login', element: <Login /> },
       { path: 'cliente/registro', element: <CustomerRegister /> },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useBuyerJaba } from '../context/context.js'
 import { fetchMarketplaceProduct, fetchMarketplaceSharedProducts } from '../api.js'
 import { parseSharedJabaItems } from '../utils/buyerShare.js'
@@ -53,8 +53,7 @@ function loadSharedEntry({ productId, jaba, provinceId, municipalityId, addition
 
 export default function BuyerSharedEntry({ location }) {
   const routeLocation = useLocation()
-  const navigate = useNavigate()
-  const { importSharedProducts, addProduct, buyProduct, isInJaba, showNotice } = useBuyerJaba()
+  const { importSharedProducts, addProduct, buyProduct, isInJaba, showNotice, openPanel } = useBuyerJaba()
   const [product, setProduct] = useState(null)
   const [notice, setNotice] = useState('')
 
@@ -105,14 +104,14 @@ export default function BuyerSharedEntry({ location }) {
           if (jaba) showNotice(parts.join(' '), 'warning')
           else setNotice(parts.join(' '))
         }
-        if (jaba) navigate('/cart', { replace: true })
+        if (jaba) openPanel()
       })
       .catch(() => {
         if (!cancelled) {
           const message = 'No se pudo abrir lo que te compartieron.'
           if (jaba) {
             showNotice(message, 'warning')
-            navigate('/cart', { replace: true })
+            openPanel()
           } else {
             setNotice(message)
           }
@@ -122,7 +121,7 @@ export default function BuyerSharedEntry({ location }) {
     return () => {
       cancelled = true
     }
-  }, [importSharedProducts, location?.municipality?.id, location?.province?.id, navigate, routeLocation.search, showNotice])
+  }, [importSharedProducts, location?.municipality?.id, location?.province?.id, openPanel, routeLocation.search, showNotice])
 
   return (
     <>

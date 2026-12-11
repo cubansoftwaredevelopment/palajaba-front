@@ -59,7 +59,7 @@ function JabaBagIcon() {
   )
 }
 
-export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null }) {
+export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null, showBuy = true }) {
   const navigate = useNavigate()
   const route = useLocation()
   const { cupPerUnit } = useBuyerDisplayCurrency()
@@ -241,14 +241,16 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               className={`${buyerProductActions} px-2 pb-2`}
               data-action-layout={BUYER_PRODUCT_CARD_ACTIONS.layout}
             >
-              <button
-                type="button"
-                onClick={handleBuy}
-                data-action={BUYER_PRODUCT_CARD_ACTIONS.primary}
-                className={`${buyerProductBtnBuy} ${buyPulse ? 'animate-[pulse_0.45s_ease-out]' : ''}`}
-              >
-                Comprar
-              </button>
+              {showBuy ? (
+                <button
+                  type="button"
+                  onClick={handleBuy}
+                  data-action={BUYER_PRODUCT_CARD_ACTIONS.primary}
+                  className={`${buyerProductBtnBuy} ${buyPulse ? 'animate-[pulse_0.45s_ease-out]' : ''}`}
+                >
+                  Comprar
+                </button>
+              ) : null}
               <JabaAddButton
                 onClick={handleAddToJaba}
                 data-action={BUYER_PRODUCT_CARD_ACTIONS.secondary}

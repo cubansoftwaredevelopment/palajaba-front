@@ -1,12 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, PresenceContext, useReducedMotion } from 'framer-motion'
 import Logo from '../../shared/componentes/Logo.jsx'
 import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
+import { CUSTOMER_AUTH_CHANGE_EVENT, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
+import { isSellerAuthenticated, SELLER_AUTH_CHANGE_EVENT } from '../../seller/utils/sellerAuth.js'
 import { jabaItemMotion, jabaStoreMotion, qtyTick, useSheetExitMs } from '../../motion/presets'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import { useDismissibleModal } from './useOrderModalPresence.js'
+import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT } from '../../seller/componentes/sellerTheme.js'
+import { BuyerEmbeddedContext } from './buyerEmbeddedContext.js'
 import { useDisplayedLocation } from '../context/context.js'
 import { buildJabaShareMessage, buildJabaShareUrl } from '../utils/buyerShare.js'
 import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
@@ -440,10 +445,71 @@ function StoreGroup({
   )
 }
 
-export default function BuyerCartPage() {
+function isCartGuest() {
+  return !isCustomerAuthenticated() && !isSellerAuthenticated()
+}
+
+export function BuyerJabaOffcanvas({ leaving = false, onClose, onExited }) {
+  useEffect(() => {
+    let release = () => {}
+    const sync = () => {
+      release()
+      release = () => {}
+      if (isCartGuest()) return
+      release = retainSellerDarkClass(readSellerDark())
+    }
+    sync()
+    window.addEventListener(CUSTOMER_AUTH_CHANGE_EVENT, sync)
+    window.addEventListener(SELLER_AUTH_CHANGE_EVENT, sync)
+    window.addEventListener(SELLER_THEME_EVENT, sync)
+    return () => {
+      release()
+      window.removeEventListener(CUSTOMER_AUTH_CHANGE_EVENT, sync)
+      window.removeEventListener(SELLER_AUTH_CHANGE_EVENT, sync)
+      window.removeEventListener(SELLER_THEME_EVENT, sync)
+    }
+  }, [])
+
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [])
+
+  return createPortal(
+    <div
+      className={`fixed inset-0 z-[60] flex flex-col bg-brand-white shadow-[-16px_0_40px_rgba(89,128,44,0.14)] ${
+        leaving
+          ? 'pointer-events-none motion-safe:animate-seller-offcanvas-out'
+          : 'motion-safe:animate-seller-offcanvas-in'
+      }`}
+      role="dialog"
+      aria-modal={leaving ? undefined : true}
+      aria-hidden={leaving || undefined}
+      aria-label="Tu jaba"
+      onAnimationEnd={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.animationName !== 'seller-offcanvas-out') return
+        onExited?.()
+      }}
+    >
+      <div className="flex min-h-0 flex-1 flex-col">
+        <BuyerEmbeddedContext.Provider value={true}>
+          <BuyerCartPage onClose={onClose} />
+        </BuyerEmbeddedContext.Provider>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+export default function BuyerCartPage({ onClose = null }) {
   const titleId = useId()
   const navigate = useNavigate()
   const routeLocation = useLocation()
+  const [guest, setGuest] = useState(isCartGuest)
   const sectionRefs = useRef({})
   const {
     items,
@@ -492,7 +558,21 @@ export default function BuyerCartPage() {
     hadItemsRef.current = count > 0
   }, [count])
 
+  useEffect(() => {
+    const refresh = () => setGuest(isCartGuest())
+    window.addEventListener(CUSTOMER_AUTH_CHANGE_EVENT, refresh)
+    window.addEventListener(SELLER_AUTH_CHANGE_EVENT, refresh)
+    return () => {
+      window.removeEventListener(CUSTOMER_AUTH_CHANGE_EVENT, refresh)
+      window.removeEventListener(SELLER_AUTH_CHANGE_EVENT, refresh)
+    }
+  }, [])
+
   function goBack() {
+    if (onClose) {
+      onClose()
+      return
+    }
     if (routeLocation.key === 'default') navigate('/comprar')
     else navigate(-1)
   }
@@ -516,11 +596,12 @@ export default function BuyerCartPage() {
   const summaryLabel =
     count > 0
       ? `${groups.length} ${groups.length === 1 ? 'tienda' : 'tiendas'} · ${count} ${count === 1 ? 'producto' : 'productos'}`
-      : 'Agrega productos con Pa\' La Jaba'
+      : ''
 
   return (
     <>
     <BuyerShell
+      flushBottom={Boolean(onClose)}
       headerStart={(
         <div className="flex min-w-0 items-center gap-1">
           <button
@@ -537,7 +618,7 @@ export default function BuyerCartPage() {
             <Link to="/comprar" className="inline-flex" aria-label="Ir a comprar">
               <Logo className="h-9 w-9 sm:h-10 sm:w-10" />
             </Link>
-            <NetworkStatusIndicator />
+            {guest ? null : <NetworkStatusIndicator />}
           </div>
         </div>
       )}
@@ -558,7 +639,6 @@ export default function BuyerCartPage() {
           ) : null}
         </div>
 
-        <div className={`${buyerJabaStickySummary} !px-0`}>
           <p className={buyerJabaStickySummaryText}>{summaryLabel}</p>
           {showStoreChips ? (
             <div className={`${buyerJabaStoreChips} mt-2`} role="navigation" aria-label="Ir a tienda">
@@ -574,9 +654,8 @@ export default function BuyerCartPage() {
               ))}
             </div>
           ) : null}
-        </div>
 
-        <div className={`${buyerJabaPanelBody} !overflow-visible !px-0 !pb-[calc(5.5rem+var(--safe-bottom))]`}>
+        <div className={`${buyerJabaPanelBody} !overflow-visible !px-0 ${onClose ? '!pb-[max(1.25rem,var(--safe-bottom))]' : '!pb-[calc(5.5rem+var(--safe-bottom))]'}`}>
           <PresenceContext.Provider value={null}>
           <AnimatePresence mode="wait" initial={false}>
           {groups.length === 0 ? (

@@ -1,4 +1,4 @@
-import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   BUYER_DISPLAY_CURRENCY_EVENT,
@@ -56,7 +56,9 @@ import BuyerPickupCheckoutModal from '../componentes/BuyerPickupCheckoutModal.js
 import BuyerPhoneCheckoutModal from '../componentes/BuyerPhoneCheckoutModal.jsx'
 import BuyerJabaSyncAlert from '../componentes/BuyerJabaSyncAlert.jsx'
 import BuyerJabaToast from '../componentes/BuyerJabaToast.jsx'
+import { BuyerJabaOffcanvas } from '../componentes/BuyerJabaPanel.jsx'
 import BuyerCustomerLoginModal from '../componentes/BuyerCustomerLoginModal.jsx'
+import { prefersReducedMotion } from '../../shared/componentes/usePaneScroller.js'
 import { clearCustomerSession, CUSTOMER_PURCHASE_REVOKED_MESSAGE, getCustomerProfile, getCustomerToken, isCustomerPurchaseRevoked, updateCustomerProfile } from '../../customer/utils/customerAuth.js'
 import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
 import { CUSTOMER_ORDERS_CHANGED_EVENT } from '../../customer/utils/constants.js'
@@ -193,9 +195,12 @@ function readRestoredCheckout() {
 
 export function BuyerJabaProvider({ children }) {
   const { currency: displayCurrency, cupPerUnit, ratesReady } = useBuyerDisplayCurrency()
+  const navigate = useNavigate()
+  const routeLocation = useLocation()
   const [restoredCheckout] = useState(readRestoredCheckout)
   const [items, setItems] = useState(getJabaItems)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(routeLocation.pathname === '/cart')
+  const [leaving, setLeaving] = useState(false)
   const [syncingContacts, setSyncingContacts] = useState(false)
   const [deliveryCheckout, setDeliveryCheckout] = useState(() => restoredCheckout?.type === 'delivery' ? restoredCheckout.payload : null)
   const [pickupCheckout, setPickupCheckout] = useState(() => restoredCheckout?.type === 'pickup' ? restoredCheckout.payload : null)
@@ -206,8 +211,6 @@ export function BuyerJabaProvider({ children }) {
   const [badgePulseId, setBadgePulseId] = useState(0)
   const [customerLoginOpen, setCustomerLoginOpen] = useState(false)
   const [qvaPayPromptOpen, setQvaPayPromptOpen] = useState(false)
-  const navigate = useNavigate()
-  const routeLocation = useLocation()
   const [pendingCustomerCheckout, setPendingCustomerCheckout] = useState(null)
 
   const continueCheckout = useCallback(async (type, payload) => {
@@ -619,6 +622,46 @@ export function BuyerJabaProvider({ children }) {
     setSyncRemoved(null)
   }, [])
 
+  const leavingRef = useRef(false)
+
+  const leaveCartRoute = useCallback(() => {
+    if (routeLocation.pathname !== '/cart') return
+    if (routeLocation.key === 'default') navigate('/comprar', { replace: true })
+    else navigate(-1)
+  }, [navigate, routeLocation.key, routeLocation.pathname])
+
+  const openPanel = useCallback(() => {
+    leavingRef.current = false
+    setLeaving(false)
+    setOpen(true)
+  }, [])
+
+  const finishClose = useCallback(() => {
+    if (!leavingRef.current) return
+    leavingRef.current = false
+    setLeaving(false)
+    setOpen(false)
+    leaveCartRoute()
+  }, [leaveCartRoute])
+
+  const closePanel = useCallback(() => {
+    if (!open || leavingRef.current) return
+    if (prefersReducedMotion()) {
+      leavingRef.current = false
+      setLeaving(false)
+      setOpen(false)
+      leaveCartRoute()
+      return
+    }
+    leavingRef.current = true
+    setLeaving(true)
+  }, [leaveCartRoute, open])
+
+  const togglePanel = useCallback(() => {
+    if (open) closePanel()
+    else openPanel()
+  }, [closePanel, open, openPanel])
+
   const value = useMemo(
     () => ({
       items,
@@ -647,9 +690,9 @@ export function BuyerJabaProvider({ children }) {
       closePickupCheckout,
       confirmDeliveryCheckout,
       confirmPickupCheckout,
-      openPanel: () => navigate('/cart'),
-      closePanel: () => setOpen(false),
-      togglePanel: () => navigate('/cart'),
+      openPanel,
+      closePanel,
+      togglePanel,
     }),
     [
       items,
@@ -677,6 +720,9 @@ export function BuyerJabaProvider({ children }) {
       closePickupCheckout,
       confirmDeliveryCheckout,
       confirmPickupCheckout,
+      openPanel,
+      closePanel,
+      togglePanel,
     ],
   )
 
@@ -735,6 +781,9 @@ export function BuyerJabaProvider({ children }) {
     }),
     syncRemoved?.length
       ? createElement(BuyerJabaSyncAlert, { removed: syncRemoved, onClose: dismissSyncAlert })
+      : null,
+    open
+      ? createElement(BuyerJabaOffcanvas, { leaving, onClose: closePanel, onExited: finishClose })
       : null,
   )
 }
