@@ -18,8 +18,8 @@ export const CATALOG_ONBOARDING_STEPS = [
     description: 'Agrupa tus productos como tú quieras (Despensa, Ofertas, etc.).',
   },
   {
-    title: 'Agrega cada producto',
-    description: 'Elige categoría local + global del negocio, foto, precio y descripción.',
+    title: 'Agrega al menos 5 productos',
+    description: 'Elige categoría local y global, foto, precio y descripción. La tienda pide 5 como mínimo.',
   },
   {
     title: 'Publica tu tienda',

@@ -1,4 +1,5 @@
-import { NETWORK_ERROR_CODE, request } from '../api/client.js'
+import { ApiError, NETWORK_ERROR_CODE, request } from '../api/client.js'
+import { MIN_CATALOG_PRODUCTS, MIN_CATALOG_PRODUCTS_MESSAGE } from './utils/constants.js'
 import { OFFLINE_CACHE_MISS_CODE } from '../api/offlinePolicy.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
@@ -222,8 +223,22 @@ export function createCatalogCategory(token, payload) {
   })
 }
 
+async function assertMinimumProducts(token, removing) {
+  if (!removing || removing < 1) return
+  const catalog = await readCachedSellerCatalog(token)
+  const total = Number(catalog?.total_products)
+  if (!Number.isFinite(total)) return
+  if (total - removing < MIN_CATALOG_PRODUCTS) {
+    throw new ApiError(MIN_CATALOG_PRODUCTS_MESSAGE)
+  }
+}
+
 export function deleteCatalogCategory(token, categoryId) {
-  return request(`/api/auth/me/catalog/categories/${encodeURIComponent(categoryId)}`, {
+  return readCachedSellerCatalog(token).then((catalog) => {
+    const category = catalog?.categories?.find((item) => item.id === categoryId)
+    const removing = Number(category?.product_count ?? category?.products?.length ?? 0)
+    return assertMinimumProducts(token, Number.isFinite(removing) ? removing : 0)
+  }).then(() => request(`/api/auth/me/catalog/categories/${encodeURIComponent(categoryId)}`, {
     method: 'DELETE',
     queueOffline: true,
     headers: authHeaders(token),
@@ -238,7 +253,7 @@ export function deleteCatalogCategory(token, categoryId) {
       }
     })
     return result
-  })
+  }))
 }
 
 export function reorderCatalogCategories(token, categoryIds) {
@@ -421,7 +436,7 @@ export async function updateCatalogProduct(token, productId, formData) {
 }
 
 export function deleteCatalogProduct(token, productId) {
-  return request(`/api/auth/me/catalog/products/${productId}`, {
+  return assertMinimumProducts(token, 1).then(() => request(`/api/auth/me/catalog/products/${productId}`, {
     method: 'DELETE',
     queueOffline: true,
     headers: authHeaders(token),
@@ -439,7 +454,7 @@ export function deleteCatalogProduct(token, productId) {
       return { ...catalog, categories, total_products: Math.max(0, (catalog.total_products || 0) - (removed ? 1 : 0)) }
     })
     return result
-  })
+  }))
 }
 
 export function fetchMarketplaceStorePage(storeSlug, pageSlug) {

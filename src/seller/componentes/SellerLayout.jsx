@@ -24,10 +24,13 @@ import SellerStats from '../../SellerStatistics/pages/SellerStats.jsx'
 import SellerProfile from '../pages/SellerProfile.jsx'
 import SellerPlanCustomize from '../pages/SellerPlanCustomize.jsx'
 import SellerLogoutModal from './SellerLogoutModal.jsx'
+import MinimumProductsModal from './MinimumProductsModal.jsx'
 import SellerNotificationToast from './SellerNotificationToast.jsx'
 import SellerShell from './SellerShell.jsx'
 import { fetchSellerUnreadNotificationCount } from '../../seller/api.js'
 import { fetchSellerProfile } from '../../auth/api.js'
+import { fetchSellerCatalog } from '../../products/api.js'
+import { MIN_CATALOG_PRODUCTS } from '../../products/utils/constants.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { BRAND_NAME } from '../../shared/utils/branding.js'
 import {
@@ -44,7 +47,7 @@ import { SellerReadOnlyContext } from './sellerReadOnly.js'
 import { BILLING_LABELS } from '../../admin/utils/admin.js'
 import { getSellerPlan } from '../../subscriptions/utils/constants.js'
 import { requestSellerOrdersRefresh } from '../utils/sellerOrdersRefresh.js'
-import { requestSellerProductsRefresh } from '../utils/sellerProductsRefresh.js'
+import { requestSellerProductsRefresh, SELLER_PRODUCTS_REFRESH_EVENT } from '../utils/sellerProductsRefresh.js'
 import {
   connectSellerEvents,
   OPEN_SELLER_NOTIFICATIONS_EVENT,
@@ -55,6 +58,7 @@ import {
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { seedSellerSections } from '../utils/sellerAccountCache.js'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
+import LoadingState from '../../shared/componentes/LoadingState.jsx'
 
 const PANE_SECTION = {
   pedidos: 'orders',
@@ -138,6 +142,7 @@ export default function SellerLayout() {
   const location = useLocation()
   const reducedMotion = useReducedMotion()
   const { snapshot: shellSnapshot, commit: commitShell } = useSectionSnapshot('seller', 'shell')
+  const { snapshot: catalogSnapshot } = useSectionSnapshot('seller', 'catalog')
   const rememberedProfile = shellSnapshot?.data?.profile ?? getSellerProfile()
   const [profile, setProfile] = useState(rememberedProfile)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
@@ -154,6 +159,14 @@ export default function SellerLayout() {
   const screenRef = useRef(null)
   const [catalogPreview, setCatalogPreview] = useState(false)
   const [planCustomize, setPlanCustomize] = useState(false)
+  const [productCount, setProductCount] = useState(() => {
+    const count = Number(catalogSnapshot?.data?.total_products)
+    return Number.isFinite(count) ? count : null
+  })
+  const [productGateOpen, setProductGateOpen] = useState(false)
+  const productGateDismissedRef = useRef(false)
+  const catalogHoldRef = useRef(null)
+  const wasLockedRef = useRef(false)
   const [orderSearch, setOrderSearch] = useState(null)
   const [profileRequest, setProfileRequest] = useState(null)
   const [appliedRoute, setAppliedRoute] = useState('')
@@ -165,6 +178,25 @@ export default function SellerLayout() {
     onStart: setActiveId,
     onArrive: setSettledId,
   })
+
+  const onCompletePage = location.pathname === '/tienda/completar-perfil'
+  const catalogEditable = profile?.subscription_active !== false
+  const waitingForProductCount = catalogEditable && Boolean(profile?.profile_completed) && !onCompletePage && productCount == null
+  const needsProducts = catalogEditable && Boolean(profile?.profile_completed) && !onCompletePage && productCount != null && productCount < MIN_CATALOG_PRODUCTS
+  catalogHoldRef.current = waitingForProductCount ? 'wait' : needsProducts ? 'lock' : null
+
+  const holdCatalog = useCallback(() => {
+    if (catalogHoldRef.current === 'wait') return true
+    if (catalogHoldRef.current !== 'lock') return false
+    productGateDismissedRef.current = false
+    setProductGateOpen(true)
+    setScreen(null)
+    setCatalogPreview(false)
+    setPlanCustomize(false)
+    setActiveId('catalogo')
+    setSettledId('catalogo')
+    return true
+  }, [])
 
   const refreshProfile = useCallback(async () => {
     const token = getSellerToken()
@@ -201,6 +233,7 @@ export default function SellerLayout() {
   }, [])
 
   const openScreen = useCallback((id, options = {}) => {
+    if (holdCatalog()) return
     if (options.panel || options.planWarning) {
       setProfileRequest({
         id: Date.now(),
@@ -212,7 +245,7 @@ export default function SellerLayout() {
     setPlanCustomize(false)
     setProfileHasSubsection(false)
     setScreen(id)
-  }, [])
+  }, [holdCatalog])
 
   const closeScreen = useCallback(() => {
     setScreen(null)
@@ -222,6 +255,7 @@ export default function SellerLayout() {
   }, [])
 
   const openOrders = useCallback((target = '') => {
+    if (holdCatalog()) return
     const query = String(typeof target === 'string' ? target : target?.query || '').trim()
     const status = typeof target === 'string' ? '' : String(target?.status || '')
     if (query) setOrderSearch({ token: Date.now(), query, status })
@@ -229,22 +263,33 @@ export default function SellerLayout() {
     setCatalogPreview(false)
     setPlanCustomize(false)
     scrollToPane('pedidos')
-  }, [scrollToPane])
+  }, [holdCatalog, scrollToPane])
 
   const clearOrderSearch = useCallback(() => setOrderSearch(null), [])
   const clearProfileRequest = useCallback(() => setProfileRequest(null), [])
   const openCatalogPreview = useCallback(() => {
+    if (holdCatalog()) return
     setPlanCustomize(false)
     setCatalogPreview(true)
-  }, [])
+  }, [holdCatalog])
   const closeCatalogPreview = useCallback(() => setCatalogPreview(false), [])
-  const openPlanCustomize = useCallback(() => setPlanCustomize(true), [])
+  const openPlanCustomize = useCallback(() => {
+    if (holdCatalog()) return
+    setPlanCustomize(true)
+  }, [holdCatalog])
   const closePlanCustomize = useCallback(() => setPlanCustomize(false), [])
 
   const panelValue = useMemo(() => ({
     profile,
     refreshProfile,
-    openPane: scrollToPane,
+    openPane: (id) => {
+      if (catalogHoldRef.current === 'wait') return
+      if (catalogHoldRef.current === 'lock' && id !== 'catalogo') {
+        holdCatalog()
+        return
+      }
+      scrollToPane(id)
+    },
     openOrders,
     openScreen,
     closeScreen,
@@ -273,6 +318,7 @@ export default function SellerLayout() {
     clearOrderSearch,
     profileRequest,
     clearProfileRequest,
+    holdCatalog,
   ])
 
   useEffect(() => bindPlanOpener((message) => {
@@ -280,11 +326,12 @@ export default function SellerLayout() {
   }), [openScreen])
 
   const openAvisos = useCallback(() => {
+    if (holdCatalog()) return
     setScreen(null)
     setCatalogPreview(false)
     setPlanCustomize(false)
     scrollToPane('avisos')
-  }, [scrollToPane])
+  }, [holdCatalog, scrollToPane])
 
   useEffect(() => {
     const state = location.state
@@ -378,7 +425,52 @@ export default function SellerLayout() {
     }
   }, [profile?.profile_completed])
 
-  const onCompletePage = location.pathname === '/tienda/completar-perfil'
+  useEffect(() => {
+    const count = Number(catalogSnapshot?.data?.total_products)
+    if (Number.isFinite(count)) setProductCount(count)
+  }, [catalogSnapshot])
+
+  useEffect(() => {
+    if (!profile?.profile_completed || onCompletePage) return undefined
+    let cancelled = false
+    async function loadCount() {
+      try {
+        const catalog = await fetchSellerCatalog(getSellerToken())
+        if (!cancelled) setProductCount(Number(catalog?.total_products) || 0)
+      } catch {
+        if (!cancelled) setProductCount((current) => (current == null ? 0 : current))
+      }
+    }
+    void loadCount()
+    function onRefresh() {
+      void loadCount()
+    }
+    window.addEventListener(SELLER_PRODUCTS_REFRESH_EVENT, onRefresh)
+    return () => {
+      cancelled = true
+      window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, onRefresh)
+    }
+  }, [onCompletePage, profile?.profile_completed])
+
+  useEffect(() => {
+    if (needsProducts) {
+      wasLockedRef.current = true
+      setScreen(null)
+      setCatalogPreview(false)
+      setPlanCustomize(false)
+      setActiveId('catalogo')
+      setSettledId('catalogo')
+      if (!productGateDismissedRef.current) setProductGateOpen(true)
+      return
+    }
+    productGateDismissedRef.current = false
+    setProductGateOpen(false)
+    if (!wasLockedRef.current) return
+    wasLockedRef.current = false
+    const frame = requestAnimationFrame(() => scrollToPane('catalogo'))
+    return () => cancelAnimationFrame(frame)
+  }, [needsProducts, scrollToPane])
+
   const returnToOrders = useCallback(() => {
     setShowLogoutConfirm(false)
     setConfigOpen(false)
@@ -386,13 +478,24 @@ export default function SellerLayout() {
     setCatalogPreview(false)
     setPlanCustomize(false)
     setProfileHasSubsection(false)
+    if (catalogHoldRef.current === 'lock') {
+      productGateDismissedRef.current = false
+      setProductGateOpen(true)
+      setActiveId('catalogo')
+      setSettledId('catalogo')
+      return
+    }
     setActiveId('pedidos')
     scrollToPane('pedidos')
   }, [scrollToPane])
 
+  const atStoreHome = needsProducts
+    ? activeId === 'catalogo' && settledId === 'catalogo'
+    : activeId === 'pedidos' && settledId === 'pedidos'
+
   useDeviceBackToHome({
     active: !onCompletePage,
-    isHome: !onCompletePage && activeId === 'pedidos' && settledId === 'pedidos'
+    isHome: !onCompletePage && atStoreHome
       && !screen && !catalogPreview && !planCustomize && !configOpen && !showLogoutConfirm,
     onBack: returnToOrders,
   })
@@ -420,12 +523,17 @@ export default function SellerLayout() {
 
   if (routeStamp && appliedRoute !== routeStamp) {
     setAppliedRoute(routeStamp)
-    if (routeState.sellerCatalogPreview) {
+    if (catalogHoldRef.current === 'lock') {
+      productGateDismissedRef.current = false
+      setProductGateOpen(true)
+      setActiveId('catalogo')
+      setSettledId('catalogo')
+    } else if (catalogHoldRef.current !== 'wait' && routeState.sellerCatalogPreview) {
       setScreen(null)
       setCatalogPreview(true)
       setPlanCustomize(false)
     }
-    if (routeState.panel || routeState.planWarning) {
+    if (!catalogHoldRef.current && (routeState.panel || routeState.planWarning)) {
       setProfileRequest({
         id: routeStamp,
         panel: routeState.panel || PROFILE_PANEL_IDS.plan,
@@ -479,6 +587,26 @@ export default function SellerLayout() {
     openScreen(id)
   }
 
+  function selectNav(id) {
+    if (catalogHoldRef.current === 'wait') return
+    if (catalogHoldRef.current === 'lock' && id !== 'catalogo') {
+      holdCatalog()
+      return
+    }
+    scrollToPane(id)
+  }
+
+  function goToCatalog() {
+    productGateDismissedRef.current = true
+    setProductGateOpen(false)
+    setScreen(null)
+    setCatalogPreview(false)
+    setPlanCustomize(false)
+    setConfigOpen(false)
+    setActiveId('catalogo')
+    setSettledId('catalogo')
+  }
+
   const shell = (
     <SellerShell
       refreshing={sectionRefreshing}
@@ -503,7 +631,7 @@ export default function SellerLayout() {
       lockedNavIds={lockedNavIds}
       profilePhotoUrl={resolveMediaUrl(profile?.profile_photo_url) || ''}
       activeId={screen ? '' : activeId}
-      onSelectNav={scrollToPane}
+      onSelectNav={selectNav}
       navCovered={navCovered}
     >
       {onCompletePage ? (
@@ -511,6 +639,18 @@ export default function SellerLayout() {
           context={{ profile, refreshProfile }}
           contentClassName={sellerMain}
         />
+      ) : waitingForProductCount ? (
+        <div className="flex h-full items-center justify-center">
+          <LoadingState message="Revisando tu catálogo…" />
+        </div>
+      ) : needsProducts ? (
+        <div className="flex h-full min-h-0 overflow-hidden">
+          <SectionRefreshProvider>
+            <SellerPane id="catalogo" quiet={Boolean(screen)}>
+              {!screen ? <SellerCatalog /> : null}
+            </SellerPane>
+          </SectionRefreshProvider>
+        </div>
       ) : (
         <div
           ref={scrollerRef}
@@ -599,6 +739,10 @@ export default function SellerLayout() {
             onConfirm={confirmLogout}
           />
         )}
+
+        {productGateOpen && needsProducts ? (
+          <MinimumProductsModal productCount={productCount} onGoToCatalog={goToCatalog} />
+        ) : null}
       </SellerReadOnlyContext.Provider>
     </SellerPanelContext.Provider>
   )

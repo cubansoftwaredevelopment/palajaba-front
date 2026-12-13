@@ -2,6 +2,7 @@ export default function ProfileProgressBar({ photo, location, title = 'Perfil ob
   const steps = [
     { done: photo, label: 'Foto' },
     { done: location, label: 'Zona' },
+    { done: false, label: '5 productos' },
   ]
   const doneCount = steps.filter((s) => s.done).length
   const percent = Math.round((doneCount / steps.length) * 100)

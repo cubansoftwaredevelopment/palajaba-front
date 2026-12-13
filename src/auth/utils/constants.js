@@ -9,18 +9,21 @@ export const PAID_REGISTER_STEPS = [
   { id: 2, label: 'Datos' },
   { id: 3, label: 'Verificar' },
   { id: 4, label: 'Pago' },
+  { id: 5, label: 'Productos' },
 ]
 
 export const TRIAL_REGISTER_STEPS = [
   { id: 1, label: 'Plan' },
   { id: 2, label: 'Datos' },
   { id: 3, label: 'Verificar' },
+  { id: 4, label: 'Productos' },
 ]
 
 export const ACCOUNT_REGISTER_STEPS = [
   { id: 1, label: 'Plan' },
   { id: 2, label: 'Datos' },
   { id: 3, label: 'Verificar' },
+  { id: 4, label: 'Productos' },
 ]
 
 export const REGISTER_STEPS = ACCOUNT_REGISTER_STEPS

@@ -1,14 +1,19 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthCard from '../componentes/AuthCard.jsx'
 import AuthShell from '../componentes/AuthShell.jsx'
+import RegisterProgress from '../componentes/RegisterProgress.jsx'
 import { authCenteredBlock } from '../componentes/authStyles.js'
+import { getRegisterSteps } from '../utils/constants.js'
 import Button from '../../shared/componentes/Button.jsx'
 import Logo from '../../shared/componentes/Logo.jsx'
 
 export default function RegisterSuccess() {
   const navigate = useNavigate()
   const location = useLocation()
-  const isTrial = location.state?.kind === 'trial'
+  const kind = location.state?.kind || 'paid'
+  const isTrial = kind === 'trial'
+  const steps = getRegisterSteps(kind)
+  const productStep = steps[steps.length - 1]?.id
 
   return (
     <AuthShell backTo="/" backLabel="Inicio" contentWidth="narrow">
@@ -45,6 +50,8 @@ export default function RegisterSuccess() {
           </p>
         </div>
 
+        <RegisterProgress currentStep={productStep} steps={steps} className="mt-6" />
+
         <AuthCard className="mt-6 w-full text-left">
           <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wide text-brand-green">
             Próximos pasos
@@ -62,9 +69,7 @@ export default function RegisterSuccess() {
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-yellow/25 text-[0.65rem] font-bold text-brand-green">
                 2
               </span>
-              {isTrial
-                ? 'Estás en el plan Prueba. Puedes mejorarlo a Básico, Pro o Premium cuando quieras.'
-                : 'Recibirás acceso cuando tu tienda sea aprobada.'}
+              Sube al menos 5 productos en el catálogo. Hasta entonces no puedes usar el resto de la tienda.
             </li>
             <li className="flex gap-2.5">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-yellow/25 text-[0.65rem] font-bold text-brand-green">

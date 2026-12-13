@@ -338,6 +338,11 @@ export function paletteColorToCss(color) {
   return `rgb(${r} ${g} ${b} / ${alpha})`
 }
 
+export const MIN_CATALOG_PRODUCTS = 5
+
+export const MIN_CATALOG_PRODUCTS_MESSAGE =
+  'No puedes tener menos de 5 productos. Si quieres modificarlos, entra a editar.'
+
 export function paletteToCssVars(palette, theme) {
   const normalized = normalizeCatalogPalette(palette, theme)
   const vars = {}

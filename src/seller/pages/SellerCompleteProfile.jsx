@@ -149,7 +149,7 @@ export default function SellerCompleteProfile() {
         <p className={sellerEyebrow}>Configuración inicial</p>
         <h2 className={`mt-1 ${sellerTitle}`}>Cuéntanos sobre tu negocio</h2>
         <p className={sellerSubtitle}>
-          Solo unos datos para activar tu tienda. Luego podrás subir productos.
+          Solo unos datos para activar tu tienda. Después hay que subir al menos 5 productos.
         </p>
 
         <div className="mt-4">

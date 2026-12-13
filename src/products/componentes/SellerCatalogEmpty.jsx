@@ -37,7 +37,7 @@ export default function SellerCatalogEmpty({ onCreateCategory }) {
             Organiza tu catálogo
           </h3>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-brand-carmelita/85">
-            Crea categorías locales para tu tienda y publica productos con su categoría global del negocio.
+            Crea categorías locales para tu tienda y publica al menos 5 productos con su categoría global del negocio.
           </p>
         </div>
       </div>
