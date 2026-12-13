@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
-import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
 import SlideOffcanvas from '../../shared/componentes/SlideOffcanvas.jsx'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
@@ -27,7 +26,7 @@ import AppVersionBadge from '../../appReleases/componentes/AppVersionBadge.jsx'
 import Logo, { TIGHT_HEADER_LOGO } from '../../shared/componentes/Logo.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
-import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerDark } from '../../seller/componentes/sellerTheme.js'
+import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT } from '../../seller/componentes/sellerTheme.js'
 import { CustomerAccountProvider, useCustomerAccount } from '../context/CustomerAccountContext.jsx'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
@@ -225,14 +224,6 @@ function CustomerAccountFrame() {
   const onMarketplace = pane === 'marketplace'
   const accountTools = (
     <>
-      <DarkModeSwitch
-        on={dark}
-        onToggle={() => {
-          const next = !dark
-          writeSellerDark(next)
-          setDark(next)
-        }}
-      />
       <BuyerJabaButton />
       <ConfigMenu
         open={menuOpen}

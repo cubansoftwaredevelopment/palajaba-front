@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
-import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
 import SlideOffcanvas from '../../shared/componentes/SlideOffcanvas.jsx'
 import { prefersReducedMotion, usePaneScroller } from '../../shared/componentes/usePaneScroller.js'
@@ -13,7 +12,7 @@ import Logo, { TIGHT_HEADER_LOGO } from '../../shared/componentes/Logo.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import SellerNotificationToast from '../../seller/componentes/SellerNotificationToast.jsx'
 import { sellerBtnPrimary, sellerBtnSecondary, sellerHeader, sellerHeaderInner } from '../../seller/componentes/sellerStyles.js'
-import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerDark } from '../../seller/componentes/sellerTheme.js'
+import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT } from '../../seller/componentes/sellerTheme.js'
 import { fetchMensajeroMe, fetchMensajeroSummary, markMensajeroAlertRead, markMensajeroNoticeRead, startMensajeroBatch } from '../api'
 import CompletedRouteModal from '../componentes/CompletedRouteModal.jsx'
 import EvidenceGallery from '../componentes/EvidenceGallery.jsx'
@@ -489,14 +488,6 @@ export default function MensajeroPanel() {
             </span>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <DarkModeSwitch
-              on={dark}
-              onToggle={() => {
-                const next = !dark
-                writeSellerDark(next)
-                setDark(next)
-              }}
-            />
             <ConfigMenu
               open={menuOpen}
               onToggle={() => setMenuOpen((open) => !open)}

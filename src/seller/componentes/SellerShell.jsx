@@ -1,13 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import AppVersionBadge from '../../appReleases/componentes/AppVersionBadge.jsx'
 import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
-import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
 import Logo, { TIGHT_HEADER_LOGO, TIGHT_SIDEBAR_LOGO } from '../../shared/componentes/Logo.jsx'
 import { SELLER_CONFIG } from '../utils/sellerNav.js'
 import { SellerBottomNav, SellerSidebarNav } from './SellerNav.jsx'
-import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
-import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT, writeSellerDark } from './sellerTheme.js'
+import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT } from './sellerTheme.js'
 import {
   sellerContent,
   sellerHeader,
@@ -63,11 +61,6 @@ export default function SellerShell({
     }
   }, [dark])
 
-  function toggleDark() {
-    const next = !dark
-    writeSellerDark(next)
-    setDark(next)
-  }
   const shellClassName = useFixedViewport
     ? `${sellerShell} seller-shell-viewport h-dvh max-h-dvh overflow-hidden`
     : `${sellerShell} overflow-x-hidden`
@@ -89,12 +82,9 @@ export default function SellerShell({
         {showBottomNav && (
           <aside className={sellerSidebar}>
             <div className={sellerSidebarLogoWrap}>
-              <div className="grid grid-cols-[auto_auto] items-center gap-x-2">
-                <Logo tight priority className={`col-start-1 row-start-1 ${TIGHT_SIDEBAR_LOGO}`} />
-                <span className="col-start-2 row-start-1">
-                  <NetworkStatusIndicator />
-                </span>
-                <span className="col-start-1 row-start-2 mt-px justify-self-center">
+              <div className="flex flex-col items-center">
+                <Logo tight priority className={TIGHT_SIDEBAR_LOGO} />
+                <span className="mt-px">
                   <AppVersionBadge />
                 </span>
               </div>
@@ -107,12 +97,9 @@ export default function SellerShell({
           {hideChrome ? null : (
           <header className={`${sellerHeader} shrink-0 shadow-[0_1px_0_rgba(89,128,44,0.06)]`}>
             <div className={`${sellerHeaderInner} relative`}>
-              <div className={`grid shrink-0 grid-cols-[auto_auto] items-center gap-x-1.5 ${showBottomNav ? 'lg:hidden' : ''}`}>
-                <Logo tight priority className={`col-start-1 row-start-1 ${TIGHT_HEADER_LOGO}`} />
-                <span className="col-start-2 row-start-1">
-                  <NetworkStatusIndicator />
-                </span>
-                <span className="col-start-1 row-start-2 mt-px justify-self-center">
+              <div className={`flex shrink-0 flex-col items-center ${showBottomNav ? 'lg:hidden' : ''}`}>
+                <Logo tight priority className={TIGHT_HEADER_LOGO} />
+                <span className="mt-px">
                   <AppVersionBadge />
                 </span>
               </div>
@@ -127,7 +114,6 @@ export default function SellerShell({
                 </div>
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-2">
-                <DarkModeSwitch on={dark} onToggle={toggleDark} />
                 {onConfigure ? (
                   <ConfigMenu
                     open={configOpen}

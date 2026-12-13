@@ -8,6 +8,8 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import { IMAGE_TOO_LARGE_MESSAGE, prepareUploadImage } from '../../shared/utils/imageUpload.js'
 import AccountDeleteModal from '../../shared/componentes/AccountDeleteModal.jsx'
+import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
+import { readSellerDark, SELLER_THEME_EVENT, writeSellerDark } from '../../seller/componentes/sellerTheme.js'
 import CustomerQvaPayPrompt from '../componentes/CustomerQvaPayPrompt.jsx'
 import CustomerQvaPaySettings from '../componentes/CustomerQvaPaySettings.jsx'
 import { useCustomerAccount } from '../context/CustomerAccountContext.jsx'
@@ -65,6 +67,19 @@ export default function CustomerProfilePage() {
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const serverContact = useRef(null)
+  const [dark, setDark] = useState(readSellerDark)
+
+  useEffect(() => {
+    function sync() { setDark(readSellerDark()) }
+    window.addEventListener(SELLER_THEME_EVENT, sync)
+    return () => window.removeEventListener(SELLER_THEME_EVENT, sync)
+  }, [])
+
+  function toggleDark() {
+    const next = !dark
+    writeSellerDark(next)
+    setDark(next)
+  }
 
   useEffect(() => {
     if (!profile) return
@@ -245,11 +260,14 @@ export default function CustomerProfilePage() {
             </div>
             <p className="text-sm text-brand-carmelita/75">Toca tu foto para cambiarla.</p>
           </div>
-          <p className="mt-5 text-sm">
-            <span className="text-brand-carmelita/60">Nombre</span>
-            <br />
-            <strong>{profile.full_name}</strong>
-          </p>
+          <div className="mt-5 flex min-w-0 items-center gap-3">
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="text-brand-carmelita/60">Nombre</span>
+              <br />
+              <strong>{profile.full_name}</strong>
+            </p>
+            <DarkModeSwitch on={dark} onToggle={toggleDark} />
+          </div>
         </div>
       </section>
 

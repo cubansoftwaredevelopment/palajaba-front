@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { canUpgradePlan, getSellerPlan } from '../../subscriptions/utils/constants.js'
 import { fixedCounterLabels, fixedCounterMap, includedUnlimitedPluginIds, PLAN_PLUGINS, pluginSelectionLabels, unlimitedPluginLabel } from '../../subscriptions/utils/planPlugins.js'
 import { parseApiDateTime } from '../../shared/utils/dates.js'
 import { getProfileHubSubtitle } from '../utils/sellerProfileHub.js'
 import { sellerFocusRing } from './sellerStyles.js'
+import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
 import PhotoLightbox from '../../shared/componentes/PhotoLightbox.jsx'
+import { readSellerDark, SELLER_THEME_EVENT, writeSellerDark } from './sellerTheme.js'
 import SellerProfileAvatarUpload from './SellerProfileAvatarUpload.jsx'
 
 function currentPlanLabels(profile) {
@@ -83,6 +85,19 @@ export default function SellerProfileHeroCard({
     : ''
   const handleEdit = onEditClick ?? onPhotoClick
   const [photoOpen, setPhotoOpen] = useState(false)
+  const [dark, setDark] = useState(readSellerDark)
+
+  useEffect(() => {
+    function sync() { setDark(readSellerDark()) }
+    window.addEventListener(SELLER_THEME_EVENT, sync)
+    return () => window.removeEventListener(SELLER_THEME_EVENT, sync)
+  }, [])
+
+  function toggleDark() {
+    const next = !dark
+    writeSellerDark(next)
+    setDark(next)
+  }
   const showUpgrade = canUpgradePlan(profile) && typeof onUpgradeClick === 'function'
   const planName = getSellerPlan(profile)?.name || 'Básico'
   const unlimitedIds = profile?.plan_tier === 'custom' ? [] : includedUnlimitedPluginIds(profile)
@@ -120,9 +135,12 @@ export default function SellerProfileHeroCard({
         />
 
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-display text-lg font-bold text-brand-green sm:text-xl">
-            {profile.store_name}
-          </h3>
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 className="min-w-0 flex-1 truncate font-display text-lg font-bold text-brand-green sm:text-xl">
+              {profile.store_name}
+            </h3>
+            <DarkModeSwitch on={dark} onToggle={toggleDark} />
+          </div>
           <p className="mt-0.5 truncate text-xs text-brand-carmelita/80 sm:text-sm">{subtitle}</p>
           {endsLabel ? (
             <p className="mt-1.5 text-[0.7rem] font-semibold text-brand-green/85">{endsLabel}</p>

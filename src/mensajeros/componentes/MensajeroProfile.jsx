@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ConfirmModal from '../../shared/componentes/ConfirmModal.jsx'
+import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import { IMAGE_TOO_LARGE_MESSAGE, prepareUploadImage } from '../../shared/utils/imageUpload.js'
 import SellerFilterDropdown from '../../seller/componentes/SellerFilterDropdown.jsx'
 import { sellerBtnPrimary, sellerBtnSecondary, sellerInput } from '../../seller/componentes/sellerStyles.js'
+import { readSellerDark, SELLER_THEME_EVENT, writeSellerDark } from '../../seller/componentes/sellerTheme.js'
 import { addMensajeroVehicle, deleteMensajeroVehicle, updateMensajeroVehicle, uploadMensajeroPhoto } from '../api'
 import MensajeroQvaPaySettings from './MensajeroQvaPaySettings.jsx'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
@@ -38,6 +40,19 @@ export default function MensajeroProfile({ profile, onChange }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const { showError, toastNode } = useFormErrorToast()
+  const [dark, setDark] = useState(readSellerDark)
+
+  useEffect(() => {
+    function sync() { setDark(readSellerDark()) }
+    window.addEventListener(SELLER_THEME_EVENT, sync)
+    return () => window.removeEventListener(SELLER_THEME_EVENT, sync)
+  }, [])
+
+  function toggleDark() {
+    const next = !dark
+    writeSellerDark(next)
+    setDark(next)
+  }
 
   function reportImageError(message) {
     if (message === IMAGE_TOO_LARGE_MESSAGE || String(message || '').includes('pesa demasiado')) {
@@ -216,7 +231,10 @@ export default function MensajeroProfile({ profile, onChange }) {
           </span>
           <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onPhoto} />
         </label>
-        <p className="min-w-0 font-display text-2xl font-bold leading-tight text-brand-carmelita">{[profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.username}</p>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <p className="min-w-0 flex-1 font-display text-2xl font-bold leading-tight text-brand-carmelita">{[profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.username}</p>
+          <DarkModeSwitch on={dark} onToggle={toggleDark} />
+        </div>
       </div>
       <form className="rounded-2xl border border-brand-green/12 bg-brand-white p-3" onSubmit={onVehicle} aria-busy={saving}>
         <fieldset disabled={saving} className="space-y-2 border-0 p-0 disabled:opacity-70">

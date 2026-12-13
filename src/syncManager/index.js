@@ -10,6 +10,7 @@ const PendingRequests = registerPlugin('PendingRequests')
 
 export const NETWORK_STATUS_EVENT = 'pala-jaba:network-status'
 export const NETWORK_STATUS_DISPLAY_MS = 2000
+export const NETWORK_STATUS_OFFLINE_REMINDER_MS = 20_000
 export const OUTBOX_PENDING_EVENT = 'pala-jaba:outbox-pending'
 export const QUEUED_WRITE_SENT_EVENT = 'pala-jaba:queued-write-sent'
 export const QUEUED_WRITE_FAILED_EVENT = 'pala-jaba:queued-write-failed'

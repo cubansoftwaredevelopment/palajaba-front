@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getNetworkStatusSnapshot, NETWORK_STATUS_DISPLAY_MS, NETWORK_STATUS_EVENT } from './index.js'
+import { getNetworkStatusSnapshot, NETWORK_STATUS_DISPLAY_MS, NETWORK_STATUS_EVENT, NETWORK_STATUS_OFFLINE_REMINDER_MS } from './index.js'
 import { networkRibbonState } from './networkRibbonState.js'
 
 export default function NetworkStatusRibbon() {
@@ -7,14 +7,25 @@ export default function NetworkStatusRibbon() {
   const [visible, setVisible] = useState(false)
   const onlineRef = useRef(online)
   const hideTimerRef = useRef(null)
+  const reminderRef = useRef(null)
 
   useEffect(() => {
+    const stopReminder = () => {
+      window.clearInterval(reminderRef.current)
+      reminderRef.current = null
+    }
     const showStatus = (nextOnline, { force = false, duration = NETWORK_STATUS_DISPLAY_MS } = {}) => {
       const next = Boolean(nextOnline)
       const changed = onlineRef.current !== next
       if (changed) {
         onlineRef.current = next
         setOnline(next)
+        stopReminder()
+        if (!next) {
+          reminderRef.current = window.setInterval(() => {
+            showStatus(false, { force: true })
+          }, NETWORK_STATUS_OFFLINE_REMINDER_MS)
+        }
       }
       if (!changed && !force) return
       setVisible(true)
@@ -28,12 +39,18 @@ export default function NetworkStatusRibbon() {
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
     const snapshot = getNetworkStatusSnapshot()
+    if (!snapshot.online && reminderRef.current == null) {
+      reminderRef.current = window.setInterval(() => {
+        showStatus(false, { force: true })
+      }, NETWORK_STATUS_OFFLINE_REMINDER_MS)
+    }
     if (snapshot.changedAt !== null) {
       const elapsed = Date.now() - snapshot.changedAt
       const remaining = NETWORK_STATUS_DISPLAY_MS - elapsed
       if (remaining > 0) showStatus(snapshot.online, { force: true, duration: remaining })
     }
     return () => {
+      stopReminder()
       window.clearTimeout(hideTimerRef.current)
       window.removeEventListener(NETWORK_STATUS_EVENT, onStatus)
       window.removeEventListener('online', onOnline)
