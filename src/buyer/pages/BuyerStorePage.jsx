@@ -22,8 +22,7 @@ import {
   fetchMarketplaceStoreCatalog,
   fetchMarketplaceStoreCategoryProducts,
 } from "../../products/api.js";
-import { BuyerDisplayedLocationProvider } from "../context/context.js";
-import { useBuyerDisplayCurrency } from "../context/context.js";
+import { BuyerDisplayedLocationProvider, BuyerMarketplaceProviders, useBuyerDisplayCurrency } from "../context/context.js";
 import { normalizeCatalogTheme } from "../../products/utils/constants.js";
 import { storeCategoryPath } from "../utils/marketplaceCategory.js";
 import { validateGestorUsername } from "../../seller/utils/sellerGestores.js";
@@ -89,11 +88,13 @@ export default function BuyerStorePage() {
   }
 
   return (
-    <BuyerStorePageContent
-      embedded={embedded}
-      location={location}
-      gestorUsername={gestorCheck.ok ? gestorCheck.username : null}
-    />
+    <BuyerMarketplaceProviders>
+      <BuyerStorePageContent
+        embedded={embedded}
+        location={location}
+        gestorUsername={gestorCheck.ok ? gestorCheck.username : null}
+      />
+    </BuyerMarketplaceProviders>
   );
 }
 

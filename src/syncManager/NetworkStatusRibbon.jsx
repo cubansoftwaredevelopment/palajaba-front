@@ -59,19 +59,21 @@ export default function NetworkStatusRibbon() {
   }, [])
 
   const ribbon = networkRibbonState(online)
+  const fadeMask = 'linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%)'
 
   return (
     <div
-      className={`relative flex w-full shrink-0 items-center justify-center overflow-hidden text-[9px] font-extrabold uppercase leading-none tracking-[0.1em] text-white transition-[height,opacity,transform,background-color] duration-300 ease-in-out motion-reduce:transition-none ${visible ? 'h-[14px] translate-y-0 opacity-100' : 'pointer-events-none h-0 -translate-y-3.5 opacity-0'} ${ribbon.color}`}
+      className={`relative flex w-full shrink-0 items-center justify-center overflow-hidden text-[9px] font-extrabold uppercase leading-none tracking-[0.1em] text-white transition-[height,opacity,background-color] duration-300 ease-in-out motion-reduce:transition-none ${visible ? 'h-6 opacity-100' : 'pointer-events-none h-0 opacity-0'} ${ribbon.color}`}
+      style={{ WebkitMaskImage: fadeMask, maskImage: fadeMask }}
       role="status"
       aria-label={`Estado de conexión: ${ribbon.label}`}
       aria-live="polite"
       aria-hidden={!visible}
     >
-      <span className={`absolute inset-0 grid place-items-center transition-transform duration-500 ease-in-out motion-reduce:transition-none ${ribbon.offlineLabelPosition}`} aria-hidden="true">
+      <span className={`absolute inset-0 grid items-start justify-items-center pt-1 transition-transform duration-500 ease-in-out motion-reduce:transition-none ${ribbon.offlineLabelPosition}`} aria-hidden="true">
         offline
       </span>
-      <span className={`absolute inset-0 grid place-items-center transition-transform duration-500 ease-in-out motion-reduce:transition-none ${ribbon.onlineLabelPosition}`}>
+      <span className={`absolute inset-0 grid items-start justify-items-center pt-1 transition-transform duration-500 ease-in-out motion-reduce:transition-none ${ribbon.onlineLabelPosition}`}>
         online
       </span>
     </div>

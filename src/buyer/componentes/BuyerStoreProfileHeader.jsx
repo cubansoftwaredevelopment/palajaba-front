@@ -88,6 +88,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
   const [mapOpen, setMapOpen] = useState(false)
   const { coords, requestLocation } = useLiveLocation()
   const [showMyLocation, setShowMyLocation] = useState(false)
+  const [locateRequest, setLocateRequest] = useState(0)
   const viewer = showMyLocation && coords ? coords : null
   const mapExitMs = useSheetExitMs()
   const { present: mapPresent, closing: mapClosing } = useOrderModalPresence(mapOpen, mapExitMs)
@@ -241,46 +242,56 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
             panelProps={{
               role: 'dialog',
               'aria-modal': true,
-              'aria-labelledby': 'buyer-store-map-title',
+              'aria-label': 'Mapa de la tienda',
             }}
           >
-              <div className="mx-auto mb-1 mt-3 h-1 w-10 shrink-0 rounded-full bg-brand-green/15 sm:hidden" aria-hidden="true" />
-              <div className={buyerStoreMapModalHeader}>
-                <h2 id="buyer-store-map-title" className="min-w-0 font-display text-base font-bold text-brand-green">
-                  Ubicación en mapa
-                </h2>
-                <button
-                  type="button"
-                  onClick={closeMap}
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-brand-carmelita touch-manipulation active:bg-brand-green/8"
-                  aria-label="Cerrar mapa"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                    <path d="M18 6 6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-              <div className={`${buyerStoreMapModalBody} relative`}>
-                <SellerLocationPreview location={catalog.business_location} interactive viewer={viewer} />
-                <button
-                  type="button"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    setShowMyLocation(true)
-                    requestLocation()
-                  }}
-                  aria-pressed={showMyLocation}
-                  aria-label="Mostrar mi ubicación"
-                  title="Mostrar mi ubicación"
-                  className={`absolute bottom-20 right-7 z-[1300] flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-[0_4px_16px_rgba(89,128,44,0.18)] ring-1 ring-brand-green/15 touch-manipulation active:scale-95 ${showMyLocation ? 'text-brand-green' : 'text-zinc-500'}`}
-                >
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-                    <circle cx="12" cy="12" r="3.25" fill="currentColor" stroke="none" />
-                    <circle cx="12" cy="12" r="7.25" />
-                    <path d="M12 2.5v2.25M12 19.25V21.5M2.5 12h2.25M19.25 12H21.5" strokeLinecap="round" />
-                  </svg>
-                </button>
+              <div className={buyerStoreMapModalBody}>
+                <SellerLocationPreview
+                  location={catalog.business_location}
+                  interactive
+                  flush
+                  viewer={viewer}
+                  compassClassName="left-3 top-[2.75rem]"
+                  pitchClassName="store-map-pitch left-3"
+                  locateRequest={locateRequest}
+                  mapControl={
+                    <button
+                      type="button"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setShowMyLocation(true)
+                        setLocateRequest((value) => value + 1)
+                        requestLocation()
+                      }}
+                      aria-pressed={showMyLocation}
+                      aria-label="Mostrar mi ubicación"
+                      title="Mostrar mi ubicación"
+                      className={`store-map-locate pointer-events-auto absolute right-3 z-[1300] flex h-11 w-11 items-center justify-center rounded-full border border-brand-green/15 bg-brand-white/95 shadow-lg backdrop-blur touch-manipulation active:scale-95 ${showMyLocation ? 'text-brand-green' : 'text-zinc-500'}`}
+                    >
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+                        <circle cx="12" cy="12" r="3.25" fill="currentColor" stroke="none" />
+                        <circle cx="12" cy="12" r="7.25" />
+                        <path d="M12 2.5v2.25M12 19.25V21.5M2.5 12h2.25M19.25 12H21.5" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  }
+                />
+                <div className={buyerStoreMapModalHeader}>
+                  <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-brand-white/90 shadow-sm sm:hidden" aria-hidden="true" />
+                  <div className="flex items-start justify-end">
+                    <button
+                      type="button"
+                      onClick={closeMap}
+                      className="pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-full border border-brand-green/15 bg-brand-white/90 text-brand-carmelita shadow-lg backdrop-blur touch-manipulation active:scale-95"
+                      aria-label="Cerrar mapa"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                        <path d="M18 6 6 18M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
               </div>
           </BuyerMotionFrame>
         </BuyerModalPortal>

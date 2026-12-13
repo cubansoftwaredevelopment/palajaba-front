@@ -68,18 +68,26 @@ function AngleSlider({ open, label, maxLabel, value, max, trackClass, fillClass,
   )
 }
 
-export default function MapViewControls({ map, tone = 'brand', compassClassName = 'left-3 top-[max(0.75rem,var(--safe-top))]' }) {
+export default function MapViewControls({
+  map,
+  tone = 'brand',
+  compassClassName = 'left-3 top-[max(0.75rem,var(--safe-top))]',
+  pitchClassName = 'bottom-[max(0.75rem,var(--safe-bottom))] left-3',
+  pitchPanelClassName = 'left-0',
+}) {
   const reduced = useReducedMotion()
   const draggingRef = useRef(false)
   const bearingShownRef = useRef(0)
+  const compassRef = useRef(null)
+  const pitchRef = useRef(null)
   const [pitchOpen, setPitchOpen] = useState(false)
   const [compassOpen, setCompassOpen] = useState(false)
   const [pitch, setPitch] = useState(0)
   const [bearing, setBearing] = useState(0)
   const admin = tone === 'admin'
   const buttonClass = admin
-    ? 'grid h-11 w-11 place-items-center rounded-xl border border-white/15 shadow-lg backdrop-blur transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50'
-    : 'grid h-11 w-11 place-items-center rounded-xl border border-brand-green/15 shadow-lg backdrop-blur transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40'
+    ? 'grid h-11 w-11 place-items-center border border-white/15 shadow-lg backdrop-blur transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50'
+    : 'grid h-11 w-11 place-items-center border border-brand-green/15 shadow-lg backdrop-blur transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40'
   const restClass = admin ? 'bg-zinc-950/85 text-zinc-100 hover:bg-zinc-900' : 'bg-brand-white/95 text-brand-green hover:bg-white'
   const activeClass = admin ? 'bg-white text-zinc-950' : 'bg-brand-green text-white'
   const labelClass = admin ? 'text-[0.62rem] font-semibold text-white' : 'text-[0.62rem] font-semibold text-brand-green'
@@ -106,6 +114,18 @@ export default function MapViewControls({ map, tone = 'brand', compassClassName 
       map.off('rotate', sync)
     }
   }, [map])
+
+  useEffect(() => {
+    if (!compassOpen && !pitchOpen) return undefined
+    function onPointerDown(event) {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (compassOpen && !compassRef.current?.contains(target)) setCompassOpen(false)
+      if (pitchOpen && !pitchRef.current?.contains(target)) setPitchOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [compassOpen, pitchOpen])
 
   if (!map) return null
 
@@ -162,7 +182,7 @@ export default function MapViewControls({ map, tone = 'brand', compassClassName 
 
   return (
     <div className="pointer-events-none absolute inset-0 z-[1000]" data-swipe-ignore>
-      <div className={`pointer-events-auto absolute ${compassClassName} ${compassOpen ? 'h-[8.5rem] w-[8.5rem]' : 'h-11 w-11'} ${reduced ? '' : 'transition-[width,height,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'}`}>
+      <div ref={compassRef} className={`pointer-events-auto absolute ${compassClassName} ${compassOpen ? 'h-[8.5rem] w-[8.5rem]' : 'h-11 w-11'} ${reduced ? '' : 'transition-[width,height,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'}`}>
         <div className="relative h-full w-full">
           {CARDINALS.map((item) => (
             <div key={item.id} aria-hidden={compassOpen ? undefined : true} className={`absolute ${item.place}`}>
@@ -171,7 +191,7 @@ export default function MapViewControls({ map, tone = 'brand', compassClassName 
                 aria-label={item.name}
                 aria-pressed={current === item.id}
                 onClick={() => easeMapCamera(map, { bearing: item.bearing }, reduced)}
-                className={`${buttonClass} h-9 w-9 text-xs font-bold ${current === item.id ? activeClass : restClass} ${motionClass} ${compassOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-50 opacity-0'}`}
+                className={`${buttonClass} h-9 w-9 rounded-xl text-xs font-bold ${current === item.id ? activeClass : restClass} ${motionClass} ${compassOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-50 opacity-0'}`}
                 tabIndex={compassOpen ? 0 : -1}
               >
                 {item.label}
@@ -180,7 +200,7 @@ export default function MapViewControls({ map, tone = 'brand', compassClassName 
           ))}
           <button
             type="button"
-            className={`${buttonClass} ${restClass} absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2`}
+            className={`${buttonClass} rounded-xl ${restClass} absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2`}
             aria-label="Puntos cardinales"
             aria-expanded={compassOpen}
             onClick={() => setCompassOpen((open) => !open)}
@@ -193,8 +213,8 @@ export default function MapViewControls({ map, tone = 'brand', compassClassName 
         </div>
       </div>
 
-      <div className="pointer-events-auto absolute bottom-[max(0.75rem,var(--safe-bottom))] left-3 flex flex-col items-center">
-        <div aria-hidden={pitchOpen ? undefined : true} className={`overflow-hidden ${motionClass}`} style={{ height: pitchOpen ? 156 : 0, opacity: pitchOpen ? 1 : 0 }}>
+      <div ref={pitchRef} className={`pointer-events-auto absolute w-11 ${pitchClassName}`}>
+        <div aria-hidden={pitchOpen ? undefined : true} className={`absolute bottom-full mb-2 overflow-hidden ${pitchPanelClassName} ${motionClass}`} style={{ height: pitchOpen ? 156 : 0, opacity: pitchOpen ? 1 : 0 }}>
           <div className={`flex h-[156px] gap-1 rounded-2xl px-1 py-1 shadow-lg ${barClass}`}>
             <AngleSlider
               open={pitchOpen}
@@ -226,16 +246,14 @@ export default function MapViewControls({ map, tone = 'brand', compassClassName 
         </div>
         <button
           type="button"
-          className={`${buttonClass} ${restClass}`}
+          className={`${buttonClass} rounded-full ${restClass}`}
           aria-label="Inclinación y rotación"
           aria-expanded={pitchOpen}
           onClick={() => setPitchOpen((open) => !open)}
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M8.2 6.4a6.2 6.2 0 1 1-1.6 4.2" />
-            <path d="M5.2 4.6v3.1h3.1" />
-            <path d="M4.5 18.2h15" />
-            <path d="M7.2 18.2 12 13.2l4.8 5" />
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
           </svg>
         </button>
       </div>

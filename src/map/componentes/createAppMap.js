@@ -67,19 +67,80 @@ export function easeMapCamera(map, camera, reduced = false) {
   })
 }
 
-const LOCATE_FLY_MS = 1200
+const LOCATE_FLIGHT_MS = 2000
+const locateFlights = new WeakMap()
 
+function easeOutCubic(t) {
+  return 1 - (1 - t) ** 3
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2
+}
+
+/** Sube la cámara y, ya en alto, la desplaza hasta el punto. */
 export function flyMapToLocation(map, { lng, lat, zoom = 16 } = {}) {
   if (!map || !Number.isFinite(lat) || !Number.isFinite(lng)) return
+  locateFlights.get(map)?.()
+
+  const bearing = map.getBearing()
+  const pitch = map.getPitch()
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  map.flyTo({
-    center: [lng, lat],
-    zoom,
-    pitch: map.getPitch(),
-    bearing: map.getBearing(),
-    duration: reduced ? 0 : LOCATE_FLY_MS,
-    essential: true,
-  })
+  if (reduced) {
+    map.jumpTo({ center: [lng, lat], zoom, pitch, bearing })
+    return
+  }
+
+  const start = map.getCenter()
+  const startZoom = map.getZoom()
+  const startLng = start.lng
+  const startLat = start.lat
+  const meters = start.distanceTo([lng, lat])
+  const lift = meters < 120 ? 1.6 : meters < 1500 ? 2.4 : 3.2
+  const liftZoom = Math.max(10.5, Math.min(startZoom, zoom) - lift)
+  const begun = performance.now()
+  let frame = 0
+  let stopped = false
+
+  const cancel = () => {
+    if (stopped) return
+    stopped = true
+    if (frame) cancelAnimationFrame(frame)
+    map.off('dragstart', onGesture)
+    map.off('zoomstart', onGesture)
+    map.off('rotatestart', onGesture)
+    map.off('pitchstart', onGesture)
+    map.off('remove', cancel)
+    if (locateFlights.get(map) === cancel) locateFlights.delete(map)
+  }
+
+  const onGesture = (event) => {
+    if (event?.originalEvent) cancel()
+  }
+
+  const tick = (now) => {
+    if (stopped) return
+    const t = Math.min(1, (now - begun) / LOCATE_FLIGHT_MS)
+    const liftT = easeOutCubic(Math.min(1, t / 0.42))
+    const travelT = easeInOutCubic(Math.max(0, (t - 0.34) / 0.66))
+    const risen = startZoom + (liftZoom - startZoom) * liftT
+    map.jumpTo({
+      center: [startLng + (lng - startLng) * travelT, startLat + (lat - startLat) * travelT],
+      zoom: risen + (zoom - risen) * travelT,
+      pitch,
+      bearing,
+    })
+    if (t < 1) frame = requestAnimationFrame(tick)
+    else cancel()
+  }
+
+  locateFlights.set(map, cancel)
+  map.on('dragstart', onGesture)
+  map.on('zoomstart', onGesture)
+  map.on('rotatestart', onGesture)
+  map.on('pitchstart', onGesture)
+  map.on('remove', cancel)
+  frame = requestAnimationFrame(tick)
 }
 
 export function fitMapPositions(map, positions, { padding = 28, maxZoom, zoom } = {}) {

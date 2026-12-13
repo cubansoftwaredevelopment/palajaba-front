@@ -15,9 +15,15 @@ export default function SellerLocationPreview({
   viewer = null,
   mapControl = null,
   footer = null,
+  flush = false,
+  compassClassName,
+  pitchClassName,
+  locateRequest = 0,
 }) {
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
+  const viewerMarkerRef = useRef(null)
+  const locateTokenRef = useRef(0)
   const [mapApi, setMapApi] = useState(null)
 
   useEffect(() => {
@@ -40,25 +46,8 @@ export default function SellerLocationPreview({
     const storeMarker = addSellerMapPin(map, location.lat, location.lng)
     bounceMapPin(storeMarker)
 
-    const viewerLat = Number(viewer?.lat)
-    const viewerLng = Number(viewer?.lng)
-    const hasViewer = Number.isFinite(viewerLat) && Number.isFinite(viewerLng)
-    if (hasViewer) {
-      const viewerMarker = addBuyerMapPin(map, viewerLat, viewerLng, { title: 'Tu ubicación' })
-      bounceMapPin(viewerMarker)
-    }
-
-    let flewToViewer = false
     const fitMap = () => {
       map.resize()
-      if (orbit || !hasViewer) return
-      if (flewToViewer) return
-      flewToViewer = true
-      flyMapToLocation(map, {
-        lat: viewerLat,
-        lng: viewerLng,
-        zoom: canExplore ? SELLER_MAP_LOCATION_ZOOM : SELLER_MAP_PREVIEW_ZOOM,
-      })
     }
 
     mapInstanceRef.current = map
@@ -138,11 +127,39 @@ export default function SellerLocationPreview({
       if (frameId) cancelAnimationFrame(frameId)
       clearTimeout(timer)
       clearTimeout(lateTimer)
+      viewerMarkerRef.current = null
+      locateTokenRef.current = 0
       setMapApi(null)
       map.remove()
       mapInstanceRef.current = null
     }
-  }, [banner, interactive, viewOnly, orbit, location?.lat, location?.lng, viewer?.lat, viewer?.lng])
+  }, [banner, interactive, viewOnly, orbit, location?.lat, location?.lng])
+
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map) return undefined
+    const lat = Number(viewer?.lat)
+    const lng = Number(viewer?.lng)
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      viewerMarkerRef.current?.remove()
+      viewerMarkerRef.current = null
+      return undefined
+    }
+    if (!viewerMarkerRef.current) {
+      viewerMarkerRef.current = addBuyerMapPin(map, lat, lng, { title: 'Tu ubicación' })
+      bounceMapPin(viewerMarkerRef.current)
+    } else {
+      viewerMarkerRef.current.setLngLat([lng, lat])
+    }
+    if (orbit || !locateRequest || locateRequest === locateTokenRef.current) return undefined
+    locateTokenRef.current = locateRequest
+    flyMapToLocation(map, {
+      lat,
+      lng,
+      zoom: interactive || viewOnly ? SELLER_MAP_LOCATION_ZOOM : SELLER_MAP_PREVIEW_ZOOM,
+    })
+    return undefined
+  }, [viewer?.lat, viewer?.lng, locateRequest, mapApi, orbit, interactive, viewOnly])
 
   if (!location) return null
 
@@ -158,6 +175,22 @@ export default function SellerLocationPreview({
   const mapHeightClass = fills
     ? mapClassName || 'h-full min-h-[52dvh]'
     : mapClassName || 'h-44 w-full sm:h-52'
+
+  if (flush) {
+    return (
+      <div className="seller-location-preview seller-location-preview--interactive store-map-sheet absolute inset-0">
+        <div
+          ref={mapRef}
+          className="absolute inset-0 h-full w-full"
+          role="img"
+          aria-label={location.label ? `Mapa: ${location.label}` : 'Mapa con la ubicación de tu negocio'}
+        />
+        <MapViewControls map={mapApi} compassClassName={compassClassName} pitchClassName={pitchClassName} />
+        {mapControl}
+        <div className="store-map-sheet-frame pointer-events-none absolute inset-0" aria-hidden="true" />
+      </div>
+    )
+  }
 
   return (
     <div

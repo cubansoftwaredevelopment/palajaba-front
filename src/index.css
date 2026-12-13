@@ -744,13 +744,57 @@ html.native-app .app-modal-panel {
   }
 
   .maplibregl-ctrl-group {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.5rem;
+    overflow: visible !important;
     border: none !important;
-    box-shadow: 0 2px 8px rgba(89, 128, 44, 0.16);
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
   }
 
   .maplibregl-ctrl-group button {
-    width: 2.25rem !important;
-    height: 2.25rem !important;
+    width: 2.75rem !important;
+    height: 2.75rem !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(89, 128, 44, 0.15) !important;
+    background-color: #fdfbf2 !important;
+    box-shadow: 0 4px 16px rgba(89, 128, 44, 0.18);
+  }
+
+  .maplibregl-ctrl-group button + button {
+    border-top: 1px solid rgba(89, 128, 44, 0.15) !important;
+  }
+
+  .store-map-sheet {
+    isolation: isolate;
+  }
+
+  .store-map-sheet .store-map-pitch,
+  .store-map-sheet .store-map-locate {
+    bottom: calc(var(--buyer-nav-space) + 0.75rem);
+  }
+
+  .store-map-sheet-frame {
+    z-index: 1;
+    border: 5px solid var(--color-brand-white);
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+
+  @media (min-width: 640px) {
+    .store-map-sheet-frame {
+      border-radius: 1.5rem;
+    }
+
+    .store-map-sheet .store-map-pitch,
+    .store-map-sheet .store-map-locate {
+      bottom: max(0.75rem, var(--safe-bottom));
+    }
+  }
+
+  .store-map-sheet .maplibregl-ctrl-top-right {
+    top: 4.75rem !important;
   }
 
   .seller-location-preview .maplibregl-map {

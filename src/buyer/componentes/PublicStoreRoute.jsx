@@ -5,7 +5,7 @@ import BuyerMarketplaceNav from './BuyerMarketplaceNav.jsx'
 import BuyerShell from './BuyerShell.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import { fetchMarketplaceStoreCatalog } from '../../products/api.js'
-import { useBuyerDisplayCurrency } from '../context/context.js'
+import { BuyerMarketplaceProviders, useBuyerDisplayCurrency } from '../context/context.js'
 import { resolveMarketplaceCategory } from '../utils/marketplaceCategory.js'
 import { isReservedStoreSlug } from '../../seller/utils/storeSlug.js'
 import BuyerStoreCategoryPage from '../pages/BuyerStoreCategoryPage'
@@ -15,11 +15,21 @@ import { isStorePageSlug } from '../../seller/utils/storePages.js'
 import { usePublicStoreLocation } from '../pages/usePublicStoreLocation'
 
 export default function PublicStoreRoute() {
-  const { storeSlug, gestorUsername, categorySlug } = useParams()
+  const { storeSlug } = useParams()
 
   if (isReservedStoreSlug(storeSlug)) {
     return <Navigate to="/" replace />
   }
+
+  return (
+    <BuyerMarketplaceProviders>
+      <PublicStoreRouteContent />
+    </BuyerMarketplaceProviders>
+  )
+}
+
+function PublicStoreRouteContent() {
+  const { storeSlug, gestorUsername, categorySlug } = useParams()
 
   if (categorySlug) {
     return <BuyerStoreCategoryPage categorySlug={categorySlug} gestorUsername={gestorUsername} />

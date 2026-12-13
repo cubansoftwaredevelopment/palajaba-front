@@ -35,7 +35,6 @@ import { isNetworkOffline } from '../../syncManager/index.js'
 import { vehicleLabel } from '../utils/constants.js'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
-import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
 
 const PANES = [
   { id: 'rutas', label: 'Rutas' },
@@ -478,12 +477,9 @@ export default function MensajeroPanel() {
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-brand-white">
       <header className={sellerHeader}>
         <div className={`${sellerHeaderInner} relative`}>
-          <div className="grid shrink-0 grid-cols-[auto_auto] items-center gap-x-1.5">
-            <Logo tight priority className={`col-start-1 row-start-1 ${TIGHT_HEADER_LOGO}`} />
-            <span className="col-start-2 row-start-1">
-              <NetworkStatusIndicator />
-            </span>
-            <span className="col-start-1 row-start-2 mt-px justify-self-center">
+          <div className="grid shrink-0 justify-items-center">
+            <Logo tight priority className={TIGHT_HEADER_LOGO} />
+            <span className="mt-px">
               <AppVersionBadge />
             </span>
           </div>

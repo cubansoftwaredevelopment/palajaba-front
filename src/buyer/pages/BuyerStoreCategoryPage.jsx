@@ -16,8 +16,7 @@ import {
 } from '../componentes/buyerStyles.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
-import { BuyerDisplayedLocationProvider } from '../context/context.js'
-import { useBuyerDisplayCurrency } from '../context/context.js'
+import { BuyerDisplayedLocationProvider, BuyerMarketplaceProviders, useBuyerDisplayCurrency } from '../context/context.js'
 import { DEAD_MASCOT, LOADING_MASCOT } from '../../shared/utils/branding.js'
 import {
   fetchMarketplaceGestorStoreCatalog,
@@ -62,11 +61,13 @@ export default function BuyerStoreCategoryPage({
   }
 
   return (
-    <BuyerStoreCategoryPageContent
-      location={location}
-      categorySlug={categorySlugProp}
-      gestorUsername={gestorUsername}
-    />
+    <BuyerMarketplaceProviders>
+      <BuyerStoreCategoryPageContent
+        location={location}
+        categorySlug={categorySlugProp}
+        gestorUsername={gestorUsername}
+      />
+    </BuyerMarketplaceProviders>
   )
 }
 
