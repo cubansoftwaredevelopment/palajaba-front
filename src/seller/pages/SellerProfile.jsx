@@ -76,16 +76,6 @@ function normalizeText(value) {
   return (value ?? '').trim()
 }
 
-function sameLocation(a, b) {
-  if (!a && !b) return true
-  if (!a || !b) return false
-  return (
-    a.lat === b.lat &&
-    a.lng === b.lng &&
-    normalizeText(a.label) === normalizeText(b.label)
-  )
-}
-
 function BackToHubButton({ onClick }) {
   return (
     <button
@@ -374,9 +364,6 @@ export default function SellerProfile({ onSubsectionChange }) {
     [businessProvinceId, businessMunicipalityId],
   )
   const hasBusinessAreaChanges = Boolean(profile) && !sameBusinessArea(selectedBusinessArea, profile.business_area)
-  const hasMapChanges = Boolean(profile) && (
-    hasBusinessAreaChanges || !sameLocation(location, profile.business_location)
-  )
   const hasZoneChanges = Boolean(profile) && !sameDeliveryAreas(deliveryAreas, profile.delivery_areas ?? [])
   const hasIdentityChanges = Boolean(profile)
     && normalizeText(biography) !== normalizeText(profile.biography)
@@ -402,8 +389,8 @@ export default function SellerProfile({ onSubsectionChange }) {
     }
   }
 
-  async function handleSaveMap() {
-    const businessArea = selectedBusinessArea
+  async function persistLocation(nextLocation, businessArea = selectedBusinessArea) {
+    if (readOnly) return
     if (!businessArea) {
       showFormError('Selecciona la provincia y el municipio de tu negocio.')
       return
@@ -416,20 +403,20 @@ export default function SellerProfile({ onSubsectionChange }) {
       gestores_enabled: Boolean(profile.gestores_enabled),
       business_area: businessArea,
       delivery_areas: savedZones,
-      clear_business_location: !location,
-      ...(location ? { business_location: location } : {}),
+      clear_business_location: !nextLocation,
+      ...(nextLocation ? { business_location: nextLocation } : {}),
     }
-    await saveLocationSection(payload, 'Mapa guardado', 'map')
+    await saveLocationSection(payload, nextLocation ? 'Ubicación guardada' : 'Ubicación quitada', 'map')
   }
 
   async function handleSaveZones() {
     if (hasBusinessAreaChanges) {
-      showFormError('Guarda primero la provincia y el municipio del negocio con el botón del mapa.')
+      showFormError('Elige primero la provincia y el municipio del negocio.')
       return
     }
     const businessArea = profile.business_area || selectedBusinessArea
     if (!businessArea) {
-      showFormError('Guarda primero la provincia y el municipio del negocio con el botón del mapa.')
+      showFormError('Elige primero la provincia y el municipio del negocio.')
       return
     }
     const zones = dedupeDeliveryAreas(deliveryAreas, businessArea)
@@ -494,8 +481,6 @@ export default function SellerProfile({ onSubsectionChange }) {
 
   const locationIconButton =
     `grid h-10 w-10 shrink-0 place-items-center rounded-full border border-brand-green/20 bg-brand-white text-brand-green touch-manipulation active:bg-brand-yellow/15 disabled:opacity-50 ${sellerFocusRing}`
-  const locationSaveButton =
-    `grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-green text-brand-white touch-manipulation active:scale-95 disabled:opacity-50 ${sellerFocusRing}`
 
   const locationActions = (
     <div className="flex items-center justify-center gap-2">
@@ -503,8 +488,12 @@ export default function SellerProfile({ onSubsectionChange }) {
         <button
           type="button"
           onClick={() => {
+            if (!selectedBusinessArea) {
+              showFormError('Selecciona la provincia y el municipio de tu negocio.')
+              return
+            }
             setLocation(null)
-            markDirty()
+            void persistLocation(null)
           }}
           className={`${locationIconButton} text-brand-carmelita`}
           aria-label="Quitar ubicación"
@@ -529,24 +518,6 @@ export default function SellerProfile({ onSubsectionChange }) {
           <circle cx="12" cy="10" r="2.5" />
         </svg>
       </button>
-      {readOnly ? null : (
-        <button
-          type="button"
-          onClick={() => void handleSaveMap()}
-          disabled={loading || !hasMapChanges}
-          className={locationSaveButton}
-          aria-label={locationSaving === 'map' ? 'Guardando mapa' : 'Guardar mapa'}
-          title={locationSaving === 'map' ? 'Guardando mapa' : 'Guardar mapa'}
-        >
-          {locationSaving === 'map' ? (
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-          ) : (
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M20 6 9 17l-5-5" />
-            </svg>
-          )}
-        </button>
-      )}
     </div>
   )
 
@@ -566,7 +537,9 @@ export default function SellerProfile({ onSubsectionChange }) {
           }}
           onMunicipalityChange={(value) => {
             setBusinessMunicipalityId(value)
-            markDirty()
+            if (!value || readOnly) return
+            const area = getBusinessAreaFromSelection(businessProvinceId, value)
+            if (area && !sameBusinessArea(area, profile.business_area)) void persistLocation(location, area)
           }}
           provinceInputId="seller-profile-business-province"
           municipalityInputId="seller-profile-business-municipality"
@@ -610,7 +583,7 @@ export default function SellerProfile({ onSubsectionChange }) {
           </button>
           {hasBusinessAreaChanges && hasZoneChanges ? (
             <p className={`mt-2 ${sellerHint}`}>
-              Guarda primero la provincia y el municipio del negocio con el botón del mapa.
+              Elige la provincia y el municipio del negocio antes de guardar las zonas.
             </p>
           ) : null}
       </SellerSection>
@@ -853,9 +826,10 @@ export default function SellerProfile({ onSubsectionChange }) {
           initialLocation={location}
           onClose={() => setShowMap(false)}
           onConfirm={(value) => {
-            setLocation(value)
             setShowMap(false)
-            markDirty()
+            if (readOnly) return
+            setLocation(value)
+            void persistLocation(value)
           }}
         />
       )}

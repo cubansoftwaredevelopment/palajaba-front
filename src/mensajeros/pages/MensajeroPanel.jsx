@@ -120,7 +120,7 @@ export default function MensajeroPanel() {
   const { scrollerRef, scrollingToRef, scrollToPane } = usePaneScroller(PANES, {
     swipe: true,
     paneAttr: 'messengerPane',
-    rowSelector: '.leaflet-container, [data-pill-tabs]',
+    rowSelector: '.maplibregl-map, [data-pill-tabs]',
     onCommit(id) {
       setPane(id)
       setSettledId(id)

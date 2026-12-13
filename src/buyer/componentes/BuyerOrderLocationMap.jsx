@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
 import {
+  addSellerMapPin,
+  bounceMapPin,
   getCurrentMapPosition,
   SELLER_MAP_DEFAULT_CENTER,
   SELLER_MAP_DEFAULT_ZOOM,
   SELLER_MAP_LOCATION_ZOOM,
-  sellerMapMarkerIcon,
-  bounceMapPin,
 } from '../../map/utils/sellerMap.js'
-import { createAppMap } from '../../map/componentes/createAppMap.js'
+import { createAppMap, flyMapToLocation } from '../../map/componentes/createAppMap.js'
+import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
 export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = false, heightClass = 'h-64' }) {
@@ -24,6 +23,7 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
   const [locating, setLocating] = useState(false)
   const [locateError, setLocateError] = useState('')
   const [expanded, setExpanded] = useState(false)
+  const [mapApi, setMapApi] = useState(null)
   onChangeRef.current = onChange
 
   useEffect(() => {
@@ -32,27 +32,20 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
     const map = createAppMap(mapRef.current, {
       center: SELLER_MAP_DEFAULT_CENTER,
       zoom: SELLER_MAP_DEFAULT_ZOOM,
-      attributionControl: false,
     })
 
     function placeMarker(lat, lng) {
       selectedLocationRef.current = { lat, lng }
       if (markerRef.current) {
-        markerRef.current.setLatLng([lat, lng])
-        markerRef.current.dragging?.enable()
+        markerRef.current.setLngLat([lng, lat])
       } else {
-        const marker = L.marker([lat, lng], {
-          icon: sellerMapMarkerIcon,
-          draggable: true,
-          autoPan: true,
-        })
+        const marker = addSellerMapPin(map, lat, lng, { draggable: true })
         marker.on('dragend', () => {
           userMovedRef.current = true
-          const next = marker.getLatLng()
+          const next = marker.getLngLat()
           selectedLocationRef.current = { lat: next.lat, lng: next.lng }
           onChangeRef.current({ lat: next.lat, lng: next.lng })
         })
-        marker.addTo(map)
         markerRef.current = marker
       }
       bounceMapPin(markerRef.current)
@@ -61,25 +54,27 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
 
     map.on('click', (event) => {
       userMovedRef.current = true
-      placeMarker(event.latlng.lat, event.latlng.lng)
+      placeMarker(event.lngLat.lat, event.lngLat.lng)
     })
 
     mapInstanceRef.current = map
+    setMapApi(map)
     placeMarkerRef.current = placeMarker
     if (selectedLocationRef.current) {
       const { lat, lng } = selectedLocationRef.current
-      map.setView([lat, lng], SELLER_MAP_LOCATION_ZOOM)
+      map.jumpTo({ center: [lng, lat], zoom: SELLER_MAP_LOCATION_ZOOM })
       placeMarker(lat, lng)
     }
-    const resizeId = window.setTimeout(() => map.invalidateSize(), 80)
-    const resizeLateId = window.setTimeout(() => map.invalidateSize(), 320)
-    const observer = new ResizeObserver(() => map.invalidateSize())
+    const resizeId = window.setTimeout(() => map.resize(), 80)
+    const resizeLateId = window.setTimeout(() => map.resize(), 320)
+    const observer = new ResizeObserver(() => map.resize())
     observer.observe(mapRef.current)
 
     return () => {
       observer.disconnect()
       window.clearTimeout(resizeId)
       window.clearTimeout(resizeLateId)
+      setMapApi(null)
       map.remove()
       mapInstanceRef.current = null
       markerRef.current = null
@@ -93,7 +88,7 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
     const lng = initialCoords?.lng
     if (!map || userMovedRef.current || lat == null || lng == null) return
 
-    map.setView([lat, lng], SELLER_MAP_LOCATION_ZOOM)
+    map.jumpTo({ center: [lng, lat], zoom: SELLER_MAP_LOCATION_ZOOM })
     placeMarkerRef.current?.(lat, lng)
   }, [initialCoords?.lat, initialCoords?.lng])
 
@@ -107,8 +102,8 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
     try {
       const { lat, lng } = await getCurrentMapPosition()
       userMovedRef.current = true
-      map.setView([lat, lng], SELLER_MAP_LOCATION_ZOOM)
       placeMarker(lat, lng)
+      flyMapToLocation(map, { lat, lng, zoom: SELLER_MAP_LOCATION_ZOOM })
     } catch (error) {
       setLocateError(getUserFacingMessage(error, 'No se pudo obtener tu ubicación.'))
     } finally {
@@ -122,6 +117,7 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
     <div className={expanded ? 'fixed inset-0 z-[140] flex h-[100dvh] w-full animate-fade-in flex-col bg-brand-white p-0' : fill ? 'flex min-h-0 flex-1 flex-col' : ''}>
       <div className={`buyer-order-map relative overflow-hidden ${expanded ? 'min-h-0 flex-1 rounded-none border-0' : `rounded-2xl border border-brand-green/12 ${fill ? 'min-h-0 flex-1' : ''}`}`}>
         <div ref={mapRef} className={expanded || fill ? 'h-full min-h-0 w-full' : `${heightClass} w-full`} />
+        <MapViewControls map={mapApi} />
         <button
           type="button"
           onClick={() => setExpanded((value) => !value)}
@@ -145,7 +141,7 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
         >
           <svg viewBox="0 0 24 24" className={`h-5 w-5 ${locating ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /><circle cx="12" cy="12" r="8" /></svg>
         </button>
-        {locateError ? <p role="alert" className="absolute bottom-3 left-3 z-[1000] max-w-[70%] rounded-lg bg-white/95 px-3 py-2 text-xs text-red-700 shadow">{locateError}</p> : null}
+        {locateError ? <p role="alert" className="absolute bottom-3 left-16 z-[1000] max-w-[70%] rounded-lg bg-white/95 px-3 py-2 text-xs text-red-700 shadow">{locateError}</p> : null}
       </div>
       {!expanded ? <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/90">Arrastra el pin o toca el mapa para mover el punto.</p> : null}
     </div>

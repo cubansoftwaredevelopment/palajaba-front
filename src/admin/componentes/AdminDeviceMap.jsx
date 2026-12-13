@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
-import { SELLER_MAP_DEFAULT_CENTER, SELLER_MAP_DEFAULT_ZOOM } from '../../map/utils/sellerMap.js'
-import { createAppMap } from '../../map/componentes/createAppMap.js'
+import { addHtmlMarker, bindMarkerTip, SELLER_MAP_DEFAULT_CENTER, SELLER_MAP_DEFAULT_ZOOM } from '../../map/utils/sellerMap.js'
+import { createAppMap, fitMapPositions } from '../../map/componentes/createAppMap.js'
+import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 
 const BUYER_LOGO = '/images/states/loading.png'
 
@@ -45,8 +44,6 @@ const PHONE_SVG = `
   </svg>
 `
 
-const icons = new Map()
-
 function roleOf(marker) {
   if (marker.session_kind === 'seller') return 'seller'
   if (marker.session_kind === 'gestor') return 'gestor'
@@ -72,25 +69,10 @@ function badgeHtml(platform) {
   return COMPUTER_SVG
 }
 
-function markerIcon(marker) {
+function markerHtml(marker) {
   const role = roleOf(marker)
   const platform = platformOf(marker)
-  const key = `${role}:${platform}`
-  const cached = icons.get(key)
-  if (cached) return cached
-  const icon = L.divIcon({
-    className: 'admin-device-pin',
-    html: `<div class="admin-device-marker"><div class="admin-device-marker__face">${faceHtml(role)}</div><span class="admin-device-marker__badge">${badgeHtml(platform)}</span></div>`,
-    iconSize: [44, 44],
-    iconAnchor: [22, 22],
-    tooltipAnchor: [0, -24],
-  })
-  icons.set(key, icon)
-  return icon
-}
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  return `<div class="admin-device-marker"><div class="admin-device-marker__face">${faceHtml(role)}</div><span class="admin-device-marker__badge">${badgeHtml(platform)}</span></div>`
 }
 
 function markerLabel(marker) {
@@ -104,14 +86,15 @@ function markerLabel(marker) {
     : marker.platform === 'ios'
       ? 'iPhone'
       : 'Navegador'
-  return escapeHtml(`${role} · ${place}${marker.active ? ' · Activo' : ''}`)
+  return `${role} · ${place}${marker.active ? ' · Activo' : ''}`
 }
 
 function DeviceMapCanvas({ markers, frameKey, interactive }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
-  const layerRef = useRef(null)
+  const pinsRef = useRef([])
   const fittedKey = useRef(null)
+  const [mapApi, setMapApi] = useState(null)
 
   useEffect(() => {
     const node = containerRef.current
@@ -121,35 +104,41 @@ function DeviceMapCanvas({ markers, frameKey, interactive }) {
       zoom: SELLER_MAP_DEFAULT_ZOOM,
       interactive,
     })
-    layerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
-    requestAnimationFrame(() => map.invalidateSize())
-    const timer = window.setTimeout(() => map.invalidateSize(), 80)
+    setMapApi(map)
+    requestAnimationFrame(() => map.resize())
+    const timer = window.setTimeout(() => map.resize(), 80)
     return () => {
       window.clearTimeout(timer)
+      setMapApi(null)
       map.remove()
       mapRef.current = null
-      layerRef.current = null
+      pinsRef.current = []
     }
   }, [interactive])
 
   useEffect(() => {
     const map = mapRef.current
-    const layer = layerRef.current
-    if (!map || !layer) return
-    map.invalidateSize()
-    layer.clearLayers()
+    if (!map) return
+    map.resize()
+    pinsRef.current.forEach((pin) => pin.remove())
+    pinsRef.current = []
     const points = []
     for (const marker of markers ?? []) {
       if (marker.lat == null || marker.lng == null) continue
-      const latLng = [marker.lat, marker.lng]
-      points.push(latLng)
-      L.marker(latLng, { icon: markerIcon(marker), interactive })
-        .bindTooltip(markerLabel(marker), { direction: 'top' })
-        .addTo(layer)
+      points.push([marker.lat, marker.lng])
+      const pin = addHtmlMarker(map, {
+        lat: marker.lat,
+        lng: marker.lng,
+        className: 'admin-device-pin',
+        html: markerHtml(marker),
+        anchor: 'center',
+      })
+      bindMarkerTip(map, pin, markerLabel(marker))
+      pinsRef.current.push(pin)
     }
     if (points.length && fittedKey.current !== frameKey) {
-      map.fitBounds(L.latLngBounds(points), { padding: [24, 24], maxZoom: 15 })
+      fitMapPositions(map, points, { padding: 24, maxZoom: 15 })
       fittedKey.current = frameKey
     }
   }, [frameKey, interactive, markers])
@@ -157,6 +146,7 @@ function DeviceMapCanvas({ markers, frameKey, interactive }) {
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
+      {interactive ? <MapViewControls map={mapApi} tone="admin" /> : null}
       {(markers ?? []).length === 0 ? (
         <p className="pointer-events-none absolute inset-x-3 bottom-3 rounded-lg bg-zinc-950/80 px-3 py-2 text-center text-xs text-zinc-300">
           No hay coordenadas para mostrar.

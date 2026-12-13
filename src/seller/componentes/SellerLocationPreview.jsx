@@ -1,14 +1,16 @@
-import { useEffect, useRef } from 'react'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
-import { bounceMapPin, buyerMapMarkerIcon, sellerMapMarkerIcon, SELLER_MAP_LOCATION_ZOOM, SELLER_MAP_PREVIEW_ZOOM } from '../../map/utils/sellerMap.js'
-import { createAppMap } from '../../map/componentes/createAppMap.js'
+import { useEffect, useRef, useState } from 'react'
+import { addBuyerMapPin, addSellerMapPin, bounceMapPin, SELLER_MAP_LOCATION_ZOOM, SELLER_MAP_PREVIEW_ZOOM } from '../../map/utils/sellerMap.js'
+import { createAppMap, flyMapToLocation } from '../../map/componentes/createAppMap.js'
+import MapViewControls from '../../map/componentes/MapViewControls.jsx'
+
+const ORBIT_MS = 15000
 
 export default function SellerLocationPreview({
   location,
   interactive = false,
   viewOnly = false,
   banner = false,
+  orbit = false,
   mapClassName = '',
   viewer = null,
   mapControl = null,
@@ -16,9 +18,10 @@ export default function SellerLocationPreview({
 }) {
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
+  const [mapApi, setMapApi] = useState(null)
 
   useEffect(() => {
-    if (!mapRef.current || !location) return
+    if (!mapRef.current || !location) return undefined
 
     if (mapInstanceRef.current) {
       mapInstanceRef.current.remove()
@@ -31,44 +34,115 @@ export default function SellerLocationPreview({
       center,
       zoom: canExplore ? SELLER_MAP_LOCATION_ZOOM : SELLER_MAP_PREVIEW_ZOOM,
       interactive: canExplore,
-      attributionControl: interactive,
       boxZoom: interactive,
+      ...(orbit ? { pitch: 30 } : {}),
     })
-    const storeMarker = L.marker(center, { icon: sellerMapMarkerIcon }).addTo(map)
+    const storeMarker = addSellerMapPin(map, location.lat, location.lng)
     bounceMapPin(storeMarker)
 
     const viewerLat = Number(viewer?.lat)
     const viewerLng = Number(viewer?.lng)
     const hasViewer = Number.isFinite(viewerLat) && Number.isFinite(viewerLng)
-    const bounds = hasViewer ? L.latLngBounds([center, [viewerLat, viewerLng]]) : null
     if (hasViewer) {
-      const viewerMarker = L.marker([viewerLat, viewerLng], { icon: buyerMapMarkerIcon, title: 'Tu ubicación' }).addTo(map)
+      const viewerMarker = addBuyerMapPin(map, viewerLat, viewerLng, { title: 'Tu ubicación' })
       bounceMapPin(viewerMarker)
     }
 
-    const fitMap = (shouldFrame) => {
-      map.invalidateSize()
-      if (!shouldFrame || !bounds) return
-      map.fitBounds(bounds, {
-        padding: [32, 32],
-        maxZoom: canExplore ? SELLER_MAP_LOCATION_ZOOM : SELLER_MAP_PREVIEW_ZOOM,
+    let flewToViewer = false
+    const fitMap = () => {
+      map.resize()
+      if (orbit || !hasViewer) return
+      if (flewToViewer) return
+      flewToViewer = true
+      flyMapToLocation(map, {
+        lat: viewerLat,
+        lng: viewerLng,
+        zoom: canExplore ? SELLER_MAP_LOCATION_ZOOM : SELLER_MAP_PREVIEW_ZOOM,
       })
     }
 
     mapInstanceRef.current = map
-    const timer = setTimeout(() => fitMap(true), canExplore ? 150 : 80)
-    const lateTimer = setTimeout(() => fitMap(true), 320)
-    const observer = new ResizeObserver(() => fitMap(!canExplore))
+    setMapApi(map)
+
+    let frameId = 0
+    let lastTick = 0
+    let bearing = 0
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const pin = [location.lng, location.lat]
+
+    const onScreen = () => {
+      const node = mapRef.current
+      if (!node || document.hidden) return false
+      const rect = node.getBoundingClientRect()
+      if (rect.width < 8 || rect.height < 8) return false
+      const visibleHeight = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
+      const visibleWidth = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0)
+      return visibleHeight / rect.height >= 0.2 && visibleWidth / rect.width >= 0.2
+    }
+
+    const tick = (now) => {
+      frameId = 0
+      if (!onScreen()) {
+        lastTick = 0
+        return
+      }
+      if (lastTick) bearing = (bearing + ((now - lastTick) / ORBIT_MS) * 360) % 360
+      lastTick = now
+      map.jumpTo({ center: pin, pitch: 30, bearing })
+      frameId = requestAnimationFrame(tick)
+    }
+
+    const syncOrbit = () => {
+      if (!orbit || reducedMotion) return
+      if (onScreen()) {
+        if (!frameId) frameId = requestAnimationFrame(tick)
+        return
+      }
+      lastTick = 0
+      if (frameId) {
+        cancelAnimationFrame(frameId)
+        frameId = 0
+      }
+    }
+
+    const timer = setTimeout(fitMap, canExplore ? 150 : 80)
+    const lateTimer = setTimeout(() => {
+      fitMap()
+      syncOrbit()
+    }, 320)
+    const observer = new ResizeObserver(() => {
+      fitMap()
+      syncOrbit()
+    })
     observer.observe(mapRef.current)
+
+    let intersection
+    if (orbit) {
+      map.jumpTo({ center: pin, pitch: 30, bearing: 0 })
+      if (!reducedMotion) {
+        intersection = new IntersectionObserver(() => syncOrbit(), { threshold: [0, 0.2] })
+        intersection.observe(mapRef.current)
+        document.addEventListener('visibilitychange', syncOrbit)
+        window.addEventListener('scroll', syncOrbit, true)
+        window.addEventListener('resize', syncOrbit)
+        syncOrbit()
+      }
+    }
 
     return () => {
       observer.disconnect()
+      intersection?.disconnect()
+      document.removeEventListener('visibilitychange', syncOrbit)
+      window.removeEventListener('scroll', syncOrbit, true)
+      window.removeEventListener('resize', syncOrbit)
+      if (frameId) cancelAnimationFrame(frameId)
       clearTimeout(timer)
       clearTimeout(lateTimer)
+      setMapApi(null)
       map.remove()
       mapInstanceRef.current = null
     }
-  }, [banner, interactive, viewOnly, location?.lat, location?.lng, viewer?.lat, viewer?.lng])
+  }, [banner, interactive, viewOnly, orbit, location?.lat, location?.lng, viewer?.lat, viewer?.lng])
 
   if (!location) return null
 
@@ -102,6 +176,7 @@ export default function SellerLocationPreview({
               : 'Mapa con la ubicación de tu negocio'
           }
         />
+        {fills ? <MapViewControls map={mapApi} /> : null}
         {mapControl}
         {!interactive ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-brand-white/90 to-transparent" />

@@ -1,38 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
 
 import { adminCard, adminMuted, adminSubtle } from './adminStyles.js'
-import { SELLER_MAP_DEFAULT_CENTER, SELLER_MAP_DEFAULT_ZOOM } from '../../map/utils/sellerMap.js'
-import { createAppMap } from '../../map/componentes/createAppMap.js'
-
-const pinIcon = L.divIcon({
-  className: 'admin-device-pin',
-  html: '<div class="admin-order-pin"></div>',
-  iconSize: [22, 22],
-  iconAnchor: [11, 20],
-  tooltipAnchor: [0, -30],
-})
+import { addHtmlMarker, bindMarkerTip, SELLER_MAP_DEFAULT_CENTER, SELLER_MAP_DEFAULT_ZOOM } from '../../map/utils/sellerMap.js'
+import { createAppMap, fitMapPositions } from '../../map/componentes/createAppMap.js'
+import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 
 function formatCount(value) {
   return Math.round(Number(value) || 0).toLocaleString('es')
 }
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
-
 function pinLabel(pin) {
   const place = pin.address ? pin.address : 'Sin dirección escrita'
-  return `${escapeHtml(pin.store_name)} · ${escapeHtml(place)}`
+  return `${pin.store_name} · ${place}`
 }
 
 function OrderPinsCanvas({ pins, frameKey, interactive }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
-  const layerRef = useRef(null)
+  const pinsRef = useRef([])
   const fittedKey = useRef(null)
+  const [mapApi, setMapApi] = useState(null)
 
   useEffect(() => {
     const node = containerRef.current
@@ -42,35 +30,41 @@ function OrderPinsCanvas({ pins, frameKey, interactive }) {
       zoom: SELLER_MAP_DEFAULT_ZOOM,
       interactive,
     })
-    layerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
-    requestAnimationFrame(() => map.invalidateSize())
-    const timer = window.setTimeout(() => map.invalidateSize(), 80)
+    setMapApi(map)
+    requestAnimationFrame(() => map.resize())
+    const timer = window.setTimeout(() => map.resize(), 80)
     return () => {
       window.clearTimeout(timer)
+      setMapApi(null)
       map.remove()
       mapRef.current = null
-      layerRef.current = null
+      pinsRef.current = []
     }
   }, [interactive])
 
   useEffect(() => {
     const map = mapRef.current
-    const layer = layerRef.current
-    if (!map || !layer) return
-    map.invalidateSize()
-    layer.clearLayers()
+    if (!map) return
+    map.resize()
+    pinsRef.current.forEach((pin) => pin.remove())
+    pinsRef.current = []
     const points = []
     for (const pin of pins ?? []) {
       if (pin.lat == null || pin.lng == null) continue
-      const latLng = [pin.lat, pin.lng]
-      points.push(latLng)
-      L.marker(latLng, { icon: pinIcon, interactive })
-        .bindTooltip(pinLabel(pin), { direction: 'top' })
-        .addTo(layer)
+      points.push([pin.lat, pin.lng])
+      const marker = addHtmlMarker(map, {
+        lat: pin.lat,
+        lng: pin.lng,
+        className: 'admin-device-pin',
+        html: '<div class="admin-order-pin"></div>',
+        anchor: 'bottom',
+      })
+      bindMarkerTip(map, marker, pinLabel(pin))
+      pinsRef.current.push(marker)
     }
     if (points.length && fittedKey.current !== frameKey) {
-      map.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 15 })
+      fitMapPositions(map, points, { padding: 28, maxZoom: 15 })
       fittedKey.current = frameKey
     }
   }, [frameKey, interactive, pins])
@@ -78,6 +72,7 @@ function OrderPinsCanvas({ pins, frameKey, interactive }) {
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
+      {interactive ? <MapViewControls map={mapApi} tone="admin" /> : null}
       {(pins ?? []).length === 0 ? (
         <p className="pointer-events-none absolute inset-x-3 bottom-3 rounded-lg bg-zinc-950/80 px-3 py-2 text-center text-xs text-zinc-300">
           Ningún pedido a domicilio de este periodo tiene un punto en el mapa.

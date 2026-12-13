@@ -286,7 +286,7 @@ function StoreBannerPreview({ banners, profile }) {
             <BuyerStoreBannerCover banners={banners} />
           ) : profile?.business_location ? (
             <div className={`relative z-0 block w-full overflow-hidden bg-brand-green/10 ${storeBannerAspectClass}`} aria-hidden="true">
-              <SellerLocationPreview location={profile.business_location} banner />
+              <SellerLocationPreview location={profile.business_location} banner orbit />
               <span className="pointer-events-none absolute bottom-14 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[0.65rem] font-bold text-brand-green shadow-sm">
                 Ver mapa
               </span>

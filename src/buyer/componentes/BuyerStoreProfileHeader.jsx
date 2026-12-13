@@ -138,7 +138,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
             className={`relative z-0 block w-full cursor-pointer overflow-hidden bg-brand-green/10 text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 ${storeBannerAspectClass}`}
             aria-label="Ver ubicación en el mapa"
           >
-            <SellerLocationPreview location={catalog.business_location} banner />
+            <SellerLocationPreview location={catalog.business_location} banner orbit />
             <span className="pointer-events-none absolute bottom-14 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[0.65rem] font-bold text-brand-green shadow-sm">
               Ver mapa
             </span>

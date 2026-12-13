@@ -174,7 +174,7 @@ export default function SellerLayout() {
   const { scrollerRef, scrollingToRef, scrollToPane } = usePaneScroller(SELLER_PANES, {
     swipe: true,
     paneAttr: 'sellerPane',
-    rowSelector: '.leaflet-container, [data-pill-tabs]',
+    rowSelector: '.maplibregl-map, [data-pill-tabs]',
     onStart: setActiveId,
     onArrive: setSettledId,
   })

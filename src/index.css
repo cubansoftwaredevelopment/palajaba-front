@@ -727,23 +727,38 @@ html.native-app .app-modal-panel {
     animation: success-check-fade 0.4s ease-out 0.35s forwards;
   }
 
-  /* Leaflet: mantener el mapa de vista previa dentro de su tarjeta al hacer scroll */
-  .seller-location-preview .leaflet-container {
+  /* El mapa de vista previa se queda dentro de su tarjeta al hacer scroll */
+  .maplibregl-map {
+    font-family: inherit;
+  }
+
+  .maplibregl-map.absolute {
+    position: absolute;
+    height: 100%;
+    width: 100%;
+  }
+
+  .maplibregl-ctrl-attrib,
+  .maplibregl-ctrl-attrib-button {
+    display: none !important;
+  }
+
+  .maplibregl-ctrl-group {
+    border: none !important;
+    box-shadow: 0 2px 8px rgba(89, 128, 44, 0.16);
+  }
+
+  .maplibregl-ctrl-group button {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+  }
+
+  .seller-location-preview .maplibregl-map {
     z-index: 0;
   }
 
-  .seller-location-preview .leaflet-pane {
-    z-index: auto;
-  }
-
-  .seller-location-preview--interactive .leaflet-container {
+  .seller-location-preview--interactive .maplibregl-map {
     touch-action: none;
-  }
-
-  .seller-location-preview--interactive .leaflet-control-zoom a {
-    min-width: 2.25rem;
-    min-height: 2.25rem;
-    line-height: 2.25rem;
   }
 
   .seller-map-pin,
@@ -758,22 +773,15 @@ html.native-app .app-modal-panel {
     animation: route-pin-float 1.6s ease-in-out infinite;
   }
 
-  .buyer-order-map .leaflet-container {
+  .buyer-order-map .maplibregl-map {
     z-index: 0;
-    font-family: inherit;
   }
 
-  .buyer-order-map .leaflet-control-zoom a {
-    min-width: 2.25rem;
-    min-height: 2.25rem;
-    line-height: 2.25rem;
-  }
-
-  .buyer-order-map .leaflet-marker-draggable {
+  .buyer-order-map .maplibregl-marker {
     cursor: grab;
   }
 
-  .buyer-order-map .leaflet-control-attribution {
+  .buyer-order-map .maplibregl-ctrl-attrib {
     display: none;
   }
 
@@ -781,7 +789,7 @@ html.native-app .app-modal-panel {
     isolation: isolate;
   }
 
-  .admin-device-map .leaflet-container {
+  .admin-device-map .maplibregl-map {
     z-index: 0;
     height: 100%;
     width: 100%;
@@ -789,28 +797,17 @@ html.native-app .app-modal-panel {
     background: #18181b;
   }
 
-  .admin-device-map .leaflet-pane {
-    z-index: auto;
-  }
-
-  .admin-device-map .leaflet-control-zoom {
-    border: none;
+  .admin-device-map .maplibregl-ctrl-group {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
   }
 
-  .admin-device-map .leaflet-control-zoom a {
-    min-width: 2.25rem;
-    min-height: 2.25rem;
-    width: 2.25rem;
-    height: 2.25rem;
-    line-height: 2.25rem;
+  .admin-device-map .maplibregl-ctrl-group button {
     background-color: #fdfbf2;
     color: #18181b;
   }
 
-  .admin-device-map .leaflet-control-zoom a:hover {
+  .admin-device-map .maplibregl-ctrl-group button:hover {
     background-color: #fff;
-    color: #18181b;
   }
 
   .admin-device-pin {
@@ -1246,11 +1243,11 @@ html.seller-dark .catalog-theme-scope {
   --color-zinc-950: #fffdfb !important;
 }
 
-html.seller-dark .catalog-theme-scope .leaflet-container {
+html.seller-dark .catalog-theme-scope .maplibregl-map {
   background: #14120e;
 }
 
-html.seller-dark .catalog-theme-scope .leaflet-tile-pane {
+html.seller-dark .catalog-theme-scope .maplibregl-canvas {
   filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.95);
 }
 
@@ -1355,6 +1352,7 @@ button.jaba-remove-btn:active:not(:disabled) {
   }
 }
 
-.map-allows-page-scroll .leaflet-container {
+.map-allows-page-scroll .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan,
+.map-allows-page-scroll .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas {
   touch-action: pan-y pinch-zoom;
 }

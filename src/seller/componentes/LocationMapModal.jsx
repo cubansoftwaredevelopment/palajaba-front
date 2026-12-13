@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
 import {
+  addSellerMapPin,
+  bounceMapPin,
   getCurrentMapPosition,
   SELLER_MAP_DEFAULT_CENTER,
   SELLER_MAP_DEFAULT_ZOOM,
   SELLER_MAP_LOCATION_ZOOM,
-  sellerMapMarkerIcon,
-  bounceMapPin,
 } from '../../map/utils/sellerMap.js'
-import { createAppMap } from '../../map/componentes/createAppMap.js'
+import { createAppMap, flyMapToLocation } from '../../map/componentes/createAppMap.js'
+import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
 import SellerModalPortal from './SellerModalPortal.jsx'
 
@@ -30,6 +29,7 @@ export default function LocationMapModal({ initialLocation, onConfirm, onClose: 
   const [expanded, setExpanded] = useState(false)
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
+  const [mapApi, setMapApi] = useState(null)
   const placeMarkerRef = useRef(null)
 
   placeMarkerRef.current = (lat, lng) => {
@@ -42,9 +42,9 @@ export default function LocationMapModal({ initialLocation, onConfirm, onClose: 
     }
     setHasPoint(true)
     if (markerRef.current) {
-      markerRef.current.setLatLng([lat, lng])
+      markerRef.current.setLngLat([lng, lat])
     } else {
-      markerRef.current = L.marker([lat, lng], { icon: sellerMapMarkerIcon }).addTo(map)
+      markerRef.current = addSellerMapPin(map, lat, lng)
     }
     bounceMapPin(markerRef.current)
   }
@@ -57,28 +57,29 @@ export default function LocationMapModal({ initialLocation, onConfirm, onClose: 
       : SELLER_MAP_DEFAULT_CENTER
 
     const zoom = initialLocation ? SELLER_MAP_LOCATION_ZOOM : SELLER_MAP_DEFAULT_ZOOM
-    const map = createAppMap(mapRef.current, { center: start, zoom, attributionControl: true })
+    const map = createAppMap(mapRef.current, { center: start, zoom })
 
     if (initialLocation) {
       placeMarkerRef.current(initialLocation.lat, initialLocation.lng)
     } else {
       getCurrentMapPosition()
         .then(({ lat, lng }) => {
-          map.setView([lat, lng], SELLER_MAP_LOCATION_ZOOM)
+          map.jumpTo({ center: [lng, lat], zoom: SELLER_MAP_LOCATION_ZOOM })
           placeMarkerRef.current(lat, lng)
         })
         .catch(() => {})
     }
 
     map.on('click', (event) => {
-      const { lat, lng } = event.latlng
-      placeMarkerRef.current(lat, lng)
+      placeMarkerRef.current(event.lngLat.lat, event.lngLat.lng)
     })
 
     mapInstanceRef.current = map
-    setTimeout(() => map.invalidateSize(), 100)
+    setMapApi(map)
+    setTimeout(() => map.resize(), 100)
 
     return () => {
+      setMapApi(null)
       map.remove()
       mapInstanceRef.current = null
       markerRef.current = null
@@ -86,7 +87,7 @@ export default function LocationMapModal({ initialLocation, onConfirm, onClose: 
   }, [initialLocation])
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => mapInstanceRef.current?.invalidateSize(), 120)
+    const timeout = window.setTimeout(() => mapInstanceRef.current?.resize(), 120)
     return () => window.clearTimeout(timeout)
   }, [expanded])
 
@@ -112,8 +113,8 @@ export default function LocationMapModal({ initialLocation, onConfirm, onClose: 
     setLocationError('')
     try {
       const { lat, lng } = await getCurrentMapPosition()
-      mapInstanceRef.current?.setView([lat, lng], SELLER_MAP_LOCATION_ZOOM)
       placeMarkerRef.current?.(lat, lng)
+      flyMapToLocation(mapInstanceRef.current, { lat, lng, zoom: SELLER_MAP_LOCATION_ZOOM })
     } catch (error) {
       setLocationError(error instanceof Error ? error.message : 'No se pudo obtener tu ubicación.')
     } finally {
@@ -177,6 +178,7 @@ export default function LocationMapModal({ initialLocation, onConfirm, onClose: 
 
           <div className="relative z-0 min-h-0 flex-1">
             <div ref={mapRef} className="h-full w-full" />
+            <MapViewControls map={mapApi} />
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-2 border-t border-brand-green/8 px-3 py-2">

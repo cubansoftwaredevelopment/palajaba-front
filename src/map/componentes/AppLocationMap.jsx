@@ -1,31 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import L from 'leaflet'
-import { buyerMapMarkerIcon, getCurrentMapPosition } from '../utils/sellerMap.js'
+import { addBuyerMapPin, addHtmlMarker, getCurrentMapPosition } from '../utils/sellerMap.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
-import { createAppMap } from './createAppMap.js'
+import { createAppMap, fitMapPositions, flyMapToLocation, setRouteTrail } from './createAppMap.js'
+import MapViewControls from './MapViewControls.jsx'
 
 function escapeHtml(value) {
   return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-function addressPin(label, photoUrl) {
+function addressPinHtml(label, photoUrl) {
   const text = escapeHtml(label || 'Entrega')
   const photo = escapeHtml(resolveMediaUrl(photoUrl) || '')
   const caption = `<div style="max-width:9.5rem;border-radius:14px;background:#59802c;color:#fdfbf2;padding:6px 8px;font:600 11px/1.3 sans-serif;text-align:center;box-shadow:0 8px 18px rgba(89,128,44,.28)">${text}</div>`
   const face = photo
     ? `<img src="${photo}" alt="" style="width:54px;height:54px;border-radius:999px;object-fit:cover;border:3px solid #fdfbf2;box-shadow:0 8px 18px rgba(89,128,44,.28)">`
     : ''
-  return L.divIcon({
-    className: 'route-map-pin',
-    html: `<div class="route-pin__float" style="display:flex;flex-direction:column;align-items:center;gap:4px">${caption}${face}<div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:8px solid #59802c"></div></div>`,
-    iconSize: [152, photo ? 118 : 64],
-    iconAnchor: [76, photo ? 118 : 64],
-  })
+  return `<div class="route-pin__float" style="display:flex;flex-direction:column;align-items:center;gap:4px">${caption}${face}<div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:8px solid #59802c"></div></div>`
 }
 
-function courierPin(profileUrl, vehicleUrl) {
+function courierPinHtml(profileUrl, vehicleUrl) {
   const profile = escapeHtml(resolveMediaUrl(profileUrl) || '')
   const vehicle = escapeHtml(resolveMediaUrl(vehicleUrl) || '')
   const face = profile
@@ -34,12 +29,7 @@ function courierPin(profileUrl, vehicleUrl) {
   const ride = vehicle
     ? `<img src="${vehicle}" alt="" style="width:50%;height:100%;object-fit:cover;object-position:center;background:#fdfbf2">`
     : '<span style="width:50%;height:100%;background:#59802c"></span>'
-  return L.divIcon({
-    className: 'route-map-pin',
-    html: `<button type="button" class="route-pin__float" style="display:block;border:0;background:transparent;padding:0;cursor:pointer"><span style="display:flex;width:54px;height:54px;overflow:hidden;border-radius:999px;border:3px solid #fdfbf2;box-shadow:0 8px 18px rgba(89,128,44,.28)">${face}${ride}</span></button>`,
-    iconSize: [54, 54],
-    iconAnchor: [27, 54],
-  })
+  return `<button type="button" class="route-pin__float" style="display:block;border:0;background:transparent;padding:0;cursor:pointer"><span style="display:flex;width:54px;height:54px;overflow:hidden;border-radius:999px;border:3px solid #fdfbf2;box-shadow:0 8px 18px rgba(89,128,44,.28)">${face}${ride}</span></button>`
 }
 
 const controlClass = 'absolute z-[1000] grid h-11 w-11 place-items-center rounded-xl border border-brand-green/15 bg-brand-white/95 text-brand-green shadow-lg backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 disabled:opacity-60'
@@ -65,12 +55,16 @@ export default function AppLocationMap({
   const layers = useRef([])
   const liveMarker = useRef(null)
   const centeredLive = useRef(false)
+  const onCourierClickRef = useRef(onCourierClick)
+  const skipFitRef = useRef(false)
+  const [mapApi, setMapApi] = useState(null)
   const [expanded, setExpanded] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [inlineFade, setInlineFade] = useState(false)
   const [located, setLocated] = useState(null)
   const [locating, setLocating] = useState(false)
   const [locateError, setLocateError] = useState('')
+  onCourierClickRef.current = onCourierClick
   const here = liveFollow ? (current || located) : (located || current)
   const routeKey = JSON.stringify({
     destination: destination?.lat != null ? [destination.lat, destination.lng, destination.label || '', destination.customer_photo_url || ''] : null,
@@ -79,16 +73,15 @@ export default function AppLocationMap({
     pins: pins.map((pin) => [pin.lat, pin.lng, pin.label || '']),
     courier: courier?.lat != null ? [courier.lat, courier.lng, courier.profilePhoto || '', courier.vehiclePhoto || ''] : null,
   })
+  const interactive = !fullscreen || expanded
 
   useEffect(() => {
     const node = mapRef.current
     if (!node) return undefined
     const center = here || destination || points[points.length - 1] || { lat: 23.13, lng: -82.38 }
-    const interactive = !fullscreen || expanded
     const map = createAppMap(node, {
       center,
       zoom: 15,
-      attributionControl: false,
       zoomControl: false,
       dragging: interactive,
       scrollWheelZoom: interactive,
@@ -96,14 +89,17 @@ export default function AppLocationMap({
       doubleClickZoom: interactive,
       boxZoom: interactive,
       keyboard: interactive,
+      interactive,
     })
     mapInstance.current = map
-    const observer = new ResizeObserver(() => map.invalidateSize())
+    setMapApi(map)
+    const observer = new ResizeObserver(() => map.resize())
     observer.observe(node)
     return () => {
       observer.disconnect()
       liveMarker.current = null
       centeredLive.current = false
+      setMapApi(null)
       map.remove()
       mapInstance.current = null
       layers.current = []
@@ -118,32 +114,40 @@ export default function AppLocationMap({
     const line = points.filter((point) => point.lat != null && point.lng != null).map((point) => [point.lat, point.lng])
     const trail = line.length > 1 ? line.slice(0, -1) : []
     const step = Math.max(1, Math.ceil(trail.length / 80))
-    for (const [lat, lng] of trail.filter((_, index) => index % step === 0)) {
-      next.push(L.circleMarker([lat, lng], {
-        radius: 4,
-        color: '#fdfbf2',
-        weight: 1,
-        fillColor: '#59802c',
-        fillOpacity: 1,
-      }).addTo(map))
-    }
+    const trailCoords = trail.filter((_, index) => index % step === 0).map(([lat, lng]) => [lng, lat])
+    const cancelTrail = setRouteTrail(map, trailCoords)
     if (destination?.lat != null && destination?.lng != null) {
-      next.push(L.marker([destination.lat, destination.lng], { icon: addressPin(destination.label, destination.customer_photo_url), title: destination.label || 'Entrega' }).addTo(map))
+      next.push(addHtmlMarker(map, {
+        lat: destination.lat,
+        lng: destination.lng,
+        className: 'route-map-pin',
+        html: addressPinHtml(destination.label, destination.customer_photo_url),
+        title: destination.label || 'Entrega',
+      }))
     }
     for (const pin of pins) {
       if (pin?.lat == null || pin?.lng == null) continue
-      next.push(L.marker([pin.lat, pin.lng], { icon: addressPin(pin.label), title: pin.label || 'Entrega' }).addTo(map))
+      next.push(addHtmlMarker(map, {
+        lat: pin.lat,
+        lng: pin.lng,
+        className: 'route-map-pin',
+        html: addressPinHtml(pin.label),
+        title: pin.label || 'Entrega',
+      }))
     }
     if (courier?.lat != null && courier?.lng != null) {
-      const marker = L.marker([courier.lat, courier.lng], {
-        icon: courierPin(courier.profilePhoto, courier.vehiclePhoto),
+      const marker = addHtmlMarker(map, {
+        lat: courier.lat,
+        lng: courier.lng,
+        className: 'route-map-pin',
+        html: courierPinHtml(courier.profilePhoto, courier.vehiclePhoto),
         title: courier.name || 'Mensajero',
-      }).addTo(map)
-      marker.on('click', () => onCourierClick?.())
+      })
+      marker.getElement().addEventListener('click', () => onCourierClickRef.current?.())
       next.push(marker)
     }
     if (!liveFollow && here?.lat != null && here?.lng != null) {
-      next.push(L.marker([here.lat, here.lng], { icon: buyerMapMarkerIcon, title: 'Ubicación actual' }).addTo(map))
+      next.push(addBuyerMapPin(map, here.lat, here.lng))
     }
     layers.current = next
     const bounds = [...line]
@@ -153,10 +157,14 @@ export default function AppLocationMap({
     }
     if (courier?.lat != null && courier?.lng != null) bounds.push([courier.lat, courier.lng])
     if (!liveFollow && here?.lat != null && here?.lng != null) bounds.push([here.lat, here.lng])
-    if (!liveFollow && bounds.length > 1) map.fitBounds(bounds, { padding: [28, 28] })
-    else if (!liveFollow && bounds.length === 1) map.setView(bounds[0], 15)
-    const timer = window.setTimeout(() => map.invalidateSize(), 60)
-    return () => window.clearTimeout(timer)
+    if (skipFitRef.current) skipFitRef.current = false
+    else if (!liveFollow && bounds.length > 1) fitMapPositions(map, bounds, { padding: 28 })
+    else if (!liveFollow && bounds.length === 1) map.jumpTo({ center: [bounds[0][1], bounds[0][0]], zoom: 15 })
+    const timer = window.setTimeout(() => map.resize(), 60)
+    return () => {
+      cancelTrail()
+      window.clearTimeout(timer)
+    }
   }, [routeKey, expanded, liveFollow])
 
   useEffect(() => {
@@ -164,13 +172,13 @@ export default function AppLocationMap({
     const map = mapInstance.current
     if (!map || here?.lat == null || here?.lng == null) return undefined
     if (!liveMarker.current) {
-      liveMarker.current = L.marker([here.lat, here.lng], { icon: buyerMapMarkerIcon, title: 'Ubicación actual' }).addTo(map)
+      liveMarker.current = addBuyerMapPin(map, here.lat, here.lng)
     } else {
-      liveMarker.current.setLatLng([here.lat, here.lng])
+      liveMarker.current.setLngLat([here.lng, here.lat])
     }
     if (here.live && !centeredLive.current) {
       centeredLive.current = true
-      map.setView([here.lat, here.lng], 16)
+      map.jumpTo({ center: [here.lng, here.lat], zoom: 16 })
     }
     return undefined
   }, [liveFollow, here, expanded, fullscreen])
@@ -207,9 +215,12 @@ export default function AppLocationMap({
     setLocating(true)
     try {
       const point = await getCurrentMapPosition()
-      if (!liveFollow) setLocated(point)
+      if (!liveFollow) {
+        skipFitRef.current = true
+        setLocated(point)
+      }
       centeredLive.current = true
-      mapInstance.current?.setView([point.lat, point.lng], 16)
+      flyMapToLocation(mapInstance.current, point)
       await onLocate?.(point)
     } catch (error) {
       setLocateError(error.message || 'No se pudo obtener tu ubicación.')
@@ -246,7 +257,13 @@ export default function AppLocationMap({
       animate={{ opacity: isCover && leaving ? 0 : 1 }}
       transition={reduced ? { duration: 0 } : mapFade}
     >
-      <div ref={mapRef} className="absolute inset-0" role="img" aria-label="Mapa de la ruta" />
+      <div ref={mapRef} className="absolute inset-0 h-full w-full" role="img" aria-label="Mapa de la ruta" />
+      {interactive ? (
+        <MapViewControls
+          map={mapApi}
+          compassClassName={onBack ? 'left-3 top-[max(4.25rem,calc(3.25rem+var(--safe-top)))]' : undefined}
+        />
+      ) : null}
       {onBack ? (
         <button type="button" onClick={onBack} aria-label="Volver" className={`${controlClass} left-3 top-3`}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 18 9 12l6-6" /></svg>
@@ -279,7 +296,7 @@ export default function AppLocationMap({
       >
         <svg viewBox="0 0 24 24" className={`h-5 w-5 ${locating ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /><circle cx="12" cy="12" r="8" /></svg>
       </button>
-      {locateError ? <p role="alert" className={`absolute left-3 z-[1000] max-w-[70%] rounded-lg bg-white/95 px-3 py-2 text-xs text-red-700 shadow ${expanded ? 'bottom-[max(4.5rem,calc(3.25rem+var(--safe-bottom)))]' : 'bottom-3'}`}>{locateError}</p> : null}
+      {locateError ? <p role="alert" className={`absolute left-16 z-[1000] max-w-[70%] rounded-lg bg-white/95 px-3 py-2 text-xs text-red-700 shadow ${expanded ? 'bottom-[max(4.5rem,calc(3.25rem+var(--safe-bottom)))]' : 'bottom-3'}`}>{locateError}</p> : null}
     </motion.div>
   )
 

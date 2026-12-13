@@ -40,7 +40,7 @@ const SWIPE_MEDIA = '(max-width: 1023px)'
 const SWIPE_DISTANCE = 80
 const SWIPE_FLICK = 0.65
 const SWIPE_IGNORE =
-  'button, a, input, textarea, select, label, [role="slider"], [draggable="true"], .leaflet-container, [data-swipe-ignore]'
+  'button, a, input, textarea, select, label, [role="slider"], [draggable="true"], .maplibregl-map, [data-swipe-ignore]'
 
 function swipeEnabled() {
   return window.matchMedia(SWIPE_MEDIA).matches

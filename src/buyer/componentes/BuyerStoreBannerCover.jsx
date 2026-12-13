@@ -9,7 +9,7 @@ export const storeBannerAspectClass = 'aspect-[160/81]'
 
 export function storeHasCoverPhoto(banners) {
   return (banners ?? []).some(
-    (banner) => banner?.image_url && !isUnservableLegacyBannerUrl(banner.image_url),
+    (banner) => banner?.is_active !== false && banner?.image_url && !isUnservableLegacyBannerUrl(banner.image_url),
   )
 }
 
@@ -100,6 +100,7 @@ export default function BuyerStoreBannerCover({ banners = NO_BANNERS }) {
     () =>
       banners.filter(
         (banner) =>
+          banner?.is_active !== false &&
           banner?.image_url &&
           !isUnservableLegacyBannerUrl(banner.image_url) &&
           !failedIds.has(banner.id),

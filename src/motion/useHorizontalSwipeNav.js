@@ -45,7 +45,7 @@ function horizontalScroller(node) {
 function ignoredTarget(node) {
   if (!(node instanceof Element)) return true
   return Boolean(
-    node.closest('input, textarea, select, [contenteditable="true"], [role="slider"], .leaflet-container, [data-swipe-ignore]'),
+    node.closest('input, textarea, select, [contenteditable="true"], [role="slider"], .maplibregl-map, [data-swipe-ignore]'),
   )
 }
 

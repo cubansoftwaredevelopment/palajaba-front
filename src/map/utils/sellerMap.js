@@ -1,7 +1,7 @@
-import L from 'leaflet'
+import { Marker, Popup } from 'maplibre-gl'
 
 export const SELLER_MAP_DEFAULT_CENTER = [23.1136, -82.3666]
-export const SELLER_MAP_DEFAULT_ZOOM = 13
+export const SELLER_MAP_DEFAULT_ZOOM = 15
 export const SELLER_MAP_PREVIEW_ZOOM = 15
 export const SELLER_MAP_LOCATION_ZOOM = 16
 
@@ -19,13 +19,6 @@ const SELLER_MAP_PIN_HTML = `
   </div>
 `
 
-export const sellerMapMarkerIcon = L.divIcon({
-  className: 'seller-map-pin',
-  html: SELLER_MAP_PIN_HTML,
-  iconSize: [36, 48],
-  iconAnchor: [18, 48],
-})
-
 const BUYER_MAP_PIN_HTML = `
   <div class="seller-map-pin__bounce">
     <svg width="36" height="48" viewBox="0 0 36 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block">
@@ -41,12 +34,58 @@ const BUYER_MAP_PIN_HTML = `
   </div>
 `
 
-export const buyerMapMarkerIcon = L.divIcon({
-  className: 'seller-map-pin',
-  html: BUYER_MAP_PIN_HTML,
-  iconSize: [36, 48],
-  iconAnchor: [18, 48],
-})
+export function addHtmlMarker(map, { lat, lng, html, className = '', anchor = 'bottom', draggable = false, title = '' }) {
+  const element = document.createElement('div')
+  element.className = className
+  element.innerHTML = html
+  if (title) element.title = title
+  return new Marker({
+    element,
+    anchor,
+    draggable,
+    pitchAlignment: 'viewport',
+    rotationAlignment: 'viewport',
+  }).setLngLat([lng, lat]).addTo(map)
+}
+
+export function addSellerMapPin(map, lat, lng, { draggable = false, title = '' } = {}) {
+  return addHtmlMarker(map, {
+    lat,
+    lng,
+    html: SELLER_MAP_PIN_HTML,
+    className: 'seller-map-pin',
+    draggable,
+    title,
+  })
+}
+
+export function addBuyerMapPin(map, lat, lng, { title = 'Ubicación actual' } = {}) {
+  return addHtmlMarker(map, {
+    lat,
+    lng,
+    html: BUYER_MAP_PIN_HTML,
+    className: 'seller-map-pin',
+    title,
+  })
+}
+
+export function bindMarkerTip(map, marker, text) {
+  const popup = new Popup({
+    closeButton: false,
+    closeOnClick: false,
+    offset: 18,
+    anchor: 'bottom',
+    className: 'app-map-tip',
+  }).setText(text)
+  const element = marker.getElement()
+  const show = () => popup.setLngLat(marker.getLngLat()).addTo(map)
+  const hide = () => popup.remove()
+  element.addEventListener('mouseenter', show)
+  element.addEventListener('mouseleave', hide)
+  element.addEventListener('focus', show)
+  element.addEventListener('blur', hide)
+  return popup
+}
 
 export function bounceMapPin(marker) {
   const play = () => {
@@ -62,13 +101,6 @@ export function bounceMapPin(marker) {
   window.requestAnimationFrame(() => {
     if (!play()) window.requestAnimationFrame(play)
   })
-}
-
-export function addSellerMapTiles(map) {
-  return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap',
-    maxZoom: 19,
-  }).addTo(map)
 }
 
 export function getCurrentMapPosition() {
