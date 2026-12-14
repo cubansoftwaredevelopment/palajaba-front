@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, PresenceContext, motion, useReducedMotion } from 'framer-motion'
+import Checkbox from '../../shared/componentes/Checkbox.jsx'
 import MunicipalityPickerRow from './MunicipalityPickerRow.jsx'
 import ProvincePickerRow from './ProvincePickerRow.jsx'
 import { CUBA_PROVINCES, getProvinceById } from '../../shared/utils/cubaLocations.js'
 import { municipalityMatchesQuery } from '../../shared/utils/municipalityDisplay.js'
-import { setAdditionalMunicipalities, setBuyerLocation } from '../utils/buyerLocation.js'
+import { getAdditionalMunicipalities, getBuyerLocation, setAdditionalMunicipalities, setBuyerLocation } from '../utils/buyerLocation.js'
 import { publishZoneChanged, takeLocationPanelOrigin } from '../utils/locationPanel.js'
 
 const PANEL_MS = 420
@@ -52,7 +53,9 @@ export default function BuyerLocationPanel({ open, onClose }) {
 
   useEffect(() => {
     if (!open) return undefined
-    setProvinceId('')
+    const saved = getBuyerLocation()
+    const savedProvince = saved?.municipality?.id ? getProvinceById(saved.province?.id) : null
+    setProvinceId(savedProvince?.id || '')
     setQuery('')
     setListMotion('settle')
     setLockedHeight(null)
@@ -159,6 +162,27 @@ export default function BuyerLocationPanel({ open, onClose }) {
     requestClose()
   }
 
+  const savedLocation = province ? getBuyerLocation() : null
+  const savedExtras = province ? getAdditionalMunicipalities(province.id) : []
+  const wholeProvinceSelected = Boolean(
+    province
+    && savedLocation?.province?.id === province.id
+    && savedLocation?.municipality?.id
+    && province.municipalities.every((item) => (
+      item.id === savedLocation.municipality.id || savedExtras.includes(item.id)
+    )),
+  )
+
+  function onWholeProvinceChange(checked) {
+    if (checked) {
+      showWholeProvince()
+      return
+    }
+    if (province) setAdditionalMunicipalities(province.id, [])
+    publishZoneChanged()
+    requestClose()
+  }
+
   if (!present) return null
 
   return (
@@ -186,30 +210,33 @@ export default function BuyerLocationPanel({ open, onClose }) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
           </button>
         </div>
-        <label className="px-4 pb-3">
-          <span className="sr-only">{province ? 'Buscar municipio' : 'Buscar provincia'}</span>
-          <input
-            value={query}
-            onChange={(event) => {
-              const next = event.target.value
-              if (!query && next && panelRef.current) setLockedHeight(panelRef.current.getBoundingClientRect().height)
-              if (!next) setLockedHeight(null)
-              setListMotion('filter')
-              setQuery(next)
-            }}
-            placeholder={province ? 'Buscar municipio' : 'Buscar provincia'}
-            className="h-10 w-full rounded-full border border-brand-green/15 bg-brand-white px-4 text-sm text-brand-carmelita outline-none focus:border-brand-green/40 focus:ring-2 focus:ring-brand-green/15"
-          />
-        </label>
-        {province ? (
-          <button
-            type="button"
-            onClick={showWholeProvince}
-            className="mx-4 mb-2 flex h-10 items-center justify-center rounded-full border border-brand-green/20 px-4 text-sm font-semibold text-brand-green touch-manipulation active:bg-brand-green/8"
-          >
-            Mostrar todo
-          </button>
-        ) : null}
+        <div className="flex items-center gap-3 px-4 pb-3">
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">{province ? 'Buscar municipio' : 'Buscar provincia'}</span>
+            <input
+              value={query}
+              onChange={(event) => {
+                const next = event.target.value
+                if (!query && next && panelRef.current) setLockedHeight(panelRef.current.getBoundingClientRect().height)
+                if (!next) setLockedHeight(null)
+                setListMotion('filter')
+                setQuery(next)
+              }}
+              placeholder={province ? 'Buscar municipio' : 'Buscar provincia'}
+              className="h-10 w-full rounded-full border border-brand-green/15 bg-brand-white px-4 text-sm text-brand-carmelita outline-none focus:border-brand-green/40 focus:ring-2 focus:ring-brand-green/15"
+            />
+          </label>
+          {province ? (
+            <label className="flex max-w-28 shrink-0 cursor-pointer items-center gap-2 text-xs font-semibold leading-snug text-brand-green">
+              <Checkbox
+                checked={wholeProvinceSelected}
+                onChange={(event) => onWholeProvinceChange(event.target.checked)}
+                aria-label={`Mostrar todo ${province.name}`}
+              />
+              <span>Mostrar todo</span>
+            </label>
+          ) : null}
+        </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-2">
           <PresenceContext.Provider value={null}>
             <AnimatePresence initial={false} mode="popLayout">
@@ -231,7 +258,14 @@ export default function BuyerLocationPanel({ open, onClose }) {
                     }}
                   >
                     {province ? (
-                      <MunicipalityPickerRow municipality={item} selected={false} onSelect={chooseMunicipality} />
+                      <MunicipalityPickerRow
+                        municipality={item}
+                        selected={Boolean(
+                          savedLocation?.province?.id === province.id
+                          && (item.id === savedLocation.municipality?.id || savedExtras.includes(item.id)),
+                        )}
+                        onSelect={chooseMunicipality}
+                      />
                     ) : (
                       <ProvincePickerRow province={item} onSelect={chooseProvince} />
                     )}

@@ -263,7 +263,7 @@ function BuyerCategoryPageContent() {
           ) : null}
 
           {!resolving && category && !loading && !loadError && !products.length ? (
-            <div className="flex flex-col items-center rounded-3xl border border-brand-yellow/25 bg-brand-yellow/15 px-5 py-8 text-center">
+            <div className="flex flex-col items-center px-5 py-8 text-center">
               <img src={DEAD_MASCOT.src} alt="" className="mb-3 h-36 w-36 object-contain" />
               <p className="font-display text-lg font-bold text-brand-green">
                 Aún no hay productos en esta categoría

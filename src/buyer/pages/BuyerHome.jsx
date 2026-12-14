@@ -788,7 +788,7 @@ function BuyerHomeContent({ preview = null }) {
         ) : null}
 
         {!showSearchGrid && !loading && !loadError && !hasProducts ? (
-          <div className="flex flex-col items-center rounded-3xl border border-brand-yellow/25 bg-brand-yellow/15 px-5 py-8 text-center">
+          <div className="flex flex-col items-center px-5 py-8 text-center">
             <img
               src={DEAD_MASCOT.src}
               alt=""
