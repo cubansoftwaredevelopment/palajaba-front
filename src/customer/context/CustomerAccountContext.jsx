@@ -33,10 +33,16 @@ function routeIntentKey(location) {
 }
 
 function applyCustomerRouteState(state, api) {
-  if (CUSTOMER_PANES.has(state?.pane)) api.setPane(state.pane)
+  const wantsPedidos = state?.pane === 'pedidos' || state?.screen === 'pedidos'
+  const wantsFavorites = state?.pane === 'favoritos' || state?.screen === 'favoritos'
+  if (wantsPedidos) api.setPane('pedidos')
+  else if (wantsFavorites) api.setPane('marketplace')
+  else if (CUSTOMER_PANES.has(state?.pane)) api.setPane(state.pane)
   if (state?.focusQvaPay) {
     api.setScreen('perfil')
     api.setFocusQvaPay(true)
+  } else if (wantsFavorites) {
+    api.setScreen('favoritos')
   } else if (state?.screen === 'direcciones' || state?.screen === 'perfil') {
     api.setScreen(state.screen)
   } else {

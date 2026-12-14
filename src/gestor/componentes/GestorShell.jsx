@@ -8,7 +8,6 @@ import Logo, { TIGHT_GESTOR_LOGO } from '../../shared/componentes/Logo.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
-import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
 
 export default function GestorShell({
   backTo,
@@ -36,12 +35,9 @@ export default function GestorShell({
       <header className="relative z-10 shrink-0 border-b border-brand-green/8 bg-brand-white/90 pt-[var(--safe-top)] backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-lg items-center justify-between gap-3 px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="grid shrink-0 grid-cols-[auto_auto] items-center gap-x-1.5">
-              <Logo tight className={`col-start-1 row-start-1 ${TIGHT_GESTOR_LOGO}`} />
-              <span className="col-start-2 row-start-1">
-                <NetworkStatusIndicator />
-              </span>
-              <span className="col-start-1 row-start-2 mt-px justify-self-center">
+            <div className="flex shrink-0 flex-col items-center">
+              <Logo tight className={TIGHT_GESTOR_LOGO} />
+              <span className="mt-px">
                 <AppVersionBadge />
               </span>
             </div>

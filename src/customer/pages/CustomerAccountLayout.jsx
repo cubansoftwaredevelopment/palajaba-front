@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
 import SlideOffcanvas from '../../shared/componentes/SlideOffcanvas.jsx'
@@ -12,7 +12,6 @@ import { BuyerEmbeddedContext } from '../../buyer/componentes/buyerEmbeddedConte
 import CustomerOrderDetailModal from '../componentes/CustomerOrderDetailModal.jsx'
 import CustomerMarketplacePane from '../componentes/CustomerMarketplacePane.jsx'
 import CustomerStoreSheet from '../componentes/CustomerStoreSheet.jsx'
-import { CUSTOMER_NAV, CUSTOMER_PANES } from '../componentes/customerNav.jsx'
 import CustomerOrdersPage from './CustomerOrdersPage.jsx'
 import CustomerFavoritesPage from './CustomerFavoritesPage.jsx'
 import CustomerNoticesPage from './CustomerNoticesPage.jsx'
@@ -22,26 +21,26 @@ import { CUSTOMER_PURCHASE_REVOKED_MESSAGE, clearCustomerSession } from '../util
 import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.jsx'
 import { isInNativeApp, shouldShowDownloadPrompt } from '../../appReleases/utils/releases.js'
 import { shouldSuggestIosHomeScreen } from '../utils/customerNotices.js'
-import AppVersionBadge from '../../appReleases/componentes/AppVersionBadge.jsx'
-import Logo, { TIGHT_HEADER_LOGO } from '../../shared/componentes/Logo.jsx'
+import Logo from '../../shared/componentes/Logo.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT } from '../../seller/componentes/sellerTheme.js'
 import { CustomerAccountProvider, useCustomerAccount } from '../context/CustomerAccountContext.jsx'
 import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
-import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
+
+const ACCOUNT_BAR = [
+  { id: 'marketplace', label: 'Marketplace' },
+  { id: 'pedidos', label: 'Pedidos' },
+  { id: 'avisos', label: 'Avisos' },
+]
 
 const CUSTOMER_MENU = [
+  { id: 'Guardados', label: 'Guardados' },
   { id: 'Direcciones', label: 'Direcciones' },
   { id: 'Descargar app', label: 'Descargar app' },
   { id: 'Perfil', label: 'Perfil' },
 ]
-
-function paneTitle(id) {
-  if (id === 'avisos') return 'Avisos'
-  return CUSTOMER_NAV.find((item) => item.id === id)?.label || ''
-}
 
 function AccountPane({ id, quiet, children }) {
   const { refreshVisibleSection, section } = useCustomerAccount()
@@ -59,22 +58,8 @@ function AccountPane({ id, quiet, children }) {
   )
 }
 
-function PaneHeading({ id }) {
-  const centered = id === 'pedidos' || id === 'favoritos'
-  return (
-    <header className={`mb-6 ${centered ? 'text-center' : ''}`}>
-      <h1 className={centered
-        ? 'font-script text-7xl leading-[1.05] text-brand-carmelita sm:text-8xl'
-        : 'font-script text-4xl leading-[1.15] text-brand-carmelita'}>
-        {paneTitle(id)}
-      </h1>
-    </header>
-  )
-}
-
 function CustomerAccountFrame() {
   const navigate = useNavigate()
-  const location = useLocation()
   const {
     pane,
     setPane,
@@ -90,10 +75,11 @@ function CustomerAccountFrame() {
     setSelectedOrder,
     hasOrderWarning,
     unreadNotificationCount,
+    pendingOrderCount,
     load,
   } = useCustomerAccount()
   const accountRefreshing = useSectionRefreshing('customer', screen === 'direcciones' ? 'direcciones' : pane)
-  const { scrollerRef, scrollingToRef, scrollToPane } = usePaneScroller(CUSTOMER_PANES, {
+  const { scrollerRef, scrollingToRef, scrollToPane } = usePaneScroller(ACCOUNT_BAR, {
     swipe: true,
     paneAttr: 'customerPane',
     onCommit: setPane,
@@ -108,6 +94,10 @@ function CustomerAccountFrame() {
   const [storeLeaving, setStoreLeaving] = useState(false)
   const [presentedProfile, setPresentedProfile] = useState(screen === 'perfil')
   const [profileLeaving, setProfileLeaving] = useState(false)
+  const [presentedSaved, setPresentedSaved] = useState(screen === 'favoritos')
+  const [savedLeaving, setSavedLeaving] = useState(false)
+  const [presentedAddresses, setPresentedAddresses] = useState(screen === 'direcciones')
+  const [addressesLeaving, setAddressesLeaving] = useState(false)
   const screenRef = useRef(screen)
   const navCovered = Boolean(screen)
 
@@ -154,6 +144,24 @@ function CustomerAccountFrame() {
     else setStoreLeaving(true)
   }
   screenRef.current = screen
+  if (screen === 'favoritos') {
+    if (!presentedSaved || savedLeaving) {
+      setPresentedSaved(true)
+      setSavedLeaving(false)
+    }
+  } else if (presentedSaved && !savedLeaving) {
+    if (prefersReducedMotion()) setPresentedSaved(false)
+    else setSavedLeaving(true)
+  }
+  if (screen === 'direcciones') {
+    if (!presentedAddresses || addressesLeaving) {
+      setPresentedAddresses(true)
+      setAddressesLeaving(false)
+    }
+  } else if (presentedAddresses && !addressesLeaving) {
+    if (prefersReducedMotion()) setPresentedAddresses(false)
+    else setAddressesLeaving(true)
+  }
   if (screen === 'perfil') {
     if (!presentedProfile || profileLeaving) {
       setPresentedProfile(true)
@@ -166,16 +174,21 @@ function CustomerAccountFrame() {
 
   useEffect(() => {
     if (!panesReady) return undefined
+    if (pane === 'favoritos') {
+      setScreen('favoritos')
+      setPane('marketplace')
+      return undefined
+    }
     scrollToPane(pane)
     return undefined
-  }, [pane, panesReady, scrollToPane])
+  }, [pane, panesReady, scrollToPane, setPane, setScreen])
 
   function syncPane(element) {
     if (scrollingToRef.current) return
     const width = element.clientWidth || 1
-    const index = Math.min(CUSTOMER_PANES.length - 1, Math.max(0, Math.round(element.scrollLeft / width)))
+    const index = Math.min(ACCOUNT_BAR.length - 1, Math.max(0, Math.round(element.scrollLeft / width)))
     if (Math.abs(element.scrollLeft - width * index) > 2) return
-    const next = CUSTOMER_PANES[index]?.id
+    const next = ACCOUNT_BAR[index]?.id
     if (!next || next === pane) {
       if (next) setSettledId((current) => (current === next ? current : next))
       return
@@ -207,7 +220,8 @@ function CustomerAccountFrame() {
 
   function chooseMenu(label) {
     setMenuOpen(false)
-    if (label === 'Direcciones') setScreen('direcciones')
+    if (label === 'Guardados') setScreen('favoritos')
+    else if (label === 'Direcciones') setScreen('direcciones')
     else if (label === 'Perfil') setScreen('perfil')
     else if (label === 'Descargar app') {
       if (isInNativeApp() || !shouldShowDownloadPrompt()) navigate('/aplicacion')
@@ -222,55 +236,10 @@ function CustomerAccountFrame() {
 
   const quiet = (id) => navCovered || settledId !== id
   const onMarketplace = pane === 'marketplace'
-  const accountTools = (
-    <>
-      <BuyerJabaButton />
-      <ConfigMenu
-        open={menuOpen}
-        onToggle={() => setMenuOpen((open) => !open)}
-        onClose={() => setMenuOpen(false)}
-        items={CUSTOMER_MENU}
-        onChoose={chooseMenu}
-        onLogout={() => {
-          setMenuOpen(false)
-          setLogoutOpen(true)
-        }}
-      />
-    </>
-  )
-
   return (
     <BuyerEmbeddedContext.Provider value={true}>
-      <BuyerAccountChromeContext.Provider value={onMarketplace && !shownStore ? accountTools : null}>
+      <BuyerAccountChromeContext.Provider value={null}>
       <div className="flex h-full min-h-0 flex-col overflow-hidden bg-brand-green/[0.035] text-brand-carmelita">
-        <div
-          aria-hidden={onMarketplace || undefined}
-          inert={onMarketplace || undefined}
-          className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${onMarketplace ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}`}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <div className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${onMarketplace ? '-translate-y-full' : 'translate-y-0'}`}>
-              <header className="z-20 shrink-0 border-b border-brand-green/8 bg-brand-white/95 px-4 pt-[max(0.75rem,var(--safe-top))] pb-3 backdrop-blur-md sm:px-5">
-                <div className="mx-auto flex w-full max-w-md items-center gap-2.5 lg:max-w-none">
-                  <div className="grid shrink-0 grid-cols-[auto_auto] items-center gap-x-1.5">
-                    <Link to="/comprar" className="col-start-1 row-start-1 inline-flex" aria-label="Ir a comprar">
-                      <Logo tight className={TIGHT_HEADER_LOGO} />
-                    </Link>
-                    <span className="col-start-2 row-start-1">
-                      <NetworkStatusIndicator />
-                    </span>
-                    <span className="col-start-1 row-start-2 mt-px justify-self-center">
-                      <AppVersionBadge />
-                    </span>
-                  </div>
-                  <div className="ml-auto flex shrink-0 items-center gap-2">
-                    {onMarketplace ? null : accountTools}
-                  </div>
-                </div>
-              </header>
-            </div>
-          </div>
-        </div>
         {iosHint ? (
           <div className="z-20 flex items-start gap-3 border-b border-brand-green/10 bg-brand-yellow/25 px-4 py-2.5 text-sm text-brand-carmelita">
             <p className="min-w-0 flex-1">Para recibir avisos en este iPhone, añade Pala Jaba a la pantalla de inicio desde el menú del navegador.</p>
@@ -301,22 +270,15 @@ function CustomerAccountFrame() {
           >
               <section
                 data-customer-pane="marketplace"
-                aria-hidden={quiet('marketplace') ? true : undefined}
-                inert={quiet('marketplace') || undefined}
-                className="h-full w-full shrink-0 snap-start snap-always overflow-x-clip overflow-y-hidden"
+                aria-hidden={quiet('marketplace') || shownStore ? true : undefined}
+                inert={quiet('marketplace') || shownStore || undefined}
+                className={`h-full w-full shrink-0 snap-start snap-always overflow-x-clip overflow-y-hidden ${shownStore ? 'invisible' : ''}`}
               >
                 <CustomerMarketplacePane onOpenStore={openStore} onLeave={leaveEmbedded} />
               </section>
               <AccountPane id="pedidos" quiet={quiet('pedidos')}>
-                <div className="mx-auto w-full max-w-5xl px-4 py-6 pb-[calc(5.5rem+var(--safe-bottom))] sm:px-6">
-                  <PaneHeading id="pedidos" />
+                <div className="mx-auto w-full max-w-5xl px-4 pt-6 pb-[calc(5.5rem+var(--safe-bottom))] sm:px-6 lg:px-8 lg:py-8">
                   {profile ? <CustomerOrdersPage /> : null}
-                </div>
-              </AccountPane>
-              <AccountPane id="favoritos" quiet={quiet('favoritos')}>
-                <div className="mx-auto w-full max-w-5xl px-4 py-6 pb-[calc(5.5rem+var(--safe-bottom))] sm:px-6">
-                  <PaneHeading id="favoritos" />
-                  {profile ? <CustomerFavoritesPage /> : null}
                 </div>
               </AccountPane>
               <AccountPane id="avisos" quiet={quiet('avisos')}>
@@ -326,61 +288,109 @@ function CustomerAccountFrame() {
               </AccountPane>
             </div>
           {shownStore ? (
-            <BuyerAccountChromeContext.Provider value={accountTools}>
-              <CustomerStoreSheet
-                path={shownStore}
-                leaving={storeLeaving}
-                onClose={() => setStorePath('')}
-                onLeave={leaveEmbedded}
-                onExited={() => {
-                  if (storePath) return
-                  setShownStore('')
-                  setStoreLeaving(false)
-                }}
-              />
-            </BuyerAccountChromeContext.Provider>
+            <CustomerStoreSheet
+              path={shownStore}
+              leaving={storeLeaving}
+              onClose={() => setStorePath('')}
+              onLeave={leaveEmbedded}
+              onExited={() => {
+                if (storePath) return
+                setShownStore('')
+                setStoreLeaving(false)
+              }}
+            />
           ) : null}
         </div>
         <nav
           className={`fixed bottom-0 left-0 right-0 z-30 border-t border-brand-green/10 bg-brand-white/95 shadow-[0_-4px_24px_rgba(89,128,44,0.08)] backdrop-blur-md ${navCovered ? 'invisible' : ''}`}
-          style={{ paddingBottom: 'max(0.375rem, var(--safe-bottom))' }}
+          style={{ paddingBottom: 'max(0.2rem, var(--safe-bottom))' }}
           aria-label="Cuenta"
           inert={navCovered || undefined}
         >
           <NetworkStatusRibbon />
           <div className="mx-auto flex w-full items-stretch px-1">
-            {CUSTOMER_PANES.map((item) => {
+            {ACCOUNT_BAR.map((item) => {
               const active = !screen && pane === item.id
               const logo = item.id === 'marketplace'
-              return (
+              const withMenu = item.id === 'avisos' && pane === 'marketplace'
+              const button = (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => selectPane(item.id)}
-                  className="min-w-0 flex-1"
+                  className={withMenu ? 'shrink-0' : 'min-w-0 flex-1'}
+                  aria-label={item.label}
                   aria-current={active ? 'page' : undefined}
                 >
-                  <span className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-center text-[0.625rem] font-semibold touch-manipulation ${active ? 'text-brand-green' : 'text-brand-carmelita/65'}`}>
-                    <span className={`relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl ${active && !logo ? 'bg-brand-green text-white' : ''} ${active && logo ? 'ring-2 ring-brand-green' : ''}`}>
-                      <PaneIcon id={item.id} />
-                      {item.id === 'pedidos' && hasOrderWarning ? (
-                        <span className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[0.65rem] font-extrabold leading-none text-white" aria-label="Pedidos que requieren atención">!</span>
-                      ) : null}
-                      {item.id === 'avisos' && unreadNotificationCount > 0 ? (
-                        <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-carmelita px-1 text-[0.6rem] font-bold leading-none text-brand-white">
-                          {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                        </span>
-                      ) : null}
+                  <span className={`flex flex-col items-center justify-center py-0.5 text-center touch-manipulation ${active ? 'text-brand-green' : 'text-brand-carmelita/65'}`}>
+                    <span className={`relative flex h-[42px] w-[42px] items-center justify-center rounded-lg ${active && !logo ? 'bg-brand-green text-white' : ''} ${active && logo ? 'ring-2 ring-brand-green' : ''}`}>
+                      <span className="relative inline-flex">
+                        <PaneIcon id={item.id} />
+                        {item.id === 'pedidos' && pendingOrderCount > 0 ? (
+                          <span className="absolute -right-2.5 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-carmelita px-1 text-[0.6rem] font-bold leading-none text-brand-white ring-2 ring-brand-white" aria-label="Pedidos pendientes">
+                            {pendingOrderCount > 9 ? '9+' : pendingOrderCount}
+                          </span>
+                        ) : item.id === 'pedidos' && hasOrderWarning ? (
+                          <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-brand-white" aria-label="Pedidos que requieren atención" />
+                        ) : null}
+                        {item.id === 'avisos' && unreadNotificationCount > 0 ? (
+                          <span className="absolute -right-2.5 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-carmelita px-1 text-[0.6rem] font-bold leading-none text-brand-white ring-2 ring-brand-white">
+                            {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                          </span>
+                        ) : null}
+                      </span>
                     </span>
-                    <span className="w-full truncate px-0.5">{item.label}</span>
                   </span>
                 </button>
+              )
+              if (!withMenu) return button
+              return (
+                <div key={item.id} className="flex min-w-0 flex-1 items-center justify-center gap-0.5">
+                  {button}
+                  <ConfigMenu
+                    open={menuOpen}
+                    onToggle={() => setMenuOpen((open) => !open)}
+                    onClose={() => setMenuOpen(false)}
+                    items={CUSTOMER_MENU}
+                    onChoose={chooseMenu}
+                    onLogout={() => {
+                      setMenuOpen(false)
+                      setLogoutOpen(true)
+                    }}
+                    direction="up"
+                  />
+                </div>
               )
             })}
           </div>
         </nav>
-        {screen === 'direcciones' ? (
-          <SlideOffcanvas title="Direcciones" onBack={closeScreen} contentClassName="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 lg:px-8">
+        {presentedSaved ? (
+          <SlideOffcanvas
+            title="Guardados"
+            leaving={savedLeaving}
+            onBack={closeScreen}
+            onExited={() => {
+              if (screenRef.current === 'favoritos') return
+              setPresentedSaved(false)
+              setSavedLeaving(false)
+            }}
+            contentClassName="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 lg:px-8"
+          >
+            {profile ? <CustomerFavoritesPage /> : null}
+          </SlideOffcanvas>
+        ) : null}
+        {presentedAddresses ? (
+          <SlideOffcanvas
+            title="Direcciones"
+            leaving={addressesLeaving}
+            onBack={closeScreen}
+            onExited={() => {
+              if (screenRef.current === 'direcciones') return
+              setPresentedAddresses(false)
+              setAddressesLeaving(false)
+            }}
+            contentClassName="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 lg:px-8"
+          >
             {profile ? <CustomerAddressesPage /> : null}
           </SlideOffcanvas>
         ) : null}
@@ -399,6 +409,12 @@ function CustomerAccountFrame() {
             <CustomerProfilePage />
           </SlideOffcanvas>
         ) : null}
+        {onMarketplace && !shownStore && !screen ? (
+          <>
+            <AppDownloadPrompt variant="fab" />
+            <BuyerJabaButton floating />
+          </>
+        ) : null}
         {selectedOrder ? <CustomerOrderDetailModal order={selectedOrder} onClose={() => setSelectedOrder(null)} onUpdated={load} /> : null}
         {downloadOpen ? <AppDownloadPrompt variant="dialog" open={downloadOpen} onClose={() => setDownloadOpen(false)} /> : null}
         {logoutOpen ? <SellerLogoutModal onClose={() => setLogoutOpen(false)} onConfirm={confirmLogout} /> : null}
@@ -409,19 +425,19 @@ function CustomerAccountFrame() {
 }
 
 function PaneIcon({ id }) {
-  if (id === 'marketplace') return <Logo className="h-8 w-8" />
-  const icon = CUSTOMER_NAV.find((item) => item.id === (id === 'favoritos' ? 'favoritos' : id))?.icon
-  if (id === 'avisos') {
+  if (id === 'marketplace') return <Logo className="h-[42px] w-[42px]" />
+  if (id === 'pedidos') {
     return (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+        <path d="M3 6h18M16 10a4 4 0 0 1-8 0" />
       </svg>
     )
   }
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {icon}
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
     </svg>
   )
 }

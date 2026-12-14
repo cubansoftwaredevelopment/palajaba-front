@@ -7,11 +7,9 @@ import { prefersReducedMotion, usePaneScroller } from '../../shared/componentes/
 import { formatOrderDateTime, parseApiDateTime } from '../../shared/utils/dates.js'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
-import AppVersionBadge from '../../appReleases/componentes/AppVersionBadge.jsx'
-import Logo, { TIGHT_HEADER_LOGO } from '../../shared/componentes/Logo.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import SellerNotificationToast from '../../seller/componentes/SellerNotificationToast.jsx'
-import { sellerBtnPrimary, sellerBtnSecondary, sellerHeader, sellerHeaderInner } from '../../seller/componentes/sellerStyles.js'
+import { sellerBtnPrimary, sellerBtnSecondary } from '../../seller/componentes/sellerStyles.js'
 import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT } from '../../seller/componentes/sellerTheme.js'
 import { fetchMensajeroMe, fetchMensajeroSummary, markMensajeroAlertRead, markMensajeroNoticeRead, startMensajeroBatch } from '../api'
 import CompletedRouteModal from '../componentes/CompletedRouteModal.jsx'
@@ -58,7 +56,7 @@ function MessengerPane({ id, quiet, onRefresh, children }) {
       className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto overscroll-y-contain"
       {...handlers}
     >
-      <div className="mx-auto w-full max-w-md px-4 py-4 pb-[calc(5.5rem+var(--safe-bottom))] sm:px-5">
+      <div className="mx-auto w-full max-w-md px-4 pt-14 pb-[calc(5.5rem+var(--safe-bottom))] sm:px-5">
         {children}
       </div>
     </section>
@@ -475,15 +473,9 @@ export default function MensajeroPanel() {
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-brand-white">
-      <header className={sellerHeader}>
-        <div className={`${sellerHeaderInner} relative`}>
-          <div className="grid shrink-0 justify-items-center">
-            <Logo tight priority className={TIGHT_HEADER_LOGO} />
-            <span className="mt-px">
-              <AppVersionBadge />
-            </span>
-          </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+      {!navCovered ? (
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-end px-4 pt-[max(0.75rem,var(--safe-top))]">
+          <div className="pointer-events-auto">
             <ConfigMenu
               open={menuOpen}
               onToggle={() => setMenuOpen((open) => !open)}
@@ -500,7 +492,7 @@ export default function MensajeroPanel() {
             />
           </div>
         </div>
-      </header>
+      ) : null}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <SectionRefreshMascot active={summaryRefreshing} />
         <div
@@ -560,7 +552,6 @@ export default function MensajeroPanel() {
           </MessengerPane>
           <MessengerPane id="avisos" quiet={quiet('avisos')} onRefresh={refreshSummary}>
             {error ? <p className="mb-3 text-sm font-semibold text-red-700">{error}</p> : null}
-            <h1 className="mb-5 text-center font-script text-7xl leading-[1.05] text-brand-carmelita sm:text-8xl">Avisos</h1>
             <NoticeDateFilter from={noticeFrom} to={noticeTo} onChange={(nextFrom, nextTo) => { setNoticeFrom(nextFrom || ''); setNoticeTo(nextTo || ''); setNoticeLimit(10) }} />
             {visibleAlerts.length || visibleNotices.length ? (
               <>
@@ -701,10 +692,11 @@ export default function MensajeroPanel() {
                 type="button"
                 onClick={() => selectPane(item.id)}
                 className="min-w-0 flex-1"
+                aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
               >
                 <span className={`flex flex-col items-center justify-center gap-0.5 py-1.5 text-center text-[0.625rem] font-semibold leading-none sm:text-xs ${active ? 'text-brand-green' : 'text-brand-carmelita/65'}`}>
-                  <span className={`relative flex h-8 w-8 items-center justify-center rounded-lg sm:h-9 sm:w-9 ${active ? 'bg-brand-green text-brand-white' : ''}`}>
+                  <span className={`relative flex h-[42px] w-[42px] items-center justify-center rounded-lg sm:h-[46px] sm:w-[46px] ${active ? 'bg-brand-green text-brand-white' : ''}`}>
                     {item.id === 'avisos' ? (
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
                         <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -730,7 +722,6 @@ export default function MensajeroPanel() {
                       </span>
                     ) : null}
                   </span>
-                  {item.label}
                 </span>
               </button>
             )

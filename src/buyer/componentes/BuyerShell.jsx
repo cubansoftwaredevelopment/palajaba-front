@@ -25,6 +25,7 @@ export default function BuyerShell({
   headerLayout = 'row',
   flushBottom = false,
   flushTop = false,
+  bleed = false,
   footer = null,
   onPullRefresh = null,
   children,
@@ -51,17 +52,21 @@ export default function BuyerShell({
 
   return (
     <main className={`relative flex flex-col bg-brand-white ${embedded || isSellerPreview ? 'h-full min-h-0 overflow-x-clip overflow-y-hidden' : 'h-dvh overflow-hidden'}`}>
-      <div
-        className="pointer-events-none absolute -right-16 top-0 h-56 w-56 rounded-full bg-brand-yellow/20 blur-3xl lg:h-72 lg:w-72"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute -left-20 bottom-0 h-64 w-64 rounded-full bg-brand-green/10 blur-3xl lg:h-80 lg:w-80"
-        aria-hidden="true"
-      />
+      {bleed ? null : (
+        <>
+          <div
+            className="pointer-events-none absolute -right-16 top-0 h-56 w-56 rounded-full bg-brand-yellow/20 blur-3xl lg:h-72 lg:w-72"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute -left-20 bottom-0 h-64 w-64 rounded-full bg-brand-green/10 blur-3xl lg:h-80 lg:w-80"
+            aria-hidden="true"
+          />
+        </>
+      )}
 
-      <header className="relative z-20 shrink-0 border-b border-brand-green/8 bg-brand-white/90 pt-[var(--safe-top)] backdrop-blur-sm">
-        <div className={`mx-auto w-full max-w-5xl px-5 py-3 lg:px-10 lg:py-4 ${stacked ? 'flex flex-col gap-3' : 'flex items-center gap-2 lg:gap-3'}`}>
+      <header data-buyer-search={bleed ? '' : undefined} className={bleed ? 'pointer-events-none absolute inset-x-0 top-0 z-40 border-0 bg-transparent pt-[var(--safe-top)]' : 'relative z-20 shrink-0 border-b border-brand-green/8 bg-brand-white/90 pt-[var(--safe-top)] backdrop-blur-sm'}>
+        <div className={`pointer-events-auto mx-auto w-full px-4 py-3 ${bleed ? 'max-w-3xl' : 'max-w-5xl px-5 lg:px-10 lg:py-4'} ${stacked ? 'flex flex-col gap-3' : 'flex items-center gap-2 lg:gap-3'}`}>
           <div className={stacked ? 'flex items-center justify-between gap-3' : 'contents'}>
             {headerStart ? (
               <div className={stacked ? 'min-w-0 flex-1' : headerSearch ? 'min-w-0 max-w-[46%] shrink' : 'min-w-0 flex-1 pr-4'}>{headerStart}</div>
@@ -92,7 +97,7 @@ export default function BuyerShell({
                 </Link>
               )
             ) : (
-              <span className="w-10 shrink-0" aria-hidden="true" />
+              headerSearch ? null : <span className="w-10 shrink-0" aria-hidden="true" />
             )}
             {stacked ? null : headerSearch ? <div className="min-w-0 flex-1">{headerSearch}</div> : headerStart ? null : <div className="flex-1" />}
             <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
@@ -107,9 +112,9 @@ export default function BuyerShell({
         </div>
       </header>
 
-      <div className="relative z-0 min-h-0 flex-1">
-      <div className={`page-scroll buyer-scroll h-full min-h-0 overscroll-y-contain ${embedded ? 'overflow-x-clip overflow-y-auto' : 'overflow-y-auto touch-pan-y'}`} {...(onPullRefresh ? pullHandlers : {})}>
-        <div className={`mx-auto w-full max-w-md px-5 sm:px-6 lg:max-w-5xl lg:px-10 ${flushTop ? 'pt-0' : 'pt-4 lg:pt-8'} ${flushBottom || pageFooter ? 'flex min-h-full flex-col' : ''} ${scrollPaddingClass}`}>
+      <div className={bleed ? 'absolute inset-0 z-0' : 'relative z-0 min-h-0 flex-1'}>
+      <div className={bleed ? 'h-full overflow-hidden' : `page-scroll buyer-scroll h-full min-h-0 overscroll-y-contain ${embedded ? 'overflow-x-clip overflow-y-auto' : 'overflow-y-auto touch-pan-y'}`} {...(bleed || !onPullRefresh ? {} : pullHandlers)}>
+        <div className={bleed ? 'relative h-full' : `mx-auto w-full max-w-md px-5 sm:px-6 lg:max-w-5xl lg:px-10 ${flushTop ? 'pt-0' : 'pt-4 lg:pt-8'} ${flushBottom || pageFooter ? 'flex min-h-full flex-col' : ''} ${scrollPaddingClass}`}>
           {children}
           {pageFooter ? <div className={`mt-auto ${footerPaddingClass}`}>{footer}</div> : null}
         </div>

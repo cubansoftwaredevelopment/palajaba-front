@@ -13,7 +13,7 @@ export default function CustomerNavigation({ mobile = false, hasOrderWarning = f
             return <span className={mobile
             ? `flex flex-col items-center justify-center gap-0.5 py-1.5 text-center touch-manipulation ${scriptLabel ? '' : 'text-[0.625rem] font-semibold'} ${isActive ? 'text-brand-green' : 'text-brand-carmelita/65'}`
             : `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${scriptLabel ? '' : 'font-semibold'} ${isActive ? 'bg-brand-green text-white' : 'text-brand-carmelita/80 hover:bg-brand-green/8 hover:text-brand-green'}`}>
-            <span className={mobile ? `relative flex h-9 w-9 items-center justify-center rounded-xl ${isActive ? 'bg-brand-green text-white' : ''}` : 'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-current/10'}>
+            <span className={mobile ? `relative flex h-[46px] w-[46px] items-center justify-center rounded-xl ${isActive ? 'bg-brand-green text-white' : ''}` : 'relative flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-lg bg-current/10'}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{item.icon}</svg>
               {item.id === 'pedidos' && hasOrderWarning ? <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[0.65rem] font-extrabold leading-none text-white ring-2 ring-brand-white" aria-label="Pedidos que requieren atención">!</span> : null}
             </span>

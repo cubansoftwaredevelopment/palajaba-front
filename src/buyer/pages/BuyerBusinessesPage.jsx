@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
+import { requestLocationPanel } from '../utils/locationPanel.js'
 import BuyerAdditionalMunicipalitiesFilter from '../componentes/BuyerAdditionalMunicipalitiesFilter.jsx'
 import BuyerBusinessCard from '../componentes/BuyerBusinessCard.jsx'
-import BuyerLocationDisplay from '../componentes/BuyerLocationDisplay.jsx'
 import BuyerMarketplaceSearch, {
   BuyerBusinessSearchResults,
   useMarketplaceSearchActive,
@@ -36,7 +36,7 @@ const SEARCH_DEBOUNCE_MS = 300
 
 export default function BuyerBusinessesPage() {
   if (!hasCompleteBuyerLocation()) {
-    return <Navigate to="/comprar/provincia" replace />
+    return <Navigate to="/comprar" replace />
   }
 
   return <BuyerBusinessesPageContent />
@@ -277,14 +277,7 @@ function BuyerBusinessesPageContent() {
   const hasBusinesses = totalBusinesses > 0
 
   return (
-    <BuyerShell
-      headerStart={
-        <BuyerLocationDisplay
-          province={location.province}
-          municipality={location.municipality}
-        />
-      }
-    >
+    <BuyerShell>
       <div className="mb-4 flex flex-col gap-2 lg:mb-6 lg:gap-3">
         <BuyerMarketplaceSearch
           categories={categories}
@@ -345,11 +338,16 @@ function BuyerBusinessesPageContent() {
           message={`No encontramos tiendas activas en ${location.municipality.name}. Prueba cambiando tu ubicación o marcando otros municipios para recogida.`}
           className="lg:items-start lg:text-left"
         >
-          <Link to="/comprar/provincia">
-            <Button variant="secondary" className="w-full sm:w-auto">
-              Cambiar ubicación
-            </Button>
-          </Link>
+          <Button
+            variant="secondary"
+            className="w-full sm:w-auto"
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect()
+              requestLocationPanel({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
+            }}
+          >
+            Cambiar ubicación
+          </Button>
         </DeadState>
       ) : null}
 

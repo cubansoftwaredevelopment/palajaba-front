@@ -20,7 +20,7 @@
 :root {
   --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-  --buyer-nav-space: calc(4.5rem + var(--safe-bottom));
+  --buyer-nav-space: calc(3.125rem + var(--safe-bottom));
 }
 
 @property --buyer-nav-space {
@@ -34,7 +34,11 @@ html {
 }
 
 html.pitch-cover {
-  --buyer-nav-space: max(var(--safe-bottom), 3.5rem);
+  --buyer-nav-space: max(var(--safe-bottom), 4.125rem);
+}
+
+[data-customer-pane='marketplace'][aria-hidden='true'] [data-location-trigger] {
+  display: none;
 }
 
 nav[aria-label='Secciones de compra'] {
@@ -621,7 +625,11 @@ html.native-app .app-modal-panel {
   }
 
   .store-service-footer {
-    background: color-mix(in srgb, var(--color-brand-green) 12%, var(--color-brand-white));
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in srgb, var(--color-brand-green) 12%, var(--color-brand-white)) 6rem
+    );
   }
 
   .store-service-footer a {

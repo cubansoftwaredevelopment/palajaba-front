@@ -99,6 +99,7 @@ export default function CustomerOrdersPage() {
   return (
     <>
       <section className="space-y-3">
+        <h1 className="py-2 text-center font-script text-7xl leading-[1.05] text-brand-carmelita sm:text-8xl">Pedidos</h1>
         {orders.length ? (
           <>
             <SearchBar

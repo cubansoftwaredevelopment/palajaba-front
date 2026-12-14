@@ -8,7 +8,7 @@ function bannerCacheKey(provinceId) {
   return provinceId || ''
 }
 
-export default function BuyerBannerCarousel({ provinceId = null, initialBannerId = null }) {
+export default function BuyerBannerCarousel({ provinceId = null, initialBannerId = null, hero = false }) {
   const cacheKey = bannerCacheKey(provinceId)
   const [banners, setBanners] = useState(() => bannerCache.get(cacheKey) || [])
   const [index, setIndex] = useState(0)
@@ -98,15 +98,17 @@ export default function BuyerBannerCarousel({ provinceId = null, initialBannerId
       setIndex(0)
     }
   }
-  if (!banners.length) return null
+  if (!banners.length) {
+    return hero ? <div className="absolute inset-0 bg-brand-green/15" /> : null
+  }
 
   const slides = banners.length > 1 ? [...banners, banners[0]] : banners
   const safeIndex = Math.min(index, slides.length - 1)
   const activeDot = banners.length ? safeIndex % banners.length : 0
 
   return (
-    <section className="group relative mb-4 overflow-hidden rounded-2xl">
-      <div className="aspect-[16/9] w-full overflow-hidden">
+    <section className={hero ? 'absolute inset-0 overflow-hidden' : 'group relative mb-4 overflow-hidden rounded-2xl'}>
+      <div className={hero ? 'h-full w-full overflow-hidden' : 'aspect-[16/9] w-full overflow-hidden'}>
         <div
           className={`flex h-full w-full ${animate ? 'transition-transform duration-700 ease-in-out motion-reduce:transition-none' : ''}`}
           style={{ transform: `translateX(-${safeIndex * 100}%)` }}
@@ -146,7 +148,7 @@ export default function BuyerBannerCarousel({ provinceId = null, initialBannerId
 
       {banners.length > 1 ? (
         <>
-          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2">
+          <div className={`absolute flex gap-1.5 ${hero ? 'bottom-36 left-5' : 'bottom-3 left-1/2 -translate-x-1/2'}`}>
             {banners.map((item, itemIndex) => (
               <button
                 key={item.id}

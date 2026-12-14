@@ -22,9 +22,10 @@ export default function JabaAddButton({ className = '', onClick, children, burst
       {...rest}
       className={className}
       onClick={handleClick}
+      style={{ transformOrigin: 'center' }}
       whileTap={reduced ? undefined : addTap}
-      animate={reduced ? undefined : popping ? addPop : { scale: 1, rotate: 0 }}
-      transition={popping ? { duration: 0.85, ease: [0.22, 1, 0.36, 1] } : { duration: 0.2 }}
+      animate={reduced ? undefined : popping ? addPop : { scale: 1 }}
+      transition={popping ? { duration: 0.55, ease: [0.22, 1, 0.36, 1] } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
     </motion.button>

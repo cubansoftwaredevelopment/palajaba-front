@@ -18,6 +18,7 @@ import { isProductPurchasable, isProductSoldOut, productStockLabel } from '../..
 import BuyerProductDetailModal from './BuyerProductDetailModal.jsx'
 import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
 import { buildProductShareMessage, buildProductShareUrl } from '../utils/buyerShare.js'
+import { requestLocationPanel } from '../utils/locationPanel.js'
 import BuyerProductImage from './BuyerProductImage.jsx'
 import BuyerProductPrices from './BuyerProductPrices.jsx'
 import BuyerProductSoldOutOverlay from './BuyerProductSoldOutOverlay.jsx'
@@ -59,12 +60,12 @@ function JabaBagIcon() {
   )
 }
 
-export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null, showBuy = true }) {
+export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null, showBuy = true, layout = 'stack' }) {
   const navigate = useNavigate()
   const route = useLocation()
   const { cupPerUnit } = useBuyerDisplayCurrency()
   const location = useDisplayedLocation()
-  const { isInJaba: checkInJaba, addProduct, buyProduct, showNotice } = useBuyerJaba()
+  const { isInJaba: checkInJaba, addProduct, buyProduct, showNotice, setQuantity } = useBuyerJaba()
   const imageSrc = resolveMediaUrl(product.image_url, { width: 400 })
   const { price: priorityPrice } = priorityDisplay(product, cupPerUnit)
   const displayPrices = priorityPrice ? [priorityPrice] : []
@@ -136,7 +137,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
     setDetailOpen(false)
   }
 
-  function handleAddToJaba(event, acknowledged = false) {
+  function handleAddToJaba(event, acknowledged = false, quantity = 1) {
     event?.stopPropagation?.()
     if (buyWarning && !acknowledged) {
       setWarningAction('add')
@@ -147,6 +148,8 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
       ? { ...product, offers_delivery: false }
       : product
     addProduct(jabaProduct)
+    const nextQuantity = Math.max(1, Math.floor(Number(quantity) || 1))
+    if (nextQuantity > 1) setQuantity(product.id, nextQuantity)
     setInJaba(true)
     return true
   }
@@ -170,9 +173,13 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
       }
     : {}
 
-  return (
-    <>
-      <Card className={compact ? buyerProductCardCompact : buyerProductCard} {...enterProps}>
+  const gridCard = (
+    <Card className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/10 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)]" {...enterProps}>
+      <div className={`relative aspect-[4/3] w-full overflow-hidden bg-brand-green/[0.05] ${soldOut ? 'grayscale' : ''}`}>
+        <button type="button" onClick={openDetail} className="absolute inset-0 h-full w-full touch-manipulation" aria-label={`Ver detalles de ${product.name}`}>
+          <BuyerProductImage src={imageSrc} eager={eager} />
+        </button>
+        {discountPercent ? <span className={buyerProductDiscountBadge}>-{discountPercent}%</span> : null}
         {location?.province?.id && location?.municipality?.id ? (
           <BuyerShareButton
             iconOnly
@@ -181,9 +188,43 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               event.stopPropagation()
               setShareOpen(true)
             }}
-            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white/90 text-brand-green shadow-[0_2px_8px_rgba(28,33,24,0.16)] touch-manipulation active:bg-brand-white"
+            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-sm touch-manipulation"
           />
         ) : null}
+        <FavoriteBookmarkButton
+          saved={favorite}
+          onClick={handleFavorite}
+          iconSize={16}
+          className="absolute bottom-2 right-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-sm"
+        />
+        {soldOut ? <BuyerProductSoldOutOverlay /> : null}
+      </div>
+      <div className="flex flex-1 flex-col gap-1 px-2.5 pb-2.5 pt-2">
+        <button type="button" onClick={openDetail} className="min-w-0 text-left">
+          <h3 className="truncate font-display text-sm font-bold leading-snug text-brand-carmelita">{product.name}</h3>
+        </button>
+        {canPurchase ? (
+          <div className="mt-auto flex items-center justify-between gap-1.5">
+            <BuyerProductPrices prices={displayPrices} priceClassName="text-sm font-bold text-brand-green" />
+            <JabaAddButton
+              onClick={handleAddToJaba}
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-sm"
+              aria-label={inJaba ? `${product.name} en tu jaba` : `Agregar ${product.name} a la jaba`}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+              </svg>
+            </JabaAddButton>
+          </div>
+        ) : null}
+      </div>
+    </Card>
+  )
+
+  return (
+    <>
+      {layout === 'grid' ? gridCard : (
+      <Card className={compact ? buyerProductCardCompact : buyerProductCard} {...enterProps}>
         <div
           className={
             soldOut
@@ -204,6 +245,17 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               iconSize={19}
               className="absolute bottom-2 right-2 z-10 grid h-9 w-9 place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-[0_2px_8px_rgba(28,33,24,0.2)]"
             />
+            {location?.province?.id && location?.municipality?.id ? (
+              <BuyerShareButton
+                iconOnly
+                label={`Compartir ${product.name}`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setShareOpen(true)
+                }}
+                className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white/90 text-brand-green shadow-[0_2px_8px_rgba(28,33,24,0.16)] touch-manipulation active:bg-brand-white"
+              />
+            ) : null}
           </div>
 
           <button type="button" onClick={openDetail} className={`${buyerProductBody} w-full text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25`} aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
@@ -266,6 +318,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
 
         {soldOut ? <BuyerProductSoldOutOverlay fullCard /> : null}
       </Card>
+      )}
 
       {detailOpen ? (
         <BuyerProductDetailModal
@@ -293,7 +346,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
             <p className="mt-2 text-sm leading-relaxed">{buyWarning}</p>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setBuyWarningOpen(false)} className="min-h-10 rounded-xl border border-brand-green/20 px-4 text-sm font-semibold">Entendido</button>
-              {allowBuyAfterWarning ? <button type="button" onClick={() => { setBuyWarningOpen(false); if (warningAction === 'add') handleAddToJaba(undefined, true); else void handleBuy(undefined, true) }} className="min-h-10 rounded-xl bg-brand-green px-4 text-sm font-bold text-white">Continuar</button> : <button type="button" onClick={() => { setBuyWarningOpen(false); navigate('/comprar/municipio') }} className="min-h-10 rounded-xl bg-brand-green px-4 text-sm font-bold text-white">Cambiar municipio</button>}
+              {allowBuyAfterWarning ? <button type="button" onClick={() => { setBuyWarningOpen(false); if (warningAction === 'add') handleAddToJaba(undefined, true); else void handleBuy(undefined, true) }} className="min-h-10 rounded-xl bg-brand-green px-4 text-sm font-bold text-white">Continuar</button> : <button type="button" onClick={() => { setBuyWarningOpen(false); const rect = null; requestLocationPanel(rect); if (!route.pathname.startsWith('/comprar')) navigate('/comprar') }} className="min-h-10 rounded-xl bg-brand-green px-4 text-sm font-bold text-white">Cambiar municipio</button>}
             </div>
           </section>
         </div>

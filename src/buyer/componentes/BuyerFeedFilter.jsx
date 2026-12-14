@@ -8,12 +8,17 @@ import { buyerProductBtnBuy, buyerProductDetailModal, buyerProductDetailOverlay 
 import { useDismissibleModal } from './useOrderModalPresence.js'
 
 const FILTER_BUTTON_CLASS =
-  'relative flex h-10 w-10 items-center justify-center rounded-full bg-brand-green text-brand-white shadow-[0_4px_12px_rgba(89,128,44,0.28)] touch-manipulation active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40'
+  'relative grid h-12 w-12 shrink-0 place-items-center rounded-full border border-brand-white/25 bg-brand-green text-brand-white shadow-md touch-manipulation active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40'
 
 function FilterMark() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 5h16l-6.2 7v5l-3.6 2v-7L4 5Z" />
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 7h16" />
+      <path d="M4 12h16" />
+      <path d="M4 17h16" />
+      <circle cx="9" cy="7" r="2.1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="12" r="2.1" fill="currentColor" stroke="none" />
+      <circle cx="11" cy="17" r="2.1" fill="currentColor" stroke="none" />
     </svg>
   )
 }
@@ -152,7 +157,7 @@ export default function BuyerFeedFilterButton({ className = '' }) {
       >
         <FilterMark />
         {active ? (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-yellow px-1 text-[9px] font-bold leading-none text-brand-carmelita">
+          <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full border border-brand-white bg-brand-yellow px-1 text-[12px] font-bold leading-none text-brand-green shadow-sm">
             {count}
           </span>
         ) : null}

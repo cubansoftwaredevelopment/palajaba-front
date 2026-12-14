@@ -48,8 +48,8 @@ export const jabaStoreMotion = {
 }
 
 export const badgeSpring = { type: 'spring', stiffness: 520, damping: 16 }
-export const addTap = { scale: 0.78, rotate: -12 }
-export const addPop = { scale: [1, 1.28, 0.92, 1], rotate: [0, -10, 8, 0] }
+export const addTap = { scale: 1.08 }
+export const addPop = { scale: [1, 1.16, 1] }
 export const qtyTick = { duration: 0.22 }
 
 /** Entrada de cada oferta al abrir el listado, como en palajaba-v8. */

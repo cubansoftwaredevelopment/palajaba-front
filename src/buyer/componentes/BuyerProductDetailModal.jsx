@@ -1,21 +1,17 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { storeNameToSlug, storePublicPath } from '../../seller/utils/storeSlug.js'
-
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { qtyTick } from '../../motion/presets'
 import { useBuyerDisplayCurrency } from '../context/context.js'
+import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { useDisplayedLocation } from '../context/context.js'
 import { buildProductShareMessage, buildProductShareUrl } from '../utils/buyerShare.js'
 import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
-
 import { priorityDisplay } from '../../shared/utils/displayPrice.js'
-import { productSaleAmount } from '../../products/context/context.js'
-
+import { productDiscountPercent, productSaleAmount } from '../../products/context/context.js'
 import { formatPrice } from '../../shared/utils/money.js'
-
-import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { isProductPurchasable, isProductSoldOut, getProductPickupDisplay, productStockLabel } from '../../products/utils/marketplaceProduct.js'
 import { recordProductPopularity } from '../../products/utils/productPopularity.js'
-
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import FavoriteBookmarkButton from './FavoriteBookmarkButton.jsx'
 import JabaAddButton from './JabaAddButton.jsx'
@@ -26,184 +22,130 @@ import BuyerProductPrices from './BuyerProductPrices.jsx'
 import TypeRevealText from './TypeRevealText.jsx'
 import BuyerProductSoldOutOverlay from './BuyerProductSoldOutOverlay.jsx'
 import ProductPhotoGallery from './ProductPhotoGallery.jsx'
-
+import { resolveBuyerProductStorePath } from '../utils/buyerProductCardView.js'
 import {
-
-  buyerProductBtnBuy,
-
-  buyerProductBtnJaba,
-
-  buyerProductBtnJabaActive,
-
-  buyerProductDetailBody,
-
-  buyerProductDetailHero,
-
   buyerProductDetailModal,
-
   buyerProductDetailName,
-
   buyerProductDetailOverlay,
-
   buyerProductDetailPrice,
-
-  buyerProductDetailSectionTitle,
-
-  buyerProductDetailSpecCard,
-
-  buyerProductDetailSpecGrid,
-
-  buyerProductDetailSpecLabel,
-
-  buyerProductDetailSpecValue,
-
-  buyerProductDetailStickyBar,
-
   buyerProductPickupHint,
-
   buyerProductPickupRibbon,
-
-  buyerStoreStripAvatar,
-
-  buyerStoreStripLabel,
-
-  buyerStoreStripLink,
-
-  buyerStoreStripName,
-
 } from './buyerStyles.js'
-
-
 
 const DESCRIPTION_PREVIEW_LENGTH = 160
 
+function QuantityTick({ quantity }) {
+  const reduced = useReducedMotion()
+  const prevQty = useRef(quantity)
+  const dir = quantity >= prevQty.current ? 1 : -1
 
+  useEffect(() => {
+    prevQty.current = quantity
+  }, [quantity])
 
-function StoreStrip({ store }) {
-
-  const photoSrc = resolveMediaUrl(store.profile_photo_url)
-
-  const initials = store.store_name?.trim().slice(0, 2).toUpperCase() || '?'
-  const storeSlug = store.store_slug || storeNameToSlug(store.store_name)
-
-
+  if (reduced) {
+    return <span className="min-w-4 text-center text-sm font-bold text-brand-green">{quantity}</span>
+  }
 
   return (
-
-    <Link
-      to={storePublicPath(storeSlug)}
-      className={buyerStoreStripLink}
-      aria-label={`Ver tienda ${store.store_name}`}
-    >
-
-      <div className={buyerStoreStripAvatar}>
-
-        {photoSrc ? (
-
-          <img src={photoSrc} alt="" className="h-full w-full object-cover" />
-
-        ) : (
-
-          <span>{initials}</span>
-
-        )}
-
-      </div>
-
-      <div className="min-w-0 flex-1">
-
-        <p className={buyerStoreStripLabel}>Vendido por</p>
-
-        <p className={buyerStoreStripName}>{store.store_name}</p>
-
-      </div>
-
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        className="shrink-0 text-brand-carmelita/60"
-        aria-hidden="true"
-      >
-        <path d="M9 18l6-6-6-6" />
-      </svg>
-
-    </Link>
-
+    <span className="inline-grid min-w-4 overflow-hidden text-center">
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={quantity}
+          className="col-start-1 row-start-1 text-sm font-bold text-brand-green"
+          initial={{ y: dir > 0 ? 12 : -12, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: dir > 0 ? -12 : 12, opacity: 0 }}
+          transition={qtyTick}
+        >
+          {quantity}
+        </motion.span>
+      </AnimatePresence>
+    </span>
   )
-
 }
 
-
-
-function SpecCard({ label, children }) {
-
+function Fact({ label, children }) {
   return (
-
-    <div className={buyerProductDetailSpecCard}>
-
-      <p className={buyerProductDetailSpecLabel}>{label}</p>
-
-      <p className={buyerProductDetailSpecValue}>{children}</p>
-
+    <div className="flex flex-col items-center gap-1.5 px-1 text-center">
+      <span className="grid h-9 w-9 place-items-center rounded-full bg-[#f3f0e2] text-brand-green">{children}</span>
+      <span className="text-[11px] font-medium leading-tight text-brand-carmelita">{label}</span>
     </div>
-
   )
-
 }
 
+function StoreHalo({ photoUrl, name, onOpen }) {
+  const mark = (
+    <span className="relative inline-flex">
+      <span className="inline-flex rounded-full bg-gradient-to-tr from-brand-green via-brand-yellow to-brand-carmelita p-[3px]">
+        <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-brand-white">
+          <StoreLogo photoUrl={photoUrl} name={name} />
+        </span>
+      </span>
+      <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-brand-white bg-brand-yellow" aria-hidden="true" />
+    </span>
+  )
+  if (!onOpen) return mark
+  return (
+    <button type="button" onClick={onOpen} aria-label={name ? `Ver tienda ${name}` : 'Ver tienda'} className="inline-flex touch-manipulation active:scale-95">
+      {mark}
+    </button>
+  )
+}
 
+function StoreLogo({ photoUrl, name }) {
+  const src = resolveMediaUrl(photoUrl)
+  const [failed, setFailed] = useState(false)
+  const initials = Array.from(String(name || '').trim()).slice(0, 2).join('').toUpperCase()
+  if (src && !failed) {
+    return <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} />
+  }
+  if (initials) return <span className="font-display text-[0.65rem] font-bold leading-none">{initials}</span>
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9M4 9h16v11H4z" /></svg>
+  )
+}
 
 export default function BuyerProductDetailModal({
-
   product,
-
   inJaba,
-
   favorite = false,
-
   onFavorite,
-
   onClose: requestClose,
-
-  onBuy,
-
   onAddToJaba,
-
 }) {
   const exitMs = useSheetExitMs()
   const { dismiss: onClose, closing, sheetProps } = useDismissibleModal(requestClose, exitMs, { motion: true })
-
   const { cupPerUnit } = useBuyerDisplayCurrency()
   const location = useDisplayedLocation()
   const [shareOpen, setShareOpen] = useState(false)
-
-  const { price: priorityPrice, others: otherCurrencies } = priorityDisplay(product, cupPerUnit)
+  const [quantity, setQuantity] = useState(1)
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
+  const { price: priorityPrice } = priorityDisplay(product, cupPerUnit)
   const displayPrices = priorityPrice ? [priorityPrice] : []
   const convertedFromBase = displayPrices.some((price) => price.converted)
-
-  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
-
   const canPurchase = isProductPurchasable(product)
   const soldOut = isProductSoldOut(product)
   const pickup = getProductPickupDisplay(product)
-
   const description = product.description?.trim() ?? ''
-
   const hasLongDescription = description.length > DESCRIPTION_PREVIEW_LENGTH
+  const discountPercent = productDiscountPercent(product)
+  const currencies = Array.isArray(product.accepted_currencies) ? product.accepted_currencies.filter(Boolean) : []
+  const store = product.store
+  const navigate = useNavigate()
+  const storePath = resolveBuyerProductStorePath(store)
 
-
+  function openStore() {
+    if (!storePath) return
+    onClose()
+    navigate(storePath)
+  }
 
   useEffect(() => {
     recordProductPopularity(product.id, 'view')
-
     function onKeyDown(event) {
       if (event.key === 'Escape') onClose()
     }
-
     document.addEventListener('keydown', onKeyDown)
     document.body.style.overflow = 'hidden'
     return () => {
@@ -212,18 +154,14 @@ export default function BuyerProductDetailModal({
     }
   }, [onClose, product.id])
 
-
-
   return (
-
     <BuyerModalPortal>
-
       <BuyerMotionFrame
         variant="detail"
         closing={closing}
         sheetProps={sheetProps}
-        overlayClassName={buyerProductDetailOverlay}
-        panelClassName={`${buyerProductDetailModal} h-[min(92dvh,44rem)]`}
+        overlayClassName={`${buyerProductDetailOverlay} !items-end !p-0 sm:!items-end sm:!p-0`}
+        panelClassName={`${buyerProductDetailModal} !h-[80dvh] !max-h-[80dvh] !rounded-b-none !rounded-t-[2rem] !border-0 sm:!max-h-[80dvh] sm:!rounded-b-none sm:!rounded-t-[2rem]`}
         overlayProps={{
           role: 'presentation',
           onMouseDown: (event) => {
@@ -236,287 +174,127 @@ export default function BuyerProductDetailModal({
           'aria-labelledby': 'buyer-product-detail-title',
         }}
       >
-
-          <div className="shrink-0 px-5 pt-3">
-
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-brand-green/15 sm:hidden" aria-hidden="true" />
-
-            <div className="flex items-center justify-between gap-3">
-
-              <span className="rounded-full bg-brand-green/8 px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-[0.06em] text-brand-green">
-
-                {product.category_name}
-
-              </span>
-
-              <div className="flex items-center gap-1">
-                {location?.province?.id && location?.municipality?.id ? (
-                  <BuyerShareButton
-                    iconOnly
-                    label={`Compartir ${product.name}`}
-                    onClick={() => setShareOpen(true)}
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-brand-green touch-manipulation active:bg-brand-green/8"
-                  />
-                ) : null}
-              <button
-
-                type="button"
-
-                onClick={onClose}
-
-                className="flex h-10 w-10 items-center justify-center rounded-full text-brand-carmelita touch-manipulation active:bg-brand-green/8"
-
-                aria-label="Cerrar"
-
-              >
-
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-
-                  <path d="M18 6 6 18M6 6l12 12" />
-
-                </svg>
-
+        <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-brand-white">
+          <div className="relative h-[52%] shrink-0 overflow-hidden bg-[#e8e9de]">
+            <ProductPhotoGallery
+              product={product}
+              fill
+              emptyLabel="Sin foto"
+              imageClassName={soldOut ? 'grayscale' : ''}
+            />
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/25 to-transparent" />
+            <div className="absolute inset-x-4 top-4 z-20 flex items-center justify-between">
+              <button type="button" onClick={onClose} aria-label="Volver" className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 19l-7-7 7-7" /></svg>
               </button>
-              </div>
-
+              {location?.province?.id && location?.municipality?.id ? (
+                <BuyerShareButton
+                  iconOnly
+                  label={`Compartir ${product.name}`}
+                  onClick={() => setShareOpen(true)}
+                  className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur"
+                />
+              ) : <span />}
             </div>
-
+            {discountPercent ? (
+              <span className="absolute left-4 top-16 z-20 rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold text-brand-green shadow-sm">-{discountPercent}%</span>
+            ) : null}
+            {pickup.requiresPickup ? <span className={`${buyerProductPickupRibbon} top-16`}>{pickup.requiresPickup ? 'Sin domicilio a tu municipio' : ''}</span> : null}
+            {soldOut ? <BuyerProductSoldOutOverlay /> : null}
+            <FavoriteBookmarkButton
+              saved={favorite}
+              onClick={onFavorite}
+              iconSize={18}
+              className="pointer-events-auto absolute bottom-10 right-4 z-20 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur"
+            />
           </div>
 
-
-
-          <div className={buyerProductDetailBody}>
-
-            <div className={buyerProductDetailHero}>
-
-              <ProductPhotoGallery
-                product={product}
-                emptyLabel="Sin foto"
-                imageClassName={soldOut ? 'grayscale' : ''}
-                overlay={(
-                  <>
-                    {pickup.requiresPickup ? (
-                      <span className={buyerProductPickupRibbon}>
-                        Sin domicilio a tu municipio
-                      </span>
-                    ) : null}
-                    {soldOut ? <BuyerProductSoldOutOverlay /> : null}
-                    <FavoriteBookmarkButton
-                      saved={favorite}
-                      onClick={onFavorite}
-                      iconSize={20}
-                      className="pointer-events-auto absolute bottom-3 right-3 z-[2] grid h-10 w-10 place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-[0_2px_10px_rgba(28,33,24,0.2)]"
-                    />
-                  </>
-                )}
-              />
-
-            </div>
-
-
-
-            <div className="px-5 pt-4">
-
-              <BuyerProductPrices
-                prices={displayPrices}
-                priceClassName={buyerProductDetailPrice}
-              />
-              {otherCurrencies.length ? (
-                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-brand-carmelita">
-                  <span>Acepta</span>
-                  {otherCurrencies.map((label) => (
-                    <span key={label} className="inline-flex items-center gap-1.5 text-brand-green">
-                      <span className="h-2 w-2 rounded-full bg-brand-green" aria-hidden="true" />
-                      {label}
-                    </span>
-                  ))}
-                </p>
+          <div className="relative z-20 -mt-8 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[2rem] bg-brand-white shadow-[0_-10px_30px_-6px_rgba(45,64,22,0.14)]">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-4 pt-6 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {product.category_name ? (
+                <p className="inline-flex rounded-full bg-brand-yellow px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-brand-green">{product.category_name}</p>
               ) : null}
-
+              <h2 id="buyer-product-detail-title" className={`${buyerProductDetailName} !mt-0 !text-brand-carmelita`}>{product.name}</h2>
+              <BuyerProductPrices prices={displayPrices} priceClassName={`${buyerProductDetailPrice} !mt-0`} />
               {convertedFromBase ? (
-
-                <p className="mt-1 text-xs font-medium text-brand-carmelita/75">
-
+                <p className="text-xs font-medium text-brand-carmelita/75">
                   Precio en tienda: {formatPrice(productSaleAmount(product), product.base_currency)}
-
                 </p>
-
               ) : null}
-
-              <h2 id="buyer-product-detail-title" className={buyerProductDetailName}>
-
-                {product.name}
-
-              </h2>
-
               {productStockLabel(product) ? (
-                <p className="mt-1 text-sm font-semibold text-brand-carmelita">
-                  Stock: {productStockLabel(product)}
-                </p>
+                <p className="text-sm font-semibold text-brand-carmelita">Stock: {productStockLabel(product)}</p>
               ) : null}
-
+              {description ? (
+                <div>
+                  <TypeRevealText
+                    text={description}
+                    limit={DESCRIPTION_PREVIEW_LENGTH}
+                    expanded={descriptionExpanded}
+                    className="whitespace-pre-wrap text-sm leading-relaxed text-brand-carmelita"
+                  />
+                  {hasLongDescription ? (
+                    <button type="button" onClick={() => setDescriptionExpanded((current) => !current)} className="mt-2 text-sm font-semibold text-brand-green">
+                      {descriptionExpanded ? 'Ver menos' : 'Leer más'}
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-sm italic text-brand-carmelita/70">La tienda aún no agregó una descripción para este producto.</p>
+              )}
+              <div className="grid grid-cols-3 gap-2 border-t border-brand-green/10 pt-3">
+                <div className="flex flex-col items-center gap-1.5 px-1 text-center">
+                  <StoreHalo photoUrl={store?.profile_photo_url} name={store?.store_name} onOpen={storePath ? openStore : null} />
+                  <span className="text-[11px] font-medium leading-tight text-brand-carmelita">
+                    {store?.store_name ? <>Vendido por<br /><strong className="text-brand-green">{store.store_name}</strong></> : 'Tienda'}
+                  </span>
+                </div>
+                <Fact label={product.offers_delivery ? <>A domicilio<br />disponible</> : <>Recogida<br />en tienda</>}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 16V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1m8-1a1 1 0 0 1-1 1H9m4-1V8a1 1 0 0 1 1-1h2.586a1 1 0 0 1 .707.293l3.414 3.414a1 1 0 0 1 .293.707V16a1 1 0 0 1-1 1h-1m-6-1a1 1 0 0 0 1 1h1M5 17a2 2 0 1 0 4 0m-4 0a2 2 0 1 1 4 0m6 0a2 2 0 1 0 4 0m-4 0a2 2 0 1 1 4 0" /></svg>
+                </Fact>
+                <Fact label={currencies.length ? <>Pago en<br />{currencies.join(' · ')}</> : 'Monedas de la tienda'}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" /></svg>
+                </Fact>
+              </div>
               {pickup.requiresPickup ? (
-                <p className={`${buyerProductPickupHint} mt-2 text-sm`}>
+                <p className={buyerProductPickupHint}>
                   {pickup.municipalityName
                     ? `Debes recogerlo en ${pickup.municipalityName}. No hay domicilio a tu municipio.`
                     : 'Debes recogerlo en tienda. No hay domicilio a tu municipio.'}
                 </p>
               ) : null}
-
-
-
               {product.view_only ? (
-
-                <p className="mt-2 inline-flex rounded-full bg-brand-yellow/18 px-2.5 py-1 text-[0.65rem] font-bold text-brand-carmelita">
-
-                  Solo consulta — sin compra directa
-
-                </p>
-
+                <p className="inline-flex rounded-full bg-brand-yellow/18 px-2.5 py-1 text-[0.65rem] font-bold text-brand-carmelita">Solo consulta — sin compra directa</p>
               ) : soldOut ? (
-
-                <p className="mt-2 inline-flex rounded-full bg-brand-carmelita/12 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.06em] text-brand-carmelita">
-
-                  Agotado — lo vendemos pero no lo tenemos ahora
-
-                </p>
-
+                <p className="inline-flex rounded-full bg-brand-carmelita/12 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.06em] text-brand-carmelita">Agotado — lo vendemos pero no lo tenemos ahora</p>
               ) : null}
-
             </div>
 
-
-
-            <div className="mt-4 px-5">
-
-              <StoreStrip store={product.store} />
-
-            </div>
-
-
-
-            <div className="mt-5 px-5">
-
-              <h3 className={buyerProductDetailSectionTitle}>Detalles</h3>
-
-              <div className={buyerProductDetailSpecGrid}>
-
-                <SpecCard label="Entrega">
-                  {pickup.detailNotice
-                    ? pickup.detailNotice
-                    : product.offers_delivery
-                      ? 'A domicilio disponible'
-                      : 'Recogida en tienda'}
-                </SpecCard>
-
-              </div>
-
-            </div>
-
-
-
-            <div className="mt-5 px-5 pb-2">
-
-              <h3 className={buyerProductDetailSectionTitle}>Descripción</h3>
-
-              {description ? (
-
-                <div className="rounded-2xl border border-brand-green/10 bg-brand-green/[0.02] px-4 py-3.5">
-
-                  <TypeRevealText
-                    text={description}
-                    limit={DESCRIPTION_PREVIEW_LENGTH}
-                    expanded={descriptionExpanded}
-                    className="whitespace-pre-wrap text-sm leading-relaxed text-brand-carmelita/90"
-                  />
-
-                  {hasLongDescription ? (
-
-                    <button
-
-                      type="button"
-
-                      onClick={() => setDescriptionExpanded((current) => !current)}
-
-                      className="mt-2 text-sm font-semibold text-brand-green underline-offset-2 hover:underline"
-
-                    >
-
-                      {descriptionExpanded ? 'Ver menos' : 'Leer más'}
-
-                    </button>
-
-                  ) : null}
-
+            {canPurchase ? (
+              <footer className="flex items-center gap-3 border-t border-brand-green/10 bg-brand-white/95 px-5 py-3 pb-[max(0.85rem,var(--safe-bottom))] backdrop-blur">
+                <div className="flex w-[7.5rem] shrink-0 items-center justify-between rounded-full border border-brand-green/10 bg-[#f3f0e2] px-3 py-2">
+                  <button type="button" aria-label="Disminuir cantidad" onClick={() => setQuantity((current) => Math.max(1, current - 1))} className="grid h-6 w-6 place-items-center text-lg font-bold text-brand-carmelita">−</button>
+                  <QuantityTick quantity={quantity} />
+                  <button type="button" aria-label="Aumentar cantidad" onClick={() => setQuantity((current) => current + 1)} className="grid h-6 w-6 place-items-center text-lg font-bold text-brand-carmelita">+</button>
                 </div>
-
-              ) : (
-
-                <p className="rounded-2xl border border-dashed border-brand-green/15 bg-brand-green/[0.02] px-4 py-3.5 text-sm italic text-brand-carmelita/65">
-
-                  La tienda aún no agregó una descripción para este producto.
-
-                </p>
-
-              )}
-
-            </div>
-
-          </div>
-
-
-
-          {canPurchase ? (
-
-            <div className={buyerProductDetailStickyBar}>
-
-              <div className="grid grid-cols-2 gap-2">
-
-                <button type="button" onClick={onBuy} className={`${buyerProductBtnBuy} !min-h-11 !text-sm`}>
-
-                  Comprar
-
-                </button>
-
                 <JabaAddButton
-                  onClick={onAddToJaba}
-                  className={`${inJaba ? buyerProductBtnJabaActive : buyerProductBtnJaba} !min-h-11 !text-sm`}
+                  onClick={(event) => onAddToJaba?.(event, false, quantity)}
+                  className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand-green px-5 font-display text-[15px] font-bold text-white shadow-sm"
                 >
-                  <span>Pa&apos; La Jaba</span>
+                  <span>{inJaba ? "En la jaba" : "Pa' La Jaba"}</span>
                 </JabaAddButton>
-
+              </footer>
+            ) : (
+              <div className="shrink-0 border-t border-brand-green/8 bg-brand-white/95 px-5 py-4 backdrop-blur-sm">
+                <p className="rounded-xl border border-brand-carmelita/20 bg-brand-carmelita/8 px-3 py-2.5 text-center text-sm font-medium text-brand-green">
+                  {soldOut
+                    ? 'Este producto está agotado. Escríbele a la tienda por WhatsApp si quieres consultar cuándo vuelve.'
+                    : 'Este producto es solo para consulta. Escríbele a la tienda por WhatsApp para más información.'}
+                </p>
               </div>
-
-            </div>
-
-          ) : soldOut ? (
-
-            <div className="shrink-0 border-t border-brand-green/8 bg-brand-white/95 px-5 py-4 backdrop-blur-sm">
-
-              <p className="rounded-xl border border-brand-carmelita/20 bg-brand-carmelita/8 px-3 py-2.5 text-center text-sm font-medium text-brand-green">
-
-                Este producto está agotado. Escríbele a la tienda por WhatsApp si quieres consultar cuándo vuelve.
-
-              </p>
-
-            </div>
-
-          ) : (
-
-            <div className="shrink-0 border-t border-brand-green/8 bg-brand-white/95 px-5 py-4 backdrop-blur-sm">
-
-              <p className="rounded-xl border border-brand-yellow/25 bg-brand-yellow/12 px-3 py-2.5 text-center text-sm font-medium text-brand-green">
-
-                Este producto es solo para consulta. Escríbele a la tienda por WhatsApp para más información.
-
-              </p>
-
-            </div>
-
-          )}
-
+            )}
+          </div>
+        </div>
       </BuyerMotionFrame>
-
       {shareOpen && location?.province?.id ? (
         <BuyerShareSheet
           title="Compartir producto"
@@ -526,9 +304,5 @@ export default function BuyerProductDetailModal({
         />
       ) : null}
     </BuyerModalPortal>
-
   )
-
 }
-
-

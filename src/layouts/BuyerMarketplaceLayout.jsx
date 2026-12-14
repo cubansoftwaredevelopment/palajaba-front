@@ -3,7 +3,6 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import {
   applySharedZoneFromSearch,
   hasCompleteBuyerLocation,
-  resolveBuyerEntryPath,
 } from '../buyer/utils/buyerLocation.js'
 import { BuyerMarketplaceProviders } from '../buyer/context/context.js'
 
@@ -29,8 +28,8 @@ export default function BuyerMarketplaceLayout() {
 
   if (!preview) {
     applySharedZoneFromSearch(location.search)
-    if (!hasCompleteBuyerLocation()) {
-      return <Navigate to={resolveBuyerEntryPath()} replace />
+    if (!hasCompleteBuyerLocation() && location.pathname !== '/comprar') {
+      return <Navigate to="/comprar" replace />
     }
   }
 

@@ -92,7 +92,7 @@ function LockMark({ className = '' }) {
 function CountMark({ count, label }) {
   if (!count) return null
   return (
-    <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-carmelita px-1 text-[0.6rem] font-bold leading-none text-white ring-2 ring-brand-white" aria-label={label}>
+    <span className="absolute -right-2.5 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-carmelita px-1 text-[0.6rem] font-bold leading-none text-white ring-2 ring-brand-white" aria-label={label}>
       {count > 9 ? '9+' : count}
     </span>
   )
@@ -144,24 +144,25 @@ export function SellerBottomNav({
               key={item.id}
               type="button"
               aria-current={isActive ? 'page' : undefined}
-              aria-label={isLocked ? `${item.label}, disponible con un plan superior` : undefined}
+              aria-label={isLocked ? `${item.label}, disponible con un plan superior` : item.label}
               title={isLocked ? 'Disponible con un plan superior' : undefined}
               className={bottomLinkClass(isActive, isLocked)}
               onClick={() => selectItem(item, lockedIds, onSelect)}
             >
               <span
-                className={`relative flex h-8 w-8 shrink-0 items-center justify-center sm:h-9 sm:w-9 ${
+                className={`relative flex h-[42px] w-[42px] shrink-0 items-center justify-center sm:h-[46px] sm:w-[46px] ${
                   showStorePhoto
                     ? `overflow-hidden rounded-full ${isActive ? 'ring-2 ring-brand-green' : 'ring-1 ring-brand-green/25'}`
                     : `rounded-lg sm:rounded-xl ${isLocked ? 'bg-zinc-100 text-zinc-400' : isActive ? 'bg-brand-green text-brand-white' : 'text-current'}`
                 }`}
               >
-                <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
-                {item.id === 'pedidos' ? <CountMark count={pendingOrderCount} label="Pedidos pendientes" /> : null}
-                {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
-                {isLocked ? <LockMark className="-right-1 -top-1" /> : null}
+                <span className="relative inline-flex">
+                  <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
+                  {item.id === 'pedidos' ? <CountMark count={pendingOrderCount} label="Pedidos pendientes" /> : null}
+                  {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
+                  {isLocked ? <LockMark className="-right-1 -top-1" /> : null}
+                </span>
               </span>
-              <span className={`w-full truncate px-0.5 text-center ${isLocked ? 'text-zinc-400' : ''}`}>{item.label}</span>
             </button>
           )
         })}
@@ -192,18 +193,19 @@ export function SellerSidebarNav({
           key={item.id}
           type="button"
           aria-current={isActive ? 'page' : undefined}
-          aria-label={isLocked ? `${item.label}, disponible con un plan superior` : undefined}
-          title={isLocked ? 'Disponible con un plan superior' : undefined}
-          className={sideLinkClass(isActive, isLocked)}
+          aria-label={isLocked ? `${item.label}, disponible con un plan superior` : item.label}
+          title={isLocked ? 'Disponible con un plan superior' : item.label}
+          className={`${sideLinkClass(isActive, isLocked)} justify-center`}
           onClick={() => selectItem(item, lockedIds, onSelect)}
         >
-          <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center ${showStorePhoto ? 'overflow-hidden rounded-full ring-2 ring-brand-white/80' : `rounded-lg ${isLocked ? 'bg-zinc-100' : 'bg-current/10'}`}`}>
-            <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
-            {item.id === 'pedidos' ? <CountMark count={pendingOrderCount} label="Pedidos pendientes" /> : null}
-            {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
-            {isLocked ? <LockMark className="-right-1 -top-1" /> : null}
+          <span className={`relative flex h-[46px] w-[46px] shrink-0 items-center justify-center ${showStorePhoto ? 'overflow-hidden rounded-full ring-2 ring-brand-white/80' : `rounded-lg ${isLocked ? 'bg-zinc-100' : 'bg-current/10'}`}`}>
+            <span className="relative inline-flex">
+              <NavGlyph id={item.id} profilePhotoUrl={profilePhotoUrl} />
+              {item.id === 'pedidos' ? <CountMark count={pendingOrderCount} label="Pedidos pendientes" /> : null}
+              {item.id === 'avisos' ? <CountMark count={notificationCount} label="Avisos sin leer" /> : null}
+              {isLocked ? <LockMark className="-right-1 -top-1" /> : null}
+            </span>
           </span>
-          <span className="flex-1">{item.label}</span>
         </button>
         )
       })}

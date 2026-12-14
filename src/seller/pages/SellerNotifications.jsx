@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSellerPanel } from '../componentes/sellerPanel.js'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import RenewPlanButton from '../componentes/RenewPlanButton.jsx'
-import SellerPageHeader from '../componentes/SellerPageHeader.jsx'
 import {
   sellerBtnPrimary,
   sellerBtnSecondary,
@@ -187,10 +186,6 @@ export default function SellerNotifications({ active = true }) {
     notificationsRef.current = notifications
   }, [notifications])
 
-  const unreadCount = useMemo(
-    () => notifications.filter((item) => !item.read_at).length,
-    [notifications],
-  )
   const datesActive = Boolean(dateFrom || dateTo)
   const shownNotifications = dateFrom && dateTo ? notifications.slice(0, noticeLimit) : notifications
   const showMore = Boolean(dateFrom && dateTo) && notifications.length > NOTIFICATION_PAGE && shownNotifications.length < notifications.length
@@ -274,17 +269,6 @@ export default function SellerNotifications({ active = true }) {
 
   return (
     <div className={`${sellerPageWrap} ${sellerSectionGap}`}>
-      <SellerPageHeader
-        title="Avisos"
-        subtitle="Pedidos nuevos, pagos y avisos de tu tienda."
-        align="start"
-        action={unreadCount > 0 ? (
-          <span className="rounded-full bg-brand-carmelita px-2.5 py-0.5 text-[0.65rem] font-bold text-brand-white">
-            {unreadCount} sin leer
-          </span>
-        ) : null}
-      />
-
       <NoticeDateFilter
         from={dateFrom}
         to={dateTo}

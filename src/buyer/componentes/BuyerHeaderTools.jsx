@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.jsx'
 import { fetchCustomerPaymentNotifications } from '../../customer/api.js'
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { CUSTOMER_AUTH_CHANGE_EVENT, getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
 import { customerAccountPath } from '../../customer/utils/customerAccountPath.js'
-import BuyerJabaButton from './BuyerJabaButton.jsx'
 
 export const CUSTOMER_NOTICES_EVENT = 'pala-jaba:customer-notices'
 
@@ -125,11 +123,5 @@ function BuyerCustomerNotices() {
 }
 
 export default function BuyerHeaderTools() {
-  return (
-    <>
-      <AppDownloadPrompt variant="header" />
-      <BuyerCustomerNotices />
-      <BuyerJabaButton />
-    </>
-  )
+  return <BuyerCustomerNotices />
 }

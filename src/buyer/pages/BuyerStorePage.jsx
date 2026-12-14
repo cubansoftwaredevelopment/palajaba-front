@@ -1,9 +1,9 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import CatalogThemeScope from "../../products/componentes/CatalogThemeScope.jsx";
-import BuyerCategoryProductRow from "../componentes/BuyerCategoryProductRow.jsx";
 import BuyerHeaderSearch from "../componentes/BuyerHeaderSearch.jsx";
-import { BuyerStoreIdentity } from "../componentes/BuyerStoreHeader.jsx";
+import BuyerOffersSheet from "../componentes/BuyerOffersSheet.jsx";
+import BuyerProductCard from "../componentes/BuyerProductCard.jsx";
 import BuyerMarketplaceNav from "../componentes/BuyerMarketplaceNav.jsx";
 import BuyerShell from "../componentes/BuyerShell.jsx";
 import { BuyerEmbeddedContext } from "../componentes/buyerEmbeddedContext.js";
@@ -24,7 +24,7 @@ import {
 } from "../../products/api.js";
 import { BuyerDisplayedLocationProvider, BuyerMarketplaceProviders, useBuyerDisplayCurrency } from "../context/context.js";
 import { normalizeCatalogTheme } from "../../products/utils/constants.js";
-import { storeCategoryPath } from "../utils/marketplaceCategory.js";
+import { sortByPopularity } from "../utils/offerFeed.js";
 import { validateGestorUsername } from "../../seller/utils/sellerGestores.js";
 import { recordStoreProfileView } from "../../seller/utils/storeProfileView.js";
 import { setStoreCheckoutPhones } from "../../seller/utils/storeCheckoutPhones.js";
@@ -34,7 +34,7 @@ import { resolveUserFacingError } from "../../shared/utils/userFacingError.js";
 import { usePublicStoreLocation } from "./usePublicStoreLocation";
 import { readMatchingSnapshot, useSectionSnapshot } from "../../session/useSectionSnapshot";
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 24;
 
 function emptyCatalogMessage(currencies, isGestorCatalog) {
   const filtered =
@@ -84,7 +84,7 @@ export default function BuyerStorePage() {
   }
 
   if (!location || locationError) {
-    return <Navigate to="/comprar/provincia" replace />;
+    return <Navigate to="/comprar" replace />;
   }
 
   return (
@@ -116,6 +116,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
   );
   const cachedCatalog = readMatchingSnapshot(snapshot, placeQuery);
   const [catalog, setCatalog] = useState(cachedCatalog);
+  const [categoryId, setCategoryId] = useState("");
   const [loading, setLoading] = useState(!cachedCatalog);
   const [loadError, setLoadError] = useState(null);
   const isGestorCatalog = Boolean(gestorUsername);
@@ -243,6 +244,15 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
 
   const sections = catalog?.sections ?? [];
   const visibleSections = sections.filter((section) => section.products?.length);
+  const selectedSection = categoryId
+    ? visibleSections.find((section) => section.category_id === categoryId) || null
+    : null;
+  const offerProducts = useMemo(() => {
+    const source = selectedSection ? [selectedSection] : visibleSections;
+    return sortByPopularity(source.flatMap((section) => section.products || []));
+  }, [selectedSection, visibleSections]);
+  const featuredOffers = offerProducts.slice(0, Math.min(4, offerProducts.length));
+  const gridOffers = offerProducts.slice(featuredOffers.length);
   const hasProducts = (catalog?.total_products ?? 0) > 0;
   const catalogTheme = normalizeCatalogTheme(catalog?.catalog_theme);
   const catalogPalette = catalog?.catalog_palette ?? null;
@@ -255,15 +265,19 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
     <CatalogThemeScope theme={catalogTheme} palette={catalogPalette} className={buyerStoreFrameClass(embedded)}>
       <BuyerDisplayedLocationProvider location={location}>
         <BuyerShell
+          bleed={Boolean(catalog) && !loading && !loadError}
           flushBottom
           flushTop={Boolean(catalog) && !loading && !loadError}
-          headerLayout="stack"
           headerStart={
-            <BuyerStoreIdentity
-              store={catalog?.store}
-              backTo={backTo}
-              backLabel={backLabel || "Volver"}
-            />
+            <Link
+              to={backTo}
+              aria-label={backLabel || "Volver"}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-sm"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </Link>
           }
           headerSearch={
             <BuyerHeaderSearch
@@ -273,6 +287,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
               storeSlug={storeSlug}
               gestorUsername={gestorUsername}
               showGo
+              splitFilter
             />
           }
         >
@@ -330,54 +345,92 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
           ) : null}
 
           {!loading && !loadError && catalog ? (
-            <div className="flex min-h-full flex-1 flex-col">
+            <div className="relative h-full overflow-hidden">
               <BuyerStoreProfileHeader
                 catalog={catalog}
                 location={location}
               />
-
-              {hasProducts ? (
-                <div className="mt-8 flex flex-col gap-7 sm:mt-10 sm:gap-8">
-                  {visibleSections.map((section) => (
-                    <BuyerCategoryProductRow
-                      key={section.category_id}
-                      section={section}
-                      href={storeCategoryPath(storeSlug, section, gestorUsername)}
-                      loadMore={createLoadMore(section)}
-                      storePhotoUrl={catalog.store?.profile_photo_url}
-                      storeName={catalog.store?.store_name}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="mt-8 flex flex-1 flex-col items-center justify-center px-3 py-8 text-center sm:mt-10">
-                  <img
-                    src={DEAD_MASCOT.src}
-                    alt=""
-                    className="h-28 w-28 object-contain"
-                  />
-                  <p className="mt-4 font-display text-lg font-bold text-brand-green">
-                    Sin productos disponibles
-                  </p>
-                  <p className="mt-2 max-w-xs text-sm leading-relaxed text-brand-carmelita/90">
-                    {emptyCatalogMessage(feedCurrencies, isGestorCatalog)}
-                  </p>
-                </div>
-              )}
-              <BuyerStoreServiceFooter
-                storeName={catalog.store?.store_name}
-                storeSlug={catalog.store?.store_slug || storeSlug}
-                photoUrl={catalog.store?.profile_photo_url}
-                provinceName={catalog.business_area?.province_name}
-                offersDelivery={catalog.offers_delivery}
-                pages={catalog.store_pages}
-                homeTo={
-                  gestorUsername
-                    ? storeGestorPublicPath(storeSlug, gestorUsername)
-                    : storePublicPath(storeSlug)
-                }
-                clearFab
-              />
+              <BuyerOffersSheet
+                hero="58dvh"
+                resetKey={categoryId}
+                chips={visibleSections.length ? (
+                  <div className="flex gap-2 overflow-x-auto px-4 pb-1 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <button type="button" onClick={() => setCategoryId("")} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${categoryId ? "border border-brand-green/15 bg-brand-white text-brand-carmelita" : "bg-brand-green text-brand-white shadow-sm"}`}>
+                      Todo
+                    </button>
+                    {visibleSections.map((section) => {
+                      const active = categoryId === section.category_id
+                      return (
+                        <button
+                          key={section.category_id}
+                          type="button"
+                          onClick={() => setCategoryId(section.category_id)}
+                          className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${active ? "bg-brand-green text-brand-white shadow-sm" : "border border-brand-green/15 bg-brand-white text-brand-carmelita"}`}
+                        >
+                          {section.category_name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : null}
+              >
+                {hasProducts && offerProducts.length ? (
+                  <div className="px-4 pb-8 pt-3">
+                    {featuredOffers.length ? (
+                      <div data-offers-first-row className="flex gap-3 overflow-x-auto pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {featuredOffers.map((product) => (
+                          <div key={product.id} className="w-[11.5rem] shrink-0">
+                            <BuyerProductCard product={product} layout="grid" showBuy={false} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    {gridOffers.length ? (
+                      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {gridOffers.map((product) => (
+                          <BuyerProductCard key={product.id} product={product} layout="grid" showBuy={false} />
+                        ))}
+                      </div>
+                    ) : null}
+                    {selectedSection?.has_more ? (
+                      <button type="button" onClick={() => createLoadMore(selectedSection)(selectedSection.products.length).then((data) => {
+                        setCatalog((current) => ({
+                          ...current,
+                          sections: current.sections.map((section) => section.category_id === selectedSection.category_id ? {
+                            ...section,
+                            products: [...section.products, ...(data.products || [])],
+                            has_more: data.has_more,
+                          } : section),
+                        }))
+                      })} className="mx-auto mt-4 block rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-white">
+                        Cargar más
+                      </button>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center px-4 py-10 text-center">
+                    <img src={DEAD_MASCOT.src} alt="" className="h-28 w-28 object-contain" />
+                    <p className="mt-4 font-display text-lg font-bold text-brand-green">Sin productos disponibles</p>
+                    <p className="mt-2 max-w-xs text-sm leading-relaxed text-brand-carmelita/90">
+                      {emptyCatalogMessage(feedCurrencies, isGestorCatalog)}
+                    </p>
+                  </div>
+                )}
+                <BuyerStoreServiceFooter
+                  storeName={catalog.store?.store_name}
+                  storeSlug={catalog.store?.store_slug || storeSlug}
+                  photoUrl={catalog.store?.profile_photo_url}
+                  provinceName={catalog.business_area?.province_name}
+                  offersDelivery={catalog.offers_delivery}
+                  pages={catalog.store_pages}
+                  homeTo={
+                    gestorUsername
+                      ? storeGestorPublicPath(storeSlug, gestorUsername)
+                      : storePublicPath(storeSlug)
+                  }
+                  clearFab
+                />
+              </BuyerOffersSheet>
             </div>
           ) : null}
         </BuyerShell>

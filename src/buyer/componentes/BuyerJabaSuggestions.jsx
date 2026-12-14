@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchMarketplaceBusinesses, fetchMarketplaceFeed } from '../api.js'
-import { useBuyerDisplayCurrency, useBuyerJaba, useDisplayedLocation } from '../context/context.js'
+import { useBuyerDisplayCurrency, useBuyerJaba, useDisplayedLocation } from '../context/buyerContexts.js'
 import { getAdditionalMunicipalities } from '../utils/buyerLocation.js'
 import BuyerBusinessCard from './BuyerBusinessCard.jsx'
 import BuyerProductCard from './BuyerProductCard.jsx'

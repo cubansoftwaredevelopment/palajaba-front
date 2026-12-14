@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import BuyerHeaderSearch from '../componentes/BuyerHeaderSearch.jsx'
-import BuyerLocationDisplay from '../componentes/BuyerLocationDisplay.jsx'
 import BuyerProductCard from '../componentes/BuyerProductCard.jsx'
 import BuyerShell from '../componentes/BuyerShell.jsx'
 import {
@@ -33,7 +32,7 @@ export default function BuyerCategoryPage() {
     applySharedZoneFromSearch(window.location.search)
   }
   if (!hasCompleteBuyerLocation()) {
-    return <Navigate to="/comprar/provincia" replace />
+    return <Navigate to="/comprar" replace />
   }
 
   return <BuyerCategoryPageContent />
@@ -69,14 +68,6 @@ function BuyerCategoryPageContent() {
   const [additionalMunicipalityIds] = useState(() =>
     getAdditionalMunicipalities(location.province.id),
   )
-
-  const municipalityIds = useMemo(() => {
-    const ids = [location.municipality.id]
-    for (const id of additionalMunicipalityIds) {
-      if (id && !ids.includes(id)) ids.push(id)
-    }
-    return ids
-  }, [additionalMunicipalityIds, location.municipality.id])
 
   useEffect(() => {
     if (localKeyRef.current === placeKey) return undefined
@@ -210,7 +201,6 @@ function BuyerCategoryPageContent() {
     return () => observer.disconnect()
   }, [hasMore, loadProducts, loading, loadingMore, products.length, resolving])
 
-  const extraMunicipalityCount = Math.max(0, municipalityIds.length - 1)
   const categoryName = category?.name || decodeURIComponent(categorySlug || '')
 
   function goBack() {
@@ -225,13 +215,6 @@ function BuyerCategoryPageContent() {
     <BuyerDisplayedLocationProvider location={location}>
       <BuyerShell
         headerLayout="stack"
-        headerStart={
-          <BuyerLocationDisplay
-            province={location.province}
-            municipality={location.municipality}
-            extraMunicipalityCount={extraMunicipalityCount}
-          />
-        }
         headerSearch={
           <BuyerHeaderSearch
             provinceId={location.province.id}

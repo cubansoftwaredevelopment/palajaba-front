@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
 import { prefersReducedMotion } from './usePaneScroller.js'
 
-export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoose, onLogout, lockedIds = [], onLocked }) {
+export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoose, onLogout, lockedIds = [], onLocked, alert = false, direction = 'down' }) {
   const buttonRef = useRef(null)
   const menuRef = useRef(null)
   const openRef = useRef(open)
@@ -21,12 +21,20 @@ export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoo
       const button = buttonRef.current
       if (!button) return
       const rect = button.getBoundingClientRect()
-      setPlace({ top: rect.bottom + 6, right: 1 })
+      if (direction === 'up') {
+        setPlace({
+          top: 'auto',
+          bottom: window.innerHeight - rect.top + 8,
+          right: Math.max(8, window.innerWidth - rect.right),
+        })
+        return
+      }
+      setPlace({ top: rect.bottom + 6, bottom: 'auto', right: 1 })
     }
     placeMenu()
     window.addEventListener('resize', placeMenu)
     return () => window.removeEventListener('resize', placeMenu)
-  }, [open])
+  }, [direction, open])
 
   useEffect(() => {
     if (!open) return undefined
@@ -71,9 +79,9 @@ export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoo
       role="menu"
       aria-label="Configuración"
       aria-hidden={leaving || undefined}
-      style={{ top: place.top, right: place.right }}
+      style={{ top: place.top, bottom: place.bottom, right: place.right }}
       onAnimationEnd={finishLeave}
-      className={`fixed z-[80] w-max origin-top overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white py-1 shadow-[0_16px_40px_rgba(89,128,44,0.18)] ${
+      className={`fixed z-[80] w-max overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white py-1 shadow-[0_16px_40px_rgba(89,128,44,0.18)] ${direction === 'up' ? 'origin-bottom' : 'origin-top'} ${
         leaving
           ? 'pointer-events-none motion-safe:animate-seller-config-menu-out'
           : 'motion-safe:animate-seller-config-menu-in'
@@ -119,7 +127,7 @@ export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoo
         ref={buttonRef}
         type="button"
         onClick={onToggle}
-        className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors touch-manipulation active:bg-brand-green/8 active:text-brand-green ${sellerFocusRing} ${
+        className={`relative inline-flex shrink-0 items-center justify-center transition-colors touch-manipulation active:bg-brand-green/8 active:text-brand-green ${sellerFocusRing} ${direction === 'up' ? 'h-[42px] w-[42px] rounded-lg' : 'h-9 w-9 rounded-full'} ${
           open ? 'bg-brand-green/10 text-brand-green' : 'text-brand-carmelita/70'
         }`}
         aria-label="Configuración"
@@ -131,6 +139,7 @@ export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoo
           <circle cx="12" cy="12" r="1.6" />
           <circle cx="12" cy="19" r="1.6" />
         </svg>
+        {alert ? <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-600" aria-label="Pedidos que requieren atención" /> : null}
       </button>
       {menu}
     </div>

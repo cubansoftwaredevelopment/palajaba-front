@@ -26,6 +26,7 @@ export default function ProductPhotoGallery({
   imageClassName = '',
   emptyLabel = 'Sin foto',
   overlay = null,
+  fill = false,
 }) {
   const images = galleryImages(product)
   const rowRef = useRef(null)
@@ -62,8 +63,8 @@ export default function ProductPhotoGallery({
 
   if (images.length === 0) {
     return (
-      <div className="relative">
-        <div className="flex aspect-[4/5] w-full items-center justify-center rounded-2xl bg-brand-white text-sm font-semibold text-brand-carmelita/60">
+      <div className={fill ? 'relative h-full w-full' : 'relative'}>
+        <div className={`flex w-full items-center justify-center bg-[#e8e9de] text-sm font-semibold text-brand-carmelita/60 ${fill ? 'h-full' : 'aspect-[4/5] rounded-2xl bg-brand-white'}`}>
           {emptyLabel}
         </div>
         {overlay ? (
@@ -76,10 +77,10 @@ export default function ProductPhotoGallery({
   const several = images.length > 1
 
   return (
-    <div className="relative">
+    <div className={fill ? 'relative h-full w-full' : 'relative'}>
       <div
         ref={rowRef}
-        className={`flex gap-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${several ? 'snap-x snap-mandatory overflow-x-auto overscroll-x-contain' : 'justify-center'}`}
+        className={`flex [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${fill ? 'h-full' : 'gap-2'} ${several ? 'snap-x snap-mandatory overflow-x-auto overscroll-x-contain' : 'justify-center'}`}
       >
         {images.map((image, index) => {
           const src = resolveMediaUrl(image.image_url, { width: 800 })
@@ -97,7 +98,7 @@ export default function ProductPhotoGallery({
               }}
               role="button"
               tabIndex={0}
-              className={`relative shrink-0 snap-start overflow-hidden rounded-2xl bg-brand-white shadow-[0_8px_28px_rgba(89,128,44,0.12)] ring-1 ring-brand-green/10 touch-manipulation ${several ? 'aspect-[4/5] w-[68%]' : 'aspect-[4/5] w-full max-w-[11rem]'}`}
+              className={`relative shrink-0 snap-start overflow-hidden touch-manipulation ${fill ? 'h-full w-full' : `rounded-2xl bg-brand-white shadow-[0_8px_28px_rgba(89,128,44,0.12)] ring-1 ring-brand-green/10 ${several ? 'aspect-[4/5] w-[68%]' : 'aspect-[4/5] w-full max-w-[11rem]'}`}`}
               aria-label={image.is_frontal ? 'Ampliar foto frontal' : 'Ampliar foto'}
             >
               {src ? (

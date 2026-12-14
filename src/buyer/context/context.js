@@ -1,4 +1,4 @@
-import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   BUYER_DISPLAY_CURRENCY_EVENT,
@@ -64,9 +64,23 @@ import { customerAccountPath } from '../../customer/utils/customerAccountPath.js
 import { CUSTOMER_ORDERS_CHANGED_EVENT } from '../../customer/utils/constants.js'
 import CustomerQvaPayPrompt from '../../customer/componentes/CustomerQvaPayPrompt.jsx'
 import { dismissCustomerQvaPayPrompt } from '../../customer/api.js'
+import {
+  BuyerDisplayCurrencyContext,
+  BuyerDisplayedLocationContext,
+  BuyerJabaContext,
+  useBuyerDisplayCurrency,
+  useOptionalBuyerDisplayCurrency,
+  useOptionalBuyerJaba,
+} from './buyerContexts.js'
 
-export const BuyerDisplayCurrencyContext = createContext(null)
-const BuyerDisplayedLocationContext = createContext(null)
+export {
+  BuyerDisplayCurrencyContext,
+  BuyerDisplayedLocationContext,
+  useBuyerDisplayCurrency,
+  useDisplayedLocation,
+  useBuyerJaba,
+  useOptionalBuyerJaba,
+} from './buyerContexts.js'
 
 export function BuyerDisplayCurrencyProvider({ children }) {
   const [currencies, setCurrenciesState] = useState(getBuyerDisplayCurrencies)
@@ -130,18 +144,8 @@ export function BuyerDisplayCurrencyProvider({ children }) {
   return createElement(BuyerDisplayCurrencyContext.Provider, { value }, children)
 }
 
-export function useBuyerDisplayCurrency() {
-  const context = useContext(BuyerDisplayCurrencyContext)
-  if (!context) throw new Error('useBuyerDisplayCurrency debe usarse dentro de BuyerDisplayCurrencyProvider')
-  return context
-}
-
 export function BuyerDisplayedLocationProvider({ location, children }) {
   return createElement(BuyerDisplayedLocationContext.Provider, { value: location ?? null }, children)
-}
-
-export function useDisplayedLocation() {
-  return useContext(BuyerDisplayedLocationContext) ?? getBuyerLocation()
 }
 
 function buildJabaAddedToastMessage(productName) {
@@ -150,7 +154,6 @@ function buildJabaAddedToastMessage(productName) {
   return `${short} agregado a tu jaba`
 }
 
-const BuyerJabaContext = createContext(null)
 let jabaSyncDone = false
 
 function buildCheckoutPayload(group, storeItems) {
@@ -788,20 +791,8 @@ export function BuyerJabaProvider({ children }) {
   )
 }
 
-export function useBuyerJaba() {
-  const context = useContext(BuyerJabaContext)
-  if (!context) {
-    throw new Error('useBuyerJaba debe usarse dentro de BuyerJabaProvider')
-  }
-  return context
-}
-
-export function useOptionalBuyerJaba() {
-  return useContext(BuyerJabaContext)
-}
-
 export function BuyerMarketplaceProviders({ children }) {
-  const currencyContext = useContext(BuyerDisplayCurrencyContext)
+  const currencyContext = useOptionalBuyerDisplayCurrency()
   const jabaContext = useOptionalBuyerJaba()
   if (currencyContext && jabaContext) return children
 

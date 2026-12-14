@@ -188,7 +188,7 @@ export const buyerJabaTrigger =
   'relative inline-flex shrink-0 items-center justify-center rounded-2xl transition-transform touch-manipulation active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25'
 
 export const buyerJabaBadge =
-  'absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-green px-1 text-[0.62rem] font-bold leading-none text-brand-white shadow-[0_2px_8px_rgba(89,128,44,0.35)]'
+  'absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border border-brand-white bg-brand-yellow px-1 text-[12px] font-bold leading-none text-brand-carmelita shadow-sm'
 
 export const buyerJabaBadgePulse = `${buyerJabaBadge} animate-jaba-badge-bump`
 

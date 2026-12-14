@@ -66,7 +66,7 @@ function StoreLogoLight() {
   )
 }
 
-export function StoreLogoCover() {
+export function StoreLogoCover({ fill = false }) {
   const mask = {
     WebkitMaskImage: `url(${LOGO.black})`,
     maskImage: `url(${LOGO.black})`,
@@ -80,7 +80,7 @@ export function StoreLogoCover() {
   }
 
   return (
-    <div className={`relative z-0 w-full overflow-hidden bg-brand-white ${storeBannerAspectClass}`} aria-hidden="true">
+    <div className={fill ? 'absolute inset-0 z-0 overflow-hidden bg-brand-white' : `relative z-0 w-full overflow-hidden bg-brand-white ${storeBannerAspectClass}`} aria-hidden="true">
       <StoreLogoLight />
       <StoreLogoLight />
       <div className="pointer-events-none absolute inset-0 z-10">
@@ -90,7 +90,7 @@ export function StoreLogoCover() {
   )
 }
 
-export default function BuyerStoreBannerCover({ banners = NO_BANNERS }) {
+export default function BuyerStoreBannerCover({ banners = NO_BANNERS, fill = false }) {
   const [index, setIndex] = useState(0)
   const [animate, setAnimate] = useState(true)
   const [failedIds, setFailedIds] = useState(() => new Set())
@@ -155,14 +155,14 @@ export default function BuyerStoreBannerCover({ banners = NO_BANNERS }) {
   }
 
   if (!usableBanners.length) {
-    return <div className={`relative z-0 w-full bg-brand-green ${storeBannerAspectClass}`} />
+    return <div className={fill ? 'absolute inset-0 z-0 bg-brand-green' : `relative z-0 w-full bg-brand-green ${storeBannerAspectClass}`} />
   }
 
   const safeIndex = Math.min(index, Math.max(slides.length - 1, 0))
   const activeDot = safeIndex % usableBanners.length
 
   return (
-    <div className={`relative z-0 w-full overflow-hidden bg-brand-green/10 ${storeBannerAspectClass}`}>
+    <div className={fill ? 'absolute inset-0 z-0 overflow-hidden bg-brand-green/10' : `relative z-0 w-full overflow-hidden bg-brand-green/10 ${storeBannerAspectClass}`}>
       <div
         className={`flex h-full w-full ${animate ? 'transition-transform duration-700 ease-in-out motion-reduce:transition-none' : ''}`}
         style={{ transform: `translateX(-${safeIndex * 100}%)` }}
@@ -188,7 +188,7 @@ export default function BuyerStoreBannerCover({ banners = NO_BANNERS }) {
         ))}
       </div>
       {usableBanners.length > 1 ? (
-        <div className="absolute bottom-14 right-3 flex gap-1.5 sm:bottom-16">
+        <div className={`absolute right-3 flex gap-1.5 ${fill ? 'bottom-36' : 'bottom-14 sm:bottom-16'}`}>
           {usableBanners.map((item, itemIndex) => (
             <button
               key={item.id}

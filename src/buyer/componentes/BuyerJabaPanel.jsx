@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, PresenceContext, useReducedMotion } from 'framer-motion'
 import Logo from '../../shared/componentes/Logo.jsx'
-import NetworkStatusIndicator from '../../syncManager/NetworkStatusIndicator.jsx'
 import { CUSTOMER_AUTH_CHANGE_EVENT, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
 import { isSellerAuthenticated, SELLER_AUTH_CHANGE_EVENT } from '../../seller/utils/sellerAuth.js'
 import { jabaItemMotion, jabaStoreMotion, qtyTick, useSheetExitMs } from '../../motion/presets'
@@ -12,16 +11,16 @@ import BuyerModalPortal from './BuyerModalPortal.jsx'
 import { useDismissibleModal } from './useOrderModalPresence.js'
 import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT } from '../../seller/componentes/sellerTheme.js'
 import { BuyerEmbeddedContext } from './buyerEmbeddedContext.js'
-import { useDisplayedLocation } from '../context/context.js'
+import { useBuyerDisplayCurrency, useBuyerJaba, useDisplayedLocation } from '../context/buyerContexts.js'
 import { buildJabaShareMessage, buildJabaShareUrl } from '../utils/buyerShare.js'
 import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
-import { useBuyerDisplayCurrency } from '../context/context.js'
-import { useBuyerJaba } from '../context/context.js'
 import BuyerShell from './BuyerShell.jsx'
 import BuyerJabaSuggestions from './BuyerJabaSuggestions.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import { allItemsOfferDelivery, resolveStorePhone } from '../utils/buyerJaba.js'
 import { productStockLabel } from '../../products/utils/marketplaceProduct.js'
+import { productDiscountPercent } from '../../products/context/context.js'
+import BuyerProductPrices from './BuyerProductPrices.jsx'
 import { resolveDisplayPrice } from '../../shared/utils/displayPrice.js'
 import { formatPrice } from '../../shared/utils/money.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
@@ -31,8 +30,8 @@ import {
   buyerProductDetailOverlay,
   buyerProductDetailStickyBar,
   buyerJabaIconBtn,
-  buyerJabaItemImage,
   buyerJabaItemRow,
+  buyerProductDiscountBadge,
   buyerJabaPanelBody,
   buyerJabaPanelHeader,
   buyerJabaPanelTitle,
@@ -320,23 +319,26 @@ function StoreGroup({
               const display = resolveDisplayPrice(item, displayCurrency, cupPerUnit)
               const qty = item.quantity ?? 1
 
+              const discountPercent = productDiscountPercent(item)
+
               return (
                 <motion.li layout key={item.id} className={buyerJabaItemRow} {...lineMotion}>
-                  {imageSrc ? (
-                    <img src={imageSrc} alt="" className={buyerJabaItemImage} loading="lazy" />
-                  ) : (
-                    <div
-                      className={`${buyerJabaItemImage} flex items-center justify-center text-[0.55rem] font-semibold text-brand-carmelita`}
-                    >
-                      Sin foto
-                    </div>
-                  )}
+                  <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-2xl border border-brand-green/10 bg-brand-green/[0.05]">
+                    {imageSrc ? (
+                      <img src={imageSrc} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[0.55rem] font-semibold text-brand-carmelita">
+                        Sin foto
+                      </div>
+                    )}
+                    {discountPercent ? <span className={buyerProductDiscountBadge}>-{discountPercent}%</span> : null}
+                  </div>
 
                   <div className="min-w-0 flex-1">
-                    <p className="font-display line-clamp-2 text-sm font-semibold leading-snug text-brand-green">
+                    <p className="truncate font-display text-sm font-bold leading-snug text-brand-carmelita">
                       {item.name}
                     </p>
-                    <p className="mt-0.5 text-xs font-bold text-brand-green">{display.label}</p>
+                    <BuyerProductPrices prices={[display]} priceClassName="mt-0.5 text-sm font-bold text-brand-green" />
                     {productStockLabel(item) ? (
                       <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
                         Stock: {productStockLabel(item)}
@@ -509,7 +511,6 @@ export default function BuyerCartPage({ onClose = null }) {
   const titleId = useId()
   const navigate = useNavigate()
   const routeLocation = useLocation()
-  const [guest, setGuest] = useState(isCartGuest)
   const sectionRefs = useRef({})
   const {
     items,
@@ -558,16 +559,6 @@ export default function BuyerCartPage({ onClose = null }) {
     hadItemsRef.current = count > 0
   }, [count])
 
-  useEffect(() => {
-    const refresh = () => setGuest(isCartGuest())
-    window.addEventListener(CUSTOMER_AUTH_CHANGE_EVENT, refresh)
-    window.addEventListener(SELLER_AUTH_CHANGE_EVENT, refresh)
-    return () => {
-      window.removeEventListener(CUSTOMER_AUTH_CHANGE_EVENT, refresh)
-      window.removeEventListener(SELLER_AUTH_CHANGE_EVENT, refresh)
-    }
-  }, [])
-
   function goBack() {
     if (onClose) {
       onClose()
@@ -614,12 +605,9 @@ export default function BuyerCartPage({ onClose = null }) {
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Link to="/comprar" className="inline-flex" aria-label="Ir a comprar">
-              <Logo className="h-9 w-9 sm:h-10 sm:w-10" />
-            </Link>
-            {guest ? null : <NetworkStatusIndicator />}
-          </div>
+          <Link to="/comprar" className="inline-flex shrink-0" aria-label="Ir a comprar">
+            <Logo className="h-9 w-9 sm:h-10 sm:w-10" />
+          </Link>
         </div>
       )}
     >

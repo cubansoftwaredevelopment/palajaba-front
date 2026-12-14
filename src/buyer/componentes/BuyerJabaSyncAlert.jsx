@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { JABA_BAG } from '../../shared/utils/branding.js'
-import { useBuyerJaba } from '../context/context.js'
+import { useBuyerJaba } from '../context/buyerContexts.js'
 import Button from '../../shared/componentes/Button.jsx'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import { useDismissibleModal } from './useOrderModalPresence.js'

@@ -1,22 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PresenceContext } from "framer-motion";
-import { Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import BuyerAssortmentHints from "../componentes/BuyerAssortmentHints.jsx";
 import BuyerBannerCarousel from "../componentes/BuyerBannerCarousel.jsx";
 import BuyerSharedEntry from "../componentes/BuyerSharedEntry.jsx";
-import BuyerCategoryProductRow from "../componentes/BuyerCategoryProductRow.jsx";
 import BuyerHeaderSearch from "../componentes/BuyerHeaderSearch.jsx";
-import BuyerLocationDisplay from "../componentes/BuyerLocationDisplay.jsx";
+import BuyerOffersSheet from "../componentes/BuyerOffersSheet.jsx";
+import BuyerFeedFooter from "../componentes/BuyerFeedFooter.jsx";
+import BuyerProductCard from "../componentes/BuyerProductCard.jsx";
+import StoreMark from "../componentes/StoreMark.jsx";
 import { MARKETPLACE_CATEGORY_EVENT } from "../componentes/BuyerMarketplaceNav.jsx";
 import { BuyerSearchResults } from "../componentes/BuyerMarketplaceSearch.jsx";
-import BuyerFeedFooter from "../componentes/BuyerFeedFooter.jsx";
 import BuyerShell from "../componentes/BuyerShell.jsx";
 import StatePanel from "../../shared/componentes/StatePanel.jsx";
 import LoadingState from "../../shared/componentes/LoadingState.jsx";
-import { buyerHomeSections } from "../componentes/buyerStyles.js";
 import {
   fetchMarketplaceAvailabilityHints,
-  fetchMarketplaceCategoryProducts,
   fetchMarketplaceFeed,
   fetchMarketplaceSearch,
 } from "../api.js";
@@ -27,13 +26,15 @@ import {
   getMarketplaceCategoryFilter,
   setMarketplaceCategoryFilter,
   applySharedZoneFromSearch,
-  resolveBuyerEntryPath,
 } from "../utils/buyerLocation.js";
+import { requestLocationPanel } from "../utils/locationPanel.js";
+import { openExternalUrl } from "../../appReleases/utils/nativeApp.js";
+import { rankStoresFromProducts, sortByPopularity } from "../utils/offerFeed.js";
+import { offerEnterTransition, offerPop } from "../../motion/presets.js";
 import {
   getMunicipalityById,
   getProvinceById,
 } from "../../shared/utils/cubaLocations.js";
-import { marketplaceCategoryPath } from "../utils/marketplaceCategory.js";
 import { recordMarketplaceVisit } from "../utils/marketplaceVisit.js";
 import {
   BuyerDisplayedLocationProvider,
@@ -70,13 +71,225 @@ function readPreviewLocation() {
   };
 }
 
+function productStoreKey(product) {
+  return product?.store?.id || product?.store?.store_slug || "";
+}
+
+function collectChipProducts(chip, sections, directorySections) {
+  const pools = [...directorySections, ...sections];
+  const seen = new Set();
+  const products = [];
+  for (const section of pools) {
+    if (chip.kind === "category" && section.category_id !== chip.id) continue;
+    for (const product of section.products || []) {
+      if (!product?.id || seen.has(product.id)) continue;
+      if (chip.kind === "store" && productStoreKey(product) !== chip.id) continue;
+      seen.add(product.id);
+      products.push(product);
+    }
+  }
+  return products;
+}
+
+function FeaturedStoreCard({ store }) {
+  return (
+    <Link
+      to={store.path || "/comprar"}
+      className="flex w-[6.5rem] shrink-0 flex-col items-center gap-1.5 touch-manipulation active:scale-95"
+    >
+      <span className="inline-flex rounded-full bg-gradient-to-tr from-brand-green via-brand-yellow to-brand-carmelita p-[2px]">
+        <StoreMark photoUrl={store.photoUrl} storeName={store.name} size="rail" framed={false}>
+          <span className="pointer-events-none absolute bottom-2 right-2 z-10 h-2.5 w-2.5 rounded-full border-2 border-brand-white bg-brand-yellow" aria-hidden="true" />
+        </StoreMark>
+      </span>
+      <span className="w-full truncate text-center text-xs font-bold leading-none text-brand-green">{store.name}</span>
+    </Link>
+  );
+}
+
+function StoreRail({ title, stores }) {
+  return (
+    <section className="mb-6 flex items-end pl-8 pr-0 pt-2">
+      <h2 className="shrink-0 self-end pr-3 font-script text-[1.7rem] leading-none text-brand-carmelita">{title}</h2>
+      <div className="flex min-w-0 flex-1 items-end gap-3 overflow-x-auto pr-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {stores.map((store) => (
+          <FeaturedStoreCard key={store.id} store={store} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function CategoryChipRail({ chips }) {
+  const reduced = useReducedMotion();
+  const scrollerRef = useRef(null);
+  const copyRef = useRef(null);
+  const pausedRef = useRef(false);
+  const resumeRef = useRef(0);
+  const dragRef = useRef(null);
+  const suppressClickRef = useRef(false);
+  const [repeats, setRepeats] = useState(2);
+  const looping = !reduced && chips.length > 1;
+  const sequence = looping
+    ? Array.from({ length: chips.length * repeats }, (_, index) => chips[index % chips.length])
+    : chips;
+  const loopKey = chips.map((chip) => chip.id).join("|");
+
+  useEffect(() => () => window.clearTimeout(resumeRef.current), []);
+
+  useEffect(() => {
+    setRepeats(2);
+  }, [loopKey]);
+
+  useEffect(() => {
+    if (!looping) return undefined;
+    const node = scrollerRef.current;
+    const copy = copyRef.current;
+    if (!node || !copy) return undefined;
+    if (copy.offsetWidth <= node.clientWidth && repeats < 8) {
+      setRepeats((count) => count + 1);
+      return undefined;
+    }
+    let frame = 0;
+    let last = performance.now();
+    function tick(now) {
+      const delta = Math.min(32, now - last);
+      last = now;
+      if (!pausedRef.current) {
+        const span = copy.offsetWidth + 8;
+        node.scrollLeft += delta * 0.035;
+        if (span > 0 && node.scrollLeft >= span) node.scrollLeft -= span;
+      }
+      frame = window.requestAnimationFrame(tick);
+    }
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [looping, loopKey, repeats]);
+
+  function hold() {
+    window.clearTimeout(resumeRef.current);
+    pausedRef.current = true;
+  }
+
+  function release() {
+    window.clearTimeout(resumeRef.current);
+    resumeRef.current = window.setTimeout(() => {
+      pausedRef.current = false;
+    }, 3000);
+  }
+
+  function onPointerDown(event) {
+    if (!looping) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    hold();
+    if (event.pointerType !== "mouse") return;
+    const node = scrollerRef.current;
+    if (!node) return;
+    dragRef.current = { x: event.clientX, left: node.scrollLeft, moved: false, id: event.pointerId };
+  }
+
+  function onPointerMove(event) {
+    const drag = dragRef.current;
+    const node = scrollerRef.current;
+    if (!drag || !node || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    if (Math.abs(dx) > 6) drag.moved = true;
+    if (!drag.moved) return;
+    node.scrollLeft = drag.left - dx;
+    if (node.setPointerCapture) node.setPointerCapture(event.pointerId);
+  }
+
+  function onPointerUp() {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (drag?.moved) suppressClickRef.current = true;
+    if (looping) release();
+  }
+
+  return (
+    <div
+      ref={scrollerRef}
+      data-chip-rail
+      className="flex touch-pan-x gap-2 overflow-x-auto px-4 pb-1 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onWheel={looping ? () => { hold(); release(); } : undefined}
+      onClickCapture={(event) => {
+        if (!suppressClickRef.current) return;
+        suppressClickRef.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      <div ref={copyRef} className="flex shrink-0 gap-2">
+        {sequence.map((chip, index) => (
+          <button key={`${chip.id}-${index}`} type="button" className={chip.className} onClick={chip.onSelect}>
+            {chip.label}
+          </button>
+        ))}
+      </div>
+      {looping ? (
+        <div className="flex shrink-0 gap-2" aria-hidden="true">
+          {sequence.map((chip, index) => (
+            <button key={`${chip.id}-loop-${index}`} type="button" tabIndex={-1} className={chip.className} onClick={chip.onSelect}>
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function MarketplaceSlogan() {
+  return (
+    <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 bg-gradient-to-t from-brand-white via-brand-white/85 to-transparent px-5 pb-12 pt-20">
+      <div className="pointer-events-none min-w-0 max-w-[78%]">
+        <p className="font-script text-[2.5rem] leading-none text-brand-carmelita">Pa' La Jaba</p>
+        <p className="mt-1 text-xs font-semibold leading-snug text-brand-carmelita">
+          El que quiere vender vende, y el que quiere comprar resuelve.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => openExternalUrl("https://www.qvapay.com/register")}
+        aria-label="Crear cuenta en QvaPay"
+        className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-yellow text-brand-carmelita shadow-md touch-manipulation active:scale-95"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <line x1="7" x2="17" y1="17" y2="7" />
+          <polyline points="7 7 17 7 17 17" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+function BuyerZonePlaceholder() {
+  return (
+    <BuyerShell bleed>
+      <div className="relative h-full overflow-hidden bg-brand-green/10">
+        <section data-offers-hero className="relative h-[55dvh]">
+          <MarketplaceSlogan />
+        </section>
+      </div>
+    </BuyerShell>
+  );
+}
+
 export default function BuyerHome() {
   const preview = readPreviewLocation();
   if (!preview && typeof window !== "undefined") {
     applySharedZoneFromSearch(window.location.search);
   }
   if (!preview && !hasCompleteBuyerLocation()) {
-    return <Navigate to={resolveBuyerEntryPath()} replace />;
+    return (
+      <BuyerMarketplaceProviders>
+        <BuyerZonePlaceholder />
+      </BuyerMarketplaceProviders>
+    );
   }
 
   return (
@@ -87,6 +300,7 @@ export default function BuyerHome() {
 }
 
 function BuyerHomeContent({ preview = null }) {
+  const reducedMotion = useReducedMotion();
   const location = preview ?? getBuyerLocation();
   const { feedCurrencies, feedSort, toggleCurrency } = useBuyerDisplayCurrency();
   const placeQuery = {
@@ -107,6 +321,8 @@ function BuyerHomeContent({ preview = null }) {
   const [searchCategoryId, setSearchCategoryId] = useState(() =>
     preview ? "" : getMarketplaceCategoryFilter(location.province.id),
   );
+  const [feedChip, setFeedChip] = useState({ kind: "todo", id: "" });
+  const [directory, setDirectory] = useState(null);
   const [searchResults, setSearchResults] = useState(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState(null);
@@ -205,6 +421,33 @@ function BuyerHomeContent({ preview = null }) {
     },
     [additionalMunicipalityIds, commit, feedCurrencies, feedSort, location.municipality.id, location.province.id, preview],
   );
+
+  useEffect(() => {
+    setFeedChip({ kind: "todo", id: "" });
+  }, [zoneKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchMarketplaceFeed({
+      provinceId: location.province.id,
+      municipalityId: location.municipality.id,
+      additionalMunicipalityIds,
+      currency: feedCurrencies,
+      sort: feedSort,
+      limitPerCategory: 8,
+      limit: 50,
+      offset: 0,
+    })
+      .then((data) => {
+        if (!cancelled) setDirectory(data);
+      })
+      .catch(() => {
+        if (!cancelled) setDirectory(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [additionalMunicipalityIds, feedCurrencies, feedSort, location.municipality.id, location.province.id]);
 
   useEffect(() => {
     if (cachedFeed) {
@@ -308,12 +551,31 @@ function BuyerHomeContent({ preview = null }) {
 
   const sections = feed?.sections ?? [];
   const visibleSections = sections.filter((section) => section.products?.length);
-  const sectionEnterFrom = [];
-  let offerCursor = 0;
-  for (const section of visibleSections) {
-    sectionEnterFrom.push(offerCursor);
-    offerCursor += Math.min(section.products.length, 5);
-  }
+  const flatProducts = sortByPopularity(
+    visibleSections.flatMap((section) => section.products || []),
+  );
+  const directorySections = (directory?.sections || []).filter(
+    (section) => (section.total_products ?? section.products?.length ?? 0) > 0,
+  );
+  const categoryChips = (directorySections.length ? directorySections : visibleSections).map((section) => ({
+    id: section.category_id,
+    name: section.category_name,
+  }));
+  const storeChips = rankStoresFromProducts(
+    directorySections.length
+      ? directorySections.flatMap((section) => section.products || [])
+      : flatProducts,
+  );
+  const selectedProducts = feedChip.kind === "category" || feedChip.kind === "store"
+    ? sortByPopularity(collectChipProducts(feedChip, visibleSections, directorySections))
+    : null;
+  const gridProducts = selectedProducts ?? flatProducts;
+  const railStores = feedChip.kind === "todo"
+    ? storeChips.slice(0, 4)
+    : feedChip.kind === "tiendas"
+      ? storeChips
+      : [];
+  const railTitle = feedChip.kind === "todo" ? "Tiendas destacadas" : "Tiendas";
   const hasProducts = (feed?.total_products ?? 0) > 0;
   const hasMoreSections = Boolean(feed?.has_more);
   const searchEmpty =
@@ -408,31 +670,70 @@ function BuyerHomeContent({ preview = null }) {
     sections.length,
   ]);
 
+  const chipClass = (active) =>
+    `shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold ${active ? "bg-brand-green text-brand-white shadow-sm" : "border border-brand-green/20 bg-brand-white text-brand-carmelita"}`;
+
   return (
     <BuyerDisplayedLocationProvider location={location}>
       <BuyerShell
-        footer={<BuyerFeedFooter />}
-        headerLayout="stack"
-        headerStart={
-          <BuyerLocationDisplay
-            province={location.province}
-            municipality={location.municipality}
-            extraMunicipalityCount={Math.max(0, municipalityIds.length - 1)}
-          />
-        }
+        bleed
         headerSearch={
           <BuyerHeaderSearch
             provinceId={location.province.id}
             municipalityId={location.municipality.id}
             additionalMunicipalityIds={additionalMunicipalityIds}
             showGo
+            splitFilter
           />
         }
       >
-        <BuyerBannerCarousel
+        <div className="relative h-full overflow-hidden">
+        <section data-offers-hero className="relative h-[55dvh] overflow-hidden bg-brand-green/10">
+          <BuyerBannerCarousel
+            hero
             provinceId={location.province.id}
             initialBannerId={preview?.bannerId}
           />
+          <MarketplaceSlogan />
+        </section>
+        <button
+          type="button"
+          data-location-trigger
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            requestLocationPanel({
+              x: rect.left + rect.width / 2,
+              y: rect.top + rect.height / 2,
+            });
+          }}
+          className="fixed bottom-[calc(var(--buyer-nav-space)+1.35rem)] left-4 z-40 flex max-w-[calc(100%-6.5rem)] items-center gap-1.5 rounded-full border border-brand-green/20 bg-brand-white/95 px-3 py-1.5 text-xs font-semibold text-brand-carmelita shadow-md backdrop-blur"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-brand-green" aria-hidden="true">
+            <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" />
+            <circle cx="12" cy="10" r="2.25" />
+          </svg>
+          <span className="truncate">{location.municipality.name}, {location.province.name}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" className="shrink-0 text-brand-carmelita/70" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <BuyerOffersSheet
+          hero="55dvh"
+          chips={(
+            <CategoryChipRail
+              chips={[
+                { id: "todo", label: "Todo", className: chipClass(feedChip.kind === "todo"), onSelect: () => setFeedChip({ kind: "todo", id: "" }) },
+                ...categoryChips.map((category) => ({
+                  id: `category-${category.id}`,
+                  label: category.name,
+                  className: chipClass(feedChip.kind === "category" && feedChip.id === category.id),
+                  onSelect: () => setFeedChip({ kind: "category", id: category.id }),
+                })),
+                { id: "tiendas", label: "Tiendas", className: chipClass(feedChip.kind === "tiendas"), onSelect: () => setFeedChip({ kind: "tiendas", id: "" }) },
+              ]}
+            />
+          )}
+        >
         {preview ? null : <BuyerSharedEntry location={location} />}
 
         {showSearchGrid ? (
@@ -498,33 +799,31 @@ function BuyerHomeContent({ preview = null }) {
         ) : null}
 
         {!showSearchGrid && !loading && !loadError && hasProducts ? (
-          <PresenceContext.Provider value={null}>
-          <div className={buyerHomeSections}>
-            {visibleSections.map((section, sectionIndex) => (
-                <BuyerCategoryProductRow
-                  key={section.category_id}
-                  enterFrom={sectionEnterFrom[sectionIndex] ?? 0}
-                  section={section}
-                  href={marketplaceCategoryPath(section)}
-                  loadMore={(offset) =>
-                    fetchMarketplaceCategoryProducts({
-                      provinceId: location.province.id,
-                      municipalityId: location.municipality.id,
-                      additionalMunicipalityIds,
-                      currency: feedCurrencies,
-                      sort: feedSort,
-                      globalCategoryId: section.category_id,
-                      limit: ROW_PAGE_SIZE,
-                      offset,
-                    }).then((data) => {
-                      const products = data.products || [];
-                      const hasMore = Boolean(data.has_more);
-                      rememberSectionProducts(section.category_id, products, hasMore);
-                      return { products, has_more: hasMore };
-                    })
-                  }
-                />
-              ))}
+          <div className="pb-4">
+            <motion.div
+              key={`${feedChip.kind}:${feedChip.id}`}
+              initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {railStores.length ? <StoreRail title={railTitle} stores={railStores} /> : null}
+              {gridProducts.length ? (
+                <div className="grid grid-cols-2 gap-3 px-4 lg:grid-cols-4">
+                  {gridProducts.map((product, index) => (
+                    <motion.div
+                      key={product.id}
+                      initial={reducedMotion ? false : offerPop.hidden}
+                      animate={offerPop.show}
+                      transition={offerEnterTransition(index, reducedMotion)}
+                    >
+                      <BuyerProductCard product={product} layout="grid" showBuy={false} />
+                    </motion.div>
+                  ))}
+                </div>
+              ) : (
+                <p className="px-4 py-8 text-center text-sm text-brand-carmelita">No hay ofertas para este filtro.</p>
+              )}
+            </motion.div>
             {hasMoreSections ? (
               <div
                 ref={sentinelRef}
@@ -544,8 +843,10 @@ function BuyerHomeContent({ preview = null }) {
               </div>
             ) : null}
           </div>
-          </PresenceContext.Provider>
         ) : null}
+        <BuyerFeedFooter />
+        </BuyerOffersSheet>
+        </div>
       </BuyerShell>
     </BuyerDisplayedLocationProvider>
   );

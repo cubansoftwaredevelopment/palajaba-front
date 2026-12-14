@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom'
 import { getProvinceById } from '../../shared/utils/cubaLocations.js'
+import { requestLocationPanel } from '../utils/locationPanel.js'
 import {
   buyerHeaderLocationImage,
   buyerHeaderLocationProvince,
@@ -7,8 +7,16 @@ import {
   buyerHeaderLocationTitle,
 } from './buyerStyles.js'
 
-const linkClass =
+const buttonClass =
   'rounded-full touch-manipulation transition-opacity active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25'
+
+function openPanel(event) {
+  const rect = event.currentTarget.getBoundingClientRect()
+  requestLocationPanel({
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+  })
+}
 
 export default function BuyerLocationDisplay({ province, municipality, extraMunicipalityCount = 0 }) {
   const provinceData = province?.id ? getProvinceById(province.id) : null
@@ -16,10 +24,11 @@ export default function BuyerLocationDisplay({ province, municipality, extraMuni
 
   return (
     <div className={`${buyerHeaderLocationRoot} -ml-1`}>
-      <Link
-        to="/comprar/provincia"
-        aria-label={`Cambiar provincia (${province?.name})`}
-        className={`${linkClass} shrink-0`}
+      <button
+        type="button"
+        onClick={openPanel}
+        aria-label={`Cambiar provincia (${province?.name || 'sin provincia'})`}
+        className={`${buttonClass} shrink-0`}
       >
         {provinceData?.imageUrl ? (
           <img
@@ -32,25 +41,20 @@ export default function BuyerLocationDisplay({ province, municipality, extraMuni
         ) : (
           <div className={`${buyerHeaderLocationImage} bg-brand-green/10`} aria-hidden="true" />
         )}
-      </Link>
+      </button>
       <div className="min-w-0">
-        <Link
-          to="/comprar/municipio"
-          aria-label={`Cambiar municipio (${municipality?.name})`}
-          className={`${linkClass} block max-w-full`}
+        <button
+          type="button"
+          onClick={openPanel}
+          aria-label={`Cambiar municipio (${municipality?.name || 'sin municipio'})`}
+          className={`${buttonClass} block max-w-full text-left`}
         >
           <p className={buyerHeaderLocationTitle}>
             {municipality?.name}
             {extraLabel}
           </p>
-        </Link>
-        <Link
-          to="/comprar/provincia"
-          aria-label={`Cambiar provincia (${province?.name})`}
-          className={`${linkClass} block max-w-full`}
-        >
           <p className={buyerHeaderLocationProvince}>{province?.name}</p>
-        </Link>
+        </button>
       </div>
     </div>
   )

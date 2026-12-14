@@ -103,27 +103,24 @@ function readFrame(node) {
   };
 }
 
-function expandedFrame(anchor, restHeight) {
-  const column =
-    document.querySelector(".buyer-scroll > div") ||
-    anchor?.closest("header")?.firstElementChild;
-  const bounds = column?.getBoundingClientRect();
+function expandedFrame(anchor, origin) {
+  const header = anchor?.closest("header");
+  const row = header?.querySelector(":scope > div");
+  const bounds = row?.getBoundingClientRect();
   const safeTop =
     Number.parseFloat(
       getComputedStyle(document.documentElement).getPropertyValue("--safe-top"),
     ) || 0;
-  const style = column ? getComputedStyle(column) : null;
+  const style = row ? getComputedStyle(row) : null;
   const padLeft = Number.parseFloat(style?.paddingLeft) || 0;
   const padRight = Number.parseFloat(style?.paddingRight) || 0;
-  const left = bounds ? bounds.left + padLeft : 20;
-  const width = bounds
-    ? bounds.width - padLeft - padRight
-    : window.innerWidth - 40;
+  const innerWidth = bounds ? Math.max(0, bounds.width - padLeft - padRight) : 0;
+  const grow = innerWidth > origin.width + 8;
   return {
     top: Math.max(12, safeTop + 8),
-    left,
-    width: Math.max(0, width),
-    height: Math.max(restHeight, 52),
+    left: grow ? bounds.left + padLeft : origin.left,
+    width: Math.max(origin.width, grow ? innerWidth : 0),
+    height: Math.max(origin.height, 52),
   };
 }
 
@@ -134,6 +131,7 @@ export default function BuyerHeaderSearch({
   storeSlug = null,
   gestorUsername = null,
   showGo = false,
+  splitFilter = false,
 }) {
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
@@ -151,6 +149,7 @@ export default function BuyerHeaderSearch({
   const closeTimer = useRef(null);
   const visibleRef = useRef(false);
   const suppressFocus = useRef(false);
+  const armBackdrop = useRef(false);
   const additionalMunicipalityKey = additionalMunicipalityIds.join(",");
   const hint = useTypingPlaceholder(SEARCH_HINTS);
 
@@ -251,17 +250,25 @@ export default function BuyerHeaderSearch({
     storeSlug,
   ]);
 
-  function openSearch() {
+  function openSearch(fromPointer = false) {
     if (suppressFocus.current) return;
     const frame = readFrame(anchorRef.current);
-    if (!frame) return;
+    if (!frame || frame.width < 8) return;
     if (closeTimer.current) {
       window.clearTimeout(closeTimer.current);
       closeTimer.current = null;
     }
     setOrigin(frame);
     visibleRef.current = true;
+    armBackdrop.current = !fromPointer;
     setOpen(true);
+    if (fromPointer) {
+      const arm = () => {
+        armBackdrop.current = true;
+      };
+      window.addEventListener("pointerup", arm, { once: true });
+      window.addEventListener("pointercancel", arm, { once: true });
+    }
   }
 
   function openStore(business) {
@@ -291,7 +298,7 @@ export default function BuyerHeaderSearch({
 
   const place = origin
     ? shown
-      ? expandedFrame(anchorRef.current, origin.height)
+      ? expandedFrame(anchorRef.current, origin)
       : origin
     : null;
 
@@ -299,11 +306,16 @@ export default function BuyerHeaderSearch({
     open && place
       ? createPortal(
           <div className="fixed inset-0 z-40">
-            <button
-              type="button"
+            <div
               className={`absolute inset-0 bg-brand-white/45 backdrop-blur-md transition-opacity duration-300 ease-out motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`}
               aria-label="Cerrar búsqueda"
-              onClick={close}
+              role="button"
+              tabIndex={-1}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                if (!armBackdrop.current) return;
+                close();
+              }}
             />
             <div
               className="fixed z-50 motion-reduce:transition-none"
@@ -463,11 +475,10 @@ export default function BuyerHeaderSearch({
         )
       : null;
 
-  return (
-    <>
+  const field = (
       <div
         ref={anchorRef}
-        className={`relative w-full ${open ? "invisible" : ""}`}
+        className={`relative min-w-0 flex-1 ${open ? "invisible" : ""}`}
       >
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-green">
           {SEARCH_ICON}
@@ -478,16 +489,30 @@ export default function BuyerHeaderSearch({
           value=""
           placeholder=""
           aria-label={storeSlug ? "Buscar en la tienda" : "Buscar productos y tiendas"}
-          onFocus={openSearch}
-          className={`w-full cursor-text rounded-full border border-brand-green/15 bg-brand-white pl-9 text-sm text-brand-green shadow-[0_2px_10px_rgba(89,128,44,0.08)] focus:border-brand-green/35 focus:outline-none focus:ring-2 focus:ring-brand-green/10 ${showGo ? 'h-12 pr-14' : 'h-10 pr-3 lg:h-11'}`}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            openSearch(true);
+          }}
+          onFocus={() => openSearch(false)}
+          className={`w-full cursor-text rounded-full border border-brand-green/15 bg-brand-white/95 pl-9 text-sm text-brand-green shadow-[0_2px_10px_rgba(89,128,44,0.08)] backdrop-blur-sm focus:border-brand-green/35 focus:outline-none focus:ring-2 focus:ring-brand-green/10 ${showGo && !splitFilter ? 'h-11 pr-14' : 'h-11 pr-4'}`}
         />
-        <SearchHint text={hint} className={`left-9 ${showGo ? 'right-14' : 'right-3'} top-0 h-full`} />
-        {showGo ? (
+        <SearchHint text={hint} className={`left-9 ${showGo && !splitFilter ? 'right-14' : 'right-3'} top-0 h-full`} />
+        {showGo && !splitFilter ? (
           <div className="absolute right-1 top-1/2 z-10 -translate-y-1/2">
             <BuyerFeedFilterButton />
           </div>
         ) : null}
       </div>
+  )
+
+  return (
+    <>
+      {splitFilter ? (
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {field}
+          <BuyerFeedFilterButton />
+        </div>
+      ) : field}
       {overlay}
       {selected ? (
         <BuyerProductDetailModal

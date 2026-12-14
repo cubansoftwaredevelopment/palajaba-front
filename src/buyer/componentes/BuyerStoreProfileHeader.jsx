@@ -9,17 +9,15 @@ import { useOrderModalPresence, useSwipeDownSheet } from './useOrderModalPresenc
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
 import BuyerStoreBio from './BuyerStoreBio.jsx'
-import BuyerStoreBannerCover, { storeBannerAspectClass, storeHasCoverPhoto, StoreLogoCover } from './BuyerStoreBannerCover.jsx'
+import BuyerStoreBannerCover, { storeHasCoverPhoto, StoreLogoCover } from './BuyerStoreBannerCover.jsx'
 import { socialLinkLabel, socialLinkUrl, socialLinksFromProfile } from '../../seller/utils/socialLinks.js'
 import { useLiveLocation } from '../../live/context/LiveLocationContext.jsx'
-import { LOCATION_PERMISSION_GRANTED } from '../../live/constants'
 import {
   buyerStoreMapModal,
   buyerStoreMapModalBody,
   buyerStoreMapModalHeader,
   buyerStoreMapOverlay,
   buyerStorePageAvatar,
-  buyerStorePageHeader,
   buyerStorePageName,
   buyerStorePageSocialLink,
 } from './buyerStyles.js'
@@ -128,7 +126,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
 
   return (
     <>
-      <section className={buyerStorePageHeader}>
+      <section data-offers-hero className="relative h-[58dvh] min-h-[380px] overflow-hidden bg-brand-green/10">
         {showMapBanner ? (
           <button
             type="button"
@@ -136,22 +134,19 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
               setShowMyLocation(false)
               setMapOpen(true)
             }}
-            className={`relative z-0 block w-full cursor-pointer overflow-hidden bg-brand-green/10 text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80 ${storeBannerAspectClass}`}
+            className="absolute inset-0 z-0 block w-full cursor-pointer overflow-hidden bg-brand-green/10 text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
             aria-label="Ver ubicación en el mapa"
           >
             <SellerLocationPreview location={catalog.business_location} banner orbit />
-            <span className="pointer-events-none absolute bottom-14 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[0.65rem] font-bold text-brand-green shadow-sm">
-              Ver mapa
-            </span>
           </button>
         ) : showLogoCover ? (
-          <StoreLogoCover />
+          <StoreLogoCover fill />
         ) : (
-          <BuyerStoreBannerCover banners={banners} />
+          <BuyerStoreBannerCover banners={banners} fill />
         )}
-
-        <div className="relative z-10 px-4 pb-5 sm:px-5">
-          <div className="-mt-10 flex items-center justify-between gap-3 sm:-mt-12">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/35 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-brand-white via-brand-white/90 to-transparent px-4 pb-12 pt-16">
+          <div className="pointer-events-auto flex items-end justify-between gap-3">
             {photoSrc ? (
               <button
                 type="button"
@@ -172,10 +167,10 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
                   <button
                     type="button"
                     onClick={() => {
-              setShowMyLocation(false)
-              setMapOpen(true)
-            }}
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 shadow-sm touch-manipulation active:bg-zinc-50"
+                      setShowMyLocation(false)
+                      setMapOpen(true)
+                    }}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-green/10 bg-brand-white text-brand-carmelita shadow-sm touch-manipulation"
                     aria-label="Ver mapa"
                   >
                     <MapPinIcon />
@@ -183,42 +178,42 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
                 ) : null}
                 {canShare ? (
                   <BuyerShareButton
-                    label="Compartir"
+                    iconOnly
+                    label="Compartir tienda"
                     onClick={() => setShareOpen(true)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-green px-4 text-sm font-bold text-white shadow-[0_4px_14px_rgba(89,128,44,0.28)] touch-manipulation active:scale-[0.98]"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-green text-brand-white shadow-sm touch-manipulation"
                   />
                 ) : null}
               </div>
             ) : null}
           </div>
-
-          <h1 className={`${buyerStorePageName} mt-3`}>{store.store_name}</h1>
+          <div className="pointer-events-auto mt-3 flex items-center justify-between gap-2">
+            <h1 className={buyerStorePageName}>{store.store_name}</h1>
+            {socialLinks[0] ? (
+              <a href={socialLinks[0].href} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-green/15 bg-brand-white px-3 py-1 text-xs font-semibold text-brand-carmelita shadow-sm" aria-label={socialLinks[0].name}>
+                <SocialIcon platform={socialLinks[0].platform} />
+                <span>{socialLinks[0].name}</span>
+              </a>
+            ) : null}
+          </div>
           {catalog.gestor?.username ? (
-            <p className="mt-1 text-sm text-zinc-600">Ofrecido por @{catalog.gestor.username}</p>
+            <p className="pointer-events-none mt-1 text-xs text-brand-carmelita">Ofrecido por @{catalog.gestor.username}</p>
           ) : null}
-
-          <BuyerStoreBio biography={catalog.biography} storeSlug={store.store_slug} />
-
-          {socialLinks.length ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {socialLinks.map((link) => (
-                <a
-                  key={link.id}
-                  href={link.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`${buyerStorePageSocialLink} !w-auto gap-1.5 px-3.5 text-xs font-semibold`}
-                  aria-label={link.name}
-                >
+          <div className="pointer-events-auto">
+            <BuyerStoreBio biography={catalog.biography} storeSlug={store.store_slug} />
+          </div>
+          {socialLinks.length > 1 ? (
+            <div className="pointer-events-auto mt-2 flex flex-wrap gap-2">
+              {socialLinks.slice(1).map((link) => (
+                <a key={link.id} href={link.href} target="_blank" rel="noreferrer" className={`${buyerStorePageSocialLink} !w-auto gap-1.5 px-3 text-xs font-semibold`} aria-label={link.name}>
                   <SocialIcon platform={link.platform} />
                   <span>{link.name}</span>
                 </a>
               ))}
             </div>
           ) : null}
-
           {businessArea ? (
-            <p className="mt-3 flex items-center gap-1.5 text-sm text-zinc-600">
+            <p className="pointer-events-none mt-2 flex items-center gap-1.5 text-xs text-brand-carmelita">
               <MapPinIcon />
               <span>{businessArea}</span>
             </p>

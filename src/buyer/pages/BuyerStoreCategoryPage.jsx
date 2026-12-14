@@ -57,7 +57,7 @@ export default function BuyerStoreCategoryPage({
   }
 
   if (!location || locationError) {
-    return <Navigate to="/comprar/provincia" replace />
+    return <Navigate to="/comprar" replace />
   }
 
   return (

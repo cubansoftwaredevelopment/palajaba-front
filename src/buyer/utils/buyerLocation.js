@@ -178,10 +178,7 @@ export function hasCompleteBuyerLocation() {
 
 /** Ruta inicial al entrar a comprar según la zona guardada. */
 export function resolveBuyerEntryPath() {
-  const location = getBuyerLocation()
-  if (location?.province?.id && location?.municipality?.id) return '/comprar'
-  if (location?.province?.id) return '/comprar/municipio'
-  return '/comprar/provincia'
+  return '/comprar'
 }
 
 function readAdditionalMunicipalitiesStore() {

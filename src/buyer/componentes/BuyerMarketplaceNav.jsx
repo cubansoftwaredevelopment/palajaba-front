@@ -31,10 +31,36 @@ import { BuyerEmbeddedContext } from './buyerEmbeddedContext.js'
 import { CUSTOMER_ORDERS_CHANGED_EVENT, isBuyerOrderProcessing } from '../../customer/utils/constants.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../../syncManager/index.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
+import BuyerJabaButton from './BuyerJabaButton.jsx'
+import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.jsx'
 
 export const MARKETPLACE_CATEGORY_EVENT = 'pala-jaba-marketplace-category'
 
 const HELP_JUMP_MS = 420
+
+const whatsAppButtonClass = 'fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-brand-green text-white shadow-[0_8px_24px_rgba(89,128,44,0.28)] touch-manipulation disabled:opacity-40'
+
+function MarketplaceFloaters({ storeWhatsApp, contactLabel, openHelp, helpJumping, showJaba, showDownload = false }) {
+  if (!showJaba && !storeWhatsApp && !showDownload) return null
+  return (
+    <>
+      {showDownload ? <AppDownloadPrompt variant="fab" /> : null}
+      {storeWhatsApp ? (
+        <button
+          type="button"
+          onClick={openHelp}
+          aria-label={`Escribir ${contactLabel} por WhatsApp`}
+          title={`Escribir ${contactLabel}`}
+          className={whatsAppButtonClass}
+          style={{ bottom: 'calc(var(--buyer-nav-space) + 5.4rem)' }}
+        >
+          <WhatsAppMark jumping={helpJumping} size={26} />
+        </button>
+      ) : null}
+      {showJaba ? <BuyerJabaButton floating /> : null}
+    </>
+  )
+}
 
 function WhatsAppMark({ jumping = false, size = 20 }) {
   return (
@@ -70,14 +96,14 @@ const FEED_ACCOUNT_LINKS = [
 })
 
 function barItemClass(active) {
-  return `flex flex-col items-center justify-center gap-0.5 py-1.5 text-center text-[0.625rem] font-semibold touch-manipulation ${active ? 'text-brand-green' : 'text-brand-carmelita/65'}`
+  return `flex flex-col items-center justify-center gap-0 py-0.5 text-center text-[0.625rem] font-semibold leading-none touch-manipulation ${active ? 'text-brand-green' : 'text-brand-carmelita/65'}`
 }
 
 function barIconClass(active, logo = false) {
   if (logo) {
-    return `relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl ${active ? 'ring-2 ring-brand-green' : ''}`
+    return `relative flex h-[38px] w-[38px] items-center justify-center overflow-hidden rounded-lg ${active ? 'ring-2 ring-brand-green' : ''}`
   }
-  return `relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl ${active ? 'bg-brand-green text-white' : ''}`
+  return `relative flex h-[38px] w-[38px] items-center justify-center rounded-lg ${active ? 'bg-brand-green text-white' : ''}`
 }
 
 const HOUSE_ICON = (
@@ -91,18 +117,17 @@ function BarItem({ active, label, icon, to, state, disabled, onClick, logo = fal
   const body = (
     <span className={barItemClass(active)}>
       <span className={barIconClass(active, logo)}>{icon}</span>
-      <span className="w-full truncate px-0.5">{label}</span>
     </span>
   )
   if (to) {
     return (
-      <NavLink to={to} state={state} end className="min-w-0 flex-1" onClick={onClick}>
+      <NavLink to={to} state={state} end className="min-w-0 flex-1" aria-label={label} onClick={onClick}>
         {body}
       </NavLink>
     )
   }
   return (
-    <button type="button" className="min-w-0 flex-1 disabled:opacity-40" disabled={disabled} onClick={onClick}>
+    <button type="button" className="min-w-0 flex-1 disabled:opacity-40" disabled={disabled} aria-label={label} onClick={onClick}>
       {body}
     </button>
   )
@@ -437,7 +462,7 @@ function BuyerMarketplaceNavContent({
     <>
       <nav
         className="fixed bottom-0 left-0 right-0 z-30 border-t border-brand-green/10 bg-brand-white/95 shadow-[0_-4px_24px_rgba(89,128,44,0.08)] backdrop-blur-md"
-        style={{ paddingBottom: 'max(0.375rem, var(--safe-bottom))' }}
+        style={{ paddingBottom: 'max(0.2rem, var(--safe-bottom))' }}
         aria-label="Secciones de compra"
       >
         <NetworkStatusRibbon />
@@ -455,7 +480,7 @@ function BuyerMarketplaceNavContent({
             active={route.pathname === '/comprar'}
             label="Marketplace"
             logo
-            icon={<Logo className="h-8 w-8" priority />}
+            icon={<Logo className="h-[38px] w-[38px]" priority />}
           />
           {customerSignedIn ? FEED_ACCOUNT_LINKS.map((item) => (
             <BarItem
@@ -465,16 +490,16 @@ function BuyerMarketplaceNavContent({
               active={false}
               label={item.label}
               icon={
-                <>
+                <span className="relative inline-flex">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {item.icon}
                   </svg>
                   {item.id === 'pedidos' && customerSignedIn && paymentWarning ? (
-                    <span className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[0.65rem] font-extrabold leading-none text-white" aria-label="Pagos por procesar">!</span>
+                    <span className="absolute -right-2.5 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[0.65rem] font-extrabold leading-none text-white ring-2 ring-brand-white" aria-label="Pagos por procesar">!</span>
                   ) : item.id === 'pedidos' && orderAttention ? (
-                    <span className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[0.65rem] font-extrabold leading-none text-white" aria-label="Pedidos que requieren atención">!</span>
+                    <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-brand-white" aria-label="Pedidos que requieren atención" />
                   ) : null}
-                </>
+                </span>
               }
             />
           )) : null}
@@ -491,18 +516,14 @@ function BuyerMarketplaceNavContent({
           )}
         </div>
       </nav>
-      {storeWhatsApp ? (
-        <button
-          type="button"
-          onClick={openHelp}
-          aria-label={`Escribir ${contactLabel} por WhatsApp`}
-          title={`Escribir ${contactLabel}`}
-          className="fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-[0_8px_24px_rgba(89,128,44,0.28)] touch-manipulation disabled:opacity-40 motion-safe:animate-float motion-reduce:animate-none"
-          style={{ bottom: 'calc(var(--buyer-nav-space) + 0.65rem)' }}
-        >
-          <WhatsAppMark jumping={helpJumping} size={26} />
-        </button>
-      ) : null}
+      <MarketplaceFloaters
+        storeWhatsApp={storeWhatsApp}
+        contactLabel={contactLabel}
+        openHelp={openHelp}
+        helpJumping={helpJumping}
+        showJaba={route.pathname !== '/inicio'}
+        showDownload={!isCatalog && route.pathname !== '/inicio'}
+      />
       {categoryOpen ? (
         <CategoryModal
           categories={activeCategories}
@@ -523,18 +544,16 @@ function BuyerMarketplaceNavContent({
   )
 
   if (embedded) {
-    if (!storeWhatsApp) return null
     return (
-      <button
-        type="button"
-        onClick={openHelp}
-        aria-label={`Escribir ${contactLabel} por WhatsApp`}
-        title={`Escribir ${contactLabel}`}
-        className="fixed right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-[0_8px_24px_rgba(89,128,44,0.28)] touch-manipulation motion-safe:animate-float motion-reduce:animate-none"
-        style={{ bottom: 'calc(var(--buyer-nav-space) + 0.65rem)' }}
-      >
-        <WhatsAppMark jumping={helpJumping} size={26} />
-      </button>
+      <>
+        <MarketplaceFloaters
+          storeWhatsApp={storeWhatsApp}
+          contactLabel={contactLabel}
+          openHelp={openHelp}
+          helpJumping={helpJumping}
+          showJaba
+        />
+      </>
     )
   }
   return menu

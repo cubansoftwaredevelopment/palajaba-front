@@ -1,9 +1,8 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import NotificationBodyText from '../../shared/componentes/NotificationBodyText.jsx'
-import SellerPageHeader from '../../seller/componentes/SellerPageHeader.jsx'
 import { sellerBtnPrimary, sellerBtnSecondary, sellerSectionGap } from '../../seller/componentes/sellerStyles.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { formatRelativeTime } from '../../shared/utils/dates.js'
@@ -98,28 +97,13 @@ export default function CustomerNoticesPage({ active = true }) {
   }
   const shownNotifications = bothDates ? paymentNotifications.slice(0, noticeLimit) : paymentNotifications
   const showMore = bothDates && paymentNotifications.length > NOTICE_PAGE && shownNotifications.length < paymentNotifications.length
-  const unreadCount = useMemo(
-    () => paymentNotifications.filter((item) => !item.read_at).length,
-    [paymentNotifications],
-  )
   const markSeen = useCallback((id) => {
     const notification = paymentNotifications.find((item) => item.id === id)
     if (notification) void handleMarkNotificationRead(notification)
   }, [handleMarkNotificationRead, paymentNotifications])
 
   return (
-    <div className={sellerSectionGap}>
-      <SellerPageHeader
-        title="Avisos"
-        subtitle="Pedidos, pagos y novedades de tus compras."
-        align="start"
-        action={unreadCount > 0 ? (
-          <span className="rounded-full bg-brand-carmelita px-2.5 py-0.5 text-[0.65rem] font-bold text-brand-white">
-            {unreadCount} sin leer
-          </span>
-        ) : null}
-      />
-
+    <div className={`${sellerSectionGap} pt-14`}>
       <NoticeDateFilter
         from={noticeDateFrom}
         to={noticeDateTo}

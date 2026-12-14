@@ -278,7 +278,12 @@ export function IosInstallInstructionsModal({ onClose }) {
   )
 }
 
-export default function AppDownloadPrompt({ variant = 'header', open: openProp = false, onClose }) {
+const FAB_BOTTOM = {
+  jaba: 'calc(var(--buyer-nav-space) + 5.4rem)',
+  whatsapp: 'calc(var(--buyer-nav-space) + 9.15rem)',
+}
+
+export default function AppDownloadPrompt({ variant = 'header', open: openProp = false, onClose, above = 'jaba' }) {
   const navigate = useNavigate()
   const controlled = variant === 'dialog'
   const [openState, setOpenState] = useState(false)
@@ -369,6 +374,12 @@ export default function AppDownloadPrompt({ variant = 'header', open: openProp =
     </>
   )
 
+  const fab = variant === 'fab'
+  const triggerClass = fab
+    ? 'fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-brand-white text-brand-green shadow-[0_8px_24px_rgba(89,128,44,0.22)] touch-manipulation active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/35'
+    : 'inline-flex h-11 min-w-[3.25rem] items-center justify-center gap-1 rounded-full px-1.5 text-brand-green/40 transition-colors touch-manipulation active:bg-brand-green/10 active:text-brand-green/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:hover:bg-brand-green/8 sm:hover:text-brand-green/60 lg:h-12 lg:min-w-[3.5rem]'
+  const triggerStyle = fab ? { bottom: FAB_BOTTOM[above] || FAB_BOTTOM.jaba } : undefined
+
   const modal = open ? (
     <DownloadModal
       onClose={handleClose}
@@ -394,7 +405,8 @@ export default function AppDownloadPrompt({ variant = 'header', open: openProp =
         <button
           type="button"
           onClick={() => setOpenState(true)}
-          className="inline-flex h-11 min-w-[3.25rem] items-center justify-center gap-1 rounded-full px-1.5 text-brand-green/50 transition-colors touch-manipulation active:bg-brand-green/10 active:text-brand-green/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:hover:bg-brand-green/8"
+          className={fab ? triggerClass : 'inline-flex h-11 min-w-[3.25rem] items-center justify-center gap-1 rounded-full px-1.5 text-brand-green/50 transition-colors touch-manipulation active:bg-brand-green/10 active:text-brand-green/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:hover:bg-brand-green/8'}
+          style={triggerStyle}
           aria-label="Instrucciones para instalar en iPhone"
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -439,7 +451,8 @@ export default function AppDownloadPrompt({ variant = 'header', open: openProp =
       <button
         type="button"
         onClick={() => setOpenState(true)}
-        className="inline-flex h-11 min-w-[3.25rem] items-center justify-center gap-1 rounded-full px-1.5 text-brand-green/40 transition-colors touch-manipulation active:bg-brand-green/10 active:text-brand-green/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:hover:bg-brand-green/8 sm:hover:text-brand-green/60 lg:h-12 lg:min-w-[3.5rem]"
+        className={triggerClass}
+        style={triggerStyle}
         aria-label="Descargar la app"
         aria-haspopup="dialog"
         aria-expanded={open}
