@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, PresenceContext, motion, useReducedMotion } from 'framer-motion'
 import Checkbox from '../../shared/componentes/Checkbox.jsx'
+import { LocationPower } from '../../shared/componentes/LocationPower.jsx'
 import MunicipalityPickerRow from './MunicipalityPickerRow.jsx'
 import ProvincePickerRow from './ProvincePickerRow.jsx'
 import { CUBA_PROVINCES, getProvinceById } from '../../shared/utils/cubaLocations.js'
@@ -208,8 +209,14 @@ export default function BuyerLocationPanel({ open, onClose }) {
           ) : (
             <span className="w-9 shrink-0" aria-hidden="true" />
           )}
-          <h2 className="min-w-0 flex-1 truncate text-center font-display text-lg font-bold text-brand-green">
-            {province ? (selectedIds.length > 1 ? `${province.name}^${selectedIds.length}` : province.name) : '¿Dónde estás?'}
+          <h2 className="flex min-w-0 flex-1 justify-center text-center font-display text-lg font-bold text-brand-green">
+            {province ? (
+              <LocationPower
+                name={province.name}
+                count={selectedIds.length}
+                className="justify-center"
+              />
+            ) : '¿Dónde estás?'}
           </h2>
           <button type="button" onClick={requestClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-brand-carmelita touch-manipulation active:bg-brand-green/8" aria-label="Cerrar">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>

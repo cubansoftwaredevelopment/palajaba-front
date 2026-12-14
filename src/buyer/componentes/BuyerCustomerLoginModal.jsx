@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import BuyerModalPortal from './BuyerModalPortal.jsx'
 import { useDismissibleModal } from './useOrderModalPresence.js'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
@@ -38,12 +39,13 @@ export default function BuyerCustomerLoginModal({ onClose, onLogin }) {
   }
 
   return (
+    <BuyerModalPortal>
     <BuyerMotionFrame
       variant="dialog"
       closing={closing}
       sheetProps={sheetProps}
       panelAs="section"
-      overlayClassName="fixed inset-0 z-[120] flex items-center justify-center bg-brand-carmelita/55 p-4"
+      overlayClassName="fixed inset-0 z-[160] flex items-center justify-center bg-brand-carmelita/55 p-4"
       panelClassName={`${authLoginContainer} rounded-3xl bg-brand-white p-5 shadow-2xl sm:p-7`}
       overlayProps={{
         role: 'presentation',
@@ -87,5 +89,6 @@ export default function BuyerCustomerLoginModal({ onClose, onLogin }) {
           <Link to="/crear-cuenta" state={{ backTo: `${window.location.pathname}${window.location.search}${window.location.hash}` }} className="font-bold text-brand-green underline">Crear cuenta</Link>
         </p>
     </BuyerMotionFrame>
+    </BuyerModalPortal>
   )
 }

@@ -8,6 +8,7 @@ import RedirectLegacyStoreRoute from '../buyer/componentes/RedirectLegacyStoreRo
 import { BUYER_BUSINESSES_SECTION_ENABLED } from '../buyer/utils/constants.js'
 import { hasCompleteBuyerLocation } from '../buyer/utils/buyerLocation.js'
 import {
+  LOCATION_PANEL_DISMISS_EVENT,
   LOCATION_PANEL_EVENT,
   ZONE_CHANGED_EVENT,
   consumeLocationPanelRequest,
@@ -40,10 +41,15 @@ export default function BuyerMarketplaceStage({ rooted = false }) {
     function onZone() {
       setZoneEpoch((current) => current + 1)
     }
+    function closePanel() {
+      setPanelOpen(false)
+    }
     window.addEventListener(LOCATION_PANEL_EVENT, openPanel)
+    window.addEventListener(LOCATION_PANEL_DISMISS_EVENT, closePanel)
     window.addEventListener(ZONE_CHANGED_EVENT, onZone)
     return () => {
       window.removeEventListener(LOCATION_PANEL_EVENT, openPanel)
+      window.removeEventListener(LOCATION_PANEL_DISMISS_EVENT, closePanel)
       window.removeEventListener(ZONE_CHANGED_EVENT, onZone)
     }
   }, [])

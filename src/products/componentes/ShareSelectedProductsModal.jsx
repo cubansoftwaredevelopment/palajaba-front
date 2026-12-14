@@ -8,7 +8,8 @@ import {
   locationFromBusinessArea,
   shareWithSystem,
 } from '../../buyer/utils/buyerShare.js'
-import { areaKey, formatGroupedAreaLabels } from '../../shared/utils/businessArea.js'
+import { GroupedAreaPowers } from '../../shared/componentes/LocationPower.jsx'
+import { areaKey } from '../../shared/utils/businessArea.js'
 import { getPublicShareUrl } from '../../seller/utils/storeShare.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
@@ -67,6 +68,22 @@ function intersectSalesLocations(products) {
   return locations
 }
 
+function chooseSharedProvinceId(locations, preferredProvinceId) {
+  const order = []
+  const counts = new Map()
+  for (const location of locations) {
+    const provinceId = location?.province?.id
+    if (!provinceId) continue
+    if (!counts.has(provinceId)) order.push(provinceId)
+    counts.set(provinceId, (counts.get(provinceId) || 0) + 1)
+  }
+  if (order.length <= 1) return order[0] || ''
+  if (preferredProvinceId && counts.has(preferredProvinceId)) return preferredProvinceId
+  return order.reduce((best, provinceId) => (
+    counts.get(provinceId) > counts.get(best) ? provinceId : best
+  ), order[0])
+}
+
 export default function ShareSelectedProductsModal({
   profile,
   products,
@@ -81,10 +98,12 @@ export default function ShareSelectedProductsModal({
     () => (products ?? []).filter((product) => product?.id).map((product) => ({ id: product.id, quantity: 1 })),
     [products],
   )
-  const locations = useMemo(
-    () => intersectSalesLocations((products ?? []).filter((product) => product?.id)),
-    [products],
-  )
+  const locations = useMemo(() => {
+    const shared = intersectSalesLocations((products ?? []).filter((product) => product?.id))
+    const provinceId = chooseSharedProvinceId(shared, profile?.business_area?.province_id)
+    if (!provinceId) return shared
+    return shared.filter((location) => location.province.id === provinceId)
+  }, [products, profile?.business_area?.province_id])
   const locationsKey = locations.map((location) => areaKey({
     province_id: location.province.id,
     municipality_id: location.municipality.id,
@@ -191,7 +210,7 @@ export default function ShareSelectedProductsModal({
                   {locations.length === 1 ? 'Ubicación incluida' : `${locations.length} ubicaciones incluidas`}
                 </p>
                 <p className="mt-1 max-h-24 overflow-y-auto text-xs leading-relaxed text-brand-carmelita/80">
-                  {formatGroupedAreaLabels(locations)}
+                  <GroupedAreaPowers areas={locations} />
                 </p>
               </div>
             )}

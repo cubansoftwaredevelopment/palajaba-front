@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import Checkbox from '../../shared/componentes/Checkbox.jsx'
-import { areaKey, formatGroupedAreaLabels, storeServiceAreas } from '../../shared/utils/businessArea.js'
+import { GroupedAreaPowers, LocationPower } from '../../shared/componentes/LocationPower.jsx'
+import { areaKey, storeServiceAreas } from '../../shared/utils/businessArea.js'
 import { getSellerProfile } from '../../seller/utils/sellerAuth.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
@@ -40,7 +41,6 @@ function CatalogFilterModal({ summary, filters, onClose: requestClose, onApply }
     return groups
   }, [savedAreas])
   const selectedAreas = savedAreas.filter((area) => selectedLocationKeys.includes(areaKey(area)))
-  const locationSummary = formatGroupedAreaLabels(selectedAreas)
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -123,10 +123,11 @@ function CatalogFilterModal({ summary, filters, onClose: requestClose, onApply }
               <div className="flex flex-col gap-3">
                 {locationGroups.map((group) => {
                   const selectedCount = group.areas.filter((area) => selectedLocationKeys.includes(areaKey(area))).length
-                  const title = selectedCount > 1 ? `${group.provinceName}^${selectedCount}` : group.provinceName
                   return (
                     <div key={group.provinceId}>
-                      <p className="mb-1.5 text-sm font-semibold text-brand-green">{title}</p>
+                      <p className="mb-1.5 text-sm font-semibold text-brand-green">
+                        <LocationPower name={group.provinceName} count={selectedCount} />
+                      </p>
                       <div className="flex flex-col gap-2">
                         {group.areas.map((area) => {
                           const key = areaKey(area)
@@ -147,8 +148,10 @@ function CatalogFilterModal({ summary, filters, onClose: requestClose, onApply }
                   )
                 })}
               </div>
-              {locationSummary ? (
-                <p className="mt-2 text-xs font-medium text-brand-carmelita">{locationSummary}</p>
+              {selectedAreas.length ? (
+                <p className="mt-2 text-xs font-medium text-brand-carmelita">
+                  <GroupedAreaPowers areas={selectedAreas} />
+                </p>
               ) : null}
             </fieldset>
           ) : null}

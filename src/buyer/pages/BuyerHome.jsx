@@ -12,6 +12,7 @@ import StoreMark from "../componentes/StoreMark.jsx";
 import { MARKETPLACE_CATEGORY_EVENT } from "../componentes/BuyerMarketplaceNav.jsx";
 import { BuyerSearchResults } from "../componentes/BuyerMarketplaceSearch.jsx";
 import BuyerShell from "../componentes/BuyerShell.jsx";
+import { LocationPower } from "../../shared/componentes/LocationPower.jsx";
 import StatePanel from "../../shared/componentes/StatePanel.jsx";
 import LoadingState from "../../shared/componentes/LoadingState.jsx";
 import {
@@ -543,7 +544,7 @@ function BuyerHomeContent({ preview = null }) {
 
   const severalMunicipalities = municipalityIds.length > 1;
   const zoneLabel = severalMunicipalities
-    ? `${location.province.name}^${municipalityIds.length}`
+    ? location.province.name
     : `${location.municipality.name}, ${location.province.name}`;
   const showSearchGrid = searchActive && !severalMunicipalities;
 
@@ -721,7 +722,10 @@ function BuyerHomeContent({ preview = null }) {
             <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" />
             <circle cx="12" cy="10" r="2.25" />
           </svg>
-          <span className="truncate">{zoneLabel}</span>
+          <LocationPower
+            name={zoneLabel}
+            count={severalMunicipalities ? municipalityIds.length : 1}
+          />
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" className="shrink-0 text-brand-carmelita/70" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
           </svg>

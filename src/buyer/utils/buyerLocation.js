@@ -144,10 +144,11 @@ export function readSharedZoneFromSearch(search = '') {
 }
 
 export function applySharedZoneFromSearch(search = '') {
+  const params = new URLSearchParams(search)
+  if (params.get('jaba')) return null
   const zone = readSharedZoneFromSearch(search)
   if (!zone) return null
   setBuyerLocation(zone.province, zone.municipality)
-  const params = new URLSearchParams(search)
   if (params.has('municipios_adicionales')) {
     setAdditionalMunicipalities(
       zone.province.id,

@@ -1,4 +1,5 @@
 export const LOCATION_PANEL_EVENT = 'pala-jaba-location-panel'
+export const LOCATION_PANEL_DISMISS_EVENT = 'pala-jaba-location-panel-dismiss'
 export const ZONE_CHANGED_EVENT = 'pala-jaba-zone-changed'
 
 const STORAGE_KEY = 'pala-jaba-open-zone'
@@ -29,6 +30,15 @@ export function takeLocationPanelOrigin() {
   const origin = pendingOrigin
   pendingOrigin = null
   return origin
+}
+
+export function dismissLocationPanel() {
+  try {
+    sessionStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Cerrar el panel no depende del almacenamiento.
+  }
+  window.dispatchEvent(new CustomEvent(LOCATION_PANEL_DISMISS_EVENT))
 }
 
 export function publishZoneChanged() {

@@ -62,6 +62,7 @@ export default function BuyerSharedEntry({ location }) {
     const params = new URLSearchParams(search)
     const productId = params.get('producto')
     const jaba = params.get('jaba')
+    if (jaba) return undefined
     if (!productId && !jaba) return undefined
     if (!location?.province?.id || !location?.municipality?.id) return undefined
     setNotice('')
