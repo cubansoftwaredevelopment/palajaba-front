@@ -14,7 +14,7 @@ import {
 import { productDiscountPercent } from '../../products/context/context.js'
 import { priorityDisplay } from '../../shared/utils/displayPrice.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
-import { isProductPurchasable, isProductSoldOut, productStockLabel } from '../../products/utils/marketplaceProduct.js'
+import { getProductPickupDisplay, isProductPurchasable, isProductSoldOut, productStockLabel } from '../../products/utils/marketplaceProduct.js'
 import BuyerProductDetailModal from './BuyerProductDetailModal.jsx'
 import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
 import { buildProductShareMessage, buildProductShareUrl } from '../utils/buyerShare.js'
@@ -60,7 +60,7 @@ function JabaBagIcon() {
   )
 }
 
-export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null, showBuy = true, layout = 'stack' }) {
+export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null, showBuy = true, layout = 'stack', showOfferBadges = false }) {
   const navigate = useNavigate()
   const route = useLocation()
   const { cupPerUnit } = useBuyerDisplayCurrency()
@@ -158,6 +158,8 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
     setDetailOpen(true)
   }
 
+  const pickup = getProductPickupDisplay(product)
+  const noHomeDelivery = product.offers_delivery === false || pickup.requiresPickup
   const canPurchase = isProductPurchasable(product)
   const soldOut = isProductSoldOut(product)
   const acceptedCurrencies = Array.isArray(product.accepted_currencies) ? product.accepted_currencies.filter(Boolean) : []
@@ -181,7 +183,20 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
         <button type="button" onClick={openDetail} className="absolute inset-0 h-full w-full touch-manipulation" aria-label={`Ver detalles de ${product.name}`}>
           <BuyerProductImage src={imageSrc} eager={eager} />
         </button>
-        {discountPercent ? <span className={buyerProductDiscountBadge}>-{discountPercent}%</span> : null}
+        <div className="pointer-events-none absolute left-2 top-2 z-10 flex max-w-[78%] flex-col items-start gap-1">
+          {discountPercent ? (
+            <span className="rounded-full bg-brand-yellow px-2 py-1 text-[0.68rem] font-bold leading-none text-brand-green shadow-[0_1px_6px_rgba(28,33,24,0.18)]">-{discountPercent}%</span>
+          ) : null}
+          {showOfferBadges && noHomeDelivery ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-carmelita px-2 py-1 text-[0.68rem] font-bold leading-none text-brand-white shadow-sm">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+              </svg>
+              Sin domicilio
+            </span>
+          ) : null}
+        </div>
         {location?.province?.id && location?.municipality?.id ? (
           <BuyerShareButton
             iconOnly
@@ -190,7 +205,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               event.stopPropagation()
               setShareOpen(true)
             }}
-            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-sm touch-manipulation"
+            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white text-brand-green shadow-sm touch-manipulation"
           />
         ) : null}
         <FavoriteBookmarkButton

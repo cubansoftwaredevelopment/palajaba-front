@@ -318,7 +318,6 @@ function StoreGroup({
               const imageSrc = resolveMediaUrl(item.image_url)
               const display = resolveDisplayPrice(item, displayCurrency, cupPerUnit)
               const qty = item.quantity ?? 1
-
               const discountPercent = productDiscountPercent(item)
 
               return (
@@ -333,18 +332,12 @@ function StoreGroup({
                     )}
                     {discountPercent ? <span className={buyerProductDiscountBadge}>-{discountPercent}%</span> : null}
                   </div>
-
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-display text-sm font-bold leading-snug text-brand-carmelita">
-                      {item.name}
-                    </p>
+                    <p className="truncate font-display text-sm font-bold leading-snug text-brand-carmelita">{item.name}</p>
                     <BuyerProductPrices prices={[display]} priceClassName="mt-0.5 text-sm font-bold text-brand-green" />
                     {productStockLabel(item) ? (
-                      <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
-                        Stock: {productStockLabel(item)}
-                      </p>
+                      <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">Stock: {productStockLabel(item)}</p>
                     ) : null}
-
                     <div className="mt-2 flex items-center gap-1">
                       <button
                         type="button"
@@ -650,27 +643,39 @@ export default function BuyerCartPage({ onClose = null }) {
           {groups.length === 0 ? (
               <motion.div
                 key="jaba-empty"
-                className="rounded-2xl border border-brand-yellow/25 bg-brand-yellow/10 px-4 py-8 text-center"
-                initial={justEmptied && !reduced ? { opacity: 0, y: 36, scale: 0.92 } : false}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 280, damping: 22 }}
+                className="flex flex-col items-center py-6"
+                initial={justEmptied && !reduced ? { opacity: 0, y: 16 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0 } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               >
-                <motion.img
-                  src="/images/welcome/jabi.png"
-                  alt="Jabi"
-                  className="mx-auto h-36 w-36 object-contain"
-                  initial={justEmptied && !reduced ? { opacity: 0, scale: 0.4, rotate: -12 } : false}
-                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                  transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 16, delay: 0.05 }}
-                />
-                <p className="mt-3 font-display text-base font-bold text-brand-green">Tu jaba está vacía</p>
-                <p className="mt-2 text-sm leading-relaxed text-brand-carmelita">
-                  Toca <span className="font-semibold text-brand-green">Pa&apos; La Jaba</span> en un producto para
-                  guardarlo aquí. Cada tienda se pide por separado por WhatsApp.
-                </p>
-                <Link to="/comprar" className={`${buyerJabaPrimaryBtn} mt-5`}>
-                  Seguir comprando
-                </Link>
+                <img src="/images/welcome/jabi.png" alt="" className="h-36 w-36 object-contain" />
+                <div className="mt-3 flex items-center gap-3">
+                <p className="font-display text-base font-bold text-brand-green">Tu jaba está vacía</p>
+                {onClose ? (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Seguir comprando"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-yellow text-brand-carmelita shadow-md touch-manipulation active:scale-95"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <line x1="7" x2="17" y1="17" y2="7" />
+                      <polyline points="7 7 17 7 17 17" />
+                    </svg>
+                  </button>
+                ) : (
+                  <Link
+                    to="/comprar"
+                    aria-label="Seguir comprando"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-yellow text-brand-carmelita shadow-md touch-manipulation active:scale-95"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <line x1="7" x2="17" y1="17" y2="7" />
+                      <polyline points="7 7 17 7 17 17" />
+                    </svg>
+                  </Link>
+                )}
+                </div>
               </motion.div>
           ) : (
             <motion.div

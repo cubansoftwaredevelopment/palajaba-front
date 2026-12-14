@@ -70,7 +70,7 @@ export default function BuyerJabaSuggestions() {
               key={product.id}
               className={`${buyerProductRowItem} max-w-[11rem] min-w-[11rem] sm:max-w-[11.5rem] sm:min-w-[11.5rem]`}
             >
-              <BuyerProductCard product={product} layout="grid" showBuy={false} />
+              <BuyerProductCard product={product} layout="grid" showBuy={false} showOfferBadges />
             </div>
           ))}
         </div>
