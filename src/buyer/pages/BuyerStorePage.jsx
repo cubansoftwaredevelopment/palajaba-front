@@ -31,7 +31,7 @@ import { productDiscountPercent } from "../../products/context/context.js";
 import { validateGestorUsername } from "../../seller/utils/sellerGestores.js";
 import { recordStoreProfileView } from "../../seller/utils/storeProfileView.js";
 import { setStoreCheckoutPhones } from "../../seller/utils/storeCheckoutPhones.js";
-import { getAdditionalMunicipalities } from "../utils/buyerLocation.js";
+import { buyerMunicipalityKey, getAdditionalMunicipalities } from "../utils/buyerLocation.js";
 import { storeGestorPublicPath, storePublicPath } from "../../seller/utils/storeSlug.js";
 import { resolveUserFacingError } from "../../shared/utils/userFacingError.js";
 import { usePublicStoreLocation } from "./usePublicStoreLocation";
@@ -108,9 +108,11 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
   const [additionalMunicipalityIds] = useState(() =>
     getAdditionalMunicipalities(location.province.id),
   );
+  const municipalityKey = buyerMunicipalityKey(location.province.id, location.municipality.id);
   const placeQuery = {
     provinceId: location.province.id,
     municipalityId: location.municipality.id,
+    municipalityKey,
     currencyKey: feedCurrencies.join(","),
     gestor: gestorUsername || "",
   };

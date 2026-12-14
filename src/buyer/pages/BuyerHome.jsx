@@ -22,6 +22,7 @@ import {
 import {
   getBuyerLocation,
   getAdditionalMunicipalities,
+  buyerMunicipalityKey,
   hasCompleteBuyerLocation,
   getMarketplaceCategoryFilter,
   setMarketplaceCategoryFilter,
@@ -303,15 +304,19 @@ export default function BuyerHome() {
 function BuyerHomeContent({ preview = null }) {
   const reducedMotion = useReducedMotion();
   const location = preview ?? getBuyerLocation();
-  const { feedCurrencies, feedSort, toggleCurrency } = useBuyerDisplayCurrency();
+  const { feedCurrencies, feedSort, setFeedCurrencies } = useBuyerDisplayCurrency();
+  const municipalityKey = preview
+    ? location.municipality.id
+    : buyerMunicipalityKey(location.province.id, location.municipality.id);
   const placeQuery = {
     provinceId: location.province.id,
     municipalityId: location.municipality.id,
+    municipalityKey,
     currencyKey: `${feedCurrencies.join(",")}|${feedSort}`,
   };
   const { snapshot, commit } = useSectionSnapshot("customer", preview ? "marketplace-preview" : "marketplace-home");
   const cachedFeed = preview ? null : readMatchingSnapshot(snapshot, placeQuery);
-  const zoneKey = `${placeQuery.provinceId}|${placeQuery.municipalityId}|${placeQuery.currencyKey}`;
+  const zoneKey = `${placeQuery.provinceId}|${placeQuery.municipalityKey}|${placeQuery.currencyKey}`;
   const localFeedKeyRef = useRef(cachedFeed ? zoneKey : "");
   const [feed, setFeed] = useState(cachedFeed);
   const [loading, setLoading] = useState(!cachedFeed);
@@ -537,15 +542,9 @@ function BuyerHomeContent({ preview = null }) {
   );
 
   const severalMunicipalities = municipalityIds.length > 1;
-  const provinceRecord = getProvinceById(location.province.id);
-  const coversProvince = Boolean(
-    provinceRecord && municipalityIds.length >= provinceRecord.municipalities.length,
-  );
-  const zoneLabel = coversProvince
-    ? location.province.name
-    : severalMunicipalities
-      ? `${location.municipality.name} +${municipalityIds.length - 1}, ${location.province.name}`
-      : `${location.municipality.name}, ${location.province.name}`;
+  const zoneLabel = severalMunicipalities
+    ? `${location.province.name}^${municipalityIds.length}`
+    : `${location.municipality.name}, ${location.province.name}`;
   const showSearchGrid = searchActive && !severalMunicipalities;
 
   useEffect(() => {
@@ -633,7 +632,7 @@ function BuyerHomeContent({ preview = null }) {
   ]);
 
   const assortmentNotice = (
-    <BuyerAssortmentHints hints={assortmentHints} onCurrency={toggleCurrency} />
+    <BuyerAssortmentHints hints={assortmentHints} onCurrency={(code) => setFeedCurrencies([code])} />
   );
 
   function rememberSectionProducts(categoryId, incoming, hasMore) {

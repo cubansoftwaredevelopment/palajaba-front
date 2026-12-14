@@ -12,6 +12,33 @@ export function formatAreaLabel(area) {
   return `${area.municipality_name}, ${area.province_name}`
 }
 
+export function formatGroupedAreaLabels(areas = []) {
+  const groups = []
+  const index = new Map()
+  for (const area of areas) {
+    const provinceId = area?.province_id || area?.province?.id
+    const provinceName = area?.province_name || area?.province?.name
+    const municipalityName = area?.municipality_name || area?.municipality?.name
+    if (!provinceId || !provinceName) continue
+    let group = index.get(provinceId)
+    if (!group) {
+      group = { provinceName, municipalities: [] }
+      index.set(provinceId, group)
+      groups.push(group)
+    }
+    if (municipalityName && !group.municipalities.includes(municipalityName)) {
+      group.municipalities.push(municipalityName)
+    }
+  }
+  return groups.map((group) => (
+    group.municipalities.length > 1
+      ? `${group.provinceName}^${group.municipalities.length}`
+      : group.municipalities.length === 1
+        ? `${group.municipalities[0]}, ${group.provinceName}`
+        : group.provinceName
+  )).join(' · ')
+}
+
 export function buildBusinessArea(provinceId, municipalityId) {
   const province = getProvinceById(provinceId)
   const municipality = getMunicipalityById(provinceId, municipalityId)

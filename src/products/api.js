@@ -319,6 +319,17 @@ export function reorderCatalogProducts(token, categoryId, productIds) {
   })
 }
 
+export function updateCatalogExchangeRates(token, payload) {
+  return request('/api/auth/me/catalog/exchange-rates', {
+    method: 'PATCH',
+    headers: authHeaders(token),
+    body: JSON.stringify(payload),
+  }).then((result) => {
+    if (result?.id) updateSellerProfileCache(result)
+    return result
+  })
+}
+
 export function updateCatalogTheme(token, catalogTheme, catalogPalette) {
   return request('/api/auth/me/catalog/theme', {
     method: 'PATCH',

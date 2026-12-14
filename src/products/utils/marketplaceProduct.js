@@ -49,6 +49,11 @@ export function productStockLabel(product) {
   return `${stock.quantity} ${stock.unit}`
 }
 
+export function productDetailStockLabel(product) {
+  if (isProductSoldOut(product)) return null
+  return productStockLabel(product) || 'Sin límite'
+}
+
 export function isProductSoldOut(product) {
   if (product?.is_available === false) return true
   return productStock(product).quantity <= 0

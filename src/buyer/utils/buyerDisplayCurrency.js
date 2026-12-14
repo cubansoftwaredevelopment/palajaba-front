@@ -55,14 +55,14 @@ export function setBuyerDisplayCurrency(code) {
 export function getFeedAcceptedCurrencies() {
   try {
     const parsed = JSON.parse(localStorage.getItem(FEED_CURRENCY_KEY) || '[]')
-    return uniqueValid(Array.isArray(parsed) ? parsed : [])
+    return uniqueValid(Array.isArray(parsed) ? parsed : []).slice(0, 1)
   } catch {
     return []
   }
 }
 
 export function setFeedAcceptedCurrencies(codes) {
-  const next = uniqueValid(codes)
+  const next = uniqueValid(codes).slice(0, 1)
   localStorage.setItem(FEED_CURRENCY_KEY, JSON.stringify(next))
   window.dispatchEvent(new CustomEvent(BUYER_FEED_FILTER_EVENT))
   return next

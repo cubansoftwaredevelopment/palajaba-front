@@ -12,7 +12,7 @@ import {
   resolveBuyerProductStorePath,
 } from '../utils/buyerProductCardView.js'
 import { productDiscountPercent } from '../../products/context/context.js'
-import { priorityDisplay } from '../../shared/utils/displayPrice.js'
+import { acceptedCurrenciesLabel, feedOfferPrice } from '../../shared/utils/displayPrice.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { getProductPickupDisplay, isProductPurchasable, isProductSoldOut, productStockLabel } from '../../products/utils/marketplaceProduct.js'
 import BuyerProductDetailModal from './BuyerProductDetailModal.jsx'
@@ -63,11 +63,11 @@ function JabaBagIcon() {
 export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null, showBuy = true, layout = 'stack', showOfferBadges = false }) {
   const navigate = useNavigate()
   const route = useLocation()
-  const { cupPerUnit } = useBuyerDisplayCurrency()
+  const { cupPerUnit, feedCurrencies } = useBuyerDisplayCurrency()
   const location = useDisplayedLocation()
   const { isInJaba: checkInJaba, addProduct, buyProduct, showNotice, setQuantity } = useBuyerJaba()
   const imageSrc = resolveMediaUrl(product.image_url, { width: 400 })
-  const { price: priorityPrice } = priorityDisplay(product, cupPerUnit)
+  const { price: priorityPrice } = feedOfferPrice(product, feedCurrencies, cupPerUnit)
   const displayPrices = priorityPrice ? [priorityPrice] : []
   const discountPercent = productDiscountPercent(product)
   const [buyPulse, setBuyPulse] = useState(false)
@@ -279,9 +279,10 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               <h3 className={buyerProductName}>{product.name}</h3>
               <BuyerProductPrices
                 prices={displayPrices}
+                acceptLabel={acceptLabel}
                 priceClassName={`${buyerProductPrice} !mt-0`}
               />
-              {productStockLabel(product) ? (
+              {!soldOut && productStockLabel(product) ? (
                 <p className="mt-0.5 text-[0.68rem] font-semibold text-brand-carmelita">
                   Stock: {productStockLabel(product)}
                 </p>

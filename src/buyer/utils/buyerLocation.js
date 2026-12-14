@@ -195,6 +195,13 @@ export function getAdditionalMunicipalities(provinceId) {
   return ids.filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim())
 }
 
+export function buyerMunicipalityKey(provinceId, municipalityId) {
+  const ids = [municipalityId, ...getAdditionalMunicipalities(provinceId)]
+    .map((id) => String(id || '').trim())
+    .filter(Boolean)
+  return [...new Set(ids)].sort().join(',')
+}
+
 export function setAdditionalMunicipalities(provinceId, municipalityIds) {
   if (!provinceId) return
   if (!persistBuyerPrefs || !provinceId) return

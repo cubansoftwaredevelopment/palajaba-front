@@ -13,15 +13,32 @@ function samePaymentCurrency(left, right) {
   return DOLLAR_CURRENCIES.has(a) && DOLLAR_CURRENCIES.has(b)
 }
 
+function productListsCurrency(product, currencyCode) {
+  const requested = String(currencyCode || '').trim().toUpperCase()
+  return productAcceptedCurrencies(product).includes(requested)
+}
+
 function productAcceptsCurrency(product, currencyCode) {
   const requested = String(currencyCode || '').trim().toUpperCase()
-  if (requested === 'QUSD' && !product?.store?.qvapay_enabled) return false
-  return productAcceptedCurrencies(product).some((code) => samePaymentCurrency(code, currencyCode))
+  if (requested === 'QUSD') {
+    return Boolean(product?.store?.qvapay_enabled) && (productListsCurrency(product, 'USD') || productListsCurrency(product, 'QUSD'))
+  }
+  return productListsCurrency(product, requested)
 }
 
 export function productAcceptedCurrencies(product) {
   const codes = [product?.base_currency, ...(product?.accepted_currencies ?? [])]
   return [...new Set(codes.map((code) => String(code || '').trim().toUpperCase()).filter(Boolean))]
+}
+
+export function acceptedCurrenciesLabel(product) {
+  const codes = productAcceptedCurrencies(product)
+  const order = DISPLAY_CURRENCIES.map((item) => item.code)
+  const ordered = [
+    ...order.filter((code) => codes.includes(code)),
+    ...codes.filter((code) => !order.includes(code)),
+  ]
+  return ordered.length ? `Acepta ${ordered.join(' · ')}` : ''
 }
 
 export function normalizeDisplayCurrencies(displayCurrency) {
@@ -87,6 +104,35 @@ export function priorityDisplay(product, cupPerUnit = getCupPerUnit(), options) 
   return { price, others: others.map(currencyLabel) }
 }
 
+export function storeCupPerUnit(product, fallback = getCupPerUnit()) {
+  const rates = product?.store?.cup_per_unit
+  if (!rates || typeof rates !== 'object') return fallback
+  const usd = Number(rates.USD)
+  const eur = Number(rates.EUR)
+  const mlc = Number(rates.MLC)
+  if (![usd, eur, mlc].every((value) => Number.isFinite(value) && value > 0)) return fallback
+  const qusd = Number(rates.QUSD)
+  return {
+    CUP: 1,
+    USD: usd,
+    EUR: eur,
+    MLC: mlc,
+    QUSD: Number.isFinite(qusd) && qusd > 0 ? qusd : usd,
+  }
+}
+
+/** Si el feed está filtrado por moneda, el precio usa esa tasa solo cuando el producto la acepta. */
+export function feedOfferPrice(product, feedCurrencies, cupPerUnit = getCupPerUnit(), options) {
+  const rates = storeCupPerUnit(product, cupPerUnit)
+  const [selected] = normalizeDisplayCurrencies(feedCurrencies)
+  if (!selected) return priorityDisplay(product, rates, options)
+  if (!productAcceptsCurrency(product, selected)) {
+    const base = String(product?.base_currency || '').trim().toUpperCase()
+    return { price: base ? resolveDisplayPrice(product, base, rates, options) : null, others: [] }
+  }
+  return { price: resolveDisplayPrice(product, selected, rates, options), others: [] }
+}
+
 export function resolveDisplayPrices(product, displayCurrency, cupPerUnit = getCupPerUnit(), options) {
   const selected = normalizeDisplayCurrencies(displayCurrency)
   const wanted = selected.filter((code) => productAcceptsCurrency(product, code))
@@ -132,7 +178,7 @@ export function convertBetweenCurrencies(
 }
 
 /**
- * Convierte el precio con las tasas del toque.
+ * Convierte el precio con la tasa de la tienda. Si la tienda no definió una manual, usa elTOQUE.
  * El listado ya dejó solo negocios que aceptan la moneda elegida.
  * Si faltan tasas reales, muestra el precio base sin convertir.
  */

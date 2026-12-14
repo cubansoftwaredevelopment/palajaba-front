@@ -1,7 +1,27 @@
+import { getCupPerUnit } from '../../shared/utils/exchangeRates.js'
+
+function previewCupPerUnit(profile) {
+  const platform = getCupPerUnit()
+  const saved = profile?.exchange_rates
+  const legacyManual = profile?.exchange_rate_source === 'manual' && saved && typeof saved.USD === 'number'
+  const cup = { CUP: 1 }
+  for (const code of ['USD', 'EUR', 'MLC']) {
+    const choice = saved?.[code]
+    const manual = choice && typeof choice === 'object' && choice.source === 'manual' ? Number(choice.amount) : null
+    const legacy = legacyManual ? Number(saved[code]) : null
+    const value = manual > 0 ? manual : legacy > 0 ? legacy : Number(platform[code])
+    if (Number.isFinite(value) && value > 0) cup[code] = value
+  }
+  if (!cup.USD || !cup.EUR || !cup.MLC) return undefined
+  cup.QUSD = cup.USD
+  return cup
+}
+
 export function buildLocalCatalogPreview(catalog, profile, storeSlug) {
   if (!Array.isArray(catalog?.categories) || !profile?.store_name || !storeSlug) return null
 
   const businessArea = profile.business_area || null
+  const cupPerUnit = previewCupPerUnit(profile)
   const store = {
     id: String(profile.id || profile._id || ''),
     store_name: profile.store_name,
@@ -12,6 +32,7 @@ export function buildLocalCatalogPreview(catalog, profile, storeSlug) {
     profile_photo_url: profile.profile_photo_url || null,
     business_area: profile.business_area || null,
     store_pages: profile.store_pages || {},
+    ...(cupPerUnit ? { cup_per_unit: cupPerUnit } : {}),
   }
   const sections = catalog.categories.map((category) => {
     const products = (category.products || [])

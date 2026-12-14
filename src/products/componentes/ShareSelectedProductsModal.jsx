@@ -9,7 +9,7 @@ import {
   shareWithSystem,
   zoneLabel,
 } from '../../buyer/utils/buyerShare.js'
-import { areaKey, storeServiceAreas } from '../../shared/utils/businessArea.js'
+import { areaKey, formatGroupedAreaLabels, storeServiceAreas } from '../../shared/utils/businessArea.js'
 import { getPublicShareUrl } from '../../seller/utils/storeShare.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'

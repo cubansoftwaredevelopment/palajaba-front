@@ -50,12 +50,24 @@ export default function BuyerLocationPanel({ open, onClose }) {
   const [query, setQuery] = useState('')
   const [listMotion, setListMotion] = useState('settle')
   const [lockedHeight, setLockedHeight] = useState(null)
+  const [selectedIds, setSelectedIds] = useState([])
+
+  function savedIdsFor(nextProvince) {
+    if (!nextProvince) return []
+    const saved = getBuyerLocation()
+    if (saved?.province?.id !== nextProvince.id || !saved.municipality?.id) return []
+    return [
+      saved.municipality.id,
+      ...getAdditionalMunicipalities(nextProvince.id).filter((id) => id !== saved.municipality.id),
+    ]
+  }
 
   useEffect(() => {
     if (!open) return undefined
     const saved = getBuyerLocation()
     const savedProvince = saved?.municipality?.id ? getProvinceById(saved.province?.id) : null
     setProvinceId(savedProvince?.id || '')
+    setSelectedIds(savedIdsFor(savedProvince))
     setQuery('')
     setListMotion('settle')
     setLockedHeight(null)
@@ -128,6 +140,7 @@ export default function BuyerLocationPanel({ open, onClose }) {
     setListMotion('cascade')
     setLockedHeight(null)
     setProvinceId(next.id)
+    setSelectedIds(savedIdsFor(next))
     setQuery('')
   }
 
@@ -138,47 +151,39 @@ export default function BuyerLocationPanel({ open, onClose }) {
     setQuery('')
   }
 
-  function chooseMunicipality(municipality) {
-    if (!province) return
-    setBuyerLocation(
-      { id: province.id, name: province.name },
-      { id: municipality.id, name: municipality.name },
-    )
-    setAdditionalMunicipalities(province.id, [])
-    publishZoneChanged()
-    requestClose()
+  function toggleMunicipality(municipality) {
+    setSelectedIds((current) => (
+      current.includes(municipality.id)
+        ? current.filter((id) => id !== municipality.id)
+        : [...current, municipality.id]
+    ))
   }
 
-  function showWholeProvince() {
-    if (!province?.municipalities?.length) return
-    const all = [...province.municipalities].sort((left, right) => left.name.localeCompare(right.name, 'es'))
-    const primary = all.find((item) => item.isCapital) || all[0]
+  const wholeProvinceSelected = Boolean(
+    province?.municipalities?.length
+    && province.municipalities.every((item) => selectedIds.includes(item.id)),
+  )
+
+  function onWholeProvinceChange(checked) {
+    if (!province) return
+    setSelectedIds(checked ? province.municipalities.map((item) => item.id) : [])
+  }
+
+  function continueWithLocations() {
+    if (!province || selectedIds.length === 0) return
+    const selected = province.municipalities.filter((item) => selectedIds.includes(item.id))
+    const saved = getBuyerLocation()
+    const primary = selected.find((item) => item.id === saved?.municipality?.id)
+      || selected.find((item) => item.isCapital)
+      || [...selected].sort((left, right) => left.name.localeCompare(right.name, 'es'))[0]
     setBuyerLocation(
       { id: province.id, name: province.name },
       { id: primary.id, name: primary.name },
     )
-    setAdditionalMunicipalities(province.id, all.filter((item) => item.id !== primary.id).map((item) => item.id))
-    publishZoneChanged()
-    requestClose()
-  }
-
-  const savedLocation = province ? getBuyerLocation() : null
-  const savedExtras = province ? getAdditionalMunicipalities(province.id) : []
-  const wholeProvinceSelected = Boolean(
-    province
-    && savedLocation?.province?.id === province.id
-    && savedLocation?.municipality?.id
-    && province.municipalities.every((item) => (
-      item.id === savedLocation.municipality.id || savedExtras.includes(item.id)
-    )),
-  )
-
-  function onWholeProvinceChange(checked) {
-    if (checked) {
-      showWholeProvince()
-      return
-    }
-    if (province) setAdditionalMunicipalities(province.id, [])
+    setAdditionalMunicipalities(
+      province.id,
+      selected.filter((item) => item.id !== primary.id).map((item) => item.id),
+    )
     publishZoneChanged()
     requestClose()
   }
@@ -192,7 +197,7 @@ export default function BuyerLocationPanel({ open, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-label={province ? 'Tu municipio' : '¿Dónde estás?'}
-        className="flex max-h-[min(86dvh,40rem)] w-full max-w-md flex-col overflow-hidden rounded-[1.75rem] bg-brand-white shadow-[0_24px_60px_rgba(123,76,56,0.22)]"
+        className="relative flex max-h-[min(86dvh,40rem)] w-full max-w-md flex-col overflow-hidden rounded-[1.75rem] bg-brand-white shadow-[0_24px_60px_rgba(123,76,56,0.22)]"
         style={lockedHeight ? { height: lockedHeight } : undefined}
       >
         <div className="flex items-center gap-2 px-4 pb-2 pt-4">
@@ -204,7 +209,7 @@ export default function BuyerLocationPanel({ open, onClose }) {
             <span className="w-9 shrink-0" aria-hidden="true" />
           )}
           <h2 className="min-w-0 flex-1 truncate text-center font-display text-lg font-bold text-brand-green">
-            {province ? province.name : '¿Dónde estás?'}
+            {province ? (selectedIds.length > 1 ? `${province.name}^${selectedIds.length}` : province.name) : '¿Dónde estás?'}
           </h2>
           <button type="button" onClick={requestClose} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-brand-carmelita touch-manipulation active:bg-brand-green/8" aria-label="Cerrar">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
@@ -237,7 +242,7 @@ export default function BuyerLocationPanel({ open, onClose }) {
             </label>
           ) : null}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+        <div className={`min-h-0 flex-1 overflow-y-auto ${province ? 'pb-20' : 'pb-2'}`}>
           <PresenceContext.Provider value={null}>
             <AnimatePresence initial={false} mode="popLayout">
               {options.map((item, index) => {
@@ -260,11 +265,8 @@ export default function BuyerLocationPanel({ open, onClose }) {
                     {province ? (
                       <MunicipalityPickerRow
                         municipality={item}
-                        selected={Boolean(
-                          savedLocation?.province?.id === province.id
-                          && (item.id === savedLocation.municipality?.id || savedExtras.includes(item.id)),
-                        )}
-                        onSelect={chooseMunicipality}
+                        selected={selectedIds.includes(item.id)}
+                        onSelect={toggleMunicipality}
                       />
                     ) : (
                       <ProvincePickerRow province={item} onSelect={chooseProvince} />
@@ -285,6 +287,20 @@ export default function BuyerLocationPanel({ open, onClose }) {
             </motion.p>
           ) : null}
         </div>
+        {province ? (
+          <button
+            type="button"
+            onClick={continueWithLocations}
+            disabled={selectedIds.length === 0}
+            aria-label="Continuar con estas ubicaciones"
+            className="absolute bottom-4 right-4 z-20 grid h-14 w-14 place-items-center rounded-full bg-brand-green text-brand-yellow shadow-[0_8px_24px_rgba(89,128,44,0.35)] touch-manipulation active:scale-95 disabled:opacity-40"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="7" y1="17" x2="17" y2="7" />
+              <polyline points="7 7 17 7 17 17" />
+            </svg>
+          </button>
+        ) : null}
       </section>
     </div>
   )

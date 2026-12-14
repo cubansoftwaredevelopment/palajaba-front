@@ -17,6 +17,7 @@ import { fetchMarketplaceCategoryProducts } from '../api.js'
 import { fetchCategories } from '../../products/api.js'
 import {
   applySharedZoneFromSearch,
+  buyerMunicipalityKey,
   getAdditionalMunicipalities,
   getBuyerLocation,
   hasCompleteBuyerLocation,
@@ -48,15 +49,17 @@ function BuyerCategoryPageContent() {
   const sentinelRef = useRef(null)
   const loadingMoreRef = useRef(false)
 
+  const municipalityKey = buyerMunicipalityKey(location.province.id, location.municipality.id)
   const placeQuery = {
     provinceId: location.province.id,
     municipalityId: location.municipality.id,
+    municipalityKey,
     currencyKey: `${feedCurrencies.join(',')}|${feedSort}`,
     slug: categorySlug || '',
   }
   const { snapshot, commit } = useSectionSnapshot('customer', `marketplace-category:${categorySlug || ''}`)
   const cached = readMatchingSnapshot(snapshot, placeQuery)
-  const placeKey = `${placeQuery.provinceId}|${placeQuery.municipalityId}|${placeQuery.currencyKey}|${placeQuery.slug}`
+  const placeKey = `${placeQuery.provinceId}|${placeQuery.municipalityKey}|${placeQuery.currencyKey}|${placeQuery.slug}`
   const localKeyRef = useRef(cached ? placeKey : '')
   const [category, setCategory] = useState(cached?.category ?? null)
   const [resolving, setResolving] = useState(!cached)

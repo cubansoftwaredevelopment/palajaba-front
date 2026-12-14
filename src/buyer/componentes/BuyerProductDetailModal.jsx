@@ -7,10 +7,10 @@ import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { useDisplayedLocation } from '../context/context.js'
 import { buildProductShareMessage, buildProductShareUrl } from '../utils/buyerShare.js'
 import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
-import { priorityDisplay } from '../../shared/utils/displayPrice.js'
+import { acceptedCurrenciesLabel, feedOfferPrice, productAcceptedCurrencies } from '../../shared/utils/displayPrice.js'
 import { productDiscountPercent, productSaleAmount } from '../../products/context/context.js'
 import { formatPrice } from '../../shared/utils/money.js'
-import { isProductPurchasable, isProductSoldOut, getProductPickupDisplay, productStockLabel } from '../../products/utils/marketplaceProduct.js'
+import { isProductPurchasable, isProductSoldOut, getProductPickupDisplay, productDetailStockLabel } from '../../products/utils/marketplaceProduct.js'
 import { recordProductPopularity } from '../../products/utils/productPopularity.js'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import FavoriteBookmarkButton from './FavoriteBookmarkButton.jsx'
@@ -116,12 +116,12 @@ export default function BuyerProductDetailModal({
 }) {
   const exitMs = useSheetExitMs()
   const { dismiss: onClose, closing, sheetProps } = useDismissibleModal(requestClose, exitMs, { motion: true })
-  const { cupPerUnit } = useBuyerDisplayCurrency()
+  const { cupPerUnit, feedCurrencies } = useBuyerDisplayCurrency()
   const location = useDisplayedLocation()
   const [shareOpen, setShareOpen] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [descriptionExpanded, setDescriptionExpanded] = useState(false)
-  const { price: priorityPrice } = priorityDisplay(product, cupPerUnit)
+  const { price: priorityPrice } = feedOfferPrice(product, feedCurrencies, cupPerUnit)
   const displayPrices = priorityPrice ? [priorityPrice] : []
   const convertedFromBase = displayPrices.some((price) => price.converted)
   const canPurchase = isProductPurchasable(product)
@@ -345,8 +345,8 @@ export default function BuyerProductDetailModal({
                   Precio en tienda: {formatPrice(productSaleAmount(product), product.base_currency)}
                 </p>
               ) : null}
-              {productStockLabel(product) ? (
-                <p className="text-sm font-semibold text-brand-carmelita">Stock: {productStockLabel(product)}</p>
+              {productDetailStockLabel(product) ? (
+                <p className="text-sm font-semibold text-brand-carmelita">Stock: {productDetailStockLabel(product)}</p>
               ) : null}
               {description ? (
                 <div>

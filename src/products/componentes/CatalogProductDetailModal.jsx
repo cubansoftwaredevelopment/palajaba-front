@@ -3,7 +3,7 @@ import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionShee
 import ProductPhotoGallery from '../../buyer/componentes/ProductPhotoGallery.jsx'
 import { productDiscountPercent, productSaleAmount } from '../context/context.js'
 import { formatPrice } from '../../shared/utils/money.js'
-import { productMeasureLabel, productStock } from '../utils/marketplaceProduct.js'
+import { isProductSoldOut, productDetailStockLabel, productMeasureLabel, productStock } from '../utils/marketplaceProduct.js'
 import {
   sellerBtnPrimary,
   sellerBtnSecondary,

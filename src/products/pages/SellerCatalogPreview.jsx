@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useSellerPanel } from '../../seller/componentes/sellerPanel.js'
+import { offerEnterTransition, offerPop } from '../../motion/presets'
 
 import CatalogThemePickerModal from '../componentes/CatalogThemePickerModal.jsx'
 import CatalogThemeScope from '../componentes/CatalogThemeScope.jsx'
-import BuyerCategoryProductRow from '../../buyer/componentes/BuyerCategoryProductRow.jsx'
-import BuyerLoginButton from '../../buyer/componentes/BuyerLoginButton.jsx'
+import BuyerOffersSheet from '../../buyer/componentes/BuyerOffersSheet.jsx'
+import BuyerProductCard from '../../buyer/componentes/BuyerProductCard.jsx'
 import BuyerShell from '../../buyer/componentes/BuyerShell.jsx'
 import BuyerStoreProfileHeader from '../../buyer/componentes/BuyerStoreProfileHeader.jsx'
 import BuyerStoreServiceFooter from '../../buyer/componentes/BuyerStoreServiceFooter.jsx'
-import { buyerHomeSections } from '../../buyer/componentes/buyerStyles.js'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import { useSellerReadOnly } from '../../seller/componentes/sellerReadOnly.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
-import { BuyerDisplayCurrencyProvider, useBuyerDisplayCurrency } from '../../buyer/context/context.js'
+import { BuyerDisplayCurrencyProvider, BuyerDisplayedLocationProvider, useBuyerDisplayCurrency } from '../../buyer/context/context.js'
+import { DEAD_MASCOT } from '../../shared/utils/branding.js'
+import { sortByPopularity } from '../../buyer/utils/offerFeed.js'
+import { productDiscountPercent } from '../context/context.js'
 import { SELLER_PRODUCTS_REFRESH_EVENT } from '../../seller/utils/sellerProductsRefresh.js'
 import { BuyerJabaProvider } from '../../buyer/context/context.js'
 import {
@@ -41,14 +45,14 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
 import { buildLocalCatalogPreview } from '../utils/localCatalogPreview.js'
 
-const PAGE_SIZE = 5
+const PAGE_SIZE = 24
 
 function CatalogPreviewThemeButton({ onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-green/15 bg-brand-white px-3 py-2 text-xs font-semibold text-brand-green shadow-sm transition-colors touch-manipulation active:bg-brand-yellow/20 sm:px-3.5 sm:text-sm ${sellerFocusRing}`}
+      className={`grid h-9 w-9 place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-sm ${sellerFocusRing}`}
       aria-label="Cambiar tema del catálogo"
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -58,8 +62,6 @@ function CatalogPreviewThemeButton({ onClick }) {
         <circle cx="6.5" cy="12.5" r="2.5" />
         <path d="M12 22c4.2 0 7.5-3.4 7.5-7.5 0-1.2-.3-2.4-.8-3.5L12 12l-6.7 1C5.8 14.1 5.5 15.3 5.5 16.5 5.5 18.6 7.4 22 12 22z" />
       </svg>
-      <span className="sm:hidden">Tema</span>
-      <span className="hidden sm:inline">Cambiar tema</span>
     </button>
   )
 }
@@ -78,7 +80,9 @@ function SellerCatalogPreviewContent() {
   const { profile, refreshProfile, openScreen, closeCatalogPreview } = useSellerPanel()
   const navigate = useNavigate()
   const readOnly = useSellerReadOnly()
+  const reducedMotion = useReducedMotion()
   const { feedCurrencies } = useBuyerDisplayCurrency()
+  const [categoryId, setCategoryId] = useState('')
   const storeSlug = resolveStoreSlug(profile)
   const previewLocation = useMemo(() => {
     const area = profile?.business_area
@@ -274,23 +278,50 @@ function SellerCatalogPreviewContent() {
   }
 
   const sections = catalog?.sections ?? []
+  const visibleSections = sections.filter((section) => section.products?.length)
+  const selectedSection = categoryId
+    ? visibleSections.find((section) => section.category_id === categoryId) || null
+    : null
+  const offerProducts = useMemo(() => {
+    const source = selectedSection ? [selectedSection] : visibleSections
+    return sortByPopularity(source.flatMap((section) => section.products || []))
+  }, [selectedSection, visibleSections])
+  const discountedOffers = offerProducts.filter((product) => productDiscountPercent(product) > 0)
+  const regularOffers = offerProducts.filter((product) => productDiscountPercent(product) <= 0)
   const hasProducts = (catalog?.total_products ?? 0) > 0
-
-  const headerEnd = (
-    <div className="flex items-center gap-2">
-      <BuyerLoginButton />
-      {readOnly ? null : <CatalogPreviewThemeButton onClick={() => { if (!guardPlugin(profile, 'catalog_palette', navigate)) setShowThemePicker(true) }} />}
-    </div>
+  const catalogReady = !loading && Boolean(catalog) && !loadError
+  const buyerLocation = previewLocation
+    ? {
+        province: { id: previewLocation.provinceId, name: profile?.business_area?.province_name || '' },
+        municipality: { id: previewLocation.municipalityId, name: profile?.business_area?.municipality_name || '' },
+      }
+    : null
+  const themeButton = readOnly ? null : (
+    <CatalogPreviewThemeButton onClick={() => { if (!guardPlugin(profile, 'catalog_palette', navigate)) setShowThemePicker(true) }} />
   )
 
-  const previewShell = (children, { header = headerEnd } = {}) => (
+  const previewShell = (children, { bleed = false } = {}) => (
     <CatalogThemeScope theme={catalogTheme} palette={catalogPalette} className="flex h-full min-h-0 flex-1 flex-col">
       <BuyerShell
         flushBottom
+        flushTop={bleed}
+        bleed={bleed}
         mode="seller-preview"
-        onBack={closeCatalogPreview}
-        backLabel="Volver"
-        headerEnd={header}
+        headerStart={bleed ? (
+          <button
+            type="button"
+            onClick={closeCatalogPreview}
+            aria-label="Volver"
+            className="grid h-9 w-9 place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-sm"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+        ) : null}
+        onBack={bleed ? null : closeCatalogPreview}
+        backLabel={bleed ? '' : 'Volver'}
+        headerEnd={themeButton}
         onPullRefresh={() => runSectionRefresh('seller', 'catalog-preview', () => loadCatalog({ silent: true }))}
       >
         {children}
@@ -316,7 +347,6 @@ function SellerCatalogPreviewContent() {
           Ir al perfil
         </button>
       </StatePanel>,
-      { header: readOnly ? null : <CatalogPreviewThemeButton onClick={() => { if (!guardPlugin(profile, 'catalog_palette', navigate)) setShowThemePicker(true) }} /> },
     )
   }
 
@@ -339,53 +369,104 @@ function SellerCatalogPreviewContent() {
             />
           ) : null}
 
-          {!loading && catalog ? (
-            <div className="flex min-h-full flex-1 flex-col">
-            <div className={buyerHomeSections}>
-              <div className="rounded-2xl border border-brand-yellow/25 bg-brand-yellow/10 px-4 py-3 text-center lg:text-left">
-                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-brand-carmelita/85">
-                  Vista previa
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-brand-carmelita/90">
-                  Así ven tus clientes el catálogo público. Los cambios de tema se aplican al instante.
-                </p>
-              </div>
-
-              <BuyerStoreProfileHeader catalog={catalog} />
-
-              {!hasProducts ? (
-                <div className="rounded-3xl border border-brand-yellow/25 bg-brand-yellow/15 px-5 py-6 text-center lg:text-left">
-                  <p className="font-display text-lg font-bold text-brand-green">Sin productos disponibles</p>
-                  <p className="mt-2 text-sm leading-relaxed text-brand-carmelita/90">
-                    Agrega productos en tu catálogo para verlos aquí.
-                  </p>
-                </div>
-              ) : (
-                sections.map((section) => (
-                  <BuyerCategoryProductRow
-                    key={section.category_id}
-                    section={section}
-                    loadMore={createLoadMore(section)}
-                    storePhotoUrl={catalog.store?.profile_photo_url}
+          {catalogReady && buyerLocation ? (
+            <BuyerDisplayedLocationProvider location={buyerLocation}>
+              <div className="relative h-full overflow-hidden">
+                <BuyerStoreProfileHeader catalog={catalog} location={buyerLocation} />
+                <BuyerOffersSheet hero="58dvh" resetKey={categoryId} chips={visibleSections.length ? (
+                  <div data-chip-rail className="flex gap-2 overflow-x-auto px-4 pb-1 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <button type="button" onClick={() => setCategoryId('')} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${categoryId ? 'border border-brand-green/15 bg-brand-white text-brand-carmelita' : 'bg-brand-green text-brand-white shadow-sm'}`}>
+                      Todo
+                    </button>
+                    {visibleSections.map((section) => {
+                      const active = categoryId === section.category_id
+                      return (
+                        <button
+                          key={section.category_id}
+                          type="button"
+                          onClick={() => setCategoryId(section.category_id)}
+                          className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${active ? 'bg-brand-green text-brand-white shadow-sm' : 'border border-brand-green/15 bg-brand-white text-brand-carmelita'}`}
+                        >
+                          {section.category_name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : null}>
+                  {hasProducts && offerProducts.length ? (
+                    <motion.div
+                      key={categoryId || 'todo'}
+                      className="px-4 pb-8 pt-3"
+                      initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      {discountedOffers.length ? (
+                        <section className={regularOffers.length ? 'mb-6' : ''}>
+                          <h2 className="font-script text-[1.7rem] leading-none text-brand-carmelita">Ofertas con descuento</h2>
+                          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                            {discountedOffers.map((product, index) => (
+                              <motion.div key={product.id} className="min-w-0" initial={reducedMotion ? false : offerPop.hidden} animate={offerPop.show} transition={offerEnterTransition(index, reducedMotion)}>
+                                <BuyerProductCard product={product} layout="grid" showBuy={false} />
+                              </motion.div>
+                            ))}
+                          </div>
+                        </section>
+                      ) : null}
+                      {regularOffers.length ? (
+                        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                          {regularOffers.map((product, index) => (
+                            <motion.div key={product.id} className="min-w-0" initial={reducedMotion ? false : offerPop.hidden} animate={offerPop.show} transition={offerEnterTransition(discountedOffers.length + index, reducedMotion)}>
+                              <BuyerProductCard product={product} layout="grid" showBuy={false} />
+                            </motion.div>
+                          ))}
+                        </div>
+                      ) : null}
+                      {selectedSection?.has_more ? (
+                        <button
+                          type="button"
+                          onClick={() => createLoadMore(selectedSection)(selectedSection.products.length).then((data) => {
+                            setCatalog((current) => ({
+                              ...current,
+                              sections: current.sections.map((section) => section.category_id === selectedSection.category_id ? {
+                                ...section,
+                                products: [...section.products, ...(data.products || [])],
+                                has_more: data.has_more,
+                              } : section),
+                            }))
+                          })}
+                          className="mx-auto mt-4 block rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-white"
+                        >
+                          Cargar más
+                        </button>
+                      ) : null}
+                    </motion.div>
+                  ) : (
+                    <div className="flex flex-col items-center px-4 py-10 text-center">
+                      <img src={DEAD_MASCOT.src} alt="" className="h-28 w-28 object-contain" />
+                      <p className="mt-4 font-display text-lg font-bold text-brand-green">Sin productos disponibles</p>
+                      <p className="mt-2 max-w-xs text-sm leading-relaxed text-brand-carmelita/90">
+                        Agrega productos en tu catálogo para verlos aquí.
+                      </p>
+                    </div>
+                  )}
+                  <BuyerStoreServiceFooter
                     storeName={catalog.store?.store_name}
+                    storeSlug={catalog.store?.store_slug}
+                    photoUrl={catalog.store?.profile_photo_url}
+                    provinceName={catalog.business_area?.province_name}
+                    offersDelivery={catalog.offers_delivery}
+                    pages={catalog.store_pages}
+                    homeTo="/tienda"
+                    linkState={{ sellerCatalogPreview: true }}
+                    clearFab
                   />
-                ))
-              )}
-
-            </div>
-              <BuyerStoreServiceFooter
-                storeName={catalog.store?.store_name}
-                storeSlug={catalog.store?.store_slug}
-                photoUrl={catalog.store?.profile_photo_url}
-                provinceName={catalog.business_area?.province_name}
-                offersDelivery={catalog.offers_delivery}
-                pages={catalog.store_pages}
-                homeTo="/tienda"
-                linkState={{ sellerCatalogPreview: true }}
-              />
-            </div>
+                </BuyerOffersSheet>
+              </div>
+            </BuyerDisplayedLocationProvider>
           ) : null}
         </>,
+        { bleed: catalogReady },
       )}
 
       {showThemePicker ? (

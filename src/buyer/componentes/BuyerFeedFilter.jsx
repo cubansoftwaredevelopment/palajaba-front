@@ -25,7 +25,7 @@ function FilterMark() {
 
 function FeedFilterSheet({ onClose }) {
   const { feedCurrencies, feedSort, setFeedCurrencies, setFeedSort } = useBuyerDisplayCurrency()
-  const [draftCurrencies, setDraftCurrencies] = useState(feedCurrencies)
+  const [draftCurrency, setDraftCurrency] = useState(feedCurrencies[0] || '')
   const [draftSort, setDraftSort] = useState(feedSort)
   const exitMs = useSheetExitMs()
   const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
@@ -43,14 +43,12 @@ function FeedFilterSheet({ onClose }) {
     }
   }, [dismiss])
 
-  function toggleCurrency(code) {
-    setDraftCurrencies((current) => (
-      current.includes(code) ? current.filter((item) => item !== code) : [...current, code]
-    ))
+  function chooseCurrency(code) {
+    setDraftCurrency((current) => (current === code ? '' : code))
   }
 
   function apply() {
-    setFeedCurrencies(draftCurrencies)
+    setFeedCurrencies(draftCurrency ? [draftCurrency] : [])
     setFeedSort(draftSort)
     dismiss()
   }
@@ -93,16 +91,17 @@ function FeedFilterSheet({ onClose }) {
         </div>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
           <fieldset>
-            <legend className="text-xs font-semibold text-brand-green">Monedas que se aceptan</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <legend className="text-xs font-semibold text-brand-green">Moneda</legend>
+            <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Moneda">
               {DISPLAY_CURRENCIES.map((item) => {
-                const selected = draftCurrencies.includes(item.code)
+                const selected = draftCurrency === item.code
                 return (
                   <button
                     key={item.code}
                     type="button"
-                    aria-pressed={selected}
-                    onClick={() => toggleCurrency(item.code)}
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => chooseCurrency(item.code)}
                     className={`min-h-9 rounded-full px-3 text-xs font-bold touch-manipulation ${selected ? 'bg-brand-green text-brand-white' : 'border border-brand-green/20 text-brand-green'}`}
                   >
                     {item.label}
@@ -163,8 +162,8 @@ export default function BuyerFeedFilterButton({ className = '' }) {
   const { feedCurrencies, feedSort } = useBuyerDisplayCurrency()
   const [open, setOpen] = useState(false)
   const priceSort = feedSort === 'price' || feedSort === 'price_desc'
-  const active = feedCurrencies.length > 0 || priceSort
-  const count = feedCurrencies.length || (priceSort ? 1 : 0)
+  const active = Boolean(feedCurrencies[0]) || priceSort
+  const count = (feedCurrencies[0] ? 1 : 0) + (priceSort ? 1 : 0)
 
   return (
     <>

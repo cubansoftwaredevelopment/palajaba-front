@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSellerPanel } from '../../seller/componentes/sellerPanel.js'
 
@@ -12,8 +12,11 @@ import ReorderCatalogCategoriesModal from '../componentes/ReorderCatalogCategori
 import SellerCatalogEmpty from '../componentes/SellerCatalogEmpty.jsx'
 import SellerCatalogActionsMenu from '../componentes/SellerCatalogActionsMenu.jsx'
 import SellerCatalogView from '../componentes/SellerCatalogView.jsx'
+import SellerCatalogSearch, { SellerCatalogSearchResults } from '../componentes/SellerCatalogSearch.jsx'
+import { catalogSearchActive, EMPTY_CATALOG_FILTERS, filterLocalCatalog } from '../utils/catalogSearch.js'
 import SellerPageHeader from '../../seller/componentes/SellerPageHeader.jsx'
 import { useSellerReadOnly } from '../../seller/componentes/sellerReadOnly.js'
+import CatalogExchangeRatesModal from '../componentes/CatalogExchangeRatesModal.jsx'
 import ShareCatalogModal from '../componentes/ShareCatalogModal.jsx'
 import ShareSelectedProductsModal from '../componentes/ShareSelectedProductsModal.jsx'
 import SellerSuccessAlert from '../../seller/componentes/SellerSuccessAlert.jsx'
@@ -39,7 +42,7 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { BACKGROUND_UPLOAD_EVENT, consumeUploadResults, forgetUploadResult } from '../utils/backgroundUpload.js'
 
 export default function SellerCatalog() {
-  const { profile, openScreen } = useSellerPanel()
+  const { profile, openScreen, refreshProfile } = useSellerPanel()
   const navigate = useNavigate()
   const readOnly = useSellerReadOnly()
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'catalog')
@@ -55,12 +58,20 @@ export default function SellerCatalog() {
   const [productToView, setProductToView] = useState(null)
   const [categoryToDelete, setCategoryToDelete] = useState(null)
   const [showShareCatalog, setShowShareCatalog] = useState(false)
+  const [showRates, setShowRates] = useState(false)
   const [selectedCategoryId, setSelectedCategoryId] = useState('')
   const [selectedProductIds, setSelectedProductIds] = useState([])
   const [shareSelection, setShareSelection] = useState(null)
   const [showReorderCategories, setShowReorderCategories] = useState(false)
   const [categoryToOrganize, setCategoryToOrganize] = useState(null)
   const [errorToast, setErrorToast] = useState(null)
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [catalogFilters, setCatalogFilters] = useState(EMPTY_CATALOG_FILTERS)
+  const catalogSearching = catalogSearchActive(catalogQuery, catalogFilters)
+  const catalogResults = useMemo(
+    () => (catalogSearching ? filterLocalCatalog(summary, catalogQuery, catalogFilters) : []),
+    [catalogSearching, summary, catalogQuery, catalogFilters],
+  )
 
   function showProductError(message, title = 'No se pudo guardar el producto') {
     setSuccessMessage('')
@@ -251,9 +262,10 @@ export default function SellerCatalog() {
   const canReorderCategories = !readOnly && (summary?.categories?.length ?? 0) >= 2
   const canShareCatalog = Boolean(profile?.store_name)
   const canChangeTheme = !readOnly && Boolean(resolveStoreSlug(profile))
+  const canEditRates = !readOnly
   const canCreate = !readOnly && hasLocalCategories
   const showCatalogActionsMenu =
-    !loading && (canCreate || canReorderCategories || canShareCatalog || canChangeTheme)
+    !loading && (canCreate || canReorderCategories || canShareCatalog || canChangeTheme || canEditRates)
   const showProductForm = summary && (showCreateProduct || productToEdit)
 
   return (
@@ -298,30 +310,40 @@ export default function SellerCatalog() {
 
         {!loading && !error && hasLocalCategories && (
           <>
-            <SellerCatalogView
+            <SellerCatalogSearch
               summary={summary}
-              selectedCategoryId={selectedCategoryId}
-              selectedProductIds={selectedProductIds}
-              onToggleProduct={toggleProductSelection}
-              onShareSelected={openShareSelected}
-              onAddProduct={readOnly ? undefined : openCreateProduct}
-              onViewProduct={setProductToView}
-              onEditProduct={readOnly ? undefined : setProductToEdit}
-              onDeleteProduct={readOnly ? undefined : setProductToDelete}
-              onDeleteCategory={readOnly ? undefined : setCategoryToDelete}
-              onOrganizeProducts={readOnly ? undefined : setCategoryToOrganize}
+              query={catalogQuery}
+              filters={catalogFilters}
+              onQueryChange={setCatalogQuery}
+              onFiltersChange={setCatalogFilters}
             />
+            {catalogSearching ? (
+              <SellerCatalogSearchResults
+                results={catalogResults}
+                query={catalogQuery}
+                selectedCategoryId={selectedCategoryId}
+                selectedProductIds={selectedProductIds}
+                onToggleProduct={toggleProductSelection}
+                onViewProduct={setProductToView}
+                onEditProduct={readOnly ? undefined : setProductToEdit}
+                onDeleteProduct={readOnly ? undefined : setProductToDelete}
+              />
+            ) : (
+              <SellerCatalogView
+                summary={summary}
+                selectedCategoryId={selectedCategoryId}
+                selectedProductIds={selectedProductIds}
+                onToggleProduct={toggleProductSelection}
+                onShareSelected={openShareSelected}
+                onAddProduct={readOnly ? undefined : openCreateProduct}
+                onViewProduct={setProductToView}
+                onEditProduct={readOnly ? undefined : setProductToEdit}
+                onDeleteProduct={readOnly ? undefined : setProductToDelete}
+                onDeleteCategory={readOnly ? undefined : setCategoryToDelete}
+                onOrganizeProducts={readOnly ? undefined : setCategoryToOrganize}
+              />
+            )}
           </>
-        )}
-
-        {productToView && (
-          <CatalogProductDetailModal
-            product={productToView.product}
-            categoryName={productToView.categoryName}
-            onClose={() => setProductToView(null)}
-            onEdit={readOnly ? undefined : setProductToEdit}
-            onDelete={readOnly ? undefined : setProductToDelete}
-          />
         )}
 
         {showCreateCategory && (
@@ -367,6 +389,14 @@ export default function SellerCatalog() {
           <ShareCatalogModal profile={profile} onClose={() => setShowShareCatalog(false)} />
         ) : null}
 
+        {showRates ? (
+          <CatalogExchangeRatesModal
+            profile={profile}
+            onClose={() => setShowRates(false)}
+            onSaved={() => { void refreshProfile?.() }}
+          />
+        ) : null}
+
         {shareSelection ? (
           <ShareSelectedProductsModal
             profile={profile}
@@ -399,6 +429,7 @@ export default function SellerCatalog() {
           canReorderCategories={canReorderCategories}
           canShareCatalog={canShareCatalog}
           canChangeTheme={canChangeTheme}
+          onOpenRates={canEditRates ? () => setShowRates(true) : undefined}
           onReorderCategories={() => setShowReorderCategories(true)}
           onShareCatalog={() => setShowShareCatalog(true)}
           onChangeTheme={() => {
