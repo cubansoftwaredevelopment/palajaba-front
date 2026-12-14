@@ -6,6 +6,7 @@ import { offerEnterTransition, offerPop } from "../../motion/presets";
 import BuyerFeedFilterButton from "./BuyerFeedFilter.jsx";
 import BuyerProductDetailModal from "./BuyerProductDetailModal.jsx";
 import { DEAD_MASCOT } from "../../shared/utils/branding.js";
+import LoadingState from "../../shared/componentes/LoadingState.jsx";
 import { fetchMarketplaceBusinesses, fetchMarketplaceSearch } from "../api.js";
 import { resolveBuyerProductStorePath } from "../utils/buyerProductCardView.js";
 import { resolveMediaUrl } from "../../shared/utils/media.js";
@@ -380,14 +381,20 @@ export default function BuyerHeaderSearch({
             >
               {query.trim().length >= 2 ? (
                 <PresenceContext.Provider value={null}>
+                {loading ? (
+                  <div className="flex justify-center py-1">
+                    <LoadingState
+                      size="sm"
+                      variant="compact"
+                      halo
+                      showMessage={false}
+                      message="Buscando"
+                      className="!py-0"
+                    />
+                  </div>
+                ) : (
                 <ul className="max-h-[min(60dvh,24rem)] overflow-y-auto rounded-2xl border border-brand-green/12 bg-brand-white py-1 shadow-[0_12px_32px_rgba(89,128,44,0.16)]">
-                  {loading ? (
-                    <li className="px-4 py-3 text-sm text-brand-carmelita">
-                      Buscando…
-                    </li>
-                  ) : null}
-                  {!loading &&
-                  suggestions.products.length === 0 &&
+                  {suggestions.products.length === 0 &&
                   suggestions.stores.length === 0 ? (
                     <li className="flex flex-col items-center px-4 py-4 text-center">
                       <img
@@ -467,6 +474,7 @@ export default function BuyerHeaderSearch({
                     </motion.li>
                   ))}
                 </ul>
+                )}
                 </PresenceContext.Provider>
               ) : null}
             </div>

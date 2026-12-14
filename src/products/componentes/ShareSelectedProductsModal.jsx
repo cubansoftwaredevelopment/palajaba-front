@@ -7,9 +7,8 @@ import {
   canUseSystemShare,
   locationFromBusinessArea,
   shareWithSystem,
-  zoneLabel,
 } from '../../buyer/utils/buyerShare.js'
-import { areaKey, formatGroupedAreaLabels, storeServiceAreas } from '../../shared/utils/businessArea.js'
+import { areaKey, formatGroupedAreaLabels } from '../../shared/utils/businessArea.js'
 import { getPublicShareUrl } from '../../seller/utils/storeShare.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
@@ -27,6 +26,47 @@ function shareWasCancelled(error) {
   return text.includes('cancel') || text.includes('abort')
 }
 
+function salesAreaKey(area) {
+  const provinceId = String(area?.province_id || area?.province?.id || '').trim()
+  const municipalityId = String(area?.municipality_id || area?.municipality?.id || '').trim()
+  if (!provinceId || !municipalityId) return ''
+  return `${provinceId}:${municipalityId}`
+}
+
+function productSalesAreas(product) {
+  const areas = product?.sales_areas
+  if (!Array.isArray(areas)) return []
+  return areas.filter((area) => salesAreaKey(area))
+}
+
+function intersectSalesLocations(products) {
+  const lists = products.map(productSalesAreas)
+  if (!lists.length || lists.some((areas) => areas.length === 0)) return []
+
+  let shared = new Set(lists[0].map(salesAreaKey))
+  for (const areas of lists.slice(1)) {
+    const keys = new Set(areas.map(salesAreaKey))
+    shared = new Set([...shared].filter((key) => keys.has(key)))
+  }
+
+  const seen = new Set()
+  const locations = []
+  for (const area of lists[0]) {
+    const key = salesAreaKey(area)
+    if (!shared.has(key) || seen.has(key)) continue
+    const location = locationFromBusinessArea({
+      province_id: area.province_id || area.province?.id,
+      province_name: area.province_name || area.province?.name,
+      municipality_id: area.municipality_id || area.municipality?.id,
+      municipality_name: area.municipality_name || area.municipality?.name,
+    })
+    if (!location) continue
+    seen.add(key)
+    locations.push(location)
+  }
+  return locations
+}
+
 export default function ShareSelectedProductsModal({
   profile,
   products,
@@ -34,7 +74,6 @@ export default function ShareSelectedProductsModal({
   onClose: requestClose,
 }) {
   const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
-  const fallbackAreas = useMemo(() => storeServiceAreas(profile), [profile])
   const [copyStatus, setCopyStatus] = useState('')
   const [copyError, setCopyError] = useState('')
 
@@ -42,33 +81,10 @@ export default function ShareSelectedProductsModal({
     () => (products ?? []).filter((product) => product?.id).map((product) => ({ id: product.id, quantity: 1 })),
     [products],
   )
-  const locations = useMemo(() => {
-    const selectedProducts = (products ?? []).filter((product) => product?.id)
-    if (!selectedProducts.length) return []
-
-    const areasByProduct = selectedProducts.map((product) =>
-      Array.isArray(product?.sales_areas) && product.sales_areas.length
-        ? product.sales_areas
-        : fallbackAreas,
-    )
-    const commonKeys = new Set(areasByProduct[0].map(areaKey).filter(Boolean))
-    for (const areas of areasByProduct.slice(1)) {
-      const productKeys = new Set(areas.map(areaKey).filter(Boolean))
-      for (const key of commonKeys) {
-        if (!productKeys.has(key)) commonKeys.delete(key)
-      }
-    }
-
-    const seen = new Set()
-    return areasByProduct[0].flatMap((area) => {
-      const key = areaKey(area)
-      if (!commonKeys.has(key) || seen.has(key)) return []
-      const location = locationFromBusinessArea(area)
-      if (!location) return []
-      seen.add(key)
-      return [location]
-    })
-  }, [fallbackAreas, products])
+  const locations = useMemo(
+    () => intersectSalesLocations((products ?? []).filter((product) => product?.id)),
+    [products],
+  )
   const locationsKey = locations.map((location) => areaKey({
     province_id: location.province.id,
     municipality_id: location.municipality.id,
@@ -175,7 +191,7 @@ export default function ShareSelectedProductsModal({
                   {locations.length === 1 ? 'Ubicación incluida' : `${locations.length} ubicaciones incluidas`}
                 </p>
                 <p className="mt-1 max-h-24 overflow-y-auto text-xs leading-relaxed text-brand-carmelita/80">
-                  {locations.map(zoneLabel).join(' · ')}
+                  {formatGroupedAreaLabels(locations)}
                 </p>
               </div>
             )}
