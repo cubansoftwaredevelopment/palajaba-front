@@ -23,6 +23,7 @@ export default function BuyerShell({
   headerEnd = null,
   headerSearch = null,
   headerLayout = 'row',
+  headerDivider = true,
   flushBottom = false,
   flushTop = false,
   bleed = false,
@@ -65,7 +66,7 @@ export default function BuyerShell({
         </>
       )}
 
-      <header data-buyer-search={bleed ? '' : undefined} className={bleed ? 'pointer-events-none absolute inset-x-0 top-0 z-40 border-0 bg-transparent pt-[var(--safe-top)]' : 'relative z-20 shrink-0 border-b border-brand-green/8 bg-brand-white/90 pt-[var(--safe-top)] backdrop-blur-sm'}>
+      <header data-buyer-search={bleed ? '' : undefined} className={bleed ? 'pointer-events-none absolute inset-x-0 top-0 z-40 border-0 bg-transparent pt-[var(--safe-top)]' : `relative z-20 shrink-0 bg-brand-white/90 pt-[var(--safe-top)] backdrop-blur-sm ${headerDivider ? 'border-b border-brand-green/8' : ''}`}>
         <div className={`pointer-events-auto mx-auto w-full px-4 py-3 ${bleed ? 'max-w-3xl' : 'max-w-5xl px-5 lg:px-10 lg:py-4'} ${stacked ? 'flex flex-col gap-3' : 'flex items-center gap-2 lg:gap-3'}`}>
           <div className={stacked ? 'flex items-center justify-between gap-3' : 'contents'}>
             {headerStart ? (

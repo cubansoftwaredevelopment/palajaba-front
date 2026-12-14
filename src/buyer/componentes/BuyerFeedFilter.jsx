@@ -138,6 +138,27 @@ function FeedFilterSheet({ onClose }) {
   )
 }
 
+export function FeedFilterIconButton({ label, count = 0, expanded, onClick, className = '' }) {
+  return (
+    <button
+      type="button"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className={`${FILTER_BUTTON_CLASS} ${className}`}
+      aria-label={label}
+      aria-expanded={expanded}
+      aria-haspopup="dialog"
+    >
+      <FilterMark />
+      {count > 0 ? (
+        <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full border border-brand-white bg-brand-yellow px-1 text-[12px] font-bold leading-none text-brand-green shadow-sm">
+          {count}
+        </span>
+      ) : null}
+    </button>
+  )
+}
+
 export default function BuyerFeedFilterButton({ className = '' }) {
   const { feedCurrencies, feedSort } = useBuyerDisplayCurrency()
   const [open, setOpen] = useState(false)
@@ -147,21 +168,13 @@ export default function BuyerFeedFilterButton({ className = '' }) {
 
   return (
     <>
-      <button
-        type="button"
-        onMouseDown={(event) => event.preventDefault()}
+      <FeedFilterIconButton
+        label="Filtros del feed"
+        count={active ? count : 0}
+        expanded={open}
         onClick={() => setOpen(true)}
-        className={`${FILTER_BUTTON_CLASS} ${className}`}
-        aria-label="Filtros del feed"
-        aria-haspopup="dialog"
-      >
-        <FilterMark />
-        {active ? (
-          <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full border border-brand-white bg-brand-yellow px-1 text-[12px] font-bold leading-none text-brand-green shadow-sm">
-            {count}
-          </span>
-        ) : null}
-      </button>
+        className={className}
+      />
       {open ? <FeedFilterSheet onClose={() => setOpen(false)} /> : null}
     </>
   )

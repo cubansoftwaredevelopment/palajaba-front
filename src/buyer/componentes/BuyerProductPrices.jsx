@@ -1,14 +1,14 @@
-export default function BuyerProductPrices({ prices, priceClassName }) {
+export default function BuyerProductPrices({ prices, priceClassName, acceptLabel = '' }) {
   if (!prices?.length) return null
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-0.5">
       {prices.map((price) => (
         <p key={price.currency} className={priceClassName}>
           {price.discountPercent ? (
-            <span className="flex flex-col items-start gap-[0.16em]">
+            <span className="inline-flex items-baseline gap-1.5">
               <span>{price.label}</span>
-              <span className="text-[max(0.68rem,0.55em)] font-medium leading-none text-brand-carmelita/55 line-through decoration-brand-carmelita/35">
+              <span className="text-[0.82em] font-medium leading-none text-brand-green/45 line-through decoration-brand-green/40">
                 {price.originalLabel}
               </span>
             </span>
@@ -17,6 +17,7 @@ export default function BuyerProductPrices({ prices, priceClassName }) {
           )}
         </p>
       ))}
+      {acceptLabel ? <p className="text-[0.68rem] font-medium leading-tight text-brand-carmelita">{acceptLabel}</p> : null}
     </div>
   )
 }

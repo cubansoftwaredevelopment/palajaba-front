@@ -13,7 +13,7 @@ import { getAdditionalMunicipalities, getBuyerLocation, resolveBuyerEntryPath, s
 import { marketplaceCategoryPath, resolveMarketplaceCategory, storeCategoryPath } from '../utils/marketplaceCategory.js'
 import { storeGestorPublicPath, storePublicPath } from '../../seller/utils/storeSlug.js'
 import { getSellerProfile, isSellerAuthenticated, SELLER_AUTH_CHANGE_EVENT } from '../../seller/utils/sellerAuth.js'
-import { CUSTOMER_AUTH_CHANGE_EVENT, getCustomerProfile, getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
+import { CUSTOMER_AUTH_CHANGE_EVENT, clearCustomerSession, getCustomerProfile, getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import Logo from '../../shared/componentes/Logo.jsx'
 import StoreMark from './StoreMark.jsx'
@@ -33,6 +33,9 @@ import { cachedRead, isNetworkOffline, rememberRead } from '../../syncManager/in
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 import BuyerJabaButton from './BuyerJabaButton.jsx'
 import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.jsx'
+import { isInNativeApp, shouldShowDownloadPrompt } from '../../appReleases/utils/releases.js'
+import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
+import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 
 export const MARKETPLACE_CATEGORY_EVENT = 'pala-jaba-marketplace-category'
 
@@ -113,7 +116,7 @@ const HOUSE_ICON = (
   </svg>
 )
 
-function BarItem({ active, label, icon, to, state, disabled, onClick, logo = false }) {
+function BarItem({ active, label, icon, to, state, disabled, onClick, logo = false, className = 'min-w-0 flex-1' }) {
   const body = (
     <span className={barItemClass(active)}>
       <span className={barIconClass(active, logo)}>{icon}</span>
@@ -121,13 +124,13 @@ function BarItem({ active, label, icon, to, state, disabled, onClick, logo = fal
   )
   if (to) {
     return (
-      <NavLink to={to} state={state} end className="min-w-0 flex-1" aria-label={label} onClick={onClick}>
+      <NavLink to={to} state={state} end className={className} aria-label={label} onClick={onClick}>
         {body}
       </NavLink>
     )
   }
   return (
-    <button type="button" className="min-w-0 flex-1 disabled:opacity-40" disabled={disabled} aria-label={label} onClick={onClick}>
+    <button type="button" className={`${className} disabled:opacity-40`} disabled={disabled} aria-label={label} onClick={onClick}>
       {body}
     </button>
   )
@@ -232,6 +235,9 @@ function BuyerMarketplaceNavContent({
   const contactLabel = gestorUsername && gestorPhone ? 'al gestor' : 'a la tienda'
   const storeWhatsApp = isCatalog ? buildWhatsAppContactUrl(contactPhone) : null
   const [categoryOpen, setCategoryOpen] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const [downloadOpen, setDownloadOpen] = useState(false)
+  const [logoutOpen, setLogoutOpen] = useState(false)
   const [categories, setCategories] = useState([])
   const [categoriesLoading, setCategoriesLoading] = useState(false)
   const [helpJumping, setHelpJumping] = useState(false)
@@ -503,12 +509,48 @@ function BuyerMarketplaceNavContent({
               }
             />
           )) : null}
-          {accountSignedIn && !customerSignedIn && !sellerSignedIn ? (
+          {customerSignedIn ? (
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5">
+              <BarItem
+                className="shrink-0"
+                to={accountTo}
+                active={accountActive}
+                label={accountLabel}
+                icon={accountIcon}
+              />
+              <ConfigMenu
+                open={accountMenuOpen}
+                onToggle={() => setAccountMenuOpen((open) => !open)}
+                onClose={() => setAccountMenuOpen(false)}
+                direction="up"
+                items={[
+                  { id: 'Guardados', label: 'Guardados' },
+                  { id: 'Direcciones', label: 'Direcciones' },
+                  { id: 'Descargar app', label: 'Descargar app' },
+                  { id: 'Perfil', label: 'Perfil' },
+                ]}
+                onChoose={(label) => {
+                  setAccountMenuOpen(false)
+                  if (label === 'Guardados') navigate(accountTo, { state: { screen: 'favoritos' } })
+                  else if (label === 'Direcciones') navigate(accountTo, { state: { screen: 'direcciones' } })
+                  else if (label === 'Perfil') navigate(accountTo, { state: { screen: 'perfil' } })
+                  else if (label === 'Descargar app') {
+                    if (isInNativeApp() || !shouldShowDownloadPrompt()) navigate('/aplicacion')
+                    else setDownloadOpen(true)
+                  }
+                }}
+                onLogout={() => {
+                  setAccountMenuOpen(false)
+                  setLogoutOpen(true)
+                }}
+              />
+            </div>
+          ) : accountSignedIn && !sellerSignedIn ? (
             <BarItem active={false} label="Cuenta" disabled icon={accountIcon} />
           ) : (
             <BarItem
               to={accountTo}
-              state={customerSignedIn || sellerSignedIn ? undefined : { accountType: 'customer' }}
+              state={sellerSignedIn ? undefined : { accountType: 'customer' }}
               active={accountActive}
               label={accountLabel}
               icon={accountIcon}
@@ -524,6 +566,16 @@ function BuyerMarketplaceNavContent({
         showJaba={route.pathname !== '/inicio'}
         showDownload={!isCatalog && route.pathname !== '/inicio'}
       />
+      {downloadOpen ? <AppDownloadPrompt variant="dialog" open={downloadOpen} onClose={() => setDownloadOpen(false)} /> : null}
+      {logoutOpen ? (
+        <SellerLogoutModal
+          onClose={() => setLogoutOpen(false)}
+          onConfirm={() => {
+            clearCustomerSession()
+            navigate('/', { replace: true })
+          }}
+        />
+      ) : null}
       {categoryOpen ? (
         <CategoryModal
           categories={activeCategories}

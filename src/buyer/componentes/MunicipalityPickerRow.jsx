@@ -12,7 +12,7 @@ export default function MunicipalityPickerRow({ municipality, selected = false, 
       type="button"
       onClick={() => onSelect(municipality)}
       aria-pressed={selected}
-      className={`${buyerMunicipalityRow} ${selected ? 'border-brand-green/35 bg-brand-yellow/15' : ''}`}
+      className={`${buyerMunicipalityRow} ${selected ? 'bg-brand-yellow/15' : ''}`}
     >
       <span className={buyerMunicipalityMonogram} aria-hidden="true">
         {getMunicipalityMonogram(municipality.name)}

@@ -160,6 +160,8 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
 
   const canPurchase = isProductPurchasable(product)
   const soldOut = isProductSoldOut(product)
+  const acceptedCurrencies = Array.isArray(product.accepted_currencies) ? product.accepted_currencies.filter(Boolean) : []
+  const acceptLabel = discountPercent && acceptedCurrencies.length ? `Acepta ${acceptedCurrencies.join(' · ')}` : ''
   const jabaBtnClass = inJaba ? buyerProductBtnJabaActive : buyerProductBtnJaba
   const reduced = useReducedMotion()
   const entering = Number.isInteger(enterIndex)
@@ -174,7 +176,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
     : {}
 
   const gridCard = (
-    <Card className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/10 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)]" {...enterProps}>
+    <Card className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/30 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)]" {...enterProps}>
       <div className={`relative aspect-[4/3] w-full overflow-hidden bg-brand-green/[0.05] ${soldOut ? 'grayscale' : ''}`}>
         <button type="button" onClick={openDetail} className="absolute inset-0 h-full w-full touch-manipulation" aria-label={`Ver detalles de ${product.name}`}>
           <BuyerProductImage src={imageSrc} eager={eager} />
@@ -201,11 +203,11 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
       </div>
       <div className="flex flex-1 flex-col gap-1 px-2.5 pb-2.5 pt-2">
         <button type="button" onClick={openDetail} className="min-w-0 text-left">
-          <h3 className="truncate font-display text-sm font-bold leading-snug text-brand-carmelita">{product.name}</h3>
+          <h3 className="min-w-0 truncate font-display text-sm font-bold leading-snug text-brand-carmelita">{product.name}</h3>
         </button>
         {canPurchase ? (
-          <div className="mt-auto flex items-center justify-between gap-1.5">
-            <BuyerProductPrices prices={displayPrices} priceClassName="text-sm font-bold text-brand-green" />
+          <div className="mt-auto flex items-end justify-between gap-1.5">
+            <BuyerProductPrices prices={displayPrices} priceClassName="text-sm font-bold text-brand-green" acceptLabel={acceptLabel} />
             <JabaAddButton
               onClick={handleAddToJaba}
               className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-sm"

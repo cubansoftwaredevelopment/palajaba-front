@@ -108,7 +108,7 @@ export default function BuyerBannerCarousel({ provinceId = null, initialBannerId
 
   return (
     <section className={hero ? 'absolute inset-0 overflow-hidden' : 'group relative mb-4 overflow-hidden rounded-2xl'}>
-      <div className={hero ? 'h-full w-full overflow-hidden' : 'aspect-[16/9] w-full overflow-hidden'}>
+      <div {...(hero ? { 'data-offers-banner': '' } : {})} className={hero ? 'h-full w-full overflow-hidden' : 'aspect-[16/9] w-full overflow-hidden'}>
         <div
           className={`flex h-full w-full ${animate ? 'transition-transform duration-700 ease-in-out motion-reduce:transition-none' : ''}`}
           style={{ transform: `translateX(-${safeIndex * 100}%)` }}

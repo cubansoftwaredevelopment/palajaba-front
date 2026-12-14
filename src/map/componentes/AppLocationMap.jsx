@@ -82,7 +82,6 @@ export default function AppLocationMap({
     const map = createAppMap(node, {
       center,
       zoom: 15,
-      zoomControl: false,
       dragging: interactive,
       scrollWheelZoom: interactive,
       touchZoom: interactive,
@@ -230,6 +229,9 @@ export default function AppLocationMap({
   }
 
   const cover = fullscreen && (expanded || leaving)
+  const compassTop = onBack
+    ? 'top-[max(4.25rem,calc(3.25rem+var(--safe-top)))]'
+    : 'top-[max(0.75rem,var(--safe-top))]'
   const locateBottom = expanded
     ? 'bottom-[max(4.5rem,calc(3.25rem+var(--safe-bottom)))]'
     : 'bottom-3'
@@ -267,7 +269,7 @@ export default function AppLocationMap({
       {interactive ? (
         <MapViewControls
           map={mapApi}
-          compassClassName={onBack ? 'left-3 top-[max(4.25rem,calc(3.25rem+var(--safe-top)))]' : undefined}
+          compassClassName={`left-3 ${compassTop}`}
           pitchClassName={`${gearBottom} right-3`}
           pitchPanelClassName="right-0"
         />
@@ -286,7 +288,7 @@ export default function AppLocationMap({
         }}
         aria-label={expanded ? 'Reducir mapa' : 'Ampliar mapa'}
         title={expanded ? 'Reducir mapa' : 'Ampliar mapa'}
-        className={`${controlClass} right-3 top-3`}
+        className={`${controlClass} right-3 ${compassTop}`}
       >
         {expanded ? (
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4l6 6m-5-1 5 1-1-5M20 20l-6-6m5 1-5-1 1 5" /></svg>

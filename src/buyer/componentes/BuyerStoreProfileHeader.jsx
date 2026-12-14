@@ -134,6 +134,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
               setShowMyLocation(false)
               setMapOpen(true)
             }}
+            data-offers-banner=""
             className="absolute inset-0 z-0 block w-full cursor-pointer overflow-hidden bg-brand-green/10 text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
             aria-label="Ver ubicación en el mapa"
           >
@@ -273,19 +274,17 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
                   }
                 />
                 <div className={buyerStoreMapModalHeader}>
-                  <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-brand-white/90 shadow-sm sm:hidden" aria-hidden="true" />
-                  <div className="flex items-start justify-end">
-                    <button
-                      type="button"
-                      onClick={closeMap}
-                      className="pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-full border border-brand-green/15 bg-brand-white/90 text-brand-carmelita shadow-lg backdrop-blur touch-manipulation active:scale-95"
-                      aria-label="Cerrar mapa"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                        <path d="M18 6 6 18M6 6l12 12" />
-                      </svg>
-                    </button>
-                  </div>
+                  <div className="mx-auto h-1 w-10 rounded-full bg-brand-white/90 shadow-sm sm:hidden" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={closeMap}
+                    className="pointer-events-auto absolute right-3 top-[2.75rem] grid h-11 w-11 place-items-center rounded-xl border border-brand-green/15 bg-brand-white/95 text-brand-carmelita shadow-lg backdrop-blur touch-manipulation active:scale-95"
+                    aria-label="Cerrar mapa"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                  </button>
                 </div>
               </div>
           </BuyerMotionFrame>

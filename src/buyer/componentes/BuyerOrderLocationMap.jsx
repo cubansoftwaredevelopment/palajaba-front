@@ -123,7 +123,7 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
           onClick={() => setExpanded((value) => !value)}
           aria-label={expanded ? 'Cerrar mapa ampliado' : 'Ampliar mapa'}
           title={expanded ? 'Cerrar mapa ampliado' : 'Ampliar mapa'}
-          className={`${controlClass} right-3 top-3`}
+          className={`${controlClass} right-3 top-[max(0.75rem,var(--safe-top))]`}
         >
           {expanded ? (
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4l6 6m-5-1 5 1-1-5M20 20l-6-6m5 1-5-1 1 5" /></svg>

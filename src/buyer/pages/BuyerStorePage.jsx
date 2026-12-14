@@ -1,4 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { offerEnterTransition, offerPop } from "../../motion/presets";
 import { Link, Navigate, useParams } from "react-router-dom";
 import CatalogThemeScope from "../../products/componentes/CatalogThemeScope.jsx";
 import BuyerHeaderSearch from "../componentes/BuyerHeaderSearch.jsx";
@@ -25,6 +27,7 @@ import {
 import { BuyerDisplayedLocationProvider, BuyerMarketplaceProviders, useBuyerDisplayCurrency } from "../context/context.js";
 import { normalizeCatalogTheme } from "../../products/utils/constants.js";
 import { sortByPopularity } from "../utils/offerFeed.js";
+import { productDiscountPercent } from "../../products/context/context.js";
 import { validateGestorUsername } from "../../seller/utils/sellerGestores.js";
 import { recordStoreProfileView } from "../../seller/utils/storeProfileView.js";
 import { setStoreCheckoutPhones } from "../../seller/utils/storeCheckoutPhones.js";
@@ -101,6 +104,7 @@ export default function BuyerStorePage() {
 function BuyerStorePageContent({ embedded = false, location, gestorUsername = null }) {
   const { storeSlug } = useParams();
   const { feedCurrencies } = useBuyerDisplayCurrency();
+  const reducedMotion = useReducedMotion();
   const [additionalMunicipalityIds] = useState(() =>
     getAdditionalMunicipalities(location.province.id),
   );
@@ -251,8 +255,8 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
     const source = selectedSection ? [selectedSection] : visibleSections;
     return sortByPopularity(source.flatMap((section) => section.products || []));
   }, [selectedSection, visibleSections]);
-  const featuredOffers = offerProducts.slice(0, Math.min(4, offerProducts.length));
-  const gridOffers = offerProducts.slice(featuredOffers.length);
+  const discountedOffers = offerProducts.filter((product) => productDiscountPercent(product) > 0);
+  const regularOffers = offerProducts.filter((product) => productDiscountPercent(product) <= 0);
   const hasProducts = (catalog?.total_products ?? 0) > 0;
   const catalogTheme = normalizeCatalogTheme(catalog?.catalog_theme);
   const catalogPalette = catalog?.catalog_palette ?? null;
@@ -375,20 +379,43 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                 ) : null}
               >
                 {hasProducts && offerProducts.length ? (
-                  <div className="px-4 pb-8 pt-3">
-                    {featuredOffers.length ? (
-                      <div data-offers-first-row className="flex gap-3 overflow-x-auto pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                        {featuredOffers.map((product) => (
-                          <div key={product.id} className="w-[11.5rem] shrink-0">
-                            <BuyerProductCard product={product} layout="grid" showBuy={false} />
-                          </div>
-                        ))}
-                      </div>
+                  <motion.div
+                    key={categoryId || "todo"}
+                    className="px-4 pb-8 pt-3"
+                    initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {discountedOffers.length ? (
+                      <section className={regularOffers.length ? "mb-6" : ""}>
+                        <h2 className="font-script text-[1.7rem] leading-none text-brand-carmelita">Ofertas con descuento</h2>
+                        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                          {discountedOffers.map((product, index) => (
+                            <motion.div
+                              key={product.id}
+                              className="min-w-0"
+                              initial={reducedMotion ? false : offerPop.hidden}
+                              animate={offerPop.show}
+                              transition={offerEnterTransition(index, reducedMotion)}
+                            >
+                              <BuyerProductCard product={product} layout="grid" showBuy={false} />
+                            </motion.div>
+                          ))}
+                        </div>
+                      </section>
                     ) : null}
-                    {gridOffers.length ? (
+                    {regularOffers.length ? (
                       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                        {gridOffers.map((product) => (
-                          <BuyerProductCard key={product.id} product={product} layout="grid" showBuy={false} />
+                        {regularOffers.map((product, index) => (
+                          <motion.div
+                            key={product.id}
+                            className="min-w-0"
+                            initial={reducedMotion ? false : offerPop.hidden}
+                            animate={offerPop.show}
+                            transition={offerEnterTransition(discountedOffers.length + index, reducedMotion)}
+                          >
+                            <BuyerProductCard product={product} layout="grid" showBuy={false} />
+                          </motion.div>
                         ))}
                       </div>
                     ) : null}
@@ -406,7 +433,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                         Cargar más
                       </button>
                     ) : null}
-                  </div>
+                  </motion.div>
                 ) : (
                   <div className="flex flex-col items-center px-4 py-10 text-center">
                     <img src={DEAD_MASCOT.src} alt="" className="h-28 w-28 object-contain" />

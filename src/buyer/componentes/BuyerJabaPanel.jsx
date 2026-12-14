@@ -311,7 +311,7 @@ function StoreGroup({
       </div>
 
       {expanded ? (
-        <div id={panelId} className="border-t border-brand-green/8 px-3.5 pb-3.5">
+        <div id={panelId} className="px-3.5 pb-3.5">
           <ul className="mt-1">
             <AnimatePresence mode="popLayout" initial={false}>
             {group.items.map((item) => {
@@ -593,6 +593,7 @@ export default function BuyerCartPage({ onClose = null }) {
     <>
     <BuyerShell
       flushBottom={Boolean(onClose)}
+      headerDivider={false}
       headerStart={(
         <div className="flex min-w-0 items-center gap-1">
           <button
@@ -611,7 +612,7 @@ export default function BuyerCartPage({ onClose = null }) {
         </div>
       )}
     >
-        <div className={`${buyerJabaPanelHeader} !px-0`}>
+        <div className={`${buyerJabaPanelHeader} !border-0 !px-0`}>
           <div className="min-w-0 flex-1 pr-2">
             <h1 id={titleId} className={buyerJabaPanelTitle}>
               Tu Jaba

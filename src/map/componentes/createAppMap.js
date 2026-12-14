@@ -1,4 +1,4 @@
-import { LngLatBounds, Map, NavigationControl, setWorkerUrl } from 'maplibre-gl'
+import { LngLatBounds, Map, setWorkerUrl } from 'maplibre-gl'
 import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
@@ -21,7 +21,6 @@ export function createAppMap(node, options = {}) {
     center = SELLER_MAP_DEFAULT_CENTER,
     zoom = SELLER_MAP_DEFAULT_ZOOM,
     interactive = true,
-    zoomControl = interactive,
     scrollWheelZoom = interactive,
     doubleClickZoom = interactive,
     dragging = interactive,
@@ -52,9 +51,6 @@ export function createAppMap(node, options = {}) {
     pitchWithRotate: interactive,
   })
   if (scrollWheelZoom) map.scrollZoom.setWheelZoomRate(1 / 90)
-  if (zoomControl) {
-    map.addControl(new NavigationControl({ showCompass: false, visualizePitch: false }), 'top-right')
-  }
   return map
 }
 

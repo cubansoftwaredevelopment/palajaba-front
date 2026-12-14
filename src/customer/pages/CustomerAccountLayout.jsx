@@ -312,7 +312,7 @@ function CustomerAccountFrame() {
             {ACCOUNT_BAR.map((item) => {
               const active = !screen && pane === item.id
               const logo = item.id === 'marketplace'
-              const withMenu = item.id === 'avisos' && pane === 'marketplace'
+              const withMenu = item.id === 'avisos'
               const button = (
                 <button
                   key={item.id}

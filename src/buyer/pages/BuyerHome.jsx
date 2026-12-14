@@ -97,10 +97,11 @@ function FeaturedStoreCard({ store }) {
       to={store.path || "/comprar"}
       className="flex w-[6.5rem] shrink-0 flex-col items-center gap-1.5 touch-manipulation active:scale-95"
     >
-      <span className="inline-flex rounded-full bg-gradient-to-tr from-brand-green via-brand-yellow to-brand-carmelita p-[2px]">
-        <StoreMark photoUrl={store.photoUrl} storeName={store.name} size="rail" framed={false}>
-          <span className="pointer-events-none absolute bottom-2 right-2 z-10 h-2.5 w-2.5 rounded-full border-2 border-brand-white bg-brand-yellow" aria-hidden="true" />
-        </StoreMark>
+      <span className="relative inline-flex">
+        <span className="inline-flex rounded-full bg-gradient-to-tr from-brand-green via-brand-yellow to-brand-carmelita p-[2px]">
+          <StoreMark photoUrl={store.photoUrl} storeName={store.name} size="rail" framed={false} />
+        </span>
+        <span className="pointer-events-none absolute bottom-[3px] right-[3px] z-10 h-2.5 w-2.5 rounded-full border-2 border-brand-white bg-brand-yellow" aria-hidden="true" />
       </span>
       <span className="w-full truncate text-center text-xs font-bold leading-none text-brand-green">{store.name}</span>
     </Link>
@@ -109,9 +110,9 @@ function FeaturedStoreCard({ store }) {
 
 function StoreRail({ title, stores }) {
   return (
-    <section className="mb-6 flex items-end pl-8 pr-0 pt-2">
-      <h2 className="shrink-0 self-end pr-3 font-script text-[1.7rem] leading-none text-brand-carmelita">{title}</h2>
-      <div className="flex min-w-0 flex-1 items-end gap-3 overflow-x-auto pr-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <section className="mb-6 pt-2">
+      <h2 className="px-4 font-script text-[1.7rem] leading-none text-brand-carmelita">{title}</h2>
+      <div className="mt-3 flex gap-3 overflow-x-auto px-4 py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {stores.map((store) => (
           <FeaturedStoreCard key={store.id} store={store} />
         ))}
@@ -536,6 +537,15 @@ function BuyerHomeContent({ preview = null }) {
   );
 
   const severalMunicipalities = municipalityIds.length > 1;
+  const provinceRecord = getProvinceById(location.province.id);
+  const coversProvince = Boolean(
+    provinceRecord && municipalityIds.length >= provinceRecord.municipalities.length,
+  );
+  const zoneLabel = coversProvince
+    ? location.province.name
+    : severalMunicipalities
+      ? `${location.municipality.name} +${municipalityIds.length - 1}, ${location.province.name}`
+      : `${location.municipality.name}, ${location.province.name}`;
   const showSearchGrid = searchActive && !severalMunicipalities;
 
   useEffect(() => {
@@ -712,7 +722,7 @@ function BuyerHomeContent({ preview = null }) {
             <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" />
             <circle cx="12" cy="10" r="2.25" />
           </svg>
-          <span className="truncate">{location.municipality.name}, {location.province.name}</span>
+          <span className="truncate">{zoneLabel}</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" className="shrink-0 text-brand-carmelita/70" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
           </svg>

@@ -17,7 +17,7 @@ export const buyerSearchInput =
   'w-full min-h-11 rounded-2xl border border-brand-green/15 bg-brand-white px-4 py-2.5 text-sm text-brand-green placeholder:text-brand-carmelita/45 focus:border-brand-green/35 focus:outline-none focus:ring-2 focus:ring-brand-green/10'
 
 export const buyerProvinceRow =
-  'flex w-full items-center gap-4 rounded-2xl border border-brand-green/12 bg-brand-white px-4 py-3.5 text-left shadow-[0_2px_12px_rgba(89,128,44,0.06)] transition-colors touch-manipulation active:border-brand-green/25 active:bg-brand-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/20 lg:px-5 lg:py-4 lg:shadow-[0_4px_18px_rgba(89,128,44,0.08)] lg:hover:border-brand-green/22 lg:hover:bg-brand-green/[0.02]'
+  'flex w-full items-center gap-4 border-b border-zinc-300 px-4 py-3.5 text-left touch-manipulation active:bg-brand-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/20 lg:px-5 lg:py-4'
 
 export const buyerProvinceImage =
   'h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-brand-green/12 sm:h-16 sm:w-16'
@@ -26,7 +26,7 @@ export const buyerProvinceName =
   'min-w-0 flex-1 font-display text-base font-bold text-brand-green sm:text-lg'
 
 export const buyerMunicipalityRow =
-  'flex w-full items-center gap-3 rounded-2xl border border-brand-green/12 bg-brand-white px-3.5 py-3 text-left transition-colors touch-manipulation active:border-brand-green/25 active:bg-brand-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/20 lg:px-4 lg:py-3.5 lg:hover:border-brand-green/22 lg:hover:bg-brand-green/[0.02]'
+  'flex w-full items-center gap-3 border-b border-zinc-300 px-4 py-3 text-left touch-manipulation active:bg-brand-yellow/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/20 lg:px-5 lg:py-3.5'
 
 export const buyerMunicipalityMonogram =
   'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-green/10 font-display text-sm font-bold text-brand-green'
@@ -98,7 +98,7 @@ export const buyerTwoUpRowItem =
   'flex h-auto w-[calc(50%_-_0.375rem)] shrink-0 snap-start flex-col self-stretch'
 
 export const buyerProductCard =
-  'group relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/10 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)] transition-shadow touch-manipulation sm:hover:shadow-[0_6px_22px_rgba(89,128,44,0.11)]'
+  'group relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/30 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)] transition-shadow touch-manipulation sm:hover:shadow-[0_6px_22px_rgba(89,128,44,0.11)]'
 
 export const buyerProductCardCompact = `${buyerProductCard} w-full`
 
@@ -241,7 +241,7 @@ export const buyerJabaStoreTitle =
   'font-display text-sm font-bold text-brand-green'
 
 export const buyerJabaItemRow =
-  'flex items-start gap-3 border-t border-brand-green/8 py-3 first:border-t-0 first:pt-0'
+  'flex items-start gap-3 py-3'
 
 export const buyerJabaItemImage =
   'h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-brand-green/[0.06] object-cover'

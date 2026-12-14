@@ -77,7 +77,7 @@ export default function BuyerStoreServiceFooter({
 
   return (
     <footer
-      className={`store-service-footer relative -mx-5 mt-auto px-5 pt-24 text-brand-carmelita sm:-mx-6 sm:px-8 lg:-mx-10 lg:px-10 ${
+      className={`store-service-footer relative mt-auto w-full px-4 pt-24 text-brand-carmelita sm:px-8 lg:px-10 ${
         aboveMarketplaceNav
           ? 'pb-[calc(4.0625rem+max(0.375rem,var(--safe-bottom))+4px)]'
           : clearFab

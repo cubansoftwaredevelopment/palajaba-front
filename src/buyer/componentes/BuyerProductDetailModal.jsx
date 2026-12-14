@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { qtyTick } from '../../motion/presets'
@@ -134,6 +134,122 @@ export default function BuyerProductDetailModal({
   const store = product.store
   const navigate = useNavigate()
   const storePath = resolveBuyerProductStorePath(store)
+  const stageRef = useRef(null)
+  const sheetRef = useRef(null)
+  const scrollerRef = useRef(null)
+  const [sheetDocked, setSheetDocked] = useState(false)
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current
+    const sheet = sheetRef.current
+    const scroller = scrollerRef.current
+    if (!stage || !sheet || !scroller) return undefined
+
+    const minTop = 76
+
+    function restTop() {
+      return Math.max(minTop + 1, stage.clientHeight * 0.5)
+    }
+
+    function footerEl() {
+      return [...sheet.children].find((node) => node !== scroller)
+    }
+
+    function covered() {
+      const footer = footerEl()
+      const last = scroller.lastElementChild
+      if (!footer || !last) return 0
+      return last.getBoundingClientRect().bottom - (footer.getBoundingClientRect().top - 10)
+    }
+
+    function currentTop() {
+      const top = parseFloat(sheet.style.top)
+      return Number.isFinite(top) ? top : restTop()
+    }
+
+    function place(top) {
+      const next = Math.min(restTop(), Math.max(minTop, top))
+      sheet.style.top = `${next}px`
+      const docked = next <= minTop + 1
+      setSheetDocked((current) => (current === docked ? current : docked))
+    }
+
+    place(restTop())
+
+    function consume(deltaY) {
+      if (!deltaY) return 'inner'
+      if (deltaY > 0) {
+        const hidden = covered()
+        if (hidden <= 0.5) return 'inner'
+        const room = currentTop() - minTop
+        const lift = Math.min(deltaY, hidden, Math.max(0, room))
+        if (lift > 0) {
+          place(currentTop() - lift)
+          const still = covered()
+          if (still > 0.5 && currentTop() <= minTop + 1) {
+            scroller.scrollTop += Math.min(deltaY - lift, still)
+          }
+          return 'sheet'
+        }
+        return 'inner'
+      }
+      if (scroller.scrollTop > 0) return 'inner'
+      const room = restTop() - currentTop()
+      if (room <= 0.5) return 'inner'
+      place(currentTop() + Math.min(-deltaY, room))
+      return 'sheet'
+    }
+
+    function onWheel(event) {
+      const mode = consume(event.deltaY)
+      if (mode === 'sheet' || !scroller.contains(event.target)) event.preventDefault()
+    }
+
+    let lastY = 0
+    let touching = false
+
+    function onTouchStart(event) {
+      if (event.touches.length !== 1) return
+      touching = true
+      lastY = event.touches[0].clientY
+    }
+
+    function onTouchMove(event) {
+      if (!touching || event.touches.length !== 1) return
+      const y = event.touches[0].clientY
+      const delta = lastY - y
+      lastY = y
+      const mode = consume(delta)
+      if (mode === 'sheet') {
+        event.preventDefault()
+        return
+      }
+      if (!scroller.contains(event.target)) {
+        scroller.scrollTop += delta
+        event.preventDefault()
+      }
+    }
+
+    function onTouchEnd() {
+      touching = false
+    }
+
+    stage.addEventListener('wheel', onWheel, { passive: false })
+    stage.addEventListener('touchstart', onTouchStart, { passive: true })
+    stage.addEventListener('touchmove', onTouchMove, { passive: false })
+    stage.addEventListener('touchend', onTouchEnd)
+    stage.addEventListener('touchcancel', onTouchEnd)
+    const onResize = () => place(currentTop())
+    window.addEventListener('resize', onResize)
+    return () => {
+      stage.removeEventListener('wheel', onWheel)
+      stage.removeEventListener('touchstart', onTouchStart)
+      stage.removeEventListener('touchmove', onTouchMove)
+      stage.removeEventListener('touchend', onTouchEnd)
+      stage.removeEventListener('touchcancel', onTouchEnd)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [])
 
   function openStore() {
     if (!storePath) return
@@ -174,8 +290,8 @@ export default function BuyerProductDetailModal({
           'aria-labelledby': 'buyer-product-detail-title',
         }}
       >
-        <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-brand-white">
-          <div className="relative h-[52%] shrink-0 overflow-hidden bg-[#e8e9de]">
+        <div ref={stageRef} className="relative h-full min-h-0 overflow-hidden bg-brand-white">
+          <div className="absolute inset-0 overflow-hidden bg-[#e8e9de]">
             <ProductPhotoGallery
               product={product}
               fill
@@ -183,19 +299,6 @@ export default function BuyerProductDetailModal({
               imageClassName={soldOut ? 'grayscale' : ''}
             />
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/25 to-transparent" />
-            <div className="absolute inset-x-4 top-4 z-20 flex items-center justify-between">
-              <button type="button" onClick={onClose} aria-label="Volver" className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 19l-7-7 7-7" /></svg>
-              </button>
-              {location?.province?.id && location?.municipality?.id ? (
-                <BuyerShareButton
-                  iconOnly
-                  label={`Compartir ${product.name}`}
-                  onClick={() => setShareOpen(true)}
-                  className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur"
-                />
-              ) : <span />}
-            </div>
             {discountPercent ? (
               <span className="absolute left-4 top-16 z-20 rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold text-brand-green shadow-sm">-{discountPercent}%</span>
             ) : null}
@@ -205,17 +308,38 @@ export default function BuyerProductDetailModal({
               saved={favorite}
               onClick={onFavorite}
               iconSize={18}
-              className="pointer-events-auto absolute bottom-10 right-4 z-20 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur"
+              className="pointer-events-auto absolute right-4 top-[calc(50%-3.25rem)] z-20 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur"
             />
           </div>
+          <div className="absolute inset-x-4 top-4 z-30 flex items-center justify-between">
+            <button type="button" onClick={onClose} aria-label="Volver" className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 19l-7-7 7-7" /></svg>
+            </button>
+            {location?.province?.id && location?.municipality?.id ? (
+              <BuyerShareButton
+                iconOnly
+                label={`Compartir ${product.name}`}
+                onClick={() => setShareOpen(true)}
+                className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur"
+              />
+            ) : <span />}
+          </div>
 
-          <div className="relative z-20 -mt-8 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[2rem] bg-brand-white shadow-[0_-10px_30px_-6px_rgba(45,64,22,0.14)]">
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-4 pt-6 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            ref={sheetRef}
+            data-detail-sheet
+            className="absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-[2rem] bg-brand-white shadow-[0_-10px_30px_-6px_rgba(45,64,22,0.14)]"
+          >
+            <div
+              ref={scrollerRef}
+              data-detail-scroller
+              className={`min-h-0 flex-1 space-y-4 px-6 pb-[10px] pt-6 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${sheetDocked ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
+            >
               {product.category_name ? (
                 <p className="inline-flex rounded-full bg-brand-yellow px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-brand-green">{product.category_name}</p>
               ) : null}
               <h2 id="buyer-product-detail-title" className={`${buyerProductDetailName} !mt-0 !text-brand-carmelita`}>{product.name}</h2>
-              <BuyerProductPrices prices={displayPrices} priceClassName={`${buyerProductDetailPrice} !mt-0`} />
+              <BuyerProductPrices prices={displayPrices} priceClassName={`${buyerProductDetailPrice} !mt-0`} acceptLabel={discountPercent && currencies.length ? `Acepta ${currencies.join(' · ')}` : ''} />
               {convertedFromBase ? (
                 <p className="text-xs font-medium text-brand-carmelita/75">
                   Precio en tienda: {formatPrice(productSaleAmount(product), product.base_currency)}
@@ -270,7 +394,7 @@ export default function BuyerProductDetailModal({
             </div>
 
             {canPurchase ? (
-              <footer className="flex items-center gap-3 border-t border-brand-green/10 bg-brand-white/95 px-5 py-3 pb-[max(0.85rem,var(--safe-bottom))] backdrop-blur">
+              <footer className="flex shrink-0 items-center gap-3 border-t border-brand-green/10 bg-brand-white/95 px-5 py-3 pb-[max(0.85rem,var(--safe-bottom))] backdrop-blur">
                 <div className="flex w-[7.5rem] shrink-0 items-center justify-between rounded-full border border-brand-green/10 bg-[#f3f0e2] px-3 py-2">
                   <button type="button" aria-label="Disminuir cantidad" onClick={() => setQuantity((current) => Math.max(1, current - 1))} className="grid h-6 w-6 place-items-center text-lg font-bold text-brand-carmelita">−</button>
                   <QuantityTick quantity={quantity} />

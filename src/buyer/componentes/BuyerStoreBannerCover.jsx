@@ -80,7 +80,7 @@ export function StoreLogoCover({ fill = false }) {
   }
 
   return (
-    <div className={fill ? 'absolute inset-0 z-0 overflow-hidden bg-brand-white' : `relative z-0 w-full overflow-hidden bg-brand-white ${storeBannerAspectClass}`} aria-hidden="true">
+    <div {...(fill ? { 'data-offers-banner': '' } : {})} className={fill ? 'absolute inset-0 z-0 overflow-hidden bg-brand-white' : `relative z-0 w-full overflow-hidden bg-brand-white ${storeBannerAspectClass}`} aria-hidden="true">
       <StoreLogoLight />
       <StoreLogoLight />
       <div className="pointer-events-none absolute inset-0 z-10">
@@ -155,14 +155,14 @@ export default function BuyerStoreBannerCover({ banners = NO_BANNERS, fill = fal
   }
 
   if (!usableBanners.length) {
-    return <div className={fill ? 'absolute inset-0 z-0 bg-brand-green' : `relative z-0 w-full bg-brand-green ${storeBannerAspectClass}`} />
+    return <div {...(fill ? { 'data-offers-banner': '' } : {})} className={fill ? 'absolute inset-0 z-0 bg-brand-green' : `relative z-0 w-full bg-brand-green ${storeBannerAspectClass}`} />
   }
 
   const safeIndex = Math.min(index, Math.max(slides.length - 1, 0))
   const activeDot = safeIndex % usableBanners.length
 
   return (
-    <div className={fill ? 'absolute inset-0 z-0 overflow-hidden bg-brand-green/10' : `relative z-0 w-full overflow-hidden bg-brand-green/10 ${storeBannerAspectClass}`}>
+    <div {...(fill ? { 'data-offers-banner': '' } : {})} className={fill ? 'absolute inset-0 z-0 overflow-hidden bg-brand-green/10' : `relative z-0 w-full overflow-hidden bg-brand-green/10 ${storeBannerAspectClass}`}>
       <div
         className={`flex h-full w-full ${animate ? 'transition-transform duration-700 ease-in-out motion-reduce:transition-none' : ''}`}
         style={{ transform: `translateX(-${safeIndex * 100}%)` }}

@@ -30,6 +30,11 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
       const clamped = Math.min(1, Math.max(0, lift))
       liftRef.current = clamped
       sheet.style.top = `${restTop - travel * clamped}px`
+      const banner = stage.querySelector('[data-offers-banner]')
+      if (banner) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        banner.style.filter = !reduced && clamped > 0.001 ? `blur(${(clamped * 16).toFixed(2)}px)` : ''
+      }
       const nextDocked = clamped >= 0.995
       setDocked((current) => (current === nextDocked ? current : nextDocked))
     }
@@ -104,6 +109,8 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
     const onResize = () => apply(liftRef.current)
     window.addEventListener('resize', onResize)
     return () => {
+      const banner = stage.querySelector('[data-offers-banner]')
+      if (banner) banner.style.filter = ''
       stage.removeEventListener('wheel', onWheel)
       stage.removeEventListener('touchstart', onTouchStart)
       stage.removeEventListener('touchmove', onTouchMove)
@@ -127,7 +134,7 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
       <div
         ref={scrollerRef}
         data-offers-scroller
-        className={`min-h-0 flex-1 overscroll-y-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${docked ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
+        className={`min-h-0 min-w-0 flex-1 overflow-x-clip overscroll-y-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${docked ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
       >
         {children}
       </div>

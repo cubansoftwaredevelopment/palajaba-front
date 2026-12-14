@@ -330,7 +330,7 @@ export default function BuyerHeaderSearch({
               <label className="sr-only" htmlFor="buyer-header-search">
                 {storeSlug ? "Buscar en la tienda" : "Buscar productos y tiendas"}
               </label>
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-green">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-brand-green">
                 {SEARCH_ICON}
               </span>
               <input
@@ -480,7 +480,7 @@ export default function BuyerHeaderSearch({
         ref={anchorRef}
         className={`relative min-w-0 flex-1 ${open ? "invisible" : ""}`}
       >
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-green">
+        <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-brand-green">
           {SEARCH_ICON}
         </span>
         <input
@@ -494,20 +494,17 @@ export default function BuyerHeaderSearch({
             openSearch(true);
           }}
           onFocus={() => openSearch(false)}
-          className={`w-full cursor-text rounded-full border border-brand-green/15 bg-brand-white/95 pl-9 text-sm text-brand-green shadow-[0_2px_10px_rgba(89,128,44,0.08)] backdrop-blur-sm focus:border-brand-green/35 focus:outline-none focus:ring-2 focus:ring-brand-green/10 ${showGo && !splitFilter ? 'h-11 pr-14' : 'h-11 pr-4'}`}
+          className="h-11 w-full cursor-text rounded-full border border-brand-green/15 bg-brand-white/95 pl-9 pr-4 text-sm text-brand-green shadow-[0_2px_10px_rgba(89,128,44,0.08)] backdrop-blur-sm focus:border-brand-green/35 focus:outline-none focus:ring-2 focus:ring-brand-green/10"
         />
-        <SearchHint text={hint} className={`left-9 ${showGo && !splitFilter ? 'right-14' : 'right-3'} top-0 h-full`} />
-        {showGo && !splitFilter ? (
-          <div className="absolute right-1 top-1/2 z-10 -translate-y-1/2">
-            <BuyerFeedFilterButton />
-          </div>
-        ) : null}
+        <SearchHint text={hint} className="left-9 right-3 top-0 h-full" />
       </div>
   )
 
+  const withFilter = showGo || splitFilter
+
   return (
     <>
-      {splitFilter ? (
+      {withFilter ? (
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {field}
           <BuyerFeedFilterButton />
