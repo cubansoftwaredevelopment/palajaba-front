@@ -5,7 +5,7 @@ import SellerLocationPreview from '../../seller/componentes/SellerLocationPrevie
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import PhotoLightbox from '../../shared/componentes/PhotoLightbox.jsx'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
-import { useOrderModalPresence, useSwipeDownSheet } from './useOrderModalPresence.js'
+import { useDismissibleModal, useOrderModalPresence, useSwipeDownSheet } from './useOrderModalPresence.js'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
 import BuyerStoreBio from './BuyerStoreBio.jsx'
@@ -69,6 +69,70 @@ function SocialIcon({ platform }) {
   return <LinkIcon />
 }
 
+function StoreSocialModal({ links, onClose }) {
+  const exitMs = useSheetExitMs()
+  const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
+
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (event.key === 'Escape') dismiss()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [dismiss])
+
+  return (
+    <BuyerModalPortal>
+      <BuyerMotionFrame
+        variant="detail"
+        closing={closing}
+        sheetProps={sheetProps}
+        overlayClassName="fixed inset-0 z-[110] flex items-end justify-center bg-brand-green/25 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
+        panelClassName="relative flex max-h-[80dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[2rem] bg-brand-white shadow-[0_24px_60px_rgba(89,128,44,0.22)] sm:rounded-[2rem]"
+        overlayProps={{
+          role: 'presentation',
+          onMouseDown: (event) => {
+            if (event.target === event.currentTarget) dismiss()
+          },
+        }}
+        panelProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': 'store-social-title' }}
+      >
+        <div className="flex min-h-0 flex-1 flex-col px-5 pb-6 pt-3">
+          <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-brand-green/15 sm:hidden" aria-hidden="true" />
+          <div className="flex shrink-0 items-start justify-between gap-3">
+            <h2 id="store-social-title" className="font-display text-lg font-bold text-brand-green">Redes</h2>
+            <button
+              type="button"
+              onClick={dismiss}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-brand-carmelita touch-manipulation active:bg-brand-green/8"
+              aria-label="Cerrar"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div className="mt-3 flex min-h-0 flex-1 flex-wrap content-start gap-2 overflow-y-auto">
+            {links.map((link) => (
+              <a
+                key={link.id}
+                href={link.href}
+                target="_blank"
+                rel="noreferrer"
+                className={`${buyerStorePageSocialLink} !w-auto gap-1.5 px-3 text-xs font-semibold`}
+                aria-label={link.name}
+              >
+                <SocialIcon platform={link.platform} />
+                <span>{link.name}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </BuyerMotionFrame>
+    </BuyerModalPortal>
+  )
+}
+
 export default function BuyerStoreProfileHeader({ catalog, location = null }) {
   const store = catalog.store
   const photoSrc = resolveMediaUrl(store.profile_photo_url)
@@ -96,6 +160,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
   }
   const mapSheetProps = useSwipeDownSheet(closeMap, { motion: true })
   const [shareOpen, setShareOpen] = useState(false)
+  const [socialOpen, setSocialOpen] = useState(false)
   const canShare = Boolean(location?.province?.id && location?.municipality?.id && store.store_slug)
   const shareUrl = canShare
     ? buildStoreShareUrl(store.store_slug, location, catalog.gestor?.username)
@@ -146,7 +211,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
           <BuyerStoreBannerCover banners={banners} fill />
         )}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/35 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-brand-white via-brand-white/90 to-transparent px-4 pb-12 pt-16">
+        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-brand-white via-brand-white/90 to-transparent px-4 pb-2 pt-16">
           <div className="pointer-events-auto flex items-end justify-between gap-3">
             {photoSrc ? (
               <button
@@ -190,11 +255,15 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
           </div>
           <div className="pointer-events-auto mt-3 flex items-center justify-between gap-2">
             <h1 className={buyerStorePageName}>{store.store_name}</h1>
-            {socialLinks[0] ? (
-              <a href={socialLinks[0].href} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-green/15 bg-brand-white px-3 py-1 text-xs font-semibold text-brand-carmelita shadow-sm" aria-label={socialLinks[0].name}>
-                <SocialIcon platform={socialLinks[0].platform} />
-                <span>{socialLinks[0].name}</span>
-              </a>
+            {socialLinks.length ? (
+              <button
+                type="button"
+                onClick={() => setSocialOpen(true)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-green/15 bg-brand-white px-3 py-1 text-xs font-semibold text-brand-carmelita shadow-sm touch-manipulation"
+              >
+                <LinkIcon />
+                <span>Redes</span>
+              </button>
             ) : null}
           </div>
           {catalog.gestor?.username ? (
@@ -203,16 +272,6 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
           <div className="pointer-events-auto">
             <BuyerStoreBio biography={catalog.biography} storeSlug={store.store_slug} />
           </div>
-          {socialLinks.length > 1 ? (
-            <div className="pointer-events-auto mt-2 flex flex-wrap gap-2">
-              {socialLinks.slice(1).map((link) => (
-                <a key={link.id} href={link.href} target="_blank" rel="noreferrer" className={`${buyerStorePageSocialLink} !w-auto gap-1.5 px-3 text-xs font-semibold`} aria-label={link.name}>
-                  <SocialIcon platform={link.platform} />
-                  <span>{link.name}</span>
-                </a>
-              ))}
-            </div>
-          ) : null}
           {businessArea ? (
             <p className="pointer-events-none mt-2 flex items-center gap-1.5 text-xs text-brand-carmelita">
               <MapPinIcon />
@@ -298,6 +357,9 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
           onClose={() => setPhotoOpen(false)}
           label="Foto de perfil"
         />
+      ) : null}
+      {socialOpen && socialLinks.length ? (
+        <StoreSocialModal links={socialLinks} onClose={() => setSocialOpen(false)} />
       ) : null}
       {shareOpen && canShare ? (
         <BuyerShareSheet

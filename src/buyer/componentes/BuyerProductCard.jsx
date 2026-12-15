@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useBuyerJaba } from '../context/context.js'
 import { useBuyerDisplayCurrency } from '../context/context.js'
-import { useDisplayedLocation } from '../context/context.js'
 import { JABA_CHANGE_EVENT } from '../utils/buyerJaba.js'
 import {
   BUYER_PRODUCT_CARD_ACTIONS,
@@ -16,13 +15,10 @@ import { feedOfferPrice } from '../../shared/utils/displayPrice.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { getProductPickupDisplay, isProductPurchasable, isProductSoldOut, productStockLabel } from '../../products/utils/marketplaceProduct.js'
 import BuyerProductDetailModal from './BuyerProductDetailModal.jsx'
-import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
-import { buildProductShareMessage, buildProductShareUrl } from '../utils/buyerShare.js'
 import { requestLocationPanel } from '../utils/locationPanel.js'
 import BuyerProductImage from './BuyerProductImage.jsx'
 import BuyerProductPrices from './BuyerProductPrices.jsx'
 import BuyerProductSoldOutOverlay from './BuyerProductSoldOutOverlay.jsx'
-import FavoriteBookmarkButton from './FavoriteBookmarkButton.jsx'
 import JabaAddButton from './JabaAddButton.jsx'
 import { isCustomerAuthenticated, getCustomerProfile, getCustomerToken, updateCustomerProfile, CUSTOMER_AUTH_CHANGE_EVENT } from '../../customer/utils/customerAuth.js'
 import { addCustomerFavorite, removeCustomerFavorite } from '../api.js'
@@ -53,7 +49,6 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   const navigate = useNavigate()
   const route = useLocation()
   const { cupPerUnit, feedCurrencies } = useBuyerDisplayCurrency()
-  const location = useDisplayedLocation()
   const { isInJaba: checkInJaba, addProduct, buyProduct, showNotice, setQuantity } = useBuyerJaba()
   const imageSrc = resolveMediaUrl(product.image_url, { width: 400 })
   const { price: priorityPrice } = feedOfferPrice(product, feedCurrencies, cupPerUnit)
@@ -61,7 +56,6 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   const discountPercent = productDiscountPercent(product)
   const [buyPulse, setBuyPulse] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
-  const [shareOpen, setShareOpen] = useState(false)
   const [buyWarningOpen, setBuyWarningOpen] = useState(false)
   const [warningAction, setWarningAction] = useState('buy')
   const [inJaba, setInJaba] = useState(() => checkInJaba(product.id))
@@ -184,27 +178,10 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
             </span>
           ) : null}
         </div>
-        {location?.province?.id && location?.municipality?.id ? (
-          <BuyerShareButton
-            iconOnly
-            label={`Compartir ${product.name}`}
-            onClick={(event) => {
-              event.stopPropagation()
-              setShareOpen(true)
-            }}
-            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white text-brand-green shadow-sm touch-manipulation"
-          />
-        ) : null}
         {soldOut ? <BuyerProductSoldOutOverlay /> : null}
       </div>
-      <div className="pointer-events-none absolute inset-x-2 bottom-0 z-20 flex translate-y-1/2 items-center justify-between">
-        <FavoriteBookmarkButton
-          saved={favorite}
-          onClick={handleFavorite}
-          iconSize={16}
-          className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full bg-brand-white text-brand-carmelita shadow-[0_3px_10px_rgba(28,33,24,0.18)]"
-        />
-        {canPurchase ? (
+      {canPurchase ? (
+        <div className="pointer-events-none absolute inset-x-2 bottom-0 z-20 flex translate-y-1/2 items-center justify-end">
           <JabaAddButton
             onClick={handleAddToJaba}
             className="pointer-events-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-[0_4px_12px_rgba(89,128,44,0.28)]"
@@ -212,8 +189,8 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
           >
             <JabaAddIcon />
           </JabaAddButton>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
     <div className="flex flex-1 flex-col gap-1 px-2.5 pb-2.5 pt-6">
       <button type="button" onClick={openDetail} className="min-w-0 text-left">
@@ -243,26 +220,9 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
                   <span className={buyerProductDiscountBadge}>-{discountPercent}%</span>
                 ) : null}
               </button>
-              {location?.province?.id && location?.municipality?.id ? (
-                <BuyerShareButton
-                  iconOnly
-                  label={`Compartir ${product.name}`}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    setShareOpen(true)
-                  }}
-                  className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white/90 text-brand-green shadow-[0_2px_8px_rgba(28,33,24,0.16)] touch-manipulation active:bg-brand-white"
-                />
-              ) : null}
             </div>
-            <div className="pointer-events-none absolute inset-x-2 bottom-0 z-20 flex translate-y-1/2 items-center justify-between">
-              <FavoriteBookmarkButton
-                saved={favorite}
-                onClick={handleFavorite}
-                iconSize={16}
-                className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full bg-brand-white text-brand-carmelita shadow-[0_3px_10px_rgba(28,33,24,0.18)]"
-              />
-              {canPurchase ? (
+            {canPurchase ? (
+              <div className="pointer-events-none absolute inset-x-2 bottom-0 z-20 flex translate-y-1/2 items-center justify-end">
                 <JabaAddButton
                   onClick={handleAddToJaba}
                   className="pointer-events-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-[0_4px_12px_rgba(89,128,44,0.28)]"
@@ -270,8 +230,8 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
                 >
                   <JabaAddIcon />
                 </JabaAddButton>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
           </div>
 
           <button type="button" onClick={openDetail} className={`${buyerProductBody} !pt-6 w-full text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25`} aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
@@ -334,14 +294,6 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
           onClose={() => setDetailOpen(false)}
           onBuy={handleBuy}
           onAddToJaba={handleAddToJaba}
-        />
-      ) : null}
-      {shareOpen && location?.province?.id ? (
-        <BuyerShareSheet
-          title="Compartir producto"
-          message={buildProductShareMessage(product, location)}
-          url={buildProductShareUrl(product.id, location)}
-          onClose={() => setShareOpen(false)}
         />
       ) : null}
       {buyWarningOpen ? (

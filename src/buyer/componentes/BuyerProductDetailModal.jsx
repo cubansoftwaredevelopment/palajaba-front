@@ -19,7 +19,6 @@ import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
 import { useDismissibleModal } from './useOrderModalPresence.js'
 import BuyerProductPrices from './BuyerProductPrices.jsx'
-import TypeRevealText from './TypeRevealText.jsx'
 import BuyerProductSoldOutOverlay from './BuyerProductSoldOutOverlay.jsx'
 import ProductPhotoGallery from './ProductPhotoGallery.jsx'
 import { resolveBuyerProductStorePath } from '../utils/buyerProductCardView.js'
@@ -32,7 +31,7 @@ import {
   buyerProductPickupRibbon,
 } from './buyerStyles.js'
 
-const DESCRIPTION_PREVIEW_LENGTH = 160
+const DESCRIPTION_PREVIEW_LENGTH = 100
 
 function QuantityTick({ quantity }) {
   const reduced = useReducedMotion()
@@ -299,7 +298,7 @@ export default function BuyerProductDetailModal({
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName={`${buyerProductDetailOverlay} !items-end !p-0 sm:!items-end sm:!p-0`}
-        panelClassName={`${buyerProductDetailModal} !h-[80dvh] !max-h-[80dvh] !rounded-b-none !rounded-t-[2rem] !border-0 sm:!max-h-[80dvh] sm:!rounded-b-none sm:!rounded-t-[2rem]`}
+        panelClassName={`${buyerProductDetailModal} !h-[95dvh] !max-h-[95dvh] !rounded-b-none !rounded-t-[2rem] !border-0 sm:!h-[95dvh] sm:!max-h-[95dvh] sm:!rounded-b-none sm:!rounded-t-[2rem]`}
         overlayProps={{
           role: 'presentation',
           onMouseDown: (event) => {
@@ -373,12 +372,11 @@ export default function BuyerProductDetailModal({
               ) : null}
               {description ? (
                 <div>
-                  <TypeRevealText
-                    text={description}
-                    limit={DESCRIPTION_PREVIEW_LENGTH}
-                    expanded={descriptionExpanded}
-                    className="whitespace-pre-wrap text-sm leading-relaxed text-brand-carmelita"
-                  />
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-brand-carmelita">
+                    {descriptionExpanded || !hasLongDescription
+                      ? description
+                      : `${description.slice(0, DESCRIPTION_PREVIEW_LENGTH).trimEnd()}…`}
+                  </p>
                   {hasLongDescription ? (
                     <button type="button" onClick={() => setDescriptionExpanded((current) => !current)} className="mt-2 text-sm font-semibold text-brand-green">
                       {descriptionExpanded ? 'Ver menos' : 'Leer más'}

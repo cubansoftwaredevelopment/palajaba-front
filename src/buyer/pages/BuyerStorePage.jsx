@@ -361,7 +361,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                 hero="58dvh"
                 resetKey={`${categoryId}:${cardsScrollKey}`}
                 chips={visibleSections.length ? (
-                  <div data-chip-rail className="flex gap-2 overflow-x-auto px-4 pb-1 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <div data-chip-rail className="flex gap-2 overflow-x-auto px-4 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button type="button" onClick={() => { setCategoryId(""); setCardsScrollKey((value) => value + 1) }} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${categoryId ? "border border-brand-green/15 bg-brand-white text-brand-carmelita" : "bg-brand-green text-brand-white shadow-sm"}`}>
                       Todo
                     </button>
@@ -384,7 +384,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                 {hasProducts && offerProducts.length ? (
                   <motion.div
                     key={categoryId || "todo"}
-                    className="px-4 pb-8 pt-3"
+                    className="px-4 pb-8"
                     initial={reducedMotion ? false : { opacity: 0, y: 18 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }}

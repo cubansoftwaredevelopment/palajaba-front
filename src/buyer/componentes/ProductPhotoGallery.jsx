@@ -5,9 +5,11 @@ import PhotoLightbox from '../../shared/componentes/PhotoLightbox.jsx'
 
 const AUTO_SLIDE_MS = 5000
 const AUTO_PAUSE_MS = 20000
-const SWIPE_TRAVEL = 22
-const DRAG_GAIN = 2.4
-const SETTLE_MS = 170
+const SWIPE_TRAVEL = 16
+const FLICK_TRAVEL = 8
+const FLICK_VELOCITY = 0.22
+const DRAG_GAIN = 5
+const SETTLE_MS = 160
 
 export function galleryImages(product) {
   const images = Array.isArray(product?.images) && product.images.length
@@ -53,6 +55,7 @@ export default function ProductPhotoGallery({
   const swipedRef = useRef(false)
   const settleToken = useRef(0)
   const dragOrigin = useRef(0)
+  const flyingRef = useRef(false)
   const viewerRef = useRef(null)
   const wasOpenRef = useRef(false)
   viewerRef.current = viewerIndex
@@ -171,51 +174,56 @@ export default function ProductPhotoGallery({
     }
   }, [autoplay, fill, imageKey])
 
-  useDrag(({ first, last, tap, movement: [mx], velocity: [vx], direction: [dirX], swipe: [swipeX], axis, cancel }) => {
+  useDrag(({ first, last, tap, canceled, movement: [mx], velocity: [vx], direction: [dirX], axis, event, cancel }) => {
     const node = rowRef.current
     if (!fill || !node || images.length < 2) {
       cancel()
       return
     }
     if (first) {
+      flyingRef.current = false
       settleToken.current += 1
       programmaticRef.current = false
       dragOrigin.current = node.scrollLeft
       node.style.scrollSnapType = 'none'
-      return
+      if (Math.abs(mx) < SWIPE_TRAVEL) return
     }
+    if (flyingRef.current) return
     if (tap || axis === 'y') {
       if (last) node.style.scrollSnapType = ''
       return
     }
-    if (axis !== 'x') return
+    if (axis !== 'x' && !last) return
+    event?.stopPropagation?.()
     const step = pageStep(node, true) || node.clientWidth || 1
     const max = Math.max(0, node.scrollWidth - node.clientWidth)
-    const shifted = dragOrigin.current - mx * DRAG_GAIN
-    node.scrollLeft = Math.min(max, Math.max(0, shifted))
-    swipedRef.current = true
-    userDroveRef.current = true
-    resumeAtRef.current = Date.now() + AUTO_PAUSE_MS
-    if (!last) return
     const startIndex = Math.round(dragOrigin.current / step)
     const maxIndex = Math.max(0, Math.round(max / step))
-    let index = Math.round(node.scrollLeft / step)
-    const sign = swipeX || Math.sign(mx) || dirX
-    const commit = swipeX !== 0 || Math.abs(mx) >= SWIPE_TRAVEL || vx >= 0.2
-    if (index === startIndex && commit && sign) index = startIndex + (sign > 0 ? -1 : 1)
-    index = Math.min(maxIndex, Math.max(0, index))
-    settleTo(node, index * step)
+    const sign = Math.sign(mx) || dirX
+    const flicked = Math.abs(mx) >= FLICK_TRAVEL && vx >= FLICK_VELOCITY
+    const commit = !canceled && sign !== 0 && (Math.abs(mx) >= SWIPE_TRAVEL || flicked)
+    swipedRef.current = Math.abs(mx) > 6
+    userDroveRef.current = true
+    resumeAtRef.current = Date.now() + AUTO_PAUSE_MS
+    if (commit) {
+      const index = Math.min(maxIndex, Math.max(0, startIndex + (sign > 0 ? -1 : 1)))
+      flyingRef.current = true
+      cancel()
+      settleTo(node, index === startIndex ? dragOrigin.current : index * step)
+      return
+    }
+    const shifted = dragOrigin.current - mx * DRAG_GAIN
+    node.scrollLeft = Math.min(max, Math.max(0, shifted))
+    if (last) settleTo(node, dragOrigin.current)
   }, {
     target: rowRef,
     enabled: fill && images.length > 1,
     axis: 'lock',
     filterTaps: true,
-    threshold: 2,
-    axisThreshold: { touch: 8, mouse: 8 },
-    swipe: { distance: 16, velocity: 0.15, duration: 500 },
-    preventScroll: 0,
-    preventScrollAxis: 'y',
-    pointer: { touch: true, mouse: true },
+    threshold: 1,
+    axisThreshold: { touch: 4, mouse: 4 },
+    swipe: { distance: 8, velocity: 0.12, duration: 700 },
+    pointer: { touch: false, capture: false },
     eventOptions: { passive: false },
   })
 

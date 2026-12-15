@@ -250,7 +250,7 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
       <div
         ref={scrollerRef}
         data-offers-scroller
-        className={`min-h-0 min-w-0 flex-1 overflow-x-clip overscroll-y-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${docked ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
+        className={`min-h-0 min-w-0 flex-1 overflow-x-clip overscroll-y-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${chips ? 'pt-[15px]' : ''} ${docked ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
       >
         {children}
       </div>

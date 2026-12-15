@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useDrag } from '@use-gesture/react'
 import { resolveMediaUrl } from '../utils/media.js'
 import { useDismissibleModal } from '../../buyer/componentes/useOrderModalPresence.js'
 
 const MIN_SCALE = 1
 const MAX_SCALE = 4
+const SWIPE_TRAVEL = 16
 
 function Chevron({ direction }) {
   return (
@@ -29,7 +31,9 @@ export default function PhotoLightbox({
   const image = images[index]
   const src = resolveMediaUrl(image?.image_url)
   const stageRef = useRef(null)
+  const scaleRef = useRef(MIN_SCALE)
   const [scale, setScale] = useState(MIN_SCALE)
+  scaleRef.current = scale
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [smoothZoom, setSmoothZoom] = useState(true)
   const dragRef = useRef(null)
@@ -86,6 +90,30 @@ export default function PhotoLightbox({
     node.addEventListener('wheel', onWheel, { passive: false })
     return () => node.removeEventListener('wheel', onWheel)
   }, [])
+
+  useDrag(({ first, last, tap, movement: [mx], axis, event, cancel }) => {
+    if (scaleRef.current > MIN_SCALE || images.length < 2) {
+      if (first) cancel()
+      return
+    }
+    if (tap || axis === 'y') return
+    if (axis !== 'x' && !last) return
+    event?.stopPropagation?.()
+    if (!last || Math.abs(mx) < SWIPE_TRAVEL) return
+    const next = index + (mx < 0 ? 1 : -1)
+    if (next < 0 || next >= images.length) return
+    onIndex(next)
+  }, {
+    target: stageRef,
+    enabled: images.length > 1,
+    axis: 'lock',
+    filterTaps: true,
+    threshold: 1,
+    axisThreshold: { touch: 4, mouse: 4 },
+    swipe: { distance: 8, velocity: 0.12, duration: 700 },
+    pointer: { touch: false, capture: false },
+    eventOptions: { passive: false },
+  })
 
   function zoomTo(nextScale) {
     setSmoothZoom(true)
@@ -236,7 +264,7 @@ export default function PhotoLightbox({
 
         <div
           key={`${image.id ?? src}-${index}`}
-          className={`pointer-events-auto ${imageMotionClass}`}
+          className={`pointer-events-auto touch-pan-y ${imageMotionClass}`}
           onClick={(event) => event.stopPropagation()}
         >
           <img

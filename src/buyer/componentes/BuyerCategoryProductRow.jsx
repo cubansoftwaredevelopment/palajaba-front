@@ -193,7 +193,7 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
 
   return (
     <section className="min-w-0" aria-labelledby={`buyer-category-${section.category_id}`}>
-      <h2 id={`buyer-category-${section.category_id}`} className="mb-3">
+      <h2 id={`buyer-category-${section.category_id}`} className="mb-[15px]">
         {href ? (
           <Link
             to={href}
