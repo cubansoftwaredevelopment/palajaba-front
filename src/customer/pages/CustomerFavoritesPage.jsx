@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, PresenceContext, useReducedMotion } from 'framer-motion'
 import BuyerProductCard from '../../buyer/componentes/BuyerProductCard.jsx'
+import { buyerProductGrid } from '../../buyer/componentes/buyerStyles.js'
 import { useCustomerAccount } from '../context/CustomerAccountContext.jsx'
 
 export default function CustomerFavoritesPage() {
@@ -10,7 +11,7 @@ export default function CustomerFavoritesPage() {
     <section className="space-y-4">
       {favoriteProducts.length ? (
         <PresenceContext.Provider value={null}>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className={buyerProductGrid}>
             <AnimatePresence mode="popLayout">
               {favoriteProducts.map((product, index) => (
                 <motion.div

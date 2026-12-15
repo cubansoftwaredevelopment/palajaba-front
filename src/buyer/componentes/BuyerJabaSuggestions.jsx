@@ -3,10 +3,7 @@ import { fetchMarketplaceFeed } from '../api.js'
 import { useBuyerDisplayCurrency, useBuyerJaba, useDisplayedLocation } from '../context/buyerContexts.js'
 import { getAdditionalMunicipalities } from '../utils/buyerLocation.js'
 import BuyerProductCard from './BuyerProductCard.jsx'
-import {
-  buyerCategorySectionTitle,
-  buyerProductRowItem,
-} from './buyerStyles.js'
+import { buyerCategorySectionTitle, buyerProductGrid } from './buyerStyles.js'
 
 const OFFER_LIMIT = 8
 
@@ -63,17 +60,10 @@ export default function BuyerJabaSuggestions() {
   return (
     <section className="mt-8 min-w-0" aria-label="Ofertas populares">
       <h2 className={`${buyerCategorySectionTitle} mb-3`}>Populares</h2>
-      <div className="w-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain overscroll-y-auto py-1 [touch-action:pan-x_pan-y] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x snap-mandatory">
-        <div className="flex w-max items-start gap-3">
-          {visibleOffers.map((product) => (
-            <div
-              key={product.id}
-              className={`${buyerProductRowItem} max-w-[11rem] min-w-[11rem] sm:max-w-[11.5rem] sm:min-w-[11.5rem]`}
-            >
-              <BuyerProductCard product={product} layout="grid" showBuy={false} showOfferBadges />
-            </div>
-          ))}
-        </div>
+      <div className={buyerProductGrid}>
+        {visibleOffers.map((product) => (
+          <BuyerProductCard key={product.id} product={product} layout="grid" showBuy={false} showOfferBadges />
+        ))}
       </div>
     </section>
   )

@@ -37,7 +37,7 @@ import {
 
 function JabaAddIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M9 8.6V7.5a3 3 0 0 1 6 0v1.1" />
       <path d="M6.2 8.7h11.6l-.95 9.15A1.4 1.4 0 0 1 15.47 19H8.53a1.4 1.4 0 0 1-1.38-1.15L6.2 8.7Z" />
       <path d="M12 11.3v4.1M9.95 13.35h4.1" />
@@ -158,9 +158,9 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
     : {}
 
   const gridCard = (
-    <Card className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/30 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)]" {...enterProps}>
-      <div className="relative z-10">
-      <div className={`relative aspect-[4/3] w-full overflow-hidden bg-brand-green/[0.05] ${soldOut ? 'grayscale' : ''}`}>
+    <Card className="relative flex aspect-[174/228] h-auto w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-brand-green/30 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)]" {...enterProps}>
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <div className={`relative min-h-0 w-full flex-1 overflow-hidden bg-brand-green/[0.05] ${soldOut ? 'grayscale' : ''}`}>
         <button type="button" onClick={openDetail} className="absolute inset-0 h-full w-full touch-manipulation" aria-label={`Ver detalles de ${product.name}`}>
           <BuyerProductImage src={imageSrc} eager={eager} />
         </button>
@@ -184,7 +184,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
         <div className="pointer-events-none absolute inset-x-2 bottom-0 z-20 flex translate-y-1/2 items-center justify-end">
           <JabaAddButton
             onClick={handleAddToJaba}
-            className="pointer-events-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-[0_4px_12px_rgba(89,128,44,0.28)]"
+            className="pointer-events-auto grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-[0_4px_12px_rgba(89,128,44,0.28)]"
             aria-label={inJaba ? `${product.name} en tu jaba` : `Agregar ${product.name} a la jaba`}
           >
             <JabaAddIcon />
@@ -192,7 +192,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
         </div>
       ) : null}
     </div>
-    <div className="flex flex-1 flex-col gap-1 px-2.5 pb-2.5 pt-6">
+    <div className="flex shrink-0 flex-col gap-1 px-2.5 pb-2.5 pt-8">
       <button type="button" onClick={openDetail} className="min-w-0 text-left">
         <h3 className="min-w-0 truncate font-display text-sm font-bold leading-snug text-brand-carmelita">{product.name}</h3>
       </button>
@@ -212,7 +212,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               : 'flex min-h-0 flex-1 flex-col'
           }
         >
-          <div className="relative z-10">
+          <div className="relative z-10 flex min-h-0 flex-1 flex-col">
             <div className={buyerProductImageWrap}>
               <button type="button" onClick={openDetail} className="absolute inset-0 h-full w-full touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25" aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
                 <BuyerProductImage src={imageSrc} eager={eager} />
@@ -225,7 +225,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               <div className="pointer-events-none absolute inset-x-2 bottom-0 z-20 flex translate-y-1/2 items-center justify-end">
                 <JabaAddButton
                   onClick={handleAddToJaba}
-                  className="pointer-events-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-[0_4px_12px_rgba(89,128,44,0.28)]"
+                  className="pointer-events-auto grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-[0_4px_12px_rgba(89,128,44,0.28)]"
                   aria-label={inJaba ? `${product.name} en tu jaba` : `Agregar ${product.name} a la jaba`}
                 >
                   <JabaAddIcon />
@@ -234,7 +234,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
             ) : null}
           </div>
 
-          <button type="button" onClick={openDetail} className={`${buyerProductBody} !pt-6 w-full text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25`} aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
+          <button type="button" onClick={openDetail} className={`${buyerProductBody} !pt-8 w-full text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25`} aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
               <h3 className={buyerProductName}>{product.name}</h3>
               <BuyerProductPrices
                 prices={displayPrices}

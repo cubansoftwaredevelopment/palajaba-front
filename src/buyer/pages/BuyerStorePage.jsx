@@ -9,7 +9,7 @@ import BuyerProductCard from "../componentes/BuyerProductCard.jsx";
 import BuyerMarketplaceNav from "../componentes/BuyerMarketplaceNav.jsx";
 import BuyerShell from "../componentes/BuyerShell.jsx";
 import { BuyerEmbeddedContext } from "../componentes/buyerEmbeddedContext.js";
-import { buyerStoreFrameClass } from "../componentes/buyerStyles.js";
+import { buyerProductGrid, buyerStoreFrameClass } from "../componentes/buyerStyles.js";
 import BuyerStoreProfileHeader from "../componentes/BuyerStoreProfileHeader.jsx";
 import BuyerStoreServiceFooter from "../componentes/BuyerStoreServiceFooter.jsx";
 import StatePanel from "../../shared/componentes/StatePanel.jsx";
@@ -392,7 +392,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                     {discountedOffers.length ? (
                       <section className={regularOffers.length ? "mb-6" : ""}>
                         <h2 className="font-script text-[1.7rem] leading-none text-brand-carmelita">Ofertas con descuento</h2>
-                        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        <div className={`mt-3 ${buyerProductGrid}`}>
                           {discountedOffers.map((product, index) => (
                             <motion.div
                               key={product.id}
@@ -408,7 +408,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                       </section>
                     ) : null}
                     {regularOffers.length ? (
-                      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                      <div className={buyerProductGrid}>
                         {regularOffers.map((product, index) => (
                           <motion.div
                             key={product.id}

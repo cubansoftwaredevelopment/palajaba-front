@@ -8,6 +8,7 @@ import CatalogThemePickerModal from '../componentes/CatalogThemePickerModal.jsx'
 import CatalogThemeScope from '../componentes/CatalogThemeScope.jsx'
 import BuyerOffersSheet from '../../buyer/componentes/BuyerOffersSheet.jsx'
 import BuyerProductCard from '../../buyer/componentes/BuyerProductCard.jsx'
+import { buyerProductGrid } from '../../buyer/componentes/buyerStyles.js'
 import BuyerShell from '../../buyer/componentes/BuyerShell.jsx'
 import BuyerStoreProfileHeader from '../../buyer/componentes/BuyerStoreProfileHeader.jsx'
 import BuyerStoreServiceFooter from '../../buyer/componentes/BuyerStoreServiceFooter.jsx'
@@ -409,7 +410,7 @@ function SellerCatalogPreviewContent() {
                       {discountedOffers.length ? (
                         <section className={regularOffers.length ? 'mb-6' : ''}>
                           <h2 className="font-script text-[1.7rem] leading-none text-brand-carmelita">Ofertas con descuento</h2>
-                          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                          <div className={`mt-3 ${buyerProductGrid}`}>
                             {discountedOffers.map((product, index) => (
                               <motion.div key={product.id} className="min-w-0" initial={reducedMotion ? false : offerPop.hidden} animate={offerPop.show} transition={offerEnterTransition(index, reducedMotion)}>
                                 <BuyerProductCard product={product} layout="grid" showBuy={false} />
@@ -419,7 +420,7 @@ function SellerCatalogPreviewContent() {
                         </section>
                       ) : null}
                       {regularOffers.length ? (
-                        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        <div className={buyerProductGrid}>
                           {regularOffers.map((product, index) => (
                             <motion.div key={product.id} className="min-w-0" initial={reducedMotion ? false : offerPop.hidden} animate={offerPop.show} transition={offerEnterTransition(discountedOffers.length + index, reducedMotion)}>
                               <BuyerProductCard product={product} layout="grid" showBuy={false} />

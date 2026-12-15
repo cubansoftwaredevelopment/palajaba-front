@@ -67,7 +67,7 @@ export const buyerCapitalBadge =
   'shrink-0 rounded-full bg-brand-yellow/25 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-[0.06em] text-brand-green'
 
 export const buyerProductGrid =
-  'grid grid-cols-2 items-stretch gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-5 xl:grid-cols-4'
+  'grid w-full min-w-0 grid-cols-2 items-stretch gap-3'
 
 export const buyerHomeSections = 'flex min-w-0 flex-col gap-7 sm:gap-8'
 
@@ -92,18 +92,18 @@ export const buyerProductRowArrowLeft =
   'absolute left-0 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-brand-green/15 bg-brand-white text-brand-green shadow-[0_4px_14px_rgba(89,128,44,0.14)] transition-[transform,background-color,box-shadow] duration-200 touch-manipulation active:scale-95 active:bg-brand-yellow/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 sm:h-10 sm:w-10 lg:hover:-translate-y-1/2 lg:hover:scale-105 lg:hover:shadow-[0_6px_18px_rgba(89,128,44,0.18)]'
 
 export const buyerProductRowItem =
-  'flex h-auto w-[11rem] shrink-0 snap-start flex-col self-stretch sm:w-[11.5rem]'
+  'flex h-[228px] w-[174px] shrink-0 snap-start flex-col self-stretch'
 
 export const buyerTwoUpRowItem =
-  'flex h-auto w-[calc(50%_-_0.375rem)] shrink-0 snap-start flex-col self-stretch'
+  'flex h-[228px] w-[174px] shrink-0 snap-start flex-col self-stretch'
 
 export const buyerProductCard =
-  'group relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/30 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)] transition-shadow touch-manipulation sm:hover:shadow-[0_6px_22px_rgba(89,128,44,0.11)]'
+  'group relative flex aspect-[174/228] h-auto w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-brand-green/30 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)] transition-shadow touch-manipulation sm:hover:shadow-[0_6px_22px_rgba(89,128,44,0.11)]'
 
-export const buyerProductCardCompact = `${buyerProductCard} w-full`
+export const buyerProductCardCompact = buyerProductCard
 
 export const buyerProductImageWrap =
-  'relative aspect-[5/6] w-full overflow-hidden bg-gradient-to-b from-brand-green/[0.03] to-brand-green/[0.07]'
+  'relative min-h-0 w-full flex-1 overflow-hidden bg-gradient-to-b from-brand-green/[0.03] to-brand-green/[0.07]'
 
 export const buyerProductImageSpinner =
   'h-8 w-8 animate-spin rounded-full border-2 border-brand-green/20 border-t-brand-green'

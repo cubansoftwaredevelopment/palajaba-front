@@ -8,6 +8,7 @@ import BuyerHeaderSearch from "../componentes/BuyerHeaderSearch.jsx";
 import BuyerOffersSheet from "../componentes/BuyerOffersSheet.jsx";
 import BuyerFeedFooter from "../componentes/BuyerFeedFooter.jsx";
 import BuyerProductCard from "../componentes/BuyerProductCard.jsx";
+import { buyerProductGrid } from "../componentes/buyerStyles.js";
 import StoreMark from "../componentes/StoreMark.jsx";
 import { MARKETPLACE_CATEGORY_EVENT } from "../componentes/BuyerMarketplaceNav.jsx";
 import { BuyerSearchResults } from "../componentes/BuyerMarketplaceSearch.jsx";
@@ -827,7 +828,7 @@ function BuyerHomeContent({ preview = null }) {
                 <p className="px-4 py-8 text-center text-sm text-brand-carmelita">No hay tiendas en esta zona.</p>
               ) : null}
               {gridProducts.length ? (
-                <div className="grid grid-cols-2 gap-3 px-4 lg:grid-cols-4">
+                <div className={`${buyerProductGrid} px-4`}>
                   {gridProducts.map((product, index) => (
                     <motion.div
                       key={product.id}
