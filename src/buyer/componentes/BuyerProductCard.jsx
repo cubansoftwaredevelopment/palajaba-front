@@ -151,8 +151,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   const noHomeDelivery = product.offers_delivery === false || pickup.requiresPickup
   const canPurchase = isProductPurchasable(product)
   const soldOut = isProductSoldOut(product)
-  const acceptedCurrencies = Array.isArray(product.accepted_currencies) ? product.accepted_currencies.filter(Boolean) : []
-  const acceptLabel = discountPercent && acceptedCurrencies.length ? `Acepta ${acceptedCurrencies.join(' · ')}` : ''
+  const acceptLabel = acceptedCurrenciesLabel(product)
   const reduced = useReducedMotion()
   const entering = Number.isInteger(enterIndex)
   const Card = entering ? motion.article : 'article'

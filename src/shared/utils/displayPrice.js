@@ -31,13 +31,19 @@ export function productAcceptedCurrencies(product) {
   return [...new Set(codes.map((code) => String(code || '').trim().toUpperCase()).filter(Boolean))]
 }
 
-export function acceptedCurrenciesLabel(product) {
-  const codes = productAcceptedCurrencies(product)
+export function feedAcceptedCurrencyCodes(product) {
+  const codes = new Set(productAcceptedCurrencies(product))
+  const takesDollars = codes.has('USD') || codes.has('QUSD')
+  if (product?.store?.qvapay_enabled && takesDollars) codes.add('QUSD')
   const order = DISPLAY_CURRENCIES.map((item) => item.code)
-  const ordered = [
-    ...order.filter((code) => codes.includes(code)),
-    ...codes.filter((code) => !order.includes(code)),
+  return [
+    ...order.filter((code) => codes.has(code)),
+    ...[...codes].filter((code) => !order.includes(code)),
   ]
+}
+
+export function acceptedCurrenciesLabel(product) {
+  const ordered = feedAcceptedCurrencyCodes(product)
   return ordered.length ? `Acepta ${ordered.join(' · ')}` : ''
 }
 

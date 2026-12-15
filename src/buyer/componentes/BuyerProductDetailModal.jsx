@@ -7,7 +7,7 @@ import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { useDisplayedLocation } from '../context/context.js'
 import { buildProductShareMessage, buildProductShareUrl } from '../utils/buyerShare.js'
 import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
-import { acceptedCurrenciesLabel, feedOfferPrice, productAcceptedCurrencies } from '../../shared/utils/displayPrice.js'
+import { acceptedCurrenciesLabel, feedAcceptedCurrencyCodes, feedOfferPrice, productAcceptedCurrencies } from '../../shared/utils/displayPrice.js'
 import { productDiscountPercent, productSaleAmount } from '../../products/context/context.js'
 import { formatPrice } from '../../shared/utils/money.js'
 import { isProductPurchasable, isProductSoldOut, getProductPickupDisplay, productDetailStockLabel } from '../../products/utils/marketplaceProduct.js'
@@ -130,7 +130,7 @@ export default function BuyerProductDetailModal({
   const description = product.description?.trim() ?? ''
   const hasLongDescription = description.length > DESCRIPTION_PREVIEW_LENGTH
   const discountPercent = productDiscountPercent(product)
-  const currencies = Array.isArray(product.accepted_currencies) ? product.accepted_currencies.filter(Boolean) : []
+  const currencies = feedAcceptedCurrencyCodes(product)
   const store = product.store
   const navigate = useNavigate()
   const storePath = resolveBuyerProductStorePath(store)
@@ -339,7 +339,7 @@ export default function BuyerProductDetailModal({
                 <p className="inline-flex rounded-full bg-brand-yellow px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-brand-green">{product.category_name}</p>
               ) : null}
               <h2 id="buyer-product-detail-title" className={`${buyerProductDetailName} !mt-0 !text-brand-carmelita`}>{product.name}</h2>
-              <BuyerProductPrices prices={displayPrices} priceClassName={`${buyerProductDetailPrice} !mt-0`} acceptLabel={discountPercent && currencies.length ? `Acepta ${currencies.join(' · ')}` : ''} />
+              <BuyerProductPrices prices={displayPrices} priceClassName={`${buyerProductDetailPrice} !mt-0`} acceptLabel={acceptedCurrenciesLabel(product)} />
               {convertedFromBase ? (
                 <p className="text-xs font-medium text-brand-carmelita/75">
                   Precio en tienda: {formatPrice(productSaleAmount(product), product.base_currency)}
