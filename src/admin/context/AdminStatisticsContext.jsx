@@ -18,7 +18,7 @@ import {
   fetchAdminTrafficLocations,
   fetchAdminTrafficPatterns,
 } from '../api.js'
-import { POLL_MS, buildChartQuery, buildMonthQuery, isMultiDayRange, periodLabel } from '../utils/adminStatistics.js'
+import { POLL_MS, buildChartQuery, isMultiDayRange, periodLabel } from '../utils/adminStatistics.js'
 
 const AdminStatisticsContext = createContext(null)
 
@@ -97,14 +97,13 @@ export function AdminStatisticsProvider({ children }) {
 
       const token = getAdminToken()
       const query = chartQuery
-      const monthQuery = buildMonthQuery(query)
       const jobs = [
-        () => fetchAdminStats(token),
-        () => fetchAdminBusinessesByProvince(token),
+        () => fetchAdminStats(token, query),
+        () => fetchAdminBusinessesByProvince(token, query),
         () => fetchAdminRevenueChart(token, query),
         () => fetchAdminTrafficChart(token, query),
-        () => fetchAdminTrafficLocations(token, monthQuery),
-        () => fetchAdminTrafficPatterns(token, monthQuery),
+        () => fetchAdminTrafficLocations(token, query),
+        () => fetchAdminTrafficPatterns(token, query),
         () => fetchAdminOrdersChart(token, query),
         () => fetchAdminOrderSalesChart(token, query),
         () => fetchAdminOrdersTopBusinesses(token, query),
@@ -247,7 +246,11 @@ export function AdminStatisticsProvider({ children }) {
     ],
   )
 
-  return <AdminStatisticsContext.Provider value={value}>{children}</AdminStatisticsContext.Provider>
+  return (
+    <AdminStatisticsContext.Provider value={value}>
+      {typeof children === 'function' ? children(value) : children}
+    </AdminStatisticsContext.Provider>
+  )
 }
 
 export function useAdminStatistics() {

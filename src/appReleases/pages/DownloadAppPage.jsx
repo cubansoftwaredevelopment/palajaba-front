@@ -99,6 +99,7 @@ function PlatformBadge({ mains }) {
 export default function DownloadAppPage() {
   const [mains, setMains] = useState(null)
   const [busy, setBusy] = useState('')
+  const [downloadError, setDownloadError] = useState('')
   const platform = getNativePlatformKey()
   const isIosDevice = platform === 'ios'
 
@@ -117,6 +118,7 @@ export default function DownloadAppPage() {
   }
 
   async function handleDownload(platform, release, fallbackHref) {
+    setDownloadError('')
     setBusy(platform)
     try {
       if (release) {
@@ -124,6 +126,8 @@ export default function DownloadAppPage() {
         return
       }
       if (fallbackHref) window.location.assign(fallbackHref)
+    } catch (err) {
+      setDownloadError(err?.message || 'No pudimos descargar la app.')
     } finally {
       setBusy('')
     }
@@ -201,6 +205,9 @@ export default function DownloadAppPage() {
 
           <div className="mt-8 hidden w-full sm:block">
             <DownloadButtons mains={mains} busy={busy} onDownload={handleDownload} platform={platform} />
+            {downloadError ? (
+              <p className="mt-3 text-sm text-brand-carmelita" role="alert">{downloadError}</p>
+            ) : null}
           </div>
 
           <details className="group mt-6 w-full text-left" open={isIosDevice || undefined}>
@@ -248,6 +255,9 @@ export default function DownloadAppPage() {
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-brand-green/10 bg-brand-white/95 px-5 py-3 backdrop-blur-md pb-[max(0.75rem,var(--safe-bottom))] sm:hidden">
         <DownloadButtons mains={mains} busy={busy} onDownload={handleDownload} platform={platform} />
+        {downloadError ? (
+          <p className="mt-2 text-center text-xs text-brand-carmelita" role="alert">{downloadError}</p>
+        ) : null}
         <p className="mt-2 text-center text-[0.65rem] text-brand-carmelita/70">{BRAND_NAME}</p>
       </div>
     </div>

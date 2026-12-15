@@ -93,7 +93,7 @@ export default function AdminTrafficPatternsChart({ data, loading, error }) {
 
       {!loading && !error && !hasData ? (
         <p className={`rounded-xl border border-zinc-800/80 bg-zinc-900/40 px-4 py-8 text-center text-sm ${adminSubtle}`}>
-          Aún no hay datos de horarios este mes.
+          Aún no hay datos de horarios en este periodo.
         </p>
       ) : null}
 

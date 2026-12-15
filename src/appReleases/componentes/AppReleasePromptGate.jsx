@@ -46,6 +46,7 @@ export default function AppReleasePromptGate() {
   const [mainRelease, setMainRelease] = useState(null)
   const [updatePlatform, setUpdatePlatform] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [updateError, setUpdateError] = useState('')
   const [bouncePlatform, setBouncePlatform] = useState('')
   const [promptTick, setPromptTick] = useState(0)
   const [forceUpdateCheck, setForceUpdateCheck] = useState(false)
@@ -270,11 +271,11 @@ export default function AppReleasePromptGate() {
     setUpdateOpen(false)
   }
 
-  function handleDownload(platform, release, fallbackHref) {
+  async function handleDownload(platform, release, fallbackHref) {
     setBouncePlatform(platform)
     rememberDownloadPromptDismissed()
     if (release) {
-      void startAppReleaseDownload(release)
+      await startAppReleaseDownload(release)
       return
     }
     if (fallbackHref) window.location.assign(fallbackHref)
@@ -282,9 +283,12 @@ export default function AppReleasePromptGate() {
 
   async function handleUpdate() {
     if (!mainRelease) return
+    setUpdateError('')
     setBusy(true)
     try {
       await startAppReleaseDownload(mainRelease)
+    } catch (err) {
+      setUpdateError(err?.message || 'No pudimos descargar la app.')
     } finally {
       setBusy(false)
     }
@@ -309,6 +313,7 @@ export default function AppReleasePromptGate() {
           mainRelease={mainRelease}
           platform={updatePlatform || mainRelease.platform}
           busy={busy}
+          error={updateError}
           onUpdate={handleUpdate}
         />
       ) : null}

@@ -24,7 +24,7 @@ import {
 } from '../componentes/adminStyles.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import { formatPrice } from '../../shared/utils/money.js'
-import { AdminStatisticsProvider, useAdminStatistics } from '../context/AdminStatisticsContext'
+import { AdminStatisticsProvider } from '../context/AdminStatisticsContext'
 
 const METRIC_ACCENTS = {
   payments: 'border-t-brand-green',
@@ -61,44 +61,43 @@ function MetricCard({ label, hint, value, subvalue, comingSoon, accent = 'paymen
   )
 }
 
-function AdminStatsView() {
-  const {
-    granularity,
-    setGranularity,
-    range,
-    setRange,
-    stats,
-    provinceStats,
-    revenueChart,
-    trafficChart,
-    trafficLocations,
-    trafficPatterns,
-    ordersChart,
-    salesChart,
-    topBusinesses,
-    topSoldProducts,
-    topPopularProducts,
-    ordersLocations,
-    deliveryMap,
-    deviceStats,
-    loading,
-    chartsLoading,
-    error,
-    revenueError,
-    trafficError,
-    locationsError,
-    patternsError,
-    ordersError,
-    salesError,
-    topBusinessesError,
-    topSoldError,
-    topPopularError,
-    ordersLocationsError,
-    deliveryMapError,
-    devicesError,
-    pulling,
-    multiDay,
-  } = useAdminStatistics()
+function AdminStatsView({
+  granularity,
+  setGranularity,
+  range,
+  setRange,
+  stats,
+  provinceStats,
+  revenueChart,
+  trafficChart,
+  trafficLocations,
+  trafficPatterns,
+  ordersChart,
+  salesChart,
+  topBusinesses,
+  topSoldProducts,
+  topPopularProducts,
+  ordersLocations,
+  deliveryMap,
+  deviceStats,
+  loading,
+  chartsLoading,
+  error,
+  revenueError,
+  trafficError,
+  locationsError,
+  patternsError,
+  ordersError,
+  salesError,
+  topBusinessesError,
+  topSoldError,
+  topPopularError,
+  ordersLocationsError,
+  deliveryMapError,
+  devicesError,
+  pulling,
+  multiDay,
+}) {
 
   return (
     <main className={adminSection}>
@@ -122,8 +121,8 @@ function AdminStatsView() {
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-8">
             <MetricCard
               accent="payments"
-              label="Pagos del mes"
-              hint="Monto total registrado al aprobar o renovar tiendas este mes"
+              label="Pagos del periodo"
+              hint="Monto registrado al aprobar o renovar tiendas en el periodo"
               value={formatPrice(stats?.payments_total_cup ?? 0, 'CUP')}
               subvalue={
                 stats
@@ -134,51 +133,51 @@ function AdminStatsView() {
             <MetricCard
               accent="payments"
               label="Monto movido en la plataforma"
-              hint="Pedidos completados, artículos más mensajería este mes"
+              hint="Pedidos completados en el periodo, artículos más mensajería"
               value={(stats?.platform_moved_by_currency ?? []).map((item) => formatPrice(item.total, item.currency)).join(' · ') || '0'}
             />
             <MetricCard
               accent="pending"
               label="Pedidos sin confirmar"
-              hint="Importe de artículos esperando confirmación de la tienda"
+              hint="Artículos de pedidos creados en el periodo que siguen sin confirmar"
               value={(stats?.unconfirmed_orders_by_currency ?? []).map((item) => formatPrice(item.total, item.currency)).join(' · ') || '0'}
               subvalue={stats ? `${Number(stats.unconfirmed_orders_count ?? 0)} pedido${Number(stats.unconfirmed_orders_count ?? 0) === 1 ? '' : 's'}` : undefined}
             />
             <MetricCard
               accent="pending"
               label="Pedidos cancelados"
-              hint="Importe de artículos en pedidos cancelados, por moneda"
+              hint="Artículos de pedidos cancelados en el periodo, por moneda"
               value={(stats?.cancelled_orders_by_currency ?? []).map((item) => formatPrice(item.total, item.currency)).join(' · ') || '0'}
               subvalue={stats ? `${Number(stats.cancelled_orders_count ?? 0)} pedido${Number(stats.cancelled_orders_count ?? 0) === 1 ? '' : 's'}` : undefined}
             />
             <MetricCard
               accent="traffic"
               label="Tráfico marketplace"
-              hint="Visitantes únicos (sesión/día) en /comprar este mes"
+              hint="Visitantes únicos (sesión/día) en /comprar en el periodo"
               value={String(stats?.marketplace_visits ?? 0)}
             />
             <MetricCard
               accent="stores"
               label="Tiendas activas"
-              hint="Suscripción vigente hoy"
+              hint="Aprobadas con suscripción vigente en el periodo"
               value={String(stats?.active_stores ?? 0)}
             />
             <MetricCard
               accent="pending"
               label="Solicitudes pendientes"
-              hint="Por revisar y aprobar"
+              hint="Creadas en el periodo y aún sin aprobar"
               value={String(stats?.pending_registrations ?? 0)}
             />
             <MetricCard
               accent="products"
               label="Productos visibles vs existentes"
-              hint="Visibles en tiendas activas / total de productos en la plataforma"
+              hint="Al cierre del periodo: visibles en tiendas activas / con nombre y sin borrar"
               value={`${stats?.products_visible ?? 0} / ${stats?.products_existing ?? stats?.published_products ?? 0}`}
             />
             <MetricCard
               accent="orders"
               label="Pedidos realizados"
-              hint="Compras registradas en la plataforma"
+              hint="Pedidos creados en el periodo"
               value={String(stats?.orders_total ?? 0)}
             />
           </div>
@@ -260,9 +259,5 @@ function AdminStatsView() {
 }
 
 export default function AdminStats() {
-  return (
-    <AdminStatisticsProvider>
-      <AdminStatsView />
-    </AdminStatisticsProvider>
-  )
+  return <AdminStatisticsProvider>{(statsApi) => <AdminStatsView {...statsApi} />}</AdminStatisticsProvider>
 }

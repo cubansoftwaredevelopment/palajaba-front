@@ -49,7 +49,7 @@ export default function AdminDevicesSection({ data, loading, error, multiDay }) 
       <div className="mb-4">
         <h3 className="text-sm font-medium text-zinc-50">Dispositivos</h3>
         <p className={`mt-1.5 text-xs leading-relaxed ${adminSubtle}`}>
-          App y navegadores. Un dispositivo activo avisó en los últimos 90 segundos.
+          App y navegadores vistos en el periodo. En vivo solo si el periodo incluye ahora: avisó en los últimos 90 segundos.
         </p>
       </div>
 
@@ -70,7 +70,7 @@ export default function AdminDevicesSection({ data, loading, error, multiDay }) 
           <p className="mt-1 text-2xl font-semibold tabular-nums text-zinc-50">
             {loading && !data ? '…' : formatCount(data?.registered ?? 0)}
           </p>
-          <p className={`mt-1 text-xs ${adminSubtle}`}>Vistos alguna vez</p>
+          <p className={`mt-1 text-xs ${adminSubtle}`}>Vistos en el periodo</p>
         </div>
       </div>
 

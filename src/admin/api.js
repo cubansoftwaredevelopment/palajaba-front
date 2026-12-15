@@ -325,10 +325,10 @@ function appendChartWindow(params, { year, month, start, end } = {}) {
   if (month != null) params.set('month', String(month))
 }
 
-export function fetchAdminStats(token, { year, month } = {}) {
+export function fetchAdminStats(token, { granularity, year, month, start, end } = {}) {
   const params = new URLSearchParams()
-  if (year != null) params.set('year', String(year))
-  if (month != null) params.set('month', String(month))
+  if (granularity) params.set('granularity', granularity)
+  appendChartWindow(params, { year, month, start, end })
   const query = params.toString() ? `?${params.toString()}` : ''
 
   return request(`/api/admin/stats/summary${query}`, {
@@ -336,8 +336,13 @@ export function fetchAdminStats(token, { year, month } = {}) {
   })
 }
 
-export function fetchAdminBusinessesByProvince(token) {
-  return request('/api/admin/stats/businesses-by-province', {
+export function fetchAdminBusinessesByProvince(token, { granularity, year, month, start, end } = {}) {
+  const params = new URLSearchParams()
+  if (granularity) params.set('granularity', granularity)
+  appendChartWindow(params, { year, month, start, end })
+  const query = params.toString() ? `?${params.toString()}` : ''
+
+  return request(`/api/admin/stats/businesses-by-province${query}`, {
     headers: authHeaders(token),
   })
 }
@@ -360,8 +365,9 @@ export function fetchAdminTrafficChart(token, { granularity, year, month, start,
   })
 }
 
-export function fetchAdminTrafficLocations(token, { year, month, start, end } = {}) {
+export function fetchAdminTrafficLocations(token, { granularity, year, month, start, end } = {}) {
   const params = new URLSearchParams()
+  if (granularity) params.set('granularity', granularity)
   appendChartWindow(params, { year, month, start, end })
   const query = params.toString() ? `?${params.toString()}` : ''
 
@@ -370,8 +376,9 @@ export function fetchAdminTrafficLocations(token, { year, month, start, end } = 
   })
 }
 
-export function fetchAdminTrafficPatterns(token, { year, month, start, end } = {}) {
+export function fetchAdminTrafficPatterns(token, { granularity, year, month, start, end } = {}) {
   const params = new URLSearchParams()
+  if (granularity) params.set('granularity', granularity)
   appendChartWindow(params, { year, month, start, end })
   const query = params.toString() ? `?${params.toString()}` : ''
 
@@ -407,41 +414,41 @@ export function fetchAdminDeviceStats(token, { granularity, year, month, start, 
   })
 }
 
-export function fetchAdminOrdersTopBusinesses(token, { granularity, start, end } = {}) {
+export function fetchAdminOrdersTopBusinesses(token, { granularity, year, month, start, end } = {}) {
   const params = new URLSearchParams({ granularity })
-  appendChartWindow(params, { start, end })
+  appendChartWindow(params, { year, month, start, end })
   return request(`/api/admin/stats/orders/top-businesses?${params.toString()}`, {
     headers: authHeaders(token),
   })
 }
 
-export function fetchAdminTopSoldProducts(token, { granularity, start, end } = {}) {
+export function fetchAdminTopSoldProducts(token, { granularity, year, month, start, end } = {}) {
   const params = new URLSearchParams({ granularity })
-  appendChartWindow(params, { start, end })
+  appendChartWindow(params, { year, month, start, end })
   return request(`/api/admin/stats/products/sold?${params.toString()}`, {
     headers: authHeaders(token),
   })
 }
 
-export function fetchAdminTopPopularProducts(token, { granularity, start, end } = {}) {
+export function fetchAdminTopPopularProducts(token, { granularity, year, month, start, end } = {}) {
   const params = new URLSearchParams({ granularity })
-  appendChartWindow(params, { start, end })
+  appendChartWindow(params, { year, month, start, end })
   return request(`/api/admin/stats/products/popular?${params.toString()}`, {
     headers: authHeaders(token),
   })
 }
 
-export function fetchAdminOrdersLocations(token, { granularity, start, end } = {}) {
+export function fetchAdminOrdersLocations(token, { granularity, year, month, start, end } = {}) {
   const params = new URLSearchParams({ granularity })
-  appendChartWindow(params, { start, end })
+  appendChartWindow(params, { year, month, start, end })
   return request(`/api/admin/stats/orders/locations?${params.toString()}`, {
     headers: authHeaders(token),
   })
 }
 
-export function fetchAdminDeliveryMap(token, { granularity, start, end } = {}) {
+export function fetchAdminDeliveryMap(token, { granularity, year, month, start, end } = {}) {
   const params = new URLSearchParams({ granularity })
-  appendChartWindow(params, { start, end })
+  appendChartWindow(params, { year, month, start, end })
   return request(`/api/admin/stats/orders/delivery-map?${params.toString()}`, {
     headers: authHeaders(token),
   })

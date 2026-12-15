@@ -20,9 +20,10 @@ function readBlobAsBase64(blob) {
   })
 }
 
-function safeFileName(filename) {
+function safeFileName(filename, { preserveExtension = false } = {}) {
   const cleaned = String(filename || 'documento.pdf').replace(/[^\w.\-]+/g, '_')
-  return cleaned.toLowerCase().endsWith('.pdf') ? cleaned : `${cleaned}.pdf`
+  if (preserveExtension || cleaned.toLowerCase().endsWith('.pdf')) return cleaned
+  return `${cleaned}.pdf`
 }
 
 function isShareCancel(error) {
@@ -30,8 +31,8 @@ function isShareCancel(error) {
   return message.includes('cancel') || message.includes('abort')
 }
 
-async function downloadBlobOnCapacitor(blob, filename) {
-  const path = safeFileName(filename)
+async function downloadBlobOnCapacitor(blob, filename, options) {
+  const path = safeFileName(filename, options)
   const data = await readBlobAsBase64(blob)
   await Filesystem.writeFile({
     path,
@@ -54,7 +55,7 @@ async function downloadBlobOnCapacitor(blob, filename) {
   }
 }
 
-export async function downloadBlob(blob, filename, mimeType = blob.type || 'application/octet-stream') {
+export async function downloadBlob(blob, filename, mimeType = blob.type || 'application/octet-stream', options = {}) {
   if (isNativeAppShell()) {
     const base64 = await readBlobAsBase64(blob)
     window.PalaJabaApp.postMessage(
@@ -69,7 +70,7 @@ export async function downloadBlob(blob, filename, mimeType = blob.type || 'appl
   }
 
   if (Capacitor.isNativePlatform()) {
-    await downloadBlobOnCapacitor(blob, filename)
+    await downloadBlobOnCapacitor(blob, filename, options)
     return
   }
 

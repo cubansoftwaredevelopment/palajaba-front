@@ -28,7 +28,7 @@ function AppleIcon() {
   )
 }
 
-export function UpdateModal({ onClose, nativeVersion, mainRelease, platform, busy, onUpdate }) {
+export function UpdateModal({ onClose, nativeVersion, mainRelease, platform, busy, error, onUpdate }) {
   const titleId = useId()
   const exitMs = useSheetExitMs()
   const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
@@ -93,6 +93,9 @@ export function UpdateModal({ onClose, nativeVersion, mainRelease, platform, bus
                 En este dispositivo tienes la versión {nativeVersion || '—'}. Ya está disponible la{' '}
                 {mainRelease.version} para {label}.
               </p>
+              {error ? (
+                <p className="mt-3 max-w-sm text-sm text-brand-carmelita" role="alert">{error}</p>
+              ) : null}
             </div>
           </div>
 

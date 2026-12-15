@@ -68,6 +68,7 @@ function PlatformDownloadButton({ label, version, bouncing, onClick, icon, ariaL
 export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, platform = null }) {
   const titleId = useId()
   const exitMs = useSheetExitMs()
+  const [downloadError, setDownloadError] = useState('')
   const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
 
   const android = mains?.android || null
@@ -89,9 +90,14 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
     }
   }, [dismiss])
 
-  function handlePlatformDownload(platform, release, href) {
-    onDownload(platform, release, href)
-    window.setTimeout(() => dismiss(), 220)
+  async function handlePlatformDownload(platform, release, href) {
+    setDownloadError('')
+    try {
+      await onDownload(platform, release, href)
+      window.setTimeout(() => dismiss(), 220)
+    } catch (err) {
+      setDownloadError(err?.message || 'No pudimos descargar la app.')
+    }
   }
 
   return (
@@ -152,6 +158,9 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
                       ? 'Descarga la app para iOS y compra o vende con más comodidad.'
                       : 'Pronto podrás descargar la app móvil.'}
               </p>
+              {downloadError ? (
+                <p className="mt-3 max-w-sm text-sm text-brand-carmelita" role="alert">{downloadError}</p>
+              ) : null}
               <Link
                 to="/aplicacion"
                 onClick={dismiss}
@@ -330,11 +339,11 @@ export default function AppDownloadPrompt({ variant = 'header', open: openProp =
     else setOpenState(false)
   }
 
-  function handleDownload(platform, release, fallbackHref) {
+  async function handleDownload(platform, release, fallbackHref) {
     setBouncePlatform(platform)
     rememberDownloadPromptDismissed()
     if (release) {
-      void startAppReleaseDownload(release)
+      await startAppReleaseDownload(release)
       return
     }
     if (fallbackHref) window.location.assign(fallbackHref)

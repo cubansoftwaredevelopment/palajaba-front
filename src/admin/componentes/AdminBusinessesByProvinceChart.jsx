@@ -84,7 +84,7 @@ export default function AdminBusinessesByProvinceChart({ data, loading }) {
       <div className="mb-4">
         <h3 className="text-sm font-medium text-zinc-50">Negocios por provincia</h3>
         <p className={`mt-1.5 text-xs leading-relaxed ${adminSubtle}`}>
-          Tiendas aprobadas con provincia configurada en su perfil.
+          Tiendas aprobadas que existían al cierre del periodo.
           {withoutLocation > 0
             ? ` ${withoutLocation} aprobada${withoutLocation === 1 ? '' : 's'} sin ubicación aún.`
             : ''}

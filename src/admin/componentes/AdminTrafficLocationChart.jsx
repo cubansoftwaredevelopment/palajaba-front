@@ -59,7 +59,7 @@ export default function AdminTrafficLocationChart({ data, loading, error }) {
       <div className="mb-4">
         <h3 className="text-sm font-medium text-zinc-50">De dónde vienen</h3>
         <p className={`mt-1.5 text-xs leading-relaxed ${adminSubtle}`}>
-          Provincia y municipio que eligieron al entrar a comprar este mes.
+          Provincia y municipio que eligieron al entrar a comprar en el periodo.
         </p>
       </div>
 
@@ -78,7 +78,7 @@ export default function AdminTrafficLocationChart({ data, loading, error }) {
 
       {!loading && !error && !hasData ? (
         <p className={`rounded-xl border border-zinc-800/80 bg-zinc-900/40 px-4 py-8 text-center text-sm ${adminSubtle}`}>
-          Aún no hay visitas con ubicación este mes.
+          Aún no hay visitas con ubicación en este periodo.
         </p>
       ) : null}
 

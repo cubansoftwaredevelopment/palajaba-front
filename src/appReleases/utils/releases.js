@@ -1,5 +1,9 @@
 import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
+import { ApiError, parseApiErrorDetail } from '../../api/client.js'
+import { downloadBlob } from '../../shared/utils/downloadFile.js'
+import { getGestorToken } from '../../gestor/utils/gestorAuth.js'
+import { getMensajeroToken } from '../../mensajeros/utils/session.js'
 import {
   fetchAppReleasePromptStatus,
   fetchMainAppReleases,
@@ -85,7 +89,7 @@ export function platformLabel(platform) {
 }
 
 export function sessionTokenForAppDownload() {
-  return getCustomerToken() || getSellerToken() || null
+  return getCustomerToken() || getSellerToken() || getGestorToken() || getMensajeroToken() || null
 }
 
 export function releaseFileHref(release) {
@@ -126,19 +130,30 @@ export function androidDownloadFallbackHref(mains) {
   return releaseFileHref(mains?.android) || APP_DOWNLOAD_URL
 }
 
-export function startAppReleaseDownload(release) {
+export async function startAppReleaseDownload(release) {
   if (!release?.id) return
   const href = releaseFileHref(release)
   if (!href) return
-  const anchor = document.createElement('a')
-  anchor.href = href
-  anchor.download = release.original_filename || ''
-  anchor.rel = 'noopener'
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-
   const token = sessionTokenForAppDownload()
+  const response = await fetch(href, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!response.ok) {
+    let message = 'No pudimos descargar la app.'
+    try {
+      const body = await response.json()
+      const parsed = parseApiErrorDetail(body?.detail)
+      if (parsed.message) message = parsed.message
+    } catch {
+      /* el límite también llega como texto */
+    }
+    throw new ApiError(message, { status: response.status })
+  }
+  const blob = await response.blob()
+  await downloadBlob(blob, release.original_filename || 'app.bin', blob.type || 'application/octet-stream', {
+    preserveExtension: true,
+  })
+
   if (token) {
     void recordAppReleaseDownload(token, release.id).catch(() => {
       /* la descarga sigue aunque falle el registro */

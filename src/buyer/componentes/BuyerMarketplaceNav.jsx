@@ -563,7 +563,7 @@ function BuyerMarketplaceNavContent({
         contactLabel={contactLabel}
         openHelp={openHelp}
         helpJumping={helpJumping}
-        showJaba={route.pathname !== '/inicio'}
+        showJaba={route.pathname !== '/inicio' && route.pathname !== '/oferta-especial'}
       />
       <AboutAppOffcanvas open={aboutOpen} onClose={() => setAboutOpen(false)} />
       {downloadOpen ? <AppDownloadPrompt variant="dialog" open={downloadOpen} onClose={() => setDownloadOpen(false)} /> : null}

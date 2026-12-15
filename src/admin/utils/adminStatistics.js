@@ -38,17 +38,6 @@ export function buildChartQuery(granularity, range) {
   }
 }
 
-export function buildMonthQuery(query) {
-  if (query.start && query.end) {
-    return { start: query.start, end: query.end }
-  }
-  const now = new Date()
-  return {
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-  }
-}
-
 export function periodLabel(stats) {
   if (!stats) return ''
   return `${MONTH_NAMES[stats.month - 1]} ${stats.year}`
