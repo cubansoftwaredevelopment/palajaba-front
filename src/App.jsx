@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom'
 import RouteMotion, { isBuyerMotionPath } from './motion/RouteMotion'
 import { useHorizontalSwipeNav } from './motion/useHorizontalSwipeNav.js'
@@ -87,6 +87,11 @@ function RootLayout() {
   const motionPath = isBuyerMotionPath(location.pathname)
   useHorizontalSwipeNav()
   useDeviceBackButtonDispatcher()
+
+  useLayoutEffect(() => {
+    const admin = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
+    document.documentElement.classList.toggle('app-frame', !admin)
+  }, [location.pathname])
 
   useEffect(() => {
     const syncSeller = () => setSellerSignedIn(isSellerAuthenticated())

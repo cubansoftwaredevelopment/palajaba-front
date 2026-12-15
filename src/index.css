@@ -18,6 +18,7 @@
 }
 
 :root {
+  --app-max-width: 443px;
   --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --buyer-nav-space: calc(3.125rem + var(--safe-bottom));
@@ -1407,4 +1408,44 @@ button.jaba-remove-btn:active:not(:disabled) {
 .map-allows-page-scroll .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan,
 .map-allows-page-scroll .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas {
   touch-action: pan-y pinch-zoom;
+}
+
+html.app-frame {
+  background: #e6e1d2;
+}
+
+html.app-frame body {
+  background: transparent;
+}
+
+html.app-frame #root {
+  width: 100%;
+  max-width: var(--app-max-width);
+  min-height: 100dvh;
+  margin-inline: auto;
+  background: #fdfbf2;
+}
+
+html.app-frame #boot-splash,
+html.app-frame .fixed.inset-0,
+html.app-frame .fixed.inset-x-0,
+html.app-frame .fixed.left-0.right-0 {
+  left: 0;
+  right: 0;
+  width: min(100%, var(--app-max-width));
+  max-width: var(--app-max-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+html.app-frame .fixed.left-0:not(.right-0):not(.inset-0):not(.inset-x-0) {
+  margin-left: max(0px, calc(50% - (var(--app-max-width) / 2)));
+}
+
+html.app-frame .fixed[class*='left-']:not(.inset-0):not(.inset-x-0):not(.right-0):not(.left-0) {
+  margin-left: max(0px, calc(50% - (var(--app-max-width) / 2)));
+}
+
+html.app-frame .fixed[class*='right-']:not(.inset-0):not(.inset-x-0):not(.left-0) {
+  margin-right: max(0px, calc(50% - (var(--app-max-width) / 2)));
 }

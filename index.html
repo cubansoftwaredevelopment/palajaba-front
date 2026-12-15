@@ -8,7 +8,7 @@
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#59802c" />
-    <script>document.documentElement.classList.add('js')</script>
+    <script>document.documentElement.classList.add('js');if(!location.pathname.startsWith('/admin'))document.documentElement.classList.add('app-frame')</script>
     <style>
       html.js .seo-prerender { display: none !important; }
       #boot-splash {
