@@ -43,7 +43,7 @@ export function searchManualOrderProductsInCatalog(catalog, query = '') {
   return searchManualOrderProductList(products, query, hasProducts)
 }
 
-const PAYMENT_CURRENCIES = ['CUP', 'USD', 'EUR', 'MLC', 'QUSD']
+const PAYMENT_CURRENCIES = ['CUP', 'USD', 'EUR', 'QUSD']
 
 export function getProductSearchStatus({
   query = '',

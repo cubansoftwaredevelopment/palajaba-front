@@ -11,6 +11,7 @@ import {
 } from '../context/context.js'
 import { getAdditionalMunicipalities, getBuyerLocation, resolveBuyerEntryPath, setMarketplaceCategoryFilter } from '../utils/buyerLocation.js'
 import { marketplaceCategoryPath, resolveMarketplaceCategory, storeCategoryPath } from '../utils/marketplaceCategory.js'
+import { storePathHidesCart } from '../../seller/utils/storePages.js'
 import { storeGestorPublicPath, storePublicPath } from '../../seller/utils/storeSlug.js'
 import { getSellerProfile, isSellerAuthenticated, SELLER_AUTH_CHANGE_EVENT } from '../../seller/utils/sellerAuth.js'
 import { CUSTOMER_AUTH_CHANGE_EVENT, clearCustomerSession, getCustomerProfile, getCustomerToken, isCustomerAuthenticated } from '../../customer/utils/customerAuth.js'
@@ -472,6 +473,7 @@ function BuyerMarketplaceNavContent({
         style={{ paddingBottom: 'max(0.2rem, var(--safe-bottom))' }}
         aria-label="Secciones de compra"
       >
+        <div className="pointer-events-none absolute inset-x-0 bottom-full h-[15px] bg-gradient-to-t from-brand-white to-transparent" aria-hidden="true" />
         <NetworkStatusRibbon />
         <div className="mx-auto flex w-full max-w-md items-stretch px-1">
           {customerSignedIn || sellerSignedIn ? null : (
@@ -563,7 +565,7 @@ function BuyerMarketplaceNavContent({
         contactLabel={contactLabel}
         openHelp={openHelp}
         helpJumping={helpJumping}
-        showJaba={route.pathname !== '/inicio' && route.pathname !== '/oferta-especial'}
+        showJaba={route.pathname !== '/inicio' && route.pathname !== '/oferta-especial' && !storePathHidesCart(route.pathname)}
       />
       <AboutAppOffcanvas open={aboutOpen} onClose={() => setAboutOpen(false)} />
       {downloadOpen ? <AppDownloadPrompt variant="dialog" open={downloadOpen} onClose={() => setDownloadOpen(false)} /> : null}
@@ -603,7 +605,7 @@ function BuyerMarketplaceNavContent({
           contactLabel={contactLabel}
           openHelp={openHelp}
           helpJumping={helpJumping}
-          showJaba
+          showJaba={!storePathHidesCart(route.pathname)}
         />
       </>
     )

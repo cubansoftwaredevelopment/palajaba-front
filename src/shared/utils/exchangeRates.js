@@ -14,7 +14,7 @@ let lastMeta = null
 
 function hasValidRates(nextRates) {
   if (!nextRates || typeof nextRates !== 'object') return false
-  return ['USD', 'EUR', 'MLC'].every((code) => Number.isFinite(Number(nextRates[code])))
+  return ['USD', 'EUR'].every((code) => Number.isFinite(Number(nextRates[code])))
 }
 
 export function areExchangeRatesAvailable() {
@@ -46,7 +46,6 @@ export function setCupPerUnit(nextRates, { available = true } = {}) {
     CUP: 1,
     USD: usd,
     EUR: Number(nextRates.EUR),
-    MLC: Number(nextRates.MLC),
     QUSD: Number.isFinite(qusd) && qusd > 0 ? qusd : usd,
   }
 }

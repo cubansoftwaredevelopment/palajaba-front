@@ -7,7 +7,7 @@ export const VEHICLE_TYPES = [
   { id: 'camion', label: 'Camión' },
 ]
 
-export const FEE_CURRENCIES = ['CUP', 'USD', 'EUR', 'MLC', 'QUSD']
+export const FEE_CURRENCIES = ['CUP', 'USD', 'EUR', 'QUSD']
 
 export function vehicleLabel(id) {
   return VEHICLE_TYPES.find((item) => item.id === id)?.label || id

@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { sellerPageWrap } from '../../seller/componentes/sellerStyles.js'
 
 const ACTIONS = [
   {
@@ -82,22 +83,28 @@ export default function SellerCatalogActionsMenu(props) {
 
   return createPortal(
     <div
-      className="fixed inset-x-3 z-40 bottom-[calc(4.5rem+var(--safe-bottom))] lg:bottom-6 lg:left-[calc(14rem+1.5rem)] lg:right-8 xl:left-[calc(15rem+1.5rem)]"
+      className="pointer-events-none fixed inset-x-0 z-40 bottom-[calc(4.5rem+var(--safe-bottom))] lg:bottom-6 lg:left-56 xl:left-60"
       role="toolbar"
       aria-label="Acciones del catálogo"
     >
-      <div className="mx-auto flex w-full max-w-xl items-stretch gap-1 overflow-x-auto rounded-2xl border border-brand-green/12 bg-brand-white/95 p-1.5 shadow-[0_10px_28px_rgba(89,128,44,0.16)] backdrop-blur-md">
-        {actions.map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            onClick={() => action.run(props)}
-            className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[0.7rem] font-semibold text-brand-green touch-manipulation active:bg-brand-yellow/30"
-          >
-            {action.icon}
-            <span className="truncate">{action.label}</span>
-          </button>
-        ))}
+      <div className={`${sellerPageWrap} px-4 sm:px-5 lg:px-8`}>
+        <div className="pointer-events-auto overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white/95 shadow-[0_10px_28px_rgba(89,128,44,0.16)] backdrop-blur-md">
+          <div className="flex items-stretch px-1 py-1.5">
+            {actions.map((action, index) => (
+              <div key={action.id} className="flex min-w-0 flex-1 items-stretch">
+                {index > 0 ? <span className="my-2.5 w-px shrink-0 bg-zinc-300" aria-hidden="true" /> : null}
+                <button
+                  type="button"
+                  onClick={() => action.run(props)}
+                  className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[0.65rem] font-semibold text-brand-green touch-manipulation active:bg-brand-yellow/30 sm:text-xs"
+                >
+                  {action.icon}
+                  <span className="w-full truncate text-center">{action.label}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>,
     document.body,

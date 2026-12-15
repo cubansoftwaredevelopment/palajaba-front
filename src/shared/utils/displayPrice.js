@@ -28,7 +28,7 @@ function productAcceptsCurrency(product, currencyCode) {
 
 export function productAcceptedCurrencies(product) {
   const codes = [product?.base_currency, ...(product?.accepted_currencies ?? [])]
-  return [...new Set(codes.map((code) => String(code || '').trim().toUpperCase()).filter(Boolean))]
+  return [...new Set(codes.map((code) => String(code || '').trim().toUpperCase()).filter((code) => code && code !== 'MLC'))]
 }
 
 export function feedAcceptedCurrencyCodes(product) {
@@ -115,14 +115,12 @@ export function storeCupPerUnit(product, fallback = getCupPerUnit()) {
   if (!rates || typeof rates !== 'object') return fallback
   const usd = Number(rates.USD)
   const eur = Number(rates.EUR)
-  const mlc = Number(rates.MLC)
-  if (![usd, eur, mlc].every((value) => Number.isFinite(value) && value > 0)) return fallback
+  if (![usd, eur].every((value) => Number.isFinite(value) && value > 0)) return fallback
   const qusd = Number(rates.QUSD)
   return {
     CUP: 1,
     USD: usd,
     EUR: eur,
-    MLC: mlc,
     QUSD: Number.isFinite(qusd) && qusd > 0 ? qusd : usd,
   }
 }

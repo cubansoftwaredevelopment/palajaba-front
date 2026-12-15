@@ -22,7 +22,7 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
       const heroBottom = heroNode
         ? heroNode.getBoundingClientRect().bottom - stageTop
         : stage.clientHeight * 0.55
-      const restTop = Math.max(dockedTop + 1, heroBottom - 28)
+      const restTop = Math.max(dockedTop + 1, heroBottom + 10)
       return { restTop, travel: Math.max(1, restTop - dockedTop) }
     }
 
@@ -239,9 +239,14 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
     <div
       ref={sheetRef}
       className="absolute inset-x-0 z-20 flex flex-col overflow-hidden rounded-t-[28px] bg-brand-white shadow-[0_-8px_24px_rgba(123,76,56,0.08)]"
-      style={{ top: `calc(${hero} - 1.75rem)`, bottom: 'var(--buyer-nav-space)' }}
+      style={{ top: `calc(${hero} + 10px)`, bottom: 'var(--buyer-nav-space)' }}
     >
-      {chips ? <div className="shrink-0">{chips}</div> : null}
+      {chips ? (
+        <div className="relative z-20 shrink-0">
+          {chips}
+          <div className="pointer-events-none absolute inset-x-0 top-full h-[15px] bg-gradient-to-b from-brand-white to-transparent" aria-hidden="true" />
+        </div>
+      ) : null}
       <div
         ref={scrollerRef}
         data-offers-scroller
@@ -249,6 +254,8 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
       >
         {children}
       </div>
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8 bg-gradient-to-r from-brand-white to-transparent" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-8 bg-gradient-to-l from-brand-white to-transparent" aria-hidden="true" />
     </div>
   )
 }

@@ -375,6 +375,7 @@ function SellerCatalogPreviewContent() {
               <div className="relative h-full overflow-hidden">
                 <BuyerStoreProfileHeader catalog={catalog} location={buyerLocation} />
                 <BuyerOffersSheet hero="58dvh" resetKey={`${categoryId}:${cardsScrollKey}`} chips={visibleSections.length ? (
+                  <div className="relative">
                   <div data-chip-rail className="flex gap-2 overflow-x-auto px-4 pb-1 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button type="button" onClick={() => { setCategoryId(''); setCardsScrollKey((value) => value + 1) }} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${categoryId ? 'border border-brand-green/15 bg-brand-white text-brand-carmelita' : 'bg-brand-green text-brand-white shadow-sm'}`}>
                       Todo
@@ -392,6 +393,9 @@ function SellerCatalogPreviewContent() {
                         </button>
                       )
                     })}
+                  </div>
+                  <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-brand-white to-transparent" aria-hidden="true" />
+                  <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-brand-white to-transparent" aria-hidden="true" />
                   </div>
                 ) : null}>
                   {hasProducts && offerProducts.length ? (

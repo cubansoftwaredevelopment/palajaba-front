@@ -20,7 +20,6 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 const RATE_FIELDS = [
   { code: 'USD', label: 'Dólar' },
   { code: 'EUR', label: 'Euro' },
-  { code: 'MLC', label: 'MLC' },
 ]
 
 function rateText(value) {

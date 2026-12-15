@@ -15,13 +15,13 @@ const DISPLAY_BY_CODE = new Map(DISPLAY_CURRENCIES.map((item) => [item.code, ite
 function currencyRecord(value) {
   if (typeof value === 'string') {
     const code = value.trim().toUpperCase()
-    if (!/^[A-Z][A-Z0-9]{1,7}$/.test(code)) return null
+    if (code === 'MLC' || !/^[A-Z][A-Z0-9]{1,7}$/.test(code)) return null
     const display = DISPLAY_BY_CODE.get(code)
     return { code, label: display?.fullLabel || code, symbol: display?.label || code }
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const code = String(value.code || value.currency || '').trim().toUpperCase()
-  if (!/^[A-Z][A-Z0-9]{1,7}$/.test(code)) return null
+  if (code === 'MLC' || !/^[A-Z][A-Z0-9]{1,7}$/.test(code)) return null
   const display = DISPLAY_BY_CODE.get(code)
   return {
     ...value,

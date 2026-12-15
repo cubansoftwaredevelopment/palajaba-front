@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { BRAND_NAME } from '../../shared/utils/branding.js'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
-import { PLATFORM_PRIVACY_PATH } from '../../platform/utils/platformPrivacy.js'
-import { PLATFORM_TERMS_PATH } from '../../platform/utils/platformTerms.js'
 import { buildWhatsAppUrl } from '../../orders/utils/whatsappOrder.js'
 import { fetchRenewalContactPhone } from '../../subscriptions/api.js'
 import {
@@ -21,7 +18,7 @@ const SUPPORT_MESSAGE = 'Hola, necesito ayuda con Pa\' La Jaba.'
 const QVAPAY_REGISTER_URL = 'https://www.qvapay.com/register'
 const FAQ_PATH = '/preguntas'
 const CATALOG_PATH = '/registro/planes'
-const linkClass = 'block w-full py-1.5 text-left text-[0.95rem] leading-snug text-brand-carmelita transition-colors touch-manipulation hover:text-brand-green'
+const linkClass = 'block w-full py-[10px] text-left text-sm leading-normal text-brand-carmelita transition-colors touch-manipulation hover:text-brand-green'
 
 function storeFooterLine(provinceName, offersDelivery) {
   const place = String(provinceName || '').trim()
@@ -94,7 +91,7 @@ export default function BuyerStoreServiceFooter({
             <h2 className="py-1 font-script text-3xl leading-[1.35] text-brand-carmelita">
               Servicio al cliente
             </h2>
-            <ul className="mt-3">
+            <ul className="mt-[10px]">
               <li>
                 <FooterLink to={FAQ_PATH} state={termsState}>Preguntas y respuestas</FooterLink>
               </li>
@@ -105,16 +102,6 @@ export default function BuyerStoreServiceFooter({
                   </FooterLink>
                 </li>
               ))}
-              <li>
-                <FooterLink to={PLATFORM_TERMS_PATH} state={termsState}>
-                  Términos de {BRAND_NAME}
-                </FooterLink>
-              </li>
-              <li>
-                <FooterLink to={PLATFORM_PRIVACY_PATH} state={termsState}>
-                  Privacidad de {BRAND_NAME}
-                </FooterLink>
-              </li>
               <li>
                 <button
                   type="button"

@@ -49,7 +49,7 @@ import {
 } from './sellerStyles.js'
 import { useSellerReadOnly } from './sellerReadOnly.js'
 
-const PAYMENT_CURRENCIES = ['CUP', 'USD', 'EUR', 'MLC', 'QUSD']
+const PAYMENT_CURRENCIES = ['CUP', 'USD', 'EUR', 'QUSD']
 
 function DetailRow({ label, children }) {
   return (
@@ -737,7 +737,7 @@ export default function SellerOrderDetailModal({
                   ariaLabel="Moneda del domicilio"
                   value={deliveryCurrency}
                   onChange={setDeliveryCurrency}
-                  options={['CUP', 'USD', 'MLC', 'QUSD'].map((currency) => ({
+                  options={['CUP', 'USD', 'QUSD'].map((currency) => ({
                     value: currency,
                     label: currency,
                   }))}

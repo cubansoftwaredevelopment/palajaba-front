@@ -7,10 +7,10 @@ import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { useDisplayedLocation } from '../context/context.js'
 import { buildProductShareMessage, buildProductShareUrl } from '../utils/buyerShare.js'
 import BuyerShareSheet, { BuyerShareButton } from './BuyerShareSheet.jsx'
-import { acceptedCurrenciesLabel, feedAcceptedCurrencyCodes, feedOfferPrice, productAcceptedCurrencies } from '../../shared/utils/displayPrice.js'
+import { feedAcceptedCurrencyCodes, feedOfferPrice } from '../../shared/utils/displayPrice.js'
 import { productDiscountPercent, productSaleAmount } from '../../products/context/context.js'
 import { formatPrice } from '../../shared/utils/money.js'
-import { isProductPurchasable, isProductSoldOut, getProductPickupDisplay, productDetailStockLabel } from '../../products/utils/marketplaceProduct.js'
+import { isProductPurchasable, isProductSoldOut, getProductPickupDisplay, productStockLabel } from '../../products/utils/marketplaceProduct.js'
 import { recordProductPopularity } from '../../products/utils/productPopularity.js'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import FavoriteBookmarkButton from './FavoriteBookmarkButton.jsx'
@@ -170,6 +170,7 @@ export default function BuyerProductDetailModal({
     function place(top) {
       const next = Math.min(restTop(), Math.max(minTop, top))
       sheet.style.top = `${next}px`
+      stage.style.setProperty('--detail-sheet-top', `${next}px`)
       const docked = next <= minTop + 1
       setSheetDocked((current) => (current === docked ? current : docked))
     }
@@ -200,23 +201,43 @@ export default function BuyerProductDetailModal({
       return 'sheet'
     }
 
+    function onPhotoRow(event) {
+      return Boolean(event.target.closest?.('[data-photo-row]'))
+    }
+
     function onWheel(event) {
+      if (onPhotoRow(event) && Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
       const mode = consume(event.deltaY)
       if (mode === 'sheet' || !scroller.contains(event.target)) event.preventDefault()
     }
 
+    let startX = 0
+    let startY = 0
     let lastY = 0
     let touching = false
+    let gesture = ''
 
     function onTouchStart(event) {
       if (event.touches.length !== 1) return
       touching = true
-      lastY = event.touches[0].clientY
+      gesture = ''
+      startX = event.touches[0].clientX
+      startY = event.touches[0].clientY
+      lastY = startY
     }
 
     function onTouchMove(event) {
       if (!touching || event.touches.length !== 1) return
+      const x = event.touches[0].clientX
       const y = event.touches[0].clientY
+      if (gesture !== 'y') {
+        const dx = Math.abs(x - startX)
+        const dy = Math.abs(y - startY)
+        if (!gesture && dx < 10 && dy < 10) return
+        if (gesture !== 'x' && onPhotoRow(event) && dx > dy) gesture = 'x'
+      }
+      if (gesture === 'x') return
+      gesture = 'y'
       const delta = lastY - y
       lastY = y
       const mode = consume(delta)
@@ -232,6 +253,7 @@ export default function BuyerProductDetailModal({
 
     function onTouchEnd() {
       touching = false
+      gesture = ''
     }
 
     stage.addEventListener('wheel', onWheel, { passive: false })
@@ -295,6 +317,7 @@ export default function BuyerProductDetailModal({
             <ProductPhotoGallery
               product={product}
               fill
+              autoplay
               emptyLabel="Sin foto"
               imageClassName={soldOut ? 'grayscale' : ''}
             />
@@ -339,14 +362,14 @@ export default function BuyerProductDetailModal({
                 <p className="inline-flex rounded-full bg-brand-yellow px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-brand-green">{product.category_name}</p>
               ) : null}
               <h2 id="buyer-product-detail-title" className={`${buyerProductDetailName} !mt-0 !text-brand-carmelita`}>{product.name}</h2>
-              <BuyerProductPrices prices={displayPrices} priceClassName={`${buyerProductDetailPrice} !mt-0`} acceptLabel={acceptedCurrenciesLabel(product)} />
+              <BuyerProductPrices prices={displayPrices} priceClassName={`${buyerProductDetailPrice} !mt-0`} />
               {convertedFromBase ? (
                 <p className="text-xs font-medium text-brand-carmelita/75">
                   Precio en tienda: {formatPrice(productSaleAmount(product), product.base_currency)}
                 </p>
               ) : null}
-              {productDetailStockLabel(product) ? (
-                <p className="text-sm font-semibold text-brand-carmelita">Stock: {productDetailStockLabel(product)}</p>
+              {productStockLabel(product) ? (
+                <p className="text-sm font-semibold text-brand-carmelita">Stock: {productStockLabel(product)}</p>
               ) : null}
               {description ? (
                 <div>

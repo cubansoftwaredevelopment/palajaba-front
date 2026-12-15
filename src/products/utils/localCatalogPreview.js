@@ -5,14 +5,14 @@ function previewCupPerUnit(profile) {
   const saved = profile?.exchange_rates
   const legacyManual = profile?.exchange_rate_source === 'manual' && saved && typeof saved.USD === 'number'
   const cup = { CUP: 1 }
-  for (const code of ['USD', 'EUR', 'MLC']) {
+  for (const code of ['USD', 'EUR']) {
     const choice = saved?.[code]
     const manual = choice && typeof choice === 'object' && choice.source === 'manual' ? Number(choice.amount) : null
     const legacy = legacyManual ? Number(saved[code]) : null
     const value = manual > 0 ? manual : legacy > 0 ? legacy : Number(platform[code])
     if (Number.isFinite(value) && value > 0) cup[code] = value
   }
-  if (!cup.USD || !cup.EUR || !cup.MLC) return undefined
+  if (!cup.USD || !cup.EUR) return undefined
   cup.QUSD = cup.USD
   return cup
 }

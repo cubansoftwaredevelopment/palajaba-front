@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDrag } from '@use-gesture/react'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import PhotoLightbox from '../../shared/componentes/PhotoLightbox.jsx'
+
+const AUTO_SLIDE_MS = 5000
+const AUTO_PAUSE_MS = 20000
+const SWIPE_TRAVEL = 22
+const DRAG_GAIN = 2.4
+const SETTLE_MS = 170
 
 export function galleryImages(product) {
   const images = Array.isArray(product?.images) && product.images.length
@@ -21,18 +28,35 @@ function Chevron({ direction }) {
   )
 }
 
+function pageStep(node, fill) {
+  if (fill) return node.clientWidth
+  const card = node.querySelector('[data-photo-card]')
+  return (card?.getBoundingClientRect().width ?? node.clientWidth * 0.7) + 8
+}
+
 export default function ProductPhotoGallery({
   product,
   imageClassName = '',
   emptyLabel = 'Sin foto',
   overlay = null,
   fill = false,
+  autoplay = false,
 }) {
   const images = galleryImages(product)
   const rowRef = useRef(null)
   const [canPrev, setCanPrev] = useState(false)
   const [canNext, setCanNext] = useState(false)
   const [viewerIndex, setViewerIndex] = useState(null)
+  const resumeAtRef = useRef(0)
+  const programmaticRef = useRef(false)
+  const userDroveRef = useRef(false)
+  const swipedRef = useRef(false)
+  const settleToken = useRef(0)
+  const dragOrigin = useRef(0)
+  const viewerRef = useRef(null)
+  const wasOpenRef = useRef(false)
+  viewerRef.current = viewerIndex
+  const imageKey = images.map((image) => image.id).join('|')
 
   function updateEdges() {
     const node = rowRef.current
@@ -41,24 +65,199 @@ export default function ProductPhotoGallery({
     setCanNext(node.scrollLeft + node.clientWidth < node.scrollWidth - 8)
   }
 
+  function pauseAutoplay() {
+    if (!autoplay) return
+    resumeAtRef.current = Date.now() + AUTO_PAUSE_MS
+  }
+
+  function noteUser() {
+    userDroveRef.current = true
+    pauseAutoplay()
+  }
+
+  function markProgrammatic() {
+    const node = rowRef.current
+    programmaticRef.current = true
+    const clear = () => {
+      programmaticRef.current = false
+    }
+    node?.addEventListener('scrollend', clear, { once: true })
+    window.setTimeout(clear, 1200)
+  }
+
+  function settleTo(node, left) {
+    const token = ++settleToken.current
+    const start = node.scrollLeft
+    const change = left - start
+    node.style.scrollSnapType = 'none'
+    if (Math.abs(change) < 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      node.scrollLeft = left
+      node.style.scrollSnapType = ''
+      programmaticRef.current = false
+      return
+    }
+    programmaticRef.current = true
+    const started = performance.now()
+    function frame(now) {
+      if (token !== settleToken.current) return
+      const t = Math.min(1, (now - started) / SETTLE_MS)
+      const eased = 1 - (1 - t) ** 3
+      node.scrollLeft = start + change * eased
+      if (t < 1) requestAnimationFrame(frame)
+      else {
+        programmaticRef.current = false
+        node.style.scrollSnapType = ''
+      }
+    }
+    requestAnimationFrame(frame)
+  }
+
   useEffect(() => {
     updateEdges()
     const node = rowRef.current
     if (!node) return undefined
-    node.addEventListener('scroll', updateEdges, { passive: true })
+    function onScroll() {
+      updateEdges()
+      if (!programmaticRef.current && userDroveRef.current) pauseAutoplay()
+    }
+    node.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', updateEdges)
     return () => {
-      node.removeEventListener('scroll', updateEdges)
+      node.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', updateEdges)
     }
-  }, [images.map((image) => image.id).join('|')])
+  }, [imageKey, autoplay])
+
+  useEffect(() => {
+    if (viewerIndex != null) wasOpenRef.current = true
+    else if (wasOpenRef.current) {
+      wasOpenRef.current = false
+      pauseAutoplay()
+    }
+  }, [viewerIndex, autoplay])
+
+  useEffect(() => {
+    if (!autoplay || images.length < 2) return undefined
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    let timer = 0
+    let stopped = false
+    function arm(delay) {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(step, delay)
+    }
+    function step() {
+      if (stopped) return
+      if (viewerRef.current != null) {
+        arm(500)
+        return
+      }
+      const wait = resumeAtRef.current - Date.now()
+      if (wait > 0) {
+        arm(wait)
+        return
+      }
+      const node = rowRef.current
+      if (!node) return
+      const atEnd = node.scrollLeft + node.clientWidth >= node.scrollWidth - 8
+      markProgrammatic()
+      if (atEnd) node.scrollTo({ left: 0, behavior: 'smooth' })
+      else node.scrollBy({ left: pageStep(node, fill), behavior: 'smooth' })
+      arm(AUTO_SLIDE_MS)
+    }
+    arm(AUTO_SLIDE_MS)
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+    }
+  }, [autoplay, fill, imageKey])
+
+  useDrag(({ first, last, tap, movement: [mx], velocity: [vx], direction: [dirX], swipe: [swipeX], axis, cancel }) => {
+    const node = rowRef.current
+    if (!fill || !node || images.length < 2) {
+      cancel()
+      return
+    }
+    if (first) {
+      settleToken.current += 1
+      programmaticRef.current = false
+      dragOrigin.current = node.scrollLeft
+      node.style.scrollSnapType = 'none'
+      return
+    }
+    if (tap || axis === 'y') {
+      if (last) node.style.scrollSnapType = ''
+      return
+    }
+    if (axis !== 'x') return
+    const step = pageStep(node, true) || node.clientWidth || 1
+    const max = Math.max(0, node.scrollWidth - node.clientWidth)
+    const shifted = dragOrigin.current - mx * DRAG_GAIN
+    node.scrollLeft = Math.min(max, Math.max(0, shifted))
+    swipedRef.current = true
+    userDroveRef.current = true
+    resumeAtRef.current = Date.now() + AUTO_PAUSE_MS
+    if (!last) return
+    const startIndex = Math.round(dragOrigin.current / step)
+    const maxIndex = Math.max(0, Math.round(max / step))
+    let index = Math.round(node.scrollLeft / step)
+    const sign = swipeX || Math.sign(mx) || dirX
+    const commit = swipeX !== 0 || Math.abs(mx) >= SWIPE_TRAVEL || vx >= 0.2
+    if (index === startIndex && commit && sign) index = startIndex + (sign > 0 ? -1 : 1)
+    index = Math.min(maxIndex, Math.max(0, index))
+    settleTo(node, index * step)
+  }, {
+    target: rowRef,
+    enabled: fill && images.length > 1,
+    axis: 'lock',
+    filterTaps: true,
+    threshold: 2,
+    axisThreshold: { touch: 8, mouse: 8 },
+    swipe: { distance: 16, velocity: 0.15, duration: 500 },
+    preventScroll: 0,
+    preventScrollAxis: 'y',
+    pointer: { touch: true, mouse: true },
+    eventOptions: { passive: false },
+  })
+
+  function onRowPointerDown(event) {
+    noteUser()
+    swipedRef.current = false
+    const startX = event.clientX
+    const startLeft = rowRef.current?.scrollLeft ?? 0
+    function onMove(moveEvent) {
+      const moved = Math.abs(moveEvent.clientX - startX) > 8
+        || Math.abs((rowRef.current?.scrollLeft ?? 0) - startLeft) > 8
+      if (moved) swipedRef.current = true
+    }
+    function onUp() {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
+  function openPhoto(index) {
+    if (swipedRef.current) {
+      swipedRef.current = false
+      return
+    }
+    pauseAutoplay()
+    setViewerIndex(index)
+  }
 
   function scrollByCard(direction) {
     const node = rowRef.current
     if (!node) return
-    const card = node.querySelector('[data-photo-card]')
-    const distance = (card?.getBoundingClientRect().width ?? node.clientWidth * 0.7) + 8
-    node.scrollBy({ left: direction * distance, behavior: 'smooth' })
+    pauseAutoplay()
+    const step = pageStep(node, fill) || node.clientWidth || 1
+    const max = Math.max(0, node.scrollWidth - node.clientWidth)
+    const next = Math.min(max, Math.max(0, node.scrollLeft + direction * step))
+    if (fill) settleTo(node, next)
+    else {
+      markProgrammatic()
+      node.scrollBy({ left: direction * step, behavior: 'smooth' })
+    }
   }
 
   if (images.length === 0) {
@@ -80,7 +279,10 @@ export default function ProductPhotoGallery({
     <div className={fill ? 'relative h-full w-full' : 'relative'}>
       <div
         ref={rowRef}
-        className={`flex [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${fill ? 'h-full' : 'gap-2'} ${several ? 'snap-x snap-mandatory overflow-x-auto overscroll-x-contain' : 'justify-center'}`}
+        data-photo-row={several ? '' : undefined}
+        onPointerDown={onRowPointerDown}
+        onWheel={noteUser}
+        className={`flex [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${fill ? 'h-full w-full' : 'gap-2'} ${several ? `snap-x snap-mandatory overflow-x-auto overscroll-x-contain ${fill ? 'touch-none' : ''}` : 'justify-center'}`}
       >
         {images.map((image, index) => {
           const src = resolveMediaUrl(image.image_url, { width: 800 })
@@ -88,7 +290,7 @@ export default function ProductPhotoGallery({
             <div
               key={image.id}
               data-photo-card
-              onClick={() => setViewerIndex(index)}
+              onClick={() => openPhoto(index)}
               onKeyDown={(event) => {
                 if (event.target !== event.currentTarget) return
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -98,11 +300,11 @@ export default function ProductPhotoGallery({
               }}
               role="button"
               tabIndex={0}
-              className={`relative shrink-0 snap-start overflow-hidden touch-manipulation ${fill ? 'h-full w-full' : `rounded-2xl bg-brand-white shadow-[0_8px_28px_rgba(89,128,44,0.12)] ring-1 ring-brand-green/10 ${several ? 'aspect-[4/5] w-[68%]' : 'aspect-[4/5] w-full max-w-[11rem]'}`}`}
+              className={`relative shrink-0 snap-start overflow-hidden ${fill ? `h-full w-full ${several ? 'touch-none' : 'touch-manipulation'}` : `touch-manipulation rounded-2xl bg-brand-white shadow-[0_8px_28px_rgba(89,128,44,0.12)] ring-1 ring-brand-green/10 ${several ? 'aspect-[4/5] w-[68%]' : 'aspect-[4/5] w-full max-w-[11rem]'}`}`}
               aria-label={image.is_frontal ? 'Ampliar foto frontal' : 'Ampliar foto'}
             >
               {src ? (
-                <img src={src} alt="" onLoad={updateEdges} className={`h-full w-full object-cover ${imageClassName}`} />
+                <img src={src} alt="" onLoad={updateEdges} className={`h-full w-full object-cover ${fill && several ? 'pointer-events-none' : ''} ${imageClassName}`} />
               ) : (
                 <span className="flex h-full items-center justify-center text-sm font-semibold text-brand-carmelita/60">
                   {emptyLabel}
@@ -122,7 +324,7 @@ export default function ProductPhotoGallery({
             type="button"
             onClick={() => scrollByCard(-1)}
             disabled={!canPrev}
-            className="absolute left-1 top-1/2 z-[2] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-brand-white/95 text-brand-green shadow touch-manipulation disabled:opacity-35"
+            className={`absolute left-3 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-brand-white/95 text-brand-green shadow touch-manipulation disabled:opacity-35 ${fill ? 'top-[calc(var(--detail-sheet-top,50%)/2)]' : 'top-1/2'}`}
             aria-label="Desplazar a la foto anterior"
           >
             <Chevron direction="left" />
@@ -131,7 +333,7 @@ export default function ProductPhotoGallery({
             type="button"
             onClick={() => scrollByCard(1)}
             disabled={!canNext}
-            className="absolute right-1 top-1/2 z-[2] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-brand-white/95 text-brand-green shadow touch-manipulation disabled:opacity-35"
+            className={`absolute right-3 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-brand-white/95 text-brand-green shadow touch-manipulation disabled:opacity-35 ${fill ? 'top-[calc(var(--detail-sheet-top,50%)/2)]' : 'top-1/2'}`}
             aria-label="Desplazar a la foto siguiente"
           >
             <Chevron direction="right" />

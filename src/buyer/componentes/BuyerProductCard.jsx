@@ -12,7 +12,7 @@ import {
   resolveBuyerProductStorePath,
 } from '../utils/buyerProductCardView.js'
 import { productDiscountPercent } from '../../products/context/context.js'
-import { acceptedCurrenciesLabel, feedOfferPrice } from '../../shared/utils/displayPrice.js'
+import { feedOfferPrice } from '../../shared/utils/displayPrice.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { getProductPickupDisplay, isProductPurchasable, isProductSoldOut, productStockLabel } from '../../products/utils/marketplaceProduct.js'
 import BuyerProductDetailModal from './BuyerProductDetailModal.jsx'
@@ -151,7 +151,6 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   const noHomeDelivery = product.offers_delivery === false || pickup.requiresPickup
   const canPurchase = isProductPurchasable(product)
   const soldOut = isProductSoldOut(product)
-  const acceptLabel = acceptedCurrenciesLabel(product)
   const reduced = useReducedMotion()
   const entering = Number.isInteger(enterIndex)
   const Card = entering ? motion.article : 'article'
@@ -220,7 +219,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
       <button type="button" onClick={openDetail} className="min-w-0 text-left">
         <h3 className="min-w-0 truncate font-display text-sm font-bold leading-snug text-brand-carmelita">{product.name}</h3>
       </button>
-      <BuyerProductPrices prices={displayPrices} priceClassName="text-sm font-bold text-brand-green" acceptLabel={acceptLabel} />
+      <BuyerProductPrices prices={displayPrices} priceClassName="text-sm font-bold text-brand-green" />
     </div>
     </Card>
   )
@@ -279,7 +278,6 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               <h3 className={buyerProductName}>{product.name}</h3>
               <BuyerProductPrices
                 prices={displayPrices}
-                acceptLabel={acceptLabel}
                 priceClassName={`${buyerProductPrice} !mt-0`}
               />
               {!soldOut && productStockLabel(product) ? (

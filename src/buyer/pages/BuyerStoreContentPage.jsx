@@ -11,7 +11,7 @@ import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import { fetchMarketplaceStore } from '../api.js'
 import { fetchMarketplaceStorePage } from '../../products/api'
 import { normalizeCatalogTheme } from '../../products/utils/constants.js'
-import { storePageBySlug } from '../../seller/utils/storePages.js'
+import { storePageBySlug, storePathHidesCart } from '../../seller/utils/storePages.js'
 import { isSellerAuthenticated } from '../../seller/utils/sellerAuth.js'
 import { storePublicPath } from '../../seller/utils/storeSlug.js'
 import { resolveUserFacingError } from '../../shared/utils/userFacingError.js'
@@ -87,14 +87,14 @@ export default function BuyerStoreContentPage({ pageSlug }) {
             />
           ) : null}
           {!loading && !loadError && page ? (
-            <article className="min-w-0">
+            <article className="min-w-0 px-[10px] pt-[10px]">
               <h1 className="font-display text-2xl font-bold text-brand-green">{page.title}</h1>
-              <div className="mt-4">
+              <div className="mt-[10px]">
                 <RichDocContent content={page.content} />
               </div>
             </article>
           ) : null}
-          {!loading && page ? (
+          {!loading && page && !storePathHidesCart(pageMeta?.slug) ? (
             <BuyerStoreServiceFooter
               storeName={page.store_name}
               storeSlug={page.store_slug || storeSlug}

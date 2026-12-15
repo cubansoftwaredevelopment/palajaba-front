@@ -49,6 +49,13 @@ export function isStorePageSlug(slug) {
   return Boolean(storePageBySlug(slug))
 }
 
+const STORE_PAGES_WITHOUT_CART = new Set(['sobre-nosotros', 'politica-de-entrega', 'terminos-y-condiciones'])
+
+export function storePathHidesCart(pathname) {
+  const segment = String(pathname || '').split('/').filter(Boolean).at(-1) || ''
+  return STORE_PAGES_WITHOUT_CART.has(segment)
+}
+
 export function storePagePublicPath(storeSlug, slug) {
   const base = storePublicPath(storeSlug)
   if (!slug || base === '/comprar') return base

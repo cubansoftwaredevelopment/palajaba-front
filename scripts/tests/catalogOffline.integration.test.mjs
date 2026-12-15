@@ -50,7 +50,7 @@ test('combina las monedas base recibidas en distintas formas de respuesta API', 
     },
   )
 
-  assert.deepEqual(currencies.map(({ code }) => code), ['CUP', 'EUR', 'MLC', 'QUSD', 'USD'])
+  assert.deepEqual(currencies.map(({ code }) => code), ['CUP', 'EUR', 'QUSD', 'USD'])
   assert.equal(currencies.find(({ code }) => code === 'CUP').label, 'Peso cubano (CUP)')
 })
 

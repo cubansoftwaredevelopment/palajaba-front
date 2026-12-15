@@ -312,7 +312,10 @@ export default function CreateCatalogProductModal({
               const code = current === 'QUSD' ? 'USD' : current
               return currencyData.some((item) => item.code === code) ? code : currencyData[0].code
             })
-            setAcceptedCurrencies((current) => current.filter((code) => code !== 'QUSD'))
+            const supported = new Set(currencyData.map((item) => item.code).filter((code) => code && code !== 'MLC'))
+            setAcceptedCurrencies((current) => current
+              .map((code) => String(code || '').trim().toUpperCase())
+              .filter((code) => code && code !== 'MLC' && code !== 'QUSD' && supported.has(code)))
 
           }
 
@@ -622,7 +625,19 @@ export default function CreateCatalogProductModal({
 
     formData.append('base_currency', baseCurrency)
 
-    formData.append('accepted_currencies', JSON.stringify(acceptedCurrencies))
+    const supportedCodes = new Set(currencies.map((item) => item.code))
+    const acceptedToSave = [...new Set(
+      acceptedCurrencies
+        .map((code) => String(code || '').trim().toUpperCase())
+        .filter((code) => (
+          code
+          && code !== 'MLC'
+          && code !== 'QUSD'
+          && code !== baseCurrency
+          && (supportedCodes.size === 0 || supportedCodes.has(code))
+        )),
+    )]
+    formData.append('accepted_currencies', JSON.stringify(acceptedToSave))
 
     formData.append('category_id', localCategoryId)
 

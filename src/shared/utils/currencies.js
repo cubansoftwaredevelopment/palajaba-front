@@ -4,7 +4,6 @@ export const DISPLAY_CURRENCIES = [
   { code: 'USD', label: 'USD', fullLabel: 'Dólar estadounidense' },
   { code: 'EUR', label: 'EUR', fullLabel: 'Euro' },
   { code: 'QUSD', label: 'QvaPay', fullLabel: 'QvaPay (QUSD)' },
-  { code: 'MLC', label: 'MLC', fullLabel: 'Moneda libremente convertible' },
 ]
 
 export const CURRENCY_PRIORITY = DISPLAY_CURRENCIES.map((item) => item.code)
