@@ -4,6 +4,7 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
   const sheetRef = useRef(null)
   const scrollerRef = useRef(null)
   const liftRef = useRef(0)
+  const cancelScrollRef = useRef(null)
   const [docked, setDocked] = useState(false)
 
   useEffect(() => {
@@ -54,6 +55,67 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
       return 'inner'
     }
 
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let velocity = 0
+    let coastFrame = 0
+    let coastTimer = 0
+    let lastSample = 0
+    let sheetGesture = false
+
+    function stopCoast() {
+      if (coastFrame) cancelAnimationFrame(coastFrame)
+      coastFrame = 0
+      window.clearTimeout(coastTimer)
+      coastTimer = 0
+    }
+
+    function sampleVelocity(deltaPx) {
+      const now = performance.now()
+      const dt = Math.max(8, lastSample ? now - lastSample : 16)
+      lastSample = now
+      const instant = deltaPx / dt
+      velocity = Math.max(-2.4, Math.min(2.4, velocity * 0.35 + instant * 0.65))
+    }
+
+    function fling(initial) {
+      if (reducedMotion.matches) return
+      let speed = Math.max(-2.4, Math.min(2.4, initial))
+      let last = performance.now()
+      function frame(now) {
+        const dt = Math.min(34, now - last)
+        last = now
+        const { travel } = metrics()
+        const delta = speed * dt
+        if (delta > 0 && liftRef.current < 1) {
+          const room = (1 - liftRef.current) * travel
+          if (delta < room) apply(liftRef.current + delta / travel)
+          else {
+            apply(1)
+            scroller.scrollTop += delta - room
+          }
+        } else if (delta < 0 && scroller.scrollTop <= 0 && liftRef.current > 0) {
+          const room = liftRef.current * travel
+          if (-delta < room) apply(liftRef.current + delta / travel)
+          else apply(0)
+        } else if (delta > 0 && liftRef.current >= 1) {
+          scroller.scrollTop += delta
+        } else {
+          speed = 0
+        }
+        speed *= Math.pow(0.92, dt / 16)
+        if (Math.abs(speed) < 0.04) return
+        coastFrame = window.requestAnimationFrame(frame)
+      }
+      coastFrame = window.requestAnimationFrame(frame)
+    }
+
+    function releaseSheet() {
+      if (!sheetGesture || reducedMotion.matches || Math.abs(velocity) < 0.12) return
+      const speed = velocity
+      velocity = 0
+      fling(speed)
+    }
+
     function fromChipRail(event) {
       const target = event.target
       return target instanceof Element && Boolean(target.closest('[data-chip-rail]'))
@@ -61,7 +123,18 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
 
     function onWheel(event) {
       if (fromChipRail(event)) return
+      stopCoast()
+      cancelScrollRef.current?.()
       const mode = consume(event.deltaY)
+      if (mode === 'sheet') {
+        sheetGesture = true
+        sampleVelocity(event.deltaY)
+        window.clearTimeout(coastTimer)
+        coastTimer = window.setTimeout(releaseSheet, 70)
+      } else {
+        sheetGesture = false
+        velocity = 0
+      }
       if (mode === 'sheet' || !scroller.contains(event.target)) {
         if (mode === 'inner' && liftRef.current >= 1) scroller.scrollTop += event.deltaY
         event.preventDefault()
@@ -74,8 +147,13 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
 
     function onTouchStart(event) {
       if (event.touches.length !== 1) return
+      stopCoast()
+      cancelScrollRef.current?.()
       touching = true
       chipGesture = fromChipRail(event)
+      sheetGesture = false
+      velocity = 0
+      lastSample = performance.now()
       lastY = event.touches[0].clientY
     }
 
@@ -86,9 +164,13 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
       lastY = y
       const mode = consume(delta)
       if (mode === 'sheet') {
+        sheetGesture = true
+        sampleVelocity(delta)
         event.preventDefault()
         return
       }
+      sheetGesture = false
+      velocity = 0
       if (!scroller.contains(event.target)) {
         scroller.scrollTop += delta
         event.preventDefault()
@@ -96,8 +178,10 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
     }
 
     function onTouchEnd() {
+      const shouldRelease = touching && !chipGesture
       touching = false
       chipGesture = false
+      if (shouldRelease) releaseSheet()
     }
 
     apply(liftRef.current)
@@ -109,6 +193,7 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
     const onResize = () => apply(liftRef.current)
     window.addEventListener('resize', onResize)
     return () => {
+      stopCoast()
       const banner = stage.querySelector('[data-offers-banner]')
       if (banner) banner.style.filter = ''
       stage.removeEventListener('wheel', onWheel)
@@ -121,7 +206,33 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
   }, [])
 
   useEffect(() => {
-    if (scrollerRef.current) scrollerRef.current.scrollTop = 0
+    const node = scrollerRef.current
+    if (!node) return undefined
+    const start = node.scrollTop
+    if (start <= 1) return undefined
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      node.scrollTop = 0
+      return undefined
+    }
+    const duration = Math.min(560, 220 + start * 0.28)
+    const started = performance.now()
+    let frame = 0
+    function step(now) {
+      const progress = Math.min(1, (now - started) / duration)
+      const eased = 1 - (1 - progress) ** 3
+      node.scrollTop = start * (1 - eased)
+      if (progress < 1) frame = window.requestAnimationFrame(step)
+    }
+    frame = window.requestAnimationFrame(step)
+    function cancel() {
+      window.cancelAnimationFrame(frame)
+    }
+    cancelScrollRef.current = cancel
+    return () => {
+      cancel()
+      if (cancelScrollRef.current === cancel) cancelScrollRef.current = null
+    }
   }, [resetKey])
 
   return (

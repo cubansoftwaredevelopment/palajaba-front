@@ -119,7 +119,11 @@ export default function SellerShell({
                     open={configOpen}
                     onToggle={onConfigure}
                     onClose={onConfigClose}
-                    items={showConfigSections ? SELLER_CONFIG : []}
+                    items={[
+                      ...(showConfigSections ? SELLER_CONFIG : []),
+                      { id: 'descargar-app', label: 'Descargar app' },
+                      { id: 'acerca-de', label: 'Acerca de' },
+                    ]}
                     onChoose={onChooseConfig}
                     onLogout={onConfigLogout}
                     lockedIds={lockedNavIds}

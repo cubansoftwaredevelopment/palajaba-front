@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
 import { useSectionRefreshing } from '../../session/useSectionSnapshot'
+import AboutAppOffcanvas from '../../appReleases/componentes/AboutAppOffcanvas.jsx'
+import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.jsx'
 import AppVersionBadge from '../../appReleases/componentes/AppVersionBadge.jsx'
+import { openAppDownloadChoice } from '../../appReleases/utils/releases.js'
+import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
 import Logo, { TIGHT_GESTOR_LOGO } from '../../shared/componentes/Logo.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
-import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 
 export default function GestorShell({
@@ -20,7 +23,11 @@ export default function GestorShell({
 }) {
   const { handlers: pullHandlers } = usePullToRefresh(onPullRefresh)
   const refreshing = useSectionRefreshing(onPullRefresh ? 'gestor' : null, onPullRefresh ? 'panel' : null)
+  const navigate = useNavigate()
   const [logoutOpen, setLogoutOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [downloadOpen, setDownloadOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
   return (
     <main className="relative flex h-dvh flex-col overflow-hidden bg-brand-white">
       <div
@@ -62,18 +69,24 @@ export default function GestorShell({
               </Link>
             ) : null}
             {onLogout ? (
-              <button
-                type="button"
-                onClick={() => setLogoutOpen(true)}
-                aria-label="Cerrar sesión"
-                className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-brand-carmelita/70 transition-colors touch-manipulation active:bg-brand-green/8 active:text-brand-green ${sellerFocusRing}`}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" x2="9" y1="12" y2="12" />
-                </svg>
-              </button>
+              <ConfigMenu
+                open={menuOpen}
+                onToggle={() => setMenuOpen((open) => !open)}
+                onClose={() => setMenuOpen(false)}
+                items={[
+                  { id: 'descargar-app', label: 'Descargar app' },
+                  { id: 'acerca-de', label: 'Acerca de' },
+                ]}
+                onChoose={(id) => {
+                  setMenuOpen(false)
+                  if (id === 'descargar-app') openAppDownloadChoice(navigate, () => setDownloadOpen(true))
+                  else if (id === 'acerca-de') setAboutOpen(true)
+                }}
+                onLogout={() => {
+                  setMenuOpen(false)
+                  setLogoutOpen(true)
+                }}
+              />
             ) : null}
           </div>
         </div>
@@ -86,6 +99,8 @@ export default function GestorShell({
           {children}
         </div>
       </div>
+      <AboutAppOffcanvas open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      {downloadOpen ? <AppDownloadPrompt variant="dialog" open={downloadOpen} onClose={() => setDownloadOpen(false)} /> : null}
       {logoutOpen ? (
         <SellerLogoutModal
           onClose={() => setLogoutOpen(false)}

@@ -123,6 +123,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
   const cachedCatalog = readMatchingSnapshot(snapshot, placeQuery);
   const [catalog, setCatalog] = useState(cachedCatalog);
   const [categoryId, setCategoryId] = useState("");
+  const [cardsScrollKey, setCardsScrollKey] = useState(0);
   const [loading, setLoading] = useState(!cachedCatalog);
   const [loadError, setLoadError] = useState(null);
   const isGestorCatalog = Boolean(gestorUsername);
@@ -358,10 +359,10 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
               />
               <BuyerOffersSheet
                 hero="58dvh"
-                resetKey={categoryId}
+                resetKey={`${categoryId}:${cardsScrollKey}`}
                 chips={visibleSections.length ? (
-                  <div className="flex gap-2 overflow-x-auto px-4 pb-1 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <button type="button" onClick={() => setCategoryId("")} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${categoryId ? "border border-brand-green/15 bg-brand-white text-brand-carmelita" : "bg-brand-green text-brand-white shadow-sm"}`}>
+                  <div data-chip-rail className="flex gap-2 overflow-x-auto px-4 pb-1 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <button type="button" onClick={() => { setCategoryId(""); setCardsScrollKey((value) => value + 1) }} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${categoryId ? "border border-brand-green/15 bg-brand-white text-brand-carmelita" : "bg-brand-green text-brand-white shadow-sm"}`}>
                       Todo
                     </button>
                     {visibleSections.map((section) => {
@@ -370,7 +371,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                         <button
                           key={section.category_id}
                           type="button"
-                          onClick={() => setCategoryId(section.category_id)}
+                          onClick={() => { setCategoryId(section.category_id); setCardsScrollKey((value) => value + 1) }}
                           className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${active ? "bg-brand-green text-brand-white shadow-sm" : "border border-brand-green/15 bg-brand-white text-brand-carmelita"}`}
                         >
                           {section.category_name}

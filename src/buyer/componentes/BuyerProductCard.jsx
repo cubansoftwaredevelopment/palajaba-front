@@ -30,8 +30,6 @@ import {
   buyerProductActions,
   buyerProductBody,
   buyerProductBtnBuy,
-  buyerProductBtnJaba,
-  buyerProductBtnJabaActive,
   buyerProductCard,
   buyerProductCardCompact,
   buyerProductImageWrap,
@@ -41,21 +39,12 @@ import {
   buyerProductStore,
 } from './buyerStyles.js'
 
-function JabaBagIcon() {
+function JabaAddIcon() {
   return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <path d="M6 8h12l-1 12H7L6 8z" strokeLinejoin="round" />
-      <path d="M9 8V7a3 3 0 0 1 6 0v1" strokeLinecap="round" />
-      <path d="M10 12h4" strokeLinecap="round" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 8.6V7.5a3 3 0 0 1 6 0v1.1" />
+      <path d="M6.2 8.7h11.6l-.95 9.15A1.4 1.4 0 0 1 15.47 19H8.53a1.4 1.4 0 0 1-1.38-1.15L6.2 8.7Z" />
+      <path d="M12 11.3v4.1M9.95 13.35h4.1" />
     </svg>
   )
 }
@@ -164,7 +153,6 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   const soldOut = isProductSoldOut(product)
   const acceptedCurrencies = Array.isArray(product.accepted_currencies) ? product.accepted_currencies.filter(Boolean) : []
   const acceptLabel = discountPercent && acceptedCurrencies.length ? `Acepta ${acceptedCurrencies.join(' · ')}` : ''
-  const jabaBtnClass = inJaba ? buyerProductBtnJabaActive : buyerProductBtnJaba
   const reduced = useReducedMotion()
   const entering = Number.isInteger(enterIndex)
   const Card = entering ? motion.article : 'article'
@@ -179,6 +167,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
 
   const gridCard = (
     <Card className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-brand-green/30 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)]" {...enterProps}>
+      <div className="relative z-10">
       <div className={`relative aspect-[4/3] w-full overflow-hidden bg-brand-green/[0.05] ${soldOut ? 'grayscale' : ''}`}>
         <button type="button" onClick={openDetail} className="absolute inset-0 h-full w-full touch-manipulation" aria-label={`Ver detalles de ${product.name}`}>
           <BuyerProductImage src={imageSrc} eager={eager} />
@@ -208,33 +197,32 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
             className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white text-brand-green shadow-sm touch-manipulation"
           />
         ) : null}
+        {soldOut ? <BuyerProductSoldOutOverlay /> : null}
+      </div>
+      <div className="pointer-events-none absolute inset-x-2 bottom-0 z-20 flex translate-y-1/2 items-center justify-between">
         <FavoriteBookmarkButton
           saved={favorite}
           onClick={handleFavorite}
           iconSize={16}
-          className="absolute bottom-2 right-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-sm"
+          className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full bg-brand-white text-brand-carmelita shadow-[0_3px_10px_rgba(28,33,24,0.18)]"
         />
-        {soldOut ? <BuyerProductSoldOutOverlay /> : null}
-      </div>
-      <div className="flex flex-1 flex-col gap-1 px-2.5 pb-2.5 pt-2">
-        <button type="button" onClick={openDetail} className="min-w-0 text-left">
-          <h3 className="min-w-0 truncate font-display text-sm font-bold leading-snug text-brand-carmelita">{product.name}</h3>
-        </button>
         {canPurchase ? (
-          <div className="mt-auto flex items-end justify-between gap-1.5">
-            <BuyerProductPrices prices={displayPrices} priceClassName="text-sm font-bold text-brand-green" acceptLabel={acceptLabel} />
-            <JabaAddButton
-              onClick={handleAddToJaba}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-sm"
-              aria-label={inJaba ? `${product.name} en tu jaba` : `Agregar ${product.name} a la jaba`}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-              </svg>
-            </JabaAddButton>
-          </div>
+          <JabaAddButton
+            onClick={handleAddToJaba}
+            className="pointer-events-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-[0_4px_12px_rgba(89,128,44,0.28)]"
+            aria-label={inJaba ? `${product.name} en tu jaba` : `Agregar ${product.name} a la jaba`}
+          >
+            <JabaAddIcon />
+          </JabaAddButton>
         ) : null}
       </div>
+    </div>
+    <div className="flex flex-1 flex-col gap-1 px-2.5 pb-2.5 pt-6">
+      <button type="button" onClick={openDetail} className="min-w-0 text-left">
+        <h3 className="min-w-0 truncate font-display text-sm font-bold leading-snug text-brand-carmelita">{product.name}</h3>
+      </button>
+      <BuyerProductPrices prices={displayPrices} priceClassName="text-sm font-bold text-brand-green" acceptLabel={acceptLabel} />
+    </div>
     </Card>
   )
 
@@ -249,33 +237,46 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
               : 'flex min-h-0 flex-1 flex-col'
           }
         >
-          <div className={buyerProductImageWrap}>
-            <button type="button" onClick={openDetail} className="absolute inset-0 h-full w-full touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25" aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
-              <BuyerProductImage src={imageSrc} eager={eager} />
-              {discountPercent ? (
-                <span className={buyerProductDiscountBadge}>-{discountPercent}%</span>
+          <div className="relative z-10">
+            <div className={buyerProductImageWrap}>
+              <button type="button" onClick={openDetail} className="absolute inset-0 h-full w-full touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25" aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
+                <BuyerProductImage src={imageSrc} eager={eager} />
+                {discountPercent ? (
+                  <span className={buyerProductDiscountBadge}>-{discountPercent}%</span>
+                ) : null}
+              </button>
+              {location?.province?.id && location?.municipality?.id ? (
+                <BuyerShareButton
+                  iconOnly
+                  label={`Compartir ${product.name}`}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setShareOpen(true)
+                  }}
+                  className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white/90 text-brand-green shadow-[0_2px_8px_rgba(28,33,24,0.16)] touch-manipulation active:bg-brand-white"
+                />
               ) : null}
-            </button>
-            <FavoriteBookmarkButton
-              saved={favorite}
-              onClick={handleFavorite}
-              iconSize={19}
-              className="absolute bottom-2 right-2 z-10 grid h-9 w-9 place-items-center rounded-full bg-brand-white/95 text-brand-carmelita shadow-[0_2px_8px_rgba(28,33,24,0.2)]"
-            />
-            {location?.province?.id && location?.municipality?.id ? (
-              <BuyerShareButton
-                iconOnly
-                label={`Compartir ${product.name}`}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  setShareOpen(true)
-                }}
-                className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-white/90 text-brand-green shadow-[0_2px_8px_rgba(28,33,24,0.16)] touch-manipulation active:bg-brand-white"
+            </div>
+            <div className="pointer-events-none absolute inset-x-2 bottom-0 z-20 flex translate-y-1/2 items-center justify-between">
+              <FavoriteBookmarkButton
+                saved={favorite}
+                onClick={handleFavorite}
+                iconSize={16}
+                className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full bg-brand-white text-brand-carmelita shadow-[0_3px_10px_rgba(28,33,24,0.18)]"
               />
-            ) : null}
+              {canPurchase ? (
+                <JabaAddButton
+                  onClick={handleAddToJaba}
+                  className="pointer-events-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-green text-white shadow-[0_4px_12px_rgba(89,128,44,0.28)]"
+                  aria-label={inJaba ? `${product.name} en tu jaba` : `Agregar ${product.name} a la jaba`}
+                >
+                  <JabaAddIcon />
+                </JabaAddButton>
+              ) : null}
+            </div>
           </div>
 
-          <button type="button" onClick={openDetail} className={`${buyerProductBody} w-full text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25`} aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
+          <button type="button" onClick={openDetail} className={`${buyerProductBody} !pt-6 w-full text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/25`} aria-label={`Ver detalles de ${product.name}${soldOut ? ' (agotado)' : ''}`}>
               <h3 className={buyerProductName}>{product.name}</h3>
               <BuyerProductPrices
                 prices={displayPrices}
@@ -306,30 +307,19 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
             </p>
           ) : null}
 
-          {canPurchase ? (
+          {canPurchase && showBuy ? (
             <div
               className={`${buyerProductActions} px-2 pb-2`}
               data-action-layout={BUYER_PRODUCT_CARD_ACTIONS.layout}
             >
-              {showBuy ? (
-                <button
-                  type="button"
-                  onClick={handleBuy}
-                  data-action={BUYER_PRODUCT_CARD_ACTIONS.primary}
-                  className={`${buyerProductBtnBuy} ${buyPulse ? 'animate-[pulse_0.45s_ease-out]' : ''}`}
-                >
-                  Comprar
-                </button>
-              ) : null}
-              <JabaAddButton
-                onClick={handleAddToJaba}
-                data-action={BUYER_PRODUCT_CARD_ACTIONS.secondary}
-                className={jabaBtnClass}
-                aria-label={inJaba ? `${product.name} en tu jaba` : `Agregar ${product.name} a la jaba`}
+              <button
+                type="button"
+                onClick={handleBuy}
+                data-action={BUYER_PRODUCT_CARD_ACTIONS.primary}
+                className={`${buyerProductBtnBuy} ${buyPulse ? 'animate-[pulse_0.45s_ease-out]' : ''}`}
               >
-                <JabaBagIcon />
-                <span>Pa&apos; La Jaba</span>
-              </JabaAddButton>
+                Comprar
+              </button>
             </div>
           ) : null}
         </div>

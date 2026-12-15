@@ -18,8 +18,9 @@ import CustomerNoticesPage from './CustomerNoticesPage.jsx'
 import CustomerAddressesPage from './CustomerAddressesPage.jsx'
 import CustomerProfilePage from './CustomerProfilePage.jsx'
 import { CUSTOMER_PURCHASE_REVOKED_MESSAGE, clearCustomerSession } from '../utils/customerAuth.js'
+import AboutAppOffcanvas from '../../appReleases/componentes/AboutAppOffcanvas.jsx'
 import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.jsx'
-import { isInNativeApp, shouldShowDownloadPrompt } from '../../appReleases/utils/releases.js'
+import { openAppDownloadChoice } from '../../appReleases/utils/releases.js'
 import { shouldSuggestIosHomeScreen } from '../utils/customerNotices.js'
 import Logo from '../../shared/componentes/Logo.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
@@ -39,6 +40,7 @@ const CUSTOMER_MENU = [
   { id: 'Guardados', label: 'Guardados' },
   { id: 'Direcciones', label: 'Direcciones' },
   { id: 'Descargar app', label: 'Descargar app' },
+  { id: 'Acerca de', label: 'Acerca de' },
   { id: 'Perfil', label: 'Perfil' },
 ]
 
@@ -87,6 +89,7 @@ function CustomerAccountFrame() {
   const [settledId, setSettledId] = useState(pane)
   const [menuOpen, setMenuOpen] = useState(false)
   const [downloadOpen, setDownloadOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [logoutOpen, setLogoutOpen] = useState(false)
   const [dark, setDark] = useState(readSellerDark)
   const [iosHint, setIosHint] = useState(shouldSuggestIosHomeScreen)
@@ -108,12 +111,13 @@ function CustomerAccountFrame() {
     setSelectedOrder(null)
     setMenuOpen(false)
     setDownloadOpen(false)
+    setAboutOpen(false)
     setLogoutOpen(false)
     setPane('marketplace')
   }, [setFocusQvaPay, setPane, setScreen, setSelectedOrder, setStorePath])
 
   useDeviceBackToHome({
-    isHome: pane === 'marketplace' && !screen && !storePath && !selectedOrder && !menuOpen && !downloadOpen && !logoutOpen,
+    isHome: pane === 'marketplace' && !screen && !storePath && !selectedOrder && !menuOpen && !downloadOpen && !aboutOpen && !logoutOpen,
     onBack: returnToMarketplace,
   })
 
@@ -223,10 +227,8 @@ function CustomerAccountFrame() {
     if (label === 'Guardados') setScreen('favoritos')
     else if (label === 'Direcciones') setScreen('direcciones')
     else if (label === 'Perfil') setScreen('perfil')
-    else if (label === 'Descargar app') {
-      if (isInNativeApp() || !shouldShowDownloadPrompt()) navigate('/aplicacion')
-      else setDownloadOpen(true)
-    }
+    else if (label === 'Descargar app') openAppDownloadChoice(navigate, () => setDownloadOpen(true))
+    else if (label === 'Acerca de') setAboutOpen(true)
   }
 
   function confirmLogout() {
@@ -409,13 +411,9 @@ function CustomerAccountFrame() {
             <CustomerProfilePage />
           </SlideOffcanvas>
         ) : null}
-        {onMarketplace && !shownStore && !screen ? (
-          <>
-            <AppDownloadPrompt variant="fab" />
-            <BuyerJabaButton floating />
-          </>
-        ) : null}
+        {onMarketplace && !shownStore && !screen ? <BuyerJabaButton floating /> : null}
         {selectedOrder ? <CustomerOrderDetailModal order={selectedOrder} onClose={() => setSelectedOrder(null)} onUpdated={load} /> : null}
+        <AboutAppOffcanvas open={aboutOpen} onClose={() => setAboutOpen(false)} />
         {downloadOpen ? <AppDownloadPrompt variant="dialog" open={downloadOpen} onClose={() => setDownloadOpen(false)} /> : null}
         {logoutOpen ? <SellerLogoutModal onClose={() => setLogoutOpen(false)} onConfirm={confirmLogout} /> : null}
       </div>

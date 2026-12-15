@@ -32,6 +32,11 @@ export function shouldShowDownloadPrompt(inNativeApp = isInNativeApp()) {
   return shouldShowDownloadPromptFor(inNativeApp)
 }
 
+export function openAppDownloadChoice(navigate, openDialog) {
+  if (isInNativeApp() || !shouldShowDownloadPrompt()) navigate('/aplicacion')
+  else openDialog()
+}
+
 export async function getNativeAppVersion() {
   if (!isInNativeApp()) return null
   try {

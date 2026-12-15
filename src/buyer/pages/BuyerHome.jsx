@@ -329,6 +329,7 @@ function BuyerHomeContent({ preview = null }) {
     preview ? "" : getMarketplaceCategoryFilter(location.province.id),
   );
   const [feedChip, setFeedChip] = useState({ kind: "todo", id: "" });
+  const [cardsScrollKey, setCardsScrollKey] = useState(0);
   const [directory, setDirectory] = useState(null);
   const [searchResults, setSearchResults] = useState(null);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -576,10 +577,11 @@ function BuyerHomeContent({ preview = null }) {
       ? directorySections.flatMap((section) => section.products || [])
       : flatProducts,
   );
+  const storesOnly = feedChip.kind === "tiendas";
   const selectedProducts = feedChip.kind === "category" || feedChip.kind === "store"
     ? sortByPopularity(collectChipProducts(feedChip, visibleSections, directorySections))
     : null;
-  const gridProducts = selectedProducts ?? flatProducts;
+  const gridProducts = storesOnly ? [] : (selectedProducts ?? flatProducts);
   const railStores = feedChip.kind === "todo"
     ? storeChips.slice(0, 4)
     : feedChip.kind === "tiendas"
@@ -732,17 +734,18 @@ function BuyerHomeContent({ preview = null }) {
         </button>
         <BuyerOffersSheet
           hero="55dvh"
+          resetKey={cardsScrollKey}
           chips={(
             <CategoryChipRail
               chips={[
-                { id: "todo", label: "Todo", className: chipClass(feedChip.kind === "todo"), onSelect: () => setFeedChip({ kind: "todo", id: "" }) },
+                { id: "todo", label: "Todo", className: chipClass(feedChip.kind === "todo"), onSelect: () => { setFeedChip({ kind: "todo", id: "" }); setCardsScrollKey((value) => value + 1) } },
                 ...categoryChips.map((category) => ({
                   id: `category-${category.id}`,
                   label: category.name,
                   className: chipClass(feedChip.kind === "category" && feedChip.id === category.id),
-                  onSelect: () => setFeedChip({ kind: "category", id: category.id }),
+                  onSelect: () => { setFeedChip({ kind: "category", id: category.id }); setCardsScrollKey((value) => value + 1) },
                 })),
-                { id: "tiendas", label: "Tiendas", className: chipClass(feedChip.kind === "tiendas"), onSelect: () => setFeedChip({ kind: "tiendas", id: "" }) },
+                { id: "tiendas", label: "Tiendas", className: chipClass(feedChip.kind === "tiendas"), onSelect: () => { setFeedChip({ kind: "tiendas", id: "" }); setCardsScrollKey((value) => value + 1) } },
               ]}
             />
           )}
@@ -820,6 +823,9 @@ function BuyerHomeContent({ preview = null }) {
               transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
             >
               {railStores.length ? <StoreRail title={railTitle} stores={railStores} /> : null}
+              {storesOnly && !railStores.length ? (
+                <p className="px-4 py-8 text-center text-sm text-brand-carmelita">No hay tiendas en esta zona.</p>
+              ) : null}
               {gridProducts.length ? (
                 <div className="grid grid-cols-2 gap-3 px-4 lg:grid-cols-4">
                   {gridProducts.map((product, index) => (
@@ -833,7 +839,7 @@ function BuyerHomeContent({ preview = null }) {
                     </motion.div>
                   ))}
                 </div>
-              ) : (
+              ) : storesOnly ? null : (
                 <p className="px-4 py-8 text-center text-sm text-brand-carmelita">No hay ofertas para este filtro.</p>
               )}
             </motion.div>

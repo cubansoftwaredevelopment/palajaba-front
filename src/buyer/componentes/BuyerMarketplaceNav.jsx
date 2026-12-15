@@ -33,7 +33,8 @@ import { cachedRead, isNetworkOffline, rememberRead } from '../../syncManager/in
 import NetworkStatusRibbon from '../../syncManager/NetworkStatusRibbon.jsx'
 import BuyerJabaButton from './BuyerJabaButton.jsx'
 import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.jsx'
-import { isInNativeApp, shouldShowDownloadPrompt } from '../../appReleases/utils/releases.js'
+import AboutAppOffcanvas from '../../appReleases/componentes/AboutAppOffcanvas.jsx'
+import { openAppDownloadChoice } from '../../appReleases/utils/releases.js'
 import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 
@@ -43,11 +44,10 @@ const HELP_JUMP_MS = 420
 
 const whatsAppButtonClass = 'fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-brand-green text-white shadow-[0_8px_24px_rgba(89,128,44,0.28)] touch-manipulation disabled:opacity-40'
 
-function MarketplaceFloaters({ storeWhatsApp, contactLabel, openHelp, helpJumping, showJaba, showDownload = false }) {
-  if (!showJaba && !storeWhatsApp && !showDownload) return null
+function MarketplaceFloaters({ storeWhatsApp, contactLabel, openHelp, helpJumping, showJaba }) {
+  if (!showJaba && !storeWhatsApp) return null
   return (
     <>
-      {showDownload ? <AppDownloadPrompt variant="fab" /> : null}
       {storeWhatsApp ? (
         <button
           type="button"
@@ -237,6 +237,7 @@ function BuyerMarketplaceNavContent({
   const [categoryOpen, setCategoryOpen] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [downloadOpen, setDownloadOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [logoutOpen, setLogoutOpen] = useState(false)
   const [categories, setCategories] = useState([])
   const [categoriesLoading, setCategoriesLoading] = useState(false)
@@ -527,6 +528,7 @@ function BuyerMarketplaceNavContent({
                   { id: 'Guardados', label: 'Guardados' },
                   { id: 'Direcciones', label: 'Direcciones' },
                   { id: 'Descargar app', label: 'Descargar app' },
+                  { id: 'Acerca de', label: 'Acerca de' },
                   { id: 'Perfil', label: 'Perfil' },
                 ]}
                 onChoose={(label) => {
@@ -534,10 +536,8 @@ function BuyerMarketplaceNavContent({
                   if (label === 'Guardados') navigate(accountTo, { state: { screen: 'favoritos' } })
                   else if (label === 'Direcciones') navigate(accountTo, { state: { screen: 'direcciones' } })
                   else if (label === 'Perfil') navigate(accountTo, { state: { screen: 'perfil' } })
-                  else if (label === 'Descargar app') {
-                    if (isInNativeApp() || !shouldShowDownloadPrompt()) navigate('/aplicacion')
-                    else setDownloadOpen(true)
-                  }
+                  else if (label === 'Descargar app') openAppDownloadChoice(navigate, () => setDownloadOpen(true))
+                  else if (label === 'Acerca de') setAboutOpen(true)
                 }}
                 onLogout={() => {
                   setAccountMenuOpen(false)
@@ -564,8 +564,8 @@ function BuyerMarketplaceNavContent({
         openHelp={openHelp}
         helpJumping={helpJumping}
         showJaba={route.pathname !== '/inicio'}
-        showDownload={!isCatalog && route.pathname !== '/inicio'}
       />
+      <AboutAppOffcanvas open={aboutOpen} onClose={() => setAboutOpen(false)} />
       {downloadOpen ? <AppDownloadPrompt variant="dialog" open={downloadOpen} onClose={() => setDownloadOpen(false)} /> : null}
       {logoutOpen ? (
         <SellerLogoutModal

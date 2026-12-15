@@ -24,7 +24,9 @@ import { useRouteTelemetry } from '../utils/useRouteTelemetry.js'
 import { connectMensajeroEvents, startMensajeroPush } from '../../live/utils'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
-import { isInNativeApp } from '../../appReleases/utils/releases.js'
+import AboutAppOffcanvas from '../../appReleases/componentes/AboutAppOffcanvas.jsx'
+import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.jsx'
+import { isInNativeApp, openAppDownloadChoice } from '../../appReleases/utils/releases.js'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSectionSnapshot'
@@ -44,7 +46,11 @@ const PANEL_TABS = [
   { id: 'done', label: 'Realizadas' },
 ]
 
-const MESSENGER_MENU = [{ id: 'perfil', label: 'Perfil' }]
+const MESSENGER_MENU = [
+  { id: 'perfil', label: 'Perfil' },
+  { id: 'descargar-app', label: 'Descargar app' },
+  { id: 'acerca-de', label: 'Acerca de' },
+]
 
 function MessengerPane({ id, quiet, onRefresh, children }) {
   const { handlers } = usePullToRefresh(quiet ? null : onRefresh)
@@ -87,6 +93,8 @@ export default function MensajeroPanel() {
   const { alias } = useParams()
   const [logoutOpen, setLogoutOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [downloadOpen, setDownloadOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [dark, setDark] = useState(readSellerDark)
   const [profile, setProfile] = useState(getMensajeroProfile() || {})
   const [welcomeOpen, setWelcomeOpen] = useState(() => needsMensajeroOnboarding(getMensajeroProfile()?.id))
@@ -481,9 +489,11 @@ export default function MensajeroPanel() {
               onToggle={() => setMenuOpen((open) => !open)}
               onClose={() => setMenuOpen(false)}
               items={MESSENGER_MENU}
-              onChoose={() => {
+              onChoose={(id) => {
                 setMenuOpen(false)
-                setScreen('perfil')
+                if (id === 'descargar-app') openAppDownloadChoice(navigate, () => setDownloadOpen(true))
+                else if (id === 'acerca-de') setAboutOpen(true)
+                else setScreen('perfil')
               }}
               onLogout={() => {
                 setMenuOpen(false)
@@ -675,6 +685,8 @@ export default function MensajeroPanel() {
             <MensajeroProfile profile={profile} onChange={(next) => { setProfile(next); updateMensajeroProfile(next) }} />
           </SlideOffcanvas>
         ) : null}
+        <AboutAppOffcanvas open={aboutOpen} onClose={() => setAboutOpen(false)} />
+        {downloadOpen ? <AppDownloadPrompt variant="dialog" open={downloadOpen} onClose={() => setDownloadOpen(false)} /> : null}
       </div>
       <nav
         className={`fixed bottom-0 left-0 right-0 z-30 border-t border-brand-green/10 bg-brand-white/95 shadow-[0_-4px_24px_rgba(89,128,44,0.08)] backdrop-blur-md ${navCovered ? 'invisible' : ''}`}

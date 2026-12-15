@@ -27,6 +27,9 @@ import SellerLogoutModal from './SellerLogoutModal.jsx'
 import MinimumProductsModal from './MinimumProductsModal.jsx'
 import SellerNotificationToast from './SellerNotificationToast.jsx'
 import SellerShell from './SellerShell.jsx'
+import AboutAppOffcanvas from '../../appReleases/componentes/AboutAppOffcanvas.jsx'
+import AppDownloadPrompt from '../../appReleases/componentes/AppDownloadPrompt.jsx'
+import { openAppDownloadChoice } from '../../appReleases/utils/releases.js'
 import { fetchSellerUnreadNotificationCount } from '../../seller/api.js'
 import { fetchSellerProfile } from '../../auth/api.js'
 import { fetchSellerCatalog } from '../../products/api.js'
@@ -152,6 +155,8 @@ export default function SellerLayout() {
   const [activeId, setActiveId] = useState(SELLER_PANES[0].id)
   const [settledId, setSettledId] = useState(SELLER_PANES[0].id)
   const [configOpen, setConfigOpen] = useState(false)
+  const [downloadOpen, setDownloadOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [screen, setScreen] = useState(null)
   const [presentedScreen, setPresentedScreen] = useState(null)
   const [offcanvasLeaving, setOffcanvasLeaving] = useState(false)
@@ -583,6 +588,14 @@ export default function SellerLayout() {
 
   function chooseConfig(id) {
     setConfigOpen(false)
+    if (id === 'descargar-app') {
+      openAppDownloadChoice(navigate, () => setDownloadOpen(true))
+      return
+    }
+    if (id === 'acerca-de') {
+      setAboutOpen(true)
+      return
+    }
     if (lockedNavIds.includes(id)) return
     openScreen(id)
   }
@@ -702,6 +715,8 @@ export default function SellerLayout() {
               {presentedScreen === 'perfil' ? <SellerProfile onSubsectionChange={setProfileHasSubsection} /> : null}
             </SellerOffcanvas>
           ) : null}
+          <AboutAppOffcanvas open={aboutOpen} onClose={() => setAboutOpen(false)} />
+          {downloadOpen ? <AppDownloadPrompt variant="dialog" open={downloadOpen} onClose={() => setDownloadOpen(false)} /> : null}
           <AnimatePresence>
             {catalogPreview ? (
               <motion.div

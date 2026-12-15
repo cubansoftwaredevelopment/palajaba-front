@@ -79,9 +79,9 @@ export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoo
       role="menu"
       aria-label="Configuración"
       aria-hidden={leaving || undefined}
-      style={{ top: place.top, bottom: place.bottom, right: place.right }}
+      style={{ top: place.top, bottom: place.bottom, right: place.right, width: 'calc(max-content + 10px)' }}
       onAnimationEnd={finishLeave}
-      className={`fixed z-[80] w-max overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white py-1 shadow-[0_16px_40px_rgba(89,128,44,0.18)] ${direction === 'up' ? 'origin-bottom' : 'origin-top'} ${
+      className={`fixed z-[80] overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white py-1 shadow-[0_16px_40px_rgba(89,128,44,0.18)] ${direction === 'up' ? 'origin-bottom' : 'origin-top'} ${
         leaving
           ? 'pointer-events-none motion-safe:animate-seller-config-menu-out'
           : 'motion-safe:animate-seller-config-menu-in'
