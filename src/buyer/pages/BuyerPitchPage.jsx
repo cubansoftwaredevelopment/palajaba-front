@@ -32,7 +32,7 @@ import {
 } from '../componentes/buyerStyles.js'
 
 const INSTAGRAM_URL = 'https://instagram.com/palajabaaa'
-const COVER_LOGO = '/images/pitch/logo-cover.png'
+const COVER_LOGO = '/app-logo.PNG'
 const PITCH_ACTION = 'pitch-action pointer-events-auto relative flex min-h-11 w-full overflow-hidden rounded-full shadow-[0_6px_20px_rgba(89,128,44,0.3)]'
 const PITCH_BACK = 'absolute inset-y-0 left-0 z-10 flex w-1/5 items-center justify-center bg-brand-white text-brand-green touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/30'
 const PITCH_NEXT = 'flex min-h-11 min-w-0 flex-1 items-center justify-center bg-brand-green px-5 text-sm font-semibold text-brand-white touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40'
@@ -956,22 +956,20 @@ function storeBlocks() {
 
 function CoverLogo() {
   return (
-    <div className="flex h-64 w-64 items-center justify-center sm:h-80 sm:w-80">
-      <img
-        src={COVER_LOGO}
-        alt="Pa' La Jaba"
-        className="h-[70.7%] w-auto"
-      />
-    </div>
+    <img
+      src={COVER_LOGO}
+      alt="Pa' La Jaba"
+      className="h-72 max-h-[38vh] w-auto object-contain"
+    />
   )
 }
 
 function Cover() {
   return (
-    <section className="flex h-full w-full shrink-0 snap-start snap-always flex-col items-center justify-center bg-black px-6 pb-[calc(var(--buyer-nav-space)+6.5rem)] pt-[max(1rem,var(--safe-top))] text-center">
+    <section className="flex h-full w-full shrink-0 snap-start snap-always flex-col items-center justify-center bg-brand-white px-6 pb-[calc(var(--buyer-nav-space)+6.5rem)] pt-[max(1rem,var(--safe-top))] text-center">
       <CoverLogo />
-      <h1 className="font-script text-[clamp(3.4rem,8vw,6.5rem)] leading-none text-white">Pa&apos; la jaba, mi socio</h1>
-      <p className="mt-4 max-w-md text-base leading-relaxed text-white/80 sm:text-xl">El que quiere <PitchStrong>vender</PitchStrong> vende y el que quiere <PitchMark>comprar</PitchMark> resuelve.</p>
+      <h1 className="font-script text-[clamp(3.4rem,8vw,6.5rem)] leading-none text-brand-carmelita">Pa&apos; la jaba, mi socio</h1>
+      <p className="mt-4 max-w-md text-base leading-relaxed text-brand-carmelita sm:text-xl">El que quiere <PitchStrong>vender</PitchStrong> vende y el que quiere <PitchMark>comprar</PitchMark> resuelve.</p>
     </section>
   )
 }
@@ -1069,6 +1067,7 @@ function Pitch() {
         <Story title="El plan lo armas tú" active={index === 13} reduced={reduced} blocks={planBlocks()} />
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--buyer-nav-space)+1.25rem)] z-20 px-5">
+        {index === 0 ? null : (
         <div className="mb-2.5 flex items-center justify-center gap-0.5" aria-label="Diapositivas">
           {BEATS.map((line, dot) => {
             const active = dot === index
@@ -1099,6 +1098,7 @@ function Pitch() {
             )
           })}
         </div>
+        )}
         <div className={PITCH_ACTION}>
           <button
             type="button"
