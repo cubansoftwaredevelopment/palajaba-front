@@ -9,7 +9,8 @@ import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
 import SellerLogoutModal from '../../seller/componentes/SellerLogoutModal.jsx'
 import SellerNotificationToast from '../../seller/componentes/SellerNotificationToast.jsx'
-import { sellerBtnPrimary, sellerBtnSecondary } from '../../seller/componentes/sellerStyles.js'
+import { sellerBtnPrimary } from '../../seller/componentes/sellerStyles.js'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT } from '../../seller/componentes/sellerTheme.js'
 import { fetchMensajeroMe, fetchMensajeroSummary, markMensajeroAlertRead, markMensajeroNoticeRead, startMensajeroBatch } from '../api'
 import CompletedRouteModal from '../componentes/CompletedRouteModal.jsx'
@@ -637,11 +638,13 @@ export default function MensajeroPanel() {
                 </p>
               </div>
             )}
-            {showMoreNotices ? (
-              <button type="button" className={`${sellerBtnSecondary} mt-4 !min-h-10 !w-auto !px-4 !py-2 !text-sm`} onClick={() => setNoticeLimit((current) => current + 10)}>
-                Cargar más avisos
-              </button>
-            ) : null}
+            <LoadMoreSentinel
+              active={showMoreNotices}
+              loading={false}
+              onLoad={() => setNoticeLimit((current) => current + 10)}
+              resetKey={visibleNotices.length}
+              message="Cargando más avisos"
+            />
           </MessengerPane>
         </div>
         {presentedBatch ? (

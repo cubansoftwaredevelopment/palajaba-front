@@ -15,6 +15,7 @@ import BuyerStoreServiceFooter from '../../buyer/componentes/BuyerStoreServiceFo
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import { useSellerReadOnly } from '../../seller/componentes/sellerReadOnly.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import { BuyerDisplayCurrencyProvider, BuyerDisplayedLocationProvider, useBuyerDisplayCurrency } from '../../buyer/context/context.js'
 import { DEAD_MASCOT } from '../../shared/utils/branding.js'
 import { sortByPopularity } from '../../buyer/utils/offerFeed.js'
@@ -98,6 +99,7 @@ function SellerCatalogPreviewContent() {
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'catalog-preview')
   const [catalog, setCatalog] = useState(snapshot?.data ?? null)
   const [loading, setLoading] = useState(!snapshot?.data)
+  const [loadingMoreOffers, setLoadingMoreOffers] = useState(false)
   const [loadError, setLoadError] = useState(null)
   const canCustomizeTheme = sellerHasFullStoreCustomization(profile)
   const [catalogTheme, setCatalogTheme] = useState(
@@ -288,6 +290,28 @@ function SellerCatalogPreviewContent() {
     const source = selectedSection ? [selectedSection] : visibleSections
     return sortByPopularity(source.flatMap((section) => section.products || []))
   }, [selectedSection, visibleSections])
+  async function loadMoreOffers() {
+    const section = selectedSection
+    if (!section?.has_more) return
+    setLoadingMoreOffers(true)
+    try {
+      const data = await createLoadMore(section)(section.products.length)
+      const incoming = data.products || []
+      setCatalog((current) => !current?.sections ? current : ({
+        ...current,
+        sections: current.sections.map((item) => item.category_id === section.category_id ? {
+          ...item,
+          products: [...item.products, ...incoming],
+          has_more: Boolean(data.has_more) && incoming.length > 0,
+        } : item),
+      }))
+    } catch {
+      // El siguiente acercamiento al final vuelve a intentarlo.
+    } finally {
+      setLoadingMoreOffers(false)
+    }
+  }
+
   const discountedOffers = offerProducts.filter((product) => productDiscountPercent(product) > 0)
   const regularOffers = offerProducts.filter((product) => productDiscountPercent(product) <= 0)
   const hasProducts = (catalog?.total_products ?? 0) > 0
@@ -428,24 +452,13 @@ function SellerCatalogPreviewContent() {
                           ))}
                         </div>
                       ) : null}
-                      {selectedSection?.has_more ? (
-                        <button
-                          type="button"
-                          onClick={() => createLoadMore(selectedSection)(selectedSection.products.length).then((data) => {
-                            setCatalog((current) => ({
-                              ...current,
-                              sections: current.sections.map((section) => section.category_id === selectedSection.category_id ? {
-                                ...section,
-                                products: [...section.products, ...(data.products || [])],
-                                has_more: data.has_more,
-                              } : section),
-                            }))
-                          })}
-                          className="mx-auto mt-4 block rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-white"
-                        >
-                          Cargar más
-                        </button>
-                      ) : null}
+                      <LoadMoreSentinel
+                        active={Boolean(selectedSection?.has_more)}
+                        loading={loadingMoreOffers}
+                        onLoad={loadMoreOffers}
+                        resetKey={selectedSection?.products?.length || 0}
+                        message="Cargando más ofertas"
+                      />
                     </motion.div>
                   ) : (
                     <div className="flex flex-col items-center px-4 py-10 text-center">

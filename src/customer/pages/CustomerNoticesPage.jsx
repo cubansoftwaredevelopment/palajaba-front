@@ -2,8 +2,9 @@ import { useCallback, useState } from 'react'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import NotificationBodyText from '../../shared/componentes/NotificationBodyText.jsx'
-import { sellerBtnPrimary, sellerBtnSecondary, sellerSectionGap } from '../../seller/componentes/sellerStyles.js'
+import { sellerBtnPrimary, sellerSectionGap } from '../../seller/componentes/sellerStyles.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { formatRelativeTime } from '../../shared/utils/dates.js'
 import { useCustomerAccount } from '../context/CustomerAccountContext.jsx'
@@ -82,6 +83,8 @@ export default function CustomerNoticesPage({ active = true }) {
     setNoticeDateFrom,
     noticeDateTo,
     setNoticeDateTo,
+    noticesHasMore,
+    loadingMoreNotices,
     loadPaymentNotifications,
     handleMarkNotificationRead,
     openPaymentNotification,
@@ -158,15 +161,16 @@ export default function CustomerNoticesPage({ active = true }) {
         </ul>
       ) : null}
 
-      {!notificationsError && showMore ? (
-        <button
-          type="button"
-          onClick={() => setNoticeLimit((current) => current + NOTICE_PAGE)}
-          className={`${sellerBtnSecondary} mx-auto !min-h-10 !w-auto !px-4 !py-2 !text-sm`}
-        >
-          Cargar más avisos
-        </button>
-      ) : null}
+      <LoadMoreSentinel
+        active={!notificationsError && !notificationsLoading && (showMore || (!bothDates && noticesHasMore))}
+        loading={loadingMoreNotices}
+        onLoad={() => {
+          if (showMore) setNoticeLimit((current) => current + NOTICE_PAGE)
+          else void loadPaymentNotifications({ append: true, before: paymentNotifications.at(-1)?.created_at || '', silent: true })
+        }}
+        resetKey={shownNotifications.length}
+        message="Cargando más avisos"
+      />
     </div>
   )
 }

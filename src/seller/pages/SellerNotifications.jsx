@@ -4,11 +4,11 @@ import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import RenewPlanButton from '../componentes/RenewPlanButton.jsx'
 import {
   sellerBtnPrimary,
-  sellerBtnSecondary,
   sellerPageWrap,
   sellerSectionGap,
 } from '../componentes/sellerStyles.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
 import NotificationBodyText from '../../shared/componentes/NotificationBodyText.jsx'
 import {
@@ -320,19 +320,16 @@ export default function SellerNotifications({ active = true }) {
           ))}
         </ul>
       ) : null}
-      {showMore ? (
-        <button
-          type="button"
-          onClick={() => {
-            if (dateFrom && dateTo) setNoticeLimit((current) => current + NOTIFICATION_PAGE)
-            else void loadNotifications({ append: true, before: notifications.at(-1)?.created_at || '', silent: true })
-          }}
-          disabled={loadingMore}
-          className={`${sellerBtnSecondary} mx-auto !min-h-10 !w-auto !px-4 !py-2 !text-sm`}
-        >
-          {loadingMore ? 'Cargando…' : 'Cargar más avisos'}
-        </button>
-      ) : null}
+      <LoadMoreSentinel
+        active={(showMore || hasMore) && !(loading && notifications.length === 0)}
+        loading={loadingMore}
+        onLoad={() => {
+          if (dateFrom && dateTo) setNoticeLimit((current) => current + NOTIFICATION_PAGE)
+          else void loadNotifications({ append: true, before: notifications.at(-1)?.created_at || '', silent: true })
+        }}
+        resetKey={shownNotifications.length}
+        message="Cargando más avisos"
+      />
     </div>
   )
 }

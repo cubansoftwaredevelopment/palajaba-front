@@ -190,7 +190,7 @@ export function CustomerAccountProvider({ children }) {
   const applyCustomerOrders = useCallback((page, { append = false } = {}) => {
     const items = Array.isArray(page?.items) ? page.items : []
     setOrders((current) => append ? [...current, ...items] : items)
-    setOrdersHasMore(Boolean(page?.has_more))
+    setOrdersHasMore(Boolean(page?.has_more) && (!append || items.length > 0))
     setOrdersAttention(Boolean(page?.has_attention))
     if (!append && Number.isFinite(Number(page?.pending_count))) setPendingOrderCount(Number(page.pending_count))
     if (!append) {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
-import { LOADING_MASCOT } from '../../shared/utils/branding.js'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import { animateScrollLeft } from '../../shared/utils/smoothScroll.js'
 import BuyerProductCard from './BuyerProductCard.jsx'
 import BuyerCategoryStoreRow from './BuyerCategoryStoreRow.jsx'
@@ -29,7 +29,6 @@ function getScrollStep(container) {
 
 export default function BuyerCategoryProductRow({ section, loadMore, href, storePhotoUrl = '', storeName = '', enterFrom = null }) {
   const scrollRef = useRef(null)
-  const sentinelRef = useRef(null)
   const loadingRef = useRef(false)
   const animatingRef = useRef(false)
   const cancelScrollRef = useRef(null)
@@ -44,7 +43,6 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
   const [canScrollRight, setCanScrollRight] = useState(false)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const visibleCountRef = useRef(visibleCount)
-  const holdUntilLeaveRef = useRef(false)
   visibleCountRef.current = visibleCount
 
   const updateScrollState = useCallback(() => {
@@ -71,7 +69,6 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
 
   useEffect(() => {
     setError('')
-    holdUntilLeaveRef.current = false
   }, [section.category_id])
 
   useEffect(() => {
@@ -124,31 +121,6 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
     }
     loadMoreProducts()
   }, [loadMoreProducts, products.length])
-
-  useEffect(() => {
-    const root = scrollRef.current
-    const sentinel = sentinelRef.current
-    const hasPending = visibleCount < products.length || hasMore
-    if (!root || !sentinel || !hasPending) return undefined
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const hit = Boolean(entries[0]?.isIntersecting)
-        if (!hit) {
-          holdUntilLeaveRef.current = false
-          return
-        }
-        if (holdUntilLeaveRef.current || loadingRef.current) return
-        if (root.scrollLeft <= SCROLL_EDGE_THRESHOLD) return
-        holdUntilLeaveRef.current = true
-        requestNextCards()
-      },
-      { root, rootMargin: '0px', threshold: 0 },
-    )
-
-    observer.observe(sentinel)
-    return () => observer.disconnect()
-  }, [hasMore, products.length, requestNextCards, visibleCount])
 
   const animateRow = useCallback(
     (direction) => {
@@ -239,24 +211,14 @@ export default function BuyerCategoryProductRow({ section, loadMore, href, store
             </div>
           ))}
 
-          {hasPending ? (
-            <div
-              ref={sentinelRef}
-              className="flex w-16 shrink-0 items-center justify-center"
-              aria-hidden={!loadingMore}
-            >
-              {loadingMore ? (
-                <img
-                  src={LOADING_MASCOT.src}
-                  alt=""
-                  className="h-14 w-14 animate-levitate object-contain sm:h-10 sm:w-10"
-                  width={56}
-                  height={56}
-                  decoding="async"
-                />
-              ) : null}
-            </div>
-          ) : null}
+          <LoadMoreSentinel
+            axis="x"
+            active={hasPending}
+            loading={loadingMore}
+            onLoad={requestNextCards}
+            resetKey={`${visibleCount}:${products.length}`}
+            message="Cargando más ofertas"
+          />
         </div>
 
         {showScrollLeft ? (

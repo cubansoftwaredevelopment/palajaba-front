@@ -9,10 +9,11 @@ import {
   buyerProductGrid,
 } from '../componentes/buyerStyles.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import { BuyerDisplayedLocationProvider } from '../context/context.js'
 import { useBuyerDisplayCurrency } from '../context/context.js'
-import { DEAD_MASCOT, LOADING_MASCOT } from '../../shared/utils/branding.js'
+import { DEAD_MASCOT } from '../../shared/utils/branding.js'
 import { fetchMarketplaceCategoryProducts } from '../api.js'
 import { fetchCategories } from '../../products/api.js'
 import {
@@ -46,7 +47,6 @@ function BuyerCategoryPageContent() {
   const hintedCategory = route.state
   const location = getBuyerLocation()
   const { feedCurrencies, feedSort } = useBuyerDisplayCurrency()
-  const sentinelRef = useRef(null)
   const loadingMoreRef = useRef(false)
 
   const municipalityKey = buyerMunicipalityKey(location.province.id, location.municipality.id)
@@ -187,23 +187,6 @@ function BuyerCategoryPageContent() {
     return undefined
   }, [category?.id, loadProducts, placeKey])
 
-  useEffect(() => {
-    const sentinel = sentinelRef.current
-    if (!sentinel || !hasMore || loading || loadingMore || resolving) return undefined
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          loadProducts({ offset: products.length, append: true })
-        }
-      },
-      { rootMargin: '240px', threshold: 0.1 },
-    )
-
-    observer.observe(sentinel)
-    return () => observer.disconnect()
-  }, [hasMore, loadProducts, loading, loadingMore, products.length, resolving])
-
   const categoryName = category?.name || decodeURIComponent(categorySlug || '')
 
   function goBack() {
@@ -284,20 +267,13 @@ function BuyerCategoryPageContent() {
                   <BuyerProductCard key={product.id} product={product} />
                 ))}
               </div>
-              {hasMore ? (
-                <div ref={sentinelRef} className="flex min-h-16 items-center justify-center py-4">
-                  {loadingMore ? (
-                    <img
-                      src={LOADING_MASCOT.src}
-                      alt=""
-                      className="h-14 w-14 animate-levitate object-contain"
-                      width={56}
-                      height={56}
-                      decoding="async"
-                    />
-                  ) : null}
-                </div>
-              ) : null}
+              <LoadMoreSentinel
+                active={hasMore && !loading && !resolving}
+                loading={loadingMore}
+                onLoad={() => loadProducts({ offset: products.length, append: true })}
+                resetKey={products.length}
+                message="Cargando más ofertas"
+              />
             </>
           ) : null}
         </div>

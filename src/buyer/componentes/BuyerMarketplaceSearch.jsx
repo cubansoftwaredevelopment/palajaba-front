@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { PresenceContext } from 'framer-motion'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import DeadState from '../../shared/componentes/DeadState.jsx'
 import BuyerProductCard from './BuyerProductCard.jsx'
 import BuyerBusinessCard from './BuyerBusinessCard.jsx'
@@ -290,16 +291,13 @@ export function BuyerSearchResults({
           ))}
         </div>
       </PresenceContext.Provider>
-      {hasMore ? (
-        <button
-          type="button"
-          onClick={onLoadMore}
-          disabled={loadingMore}
-          className="mx-auto min-h-10 rounded-full border border-brand-green/20 bg-brand-white px-5 text-sm font-semibold text-brand-green transition-colors touch-manipulation active:bg-brand-yellow/10 disabled:opacity-60 lg:mx-0"
-        >
-          {loadingMore ? 'Cargando…' : 'Ver más resultados'}
-        </button>
-      ) : null}
+      <LoadMoreSentinel
+        active={hasMore}
+        loading={loadingMore}
+        onLoad={onLoadMore}
+        resetKey={products.length}
+        message="Cargando más resultados"
+      />
     </div>
   )
 }
@@ -353,16 +351,13 @@ export function BuyerBusinessSearchResults({
           ))}
         </div>
       </PresenceContext.Provider>
-      {hasMore ? (
-        <button
-          type="button"
-          onClick={onLoadMore}
-          disabled={loadingMore}
-          className="mx-auto min-h-10 rounded-full border border-brand-green/20 bg-brand-white px-5 text-sm font-semibold text-brand-green transition-colors touch-manipulation active:bg-brand-yellow/10 disabled:opacity-60 lg:mx-0"
-        >
-          {loadingMore ? 'Cargando…' : 'Ver más resultados'}
-        </button>
-      ) : null}
+      <LoadMoreSentinel
+        active={hasMore}
+        loading={loadingMore}
+        onLoad={onLoadMore}
+        resetKey={businesses.length}
+        message="Cargando más resultados"
+      />
     </div>
   )
 }

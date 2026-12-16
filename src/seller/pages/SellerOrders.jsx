@@ -16,6 +16,7 @@ import SellerPageHeader from '../componentes/SellerPageHeader.jsx'
 import { useSellerReadOnly } from '../componentes/sellerReadOnly.js'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import { sellerBtnPrimaryCompact, sellerChip, sellerFocusRing, sellerPageWrap, sellerSectionGap } from '../componentes/sellerStyles.js'
 import {
   createSellerManualOrder,
@@ -221,7 +222,7 @@ export default function SellerOrders() {
       const data = await fetchSellerOrders(getSellerToken(), { offset: loadedOrdersCount.current, limit: SELLER_ORDERS_PAGE_SIZE })
       loadedOrdersCount.current += data.items.length
       setOrders((current) => [...current, ...data.items])
-      setOrdersHasMore(data.has_more)
+      setOrdersHasMore(Boolean(data.has_more) && data.items.length > 0)
     } catch (err) {
       setError(getUserFacingMessage(err, 'No pudimos cargar más pedidos. Inténtalo de nuevo.'))
     } finally {
@@ -870,13 +871,13 @@ export default function SellerOrders() {
               />
             ))}
           </SellerOrdersGroup>
-          {ordersHasMore && nextPageCount > 0 ? (
-            <div className="mt-4 flex justify-center">
-              <button type="button" onClick={loadMoreOrders} disabled={loadingMoreOrders} className="min-h-11 rounded-xl border border-brand-green/20 bg-brand-white px-5 text-sm font-semibold text-brand-green disabled:opacity-60">
-                {loadingMoreOrders ? 'Cargando…' : `Cargar ${nextPageCount} pedido${nextPageCount === 1 ? '' : 's'} más`}
-              </button>
-            </div>
-          ) : null}
+          <LoadMoreSentinel
+            active={ordersHasMore && nextPageCount > 0}
+            loading={loadingMoreOrders}
+            onLoad={loadMoreOrders}
+            resetKey={orders.length}
+            message="Cargando más pedidos"
+          />
               </motion.div>
             </AnimatePresence>
           </div>

@@ -16,6 +16,7 @@ import BuyerShell from "../componentes/BuyerShell.jsx";
 import { LocationPower } from "../../shared/componentes/LocationPower.jsx";
 import StatePanel from "../../shared/componentes/StatePanel.jsx";
 import LoadingState from "../../shared/componentes/LoadingState.jsx";
+import LoadMoreSentinel from "../../shared/componentes/LoadMoreSentinel.jsx";
 import {
   fetchMarketplaceAvailabilityHints,
   fetchMarketplaceFeed,
@@ -47,7 +48,6 @@ import {
 import { resolveUserFacingError } from "../../shared/utils/userFacingError.js";
 import {
   DEAD_MASCOT,
-  LOADING_MASCOT,
   MARKETPLACE_LABEL,
 } from "../../shared/utils/branding.js";
 import { markFrontendReady } from "../../shared/utils/frontendReady.js";
@@ -325,7 +325,6 @@ function BuyerHomeContent({ preview = null }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const loadingMoreRef = useRef(false);
-  const sentinelRef = useRef(null);
   const [searchCategoryId, setSearchCategoryId] = useState(() =>
     preview ? "" : getMarketplaceCategoryFilter(location.province.id),
   );
@@ -658,31 +657,6 @@ function BuyerHomeContent({ preview = null }) {
     if (nextFeed && !preview) commit(nextFeed, placeQuery);
   }
 
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasMoreSections || loading || loadingMore || showSearchGrid)
-      return undefined;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          loadFeed({ offset: sections.length, append: true });
-        }
-      },
-      { rootMargin: "240px", threshold: 0.1 },
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [
-    hasMoreSections,
-    loadFeed,
-    loading,
-    loadingMore,
-    showSearchGrid,
-    sections.length,
-  ]);
-
   const chipClass = (active) =>
     `shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold ${active ? "bg-brand-green text-brand-white shadow-sm" : "border border-brand-green/20 bg-brand-white text-brand-carmelita"}`;
 
@@ -844,24 +818,13 @@ function BuyerHomeContent({ preview = null }) {
                 <p className="px-4 py-8 text-center text-sm text-brand-carmelita">No hay ofertas para este filtro.</p>
               )}
             </motion.div>
-            {hasMoreSections ? (
-              <div
-                ref={sentinelRef}
-                className="flex min-h-16 items-center justify-center py-4"
-                aria-hidden={!loadingMore}
-              >
-                {loadingMore ? (
-                  <img
-                    src={LOADING_MASCOT.src}
-                    alt=""
-                    className="h-14 w-14 animate-levitate object-contain sm:h-10 sm:w-10"
-                    width={56}
-                    height={56}
-                    decoding="async"
-                  />
-                ) : null}
-              </div>
-            ) : null}
+            <LoadMoreSentinel
+              active={hasMoreSections && !loading}
+              loading={loadingMore}
+              onLoad={() => loadFeed({ offset: sections.length, append: true })}
+              resetKey={sections.length}
+              message="Cargando más ofertas"
+            />
           </div>
         ) : null}
         <BuyerFeedFooter />

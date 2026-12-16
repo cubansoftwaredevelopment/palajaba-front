@@ -24,6 +24,7 @@ import { isoDate, rangeForPeriod } from '../../admin/componentes/AdminDateRangeC
 import FilterModal from '../../shared/componentes/FilterModal.jsx'
 import { clearedDateFilter, countActiveFilters } from '../../shared/componentes/filterState.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import { useSellerReadOnly } from '../componentes/sellerReadOnly.js'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import {
@@ -154,11 +155,13 @@ function CustomerOrdersModal({ customer, onClose, onSelectOrder, onLoadMore, loa
             ) : (
               <p className="mt-3 rounded-xl bg-brand-green/[0.025] p-4 text-sm text-brand-carmelita/65">No hay pedidos disponibles.</p>
             )}
-            {customer.orders_has_more ? (
-              <button type="button" onClick={onLoadMore} disabled={loadingMore} className="mt-3 min-h-10 w-full rounded-xl border border-brand-green/20 bg-brand-white px-4 text-sm font-semibold text-brand-green disabled:opacity-60">
-                {loadingMore ? 'Cargando…' : 'Cargar más pedidos'}
-              </button>
-            ) : null}
+            <LoadMoreSentinel
+              active={Boolean(customer.orders_has_more)}
+              loading={loadingMore}
+              onLoad={onLoadMore}
+              resetKey={customer.orders?.length || 0}
+              message="Cargando más pedidos"
+            />
           </div>
       </SellerMotionSheet>
     </SellerModalPortal>
@@ -785,9 +788,13 @@ export default function SellerCustomers() {
             </ul>
             {noticesHasMore ? (
               <div className="mt-4 flex justify-center">
-                <button type="button" onClick={loadMoreNotices} disabled={loadingMoreNotices} className="min-h-11 rounded-xl border border-brand-green/20 bg-brand-white px-5 text-sm font-semibold text-brand-green disabled:opacity-60">
-                  {loadingMoreNotices ? 'Cargando…' : 'Cargar más avisos'}
-                </button>
+                <LoadMoreSentinel
+                  active={noticesHasMore}
+                  loading={loadingMoreNotices}
+                  onLoad={loadMoreNotices}
+                  resetKey={notices.length}
+                  message="Cargando más avisos"
+                />
               </div>
             ) : null}
           </>
@@ -823,9 +830,13 @@ export default function SellerCustomers() {
         )}
         {customersHasMore ? (
           <div className="mt-4 flex justify-center">
-            <button type="button" onClick={loadMoreCustomers} disabled={loadingMoreCustomers} className="min-h-11 rounded-xl border border-brand-green/20 bg-brand-white px-5 text-sm font-semibold text-brand-green disabled:opacity-60">
-              {loadingMoreCustomers ? 'Cargando…' : 'Cargar más clientes'}
-            </button>
+            <LoadMoreSentinel
+              active={customersHasMore}
+              loading={loadingMoreCustomers}
+              onLoad={loadMoreCustomers}
+              resetKey={customers.length}
+              message="Cargando más clientes"
+            />
           </div>
         ) : null}
         </>

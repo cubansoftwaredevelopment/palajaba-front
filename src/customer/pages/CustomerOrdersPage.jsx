@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import SearchBar from '../../buyer/componentes/SearchBar.jsx'
 import FilterModal from '../../shared/componentes/FilterModal.jsx'
 import { clearedDateFilter, countActiveFilters } from '../../shared/componentes/filterState.js'
@@ -192,13 +193,13 @@ export default function CustomerOrdersPage() {
             ) : (
               <p className="rounded-2xl border border-brand-green/10 bg-brand-white p-4 text-sm text-brand-carmelita/70">No hay pedidos que coincidan con la búsqueda o los filtros.</p>
             )}
-            {ordersHasMore ? (
-              <div className="flex justify-center">
-                <button type="button" onClick={loadMoreOrders} disabled={loadingMoreOrders} className="min-h-11 rounded-xl border border-brand-green/20 bg-brand-white px-5 text-sm font-semibold text-brand-green disabled:opacity-60">
-                  {loadingMoreOrders ? 'Cargando…' : 'Cargar más pedidos'}
-                </button>
-              </div>
-            ) : null}
+            <LoadMoreSentinel
+              active={ordersHasMore}
+              loading={loadingMoreOrders}
+              onLoad={loadMoreOrders}
+              resetKey={orders.length}
+              message="Cargando más pedidos"
+            />
           </>
         ) : (
           <p className="text-sm text-brand-carmelita/70">Aún no tienes pedidos.</p>

@@ -10,9 +10,10 @@ import BuyerMarketplaceSearch, {
 import BuyerShell from '../componentes/BuyerShell.jsx'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
 import DeadState from '../../shared/componentes/DeadState.jsx'
 import Button from '../../shared/componentes/Button.jsx'
-import { BUSINESSES_LABEL, LOADING_MASCOT } from '../../shared/utils/branding.js'
+import { BUSINESSES_LABEL } from '../../shared/utils/branding.js'
 import { buyerBusinessList } from '../componentes/buyerStyles.js'
 import { fetchMarketplaceBusinesses, fetchMarketplaceFeed } from '../api.js'
 import {
@@ -45,7 +46,6 @@ export default function BuyerBusinessesPage() {
 function BuyerBusinessesPageContent() {
   const location = getBuyerLocation()
   const { feedCurrencies, feedSort } = useBuyerDisplayCurrency()
-  const sentinelRef = useRef(null)
   const loadingMoreRef = useRef(false)
 
   const [businesses, setBusinesses] = useState([])
@@ -257,23 +257,6 @@ function BuyerBusinessesPageContent() {
     runSearch()
   }, [runSearch])
 
-  useEffect(() => {
-    const sentinel = sentinelRef.current
-    if (!sentinel || !hasMore || loading || loadingMore || searchActive) return undefined
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          loadBusinesses({ offset: businesses.length, append: true })
-        }
-      },
-      { rootMargin: '160px', threshold: 0.1 },
-    )
-
-    observer.observe(sentinel)
-    return () => observer.disconnect()
-  }, [businesses.length, hasMore, loadBusinesses, loading, loadingMore, searchActive])
-
   const hasBusinesses = totalBusinesses > 0
 
   return (
@@ -359,24 +342,13 @@ function BuyerBusinessesPageContent() {
             ))}
           </div>
 
-          {hasMore ? (
-            <div
-              ref={sentinelRef}
-              className="flex min-h-16 items-center justify-center py-4"
-              aria-hidden={!loadingMore}
-            >
-              {loadingMore ? (
-                <img
-                  src={LOADING_MASCOT.src}
-                  alt=""
-                  className="h-14 w-14 animate-levitate object-contain sm:h-10 sm:w-10"
-                  width={56}
-                  height={56}
-                  decoding="async"
-                />
-              ) : null}
-            </div>
-          ) : null}
+          <LoadMoreSentinel
+            active={hasMore && !loading && !searchActive}
+            loading={loadingMore}
+            onLoad={() => loadBusinesses({ offset: businesses.length, append: true })}
+            resetKey={businesses.length}
+            message="Cargando más negocios"
+          />
         </div>
       ) : null}
     </BuyerShell>
