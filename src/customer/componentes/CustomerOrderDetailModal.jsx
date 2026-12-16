@@ -5,7 +5,8 @@ import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
 import { decideCustomerOrderEvidence, openCustomerOrderDispute, uploadCustomerDisputeImage } from '../api.js'
 import DisputeSupportModal from '../../buyer/componentes/DisputeSupportModal.jsx'
-import { formatDate, getBuyerOrderStatusLabel, getEvidenceSupportWhatsAppUrl } from '../utils/constants.js'
+import OrderProgress from '../../orders/componentes/OrderProgress.jsx'
+import { formatDate, getEvidenceSupportWhatsAppUrl } from '../utils/constants.js'
 import { getCustomerToken } from '../utils/customerAuth.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { formatPrice } from '../../shared/utils/money.js'
@@ -145,9 +146,8 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
           <button type="button" onClick={dismiss} aria-label="Cerrar detalle" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-2xl text-brand-carmelita/70 hover:bg-brand-green/10">×</button>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-green/5 p-3">
-          <span className="text-sm font-semibold">Estado</span>
-          <span className="rounded-full bg-brand-green/10 px-3 py-1 text-xs font-bold text-brand-green">{getBuyerOrderStatusLabel(order)}</span>
+        <div className="mt-5">
+          <OrderProgress order={order} />
         </div>
 
         {order.store_phone || order.messenger_phone ? (

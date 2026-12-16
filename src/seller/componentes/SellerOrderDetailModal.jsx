@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { isCustomerPaidOrder, ORDER_STATUS_LABELS } from '../../orders/utils/orderStatus.js'
+import OrderProgress from '../../orders/componentes/OrderProgress.jsx'
 import { formatOrderDateTime } from '../../shared/utils/dates.js'
 import { convertBetweenCurrencies } from '../../shared/utils/displayPrice.js'
 import { loadExchangeRates, getCupPerUnit } from '../../shared/utils/exchangeRates.js'
@@ -232,17 +232,6 @@ export default function SellerOrderDetailModal({
   const evidence = qvapay?.evidence
   const orderSettled = order.status === 'completed' || order.status === 'cancelled'
   const canMarkDone = order.status === 'pending_confirmation' && !isQvaOrder && !readOnly && !order.offline_pending_cancel
-  const orderWorkflowLabel = order.status === 'completed'
-    ? 'Compra realizada'
-    : order.status === 'cancelled'
-      ? 'Cancelado'
-      : order.status === 'in_transit'
-        ? 'En tránsito'
-      : isCustomerPaidOrder(order)
-        ? 'Pagado'
-      : evidence?.status === 'pending'
-        ? 'Evidencia enviada'
-        : evidence?.status === 'rejected' ? 'Evidencia rechazada' : ORDER_STATUS_LABELS[order.status]
   const supportMessage = `Hola, necesito ayuda con la evidencia rechazada del pedido #${String(order.id || '').slice(-6).toUpperCase()} en Pa' La Jaba.`
   const supportWhatsAppUrl = buildWhatsAppUrl(supportPhone, supportMessage)
     || `https://wa.me/?text=${encodeURIComponent(supportMessage)}`
@@ -521,9 +510,9 @@ export default function SellerOrderDetailModal({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-brand-carmelita/75">
-            {orderWorkflowLabel}
-          </p>
+          <div className="mb-4">
+            <OrderProgress order={order} />
+          </div>
 
           <section className="mb-4 rounded-2xl border border-brand-green/10 bg-brand-green/[0.035] px-4 py-3" aria-label="Información del comprador">
             <h3 className="text-xs font-bold uppercase tracking-wide text-brand-green">Comprador</h3>

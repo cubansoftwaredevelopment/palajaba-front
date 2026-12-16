@@ -767,7 +767,9 @@ export default function SellerOrders() {
                   type="button"
                   aria-pressed={resultFilter === option.id}
                   onClick={() => setResultFilter(option.id)}
-                  className={`${sellerChip(resultFilter === option.id)} min-h-9 px-3.5 ${sellerFocusRing}`}
+                  className={option.id === 'cancelled'
+                    ? `min-h-9 rounded-full border px-3.5 text-xs font-semibold touch-manipulation ${sellerFocusRing} ${resultFilter === 'cancelled' ? 'border-[#6b2430] bg-[#6b2430] text-brand-white' : 'border-[#6b2430]/35 bg-brand-white text-[#6b2430]'}`
+                    : `${sellerChip(resultFilter === option.id)} min-h-9 px-3.5 ${sellerFocusRing}`}
                 >
                   {option.label}
                 </button>
