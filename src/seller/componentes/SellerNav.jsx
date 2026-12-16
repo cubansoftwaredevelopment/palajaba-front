@@ -125,10 +125,11 @@ export function SellerBottomNav({
   profilePhotoUrl = '',
   lockedIds = [],
   covered = false,
+  persistent = false,
 }) {
   return (
     <nav
-      className={`fixed bottom-0 left-0 right-0 z-30 w-full max-w-[100dvw] border-t border-brand-green/10 bg-brand-white/95 shadow-[0_-4px_24px_rgba(89,128,44,0.08)] backdrop-blur-md lg:hidden ${covered ? 'invisible' : ''}`}
+      className={`fixed bottom-0 left-0 right-0 z-30 w-full max-w-[100dvw] border-t border-brand-green/10 bg-brand-white/95 shadow-[0_-4px_24px_rgba(89,128,44,0.08)] backdrop-blur-md ${persistent ? '' : 'lg:hidden'} ${covered ? 'invisible' : ''}`}
       style={{ paddingBottom: 'max(0.375rem, var(--safe-bottom))' }}
       aria-label="Secciones de tu tienda"
       inert={covered || undefined}

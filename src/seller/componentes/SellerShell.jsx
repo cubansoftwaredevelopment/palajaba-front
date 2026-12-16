@@ -16,6 +16,21 @@ import {
   sellerSidebarLogoWrap,
 } from './sellerStyles.js'
 
+function usePhoneFrame() {
+  const [framed, setFramed] = useState(() => document.documentElement.classList.contains('app-frame'))
+
+  useEffect(() => {
+    const root = document.documentElement
+    const sync = () => setFramed(root.classList.contains('app-frame'))
+    const observer = new MutationObserver(sync)
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] })
+    sync()
+    return () => observer.disconnect()
+  }, [])
+
+  return framed
+}
+
 export default function SellerShell({
   planName,
   billingLabel = '',
@@ -43,6 +58,7 @@ export default function SellerShell({
   footer,
 }) {
   const [dark, setDark] = useState(readSellerDark)
+  const framed = usePhoneFrame()
   const useFixedViewport = catalogLayout || showBottomNav
 
   useEffect(() => {
@@ -61,9 +77,11 @@ export default function SellerShell({
     }
   }, [dark])
 
-  const shellClassName = useFixedViewport
-    ? `${sellerShell} seller-shell-viewport h-dvh max-h-dvh overflow-hidden`
-    : `${sellerShell} overflow-x-hidden`
+  const shellClassName = framed
+    ? `seller-shell relative flex min-h-dvh flex-col bg-brand-white ${useFixedViewport ? 'h-dvh max-h-dvh overflow-hidden' : 'overflow-x-hidden'}`
+    : useFixedViewport
+      ? `${sellerShell} seller-shell seller-shell-viewport h-dvh max-h-dvh overflow-hidden`
+      : `${sellerShell} seller-shell overflow-x-hidden`
   const contentClassName = useFixedViewport
     ? `${sellerContent} min-h-0 flex-1 overflow-hidden`
     : sellerContent
@@ -79,7 +97,7 @@ export default function SellerShell({
           aria-hidden="true"
         />
 
-        {showBottomNav && (
+        {showBottomNav && !framed ? (
           <aside className={sellerSidebar}>
             <div className={sellerSidebarLogoWrap}>
               <div className="flex flex-col items-center">
@@ -91,13 +109,13 @@ export default function SellerShell({
             </div>
             <SellerSidebarNav items={navItems} activeId={activeId} onSelect={onSelectNav} pendingOrderCount={pendingOrderCount} notificationCount={notificationCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} covered={navCovered} />
           </aside>
-        )}
+        ) : null}
 
         <div className={contentClassName}>
           {hideChrome ? null : (
           <header className={`${sellerHeader} shrink-0 shadow-[0_1px_0_rgba(89,128,44,0.06)]`}>
             <div className={`${sellerHeaderInner} relative`}>
-              <div className={`flex shrink-0 flex-col items-center ${showBottomNav ? 'lg:hidden' : ''}`}>
+              <div className={`flex shrink-0 flex-col items-center ${showBottomNav && !framed ? 'lg:hidden' : ''}`}>
                 <Logo tight priority className={TIGHT_HEADER_LOGO} />
                 <span className="mt-px">
                   <AppVersionBadge />
@@ -152,12 +170,13 @@ export default function SellerShell({
             </main>
           )}
 
-          {footer && <div className="sm:hidden">{footer}</div>}
+          {footer ? <div className={framed ? '' : 'sm:hidden'}>{footer}</div> : null}
         </div>
       </div>
 
       {showBottomNav && (
         <SellerBottomNav
+          persistent={framed}
           items={navItems}
           activeId={activeId}
           onSelect={onSelectNav}

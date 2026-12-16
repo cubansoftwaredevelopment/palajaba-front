@@ -29,7 +29,11 @@ export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoo
         })
         return
       }
-      setPlace({ top: rect.bottom + 6, bottom: 'auto', right: 1 })
+      setPlace({
+        top: rect.bottom + 6,
+        bottom: 'auto',
+        right: Math.max(8, window.innerWidth - rect.right),
+      })
     }
     placeMenu()
     window.addEventListener('resize', placeMenu)

@@ -89,8 +89,8 @@ function RootLayout() {
   useDeviceBackButtonDispatcher()
 
   useLayoutEffect(() => {
-    const admin = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
-    document.documentElement.classList.toggle('app-frame', !admin)
+    const fullWidth = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
+    document.documentElement.classList.toggle('app-frame', !fullWidth)
   }, [location.pathname])
 
   useEffect(() => {

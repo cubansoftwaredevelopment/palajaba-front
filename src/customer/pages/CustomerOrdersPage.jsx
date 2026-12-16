@@ -5,8 +5,7 @@ import { clearedDateFilter, countActiveFilters } from '../../shared/componentes/
 import { rangeForPeriod } from '../../admin/componentes/AdminDateRangeControls.jsx'
 import CustomerCancelOrderModal from '../componentes/CustomerCancelOrderModal.jsx'
 import QvaPayReleaseCountdown from '../componentes/QvaPayReleaseCountdown.jsx'
-import { canCancelBuyerOrder, formatDate, getBuyerOrderStatusLabel, needsBuyerOrderAttention, orderIsInRange } from '../utils/constants.js'
-import { formatPrice } from '../../shared/utils/money.js'
+import { canCancelBuyerOrder, formatDate, getBuyerOrderStatusLabel, orderIsInRange } from '../utils/constants.js'
 import { formatPhoneDisplay } from '../../shared/utils/phone.js'
 import { useCustomerAccount } from '../context/CustomerAccountContext.jsx'
 
@@ -15,6 +14,36 @@ const CUSTOMER_ORDER_HINTS = [
   'buscar por producto',
   'buscar por pedido',
 ]
+
+function LineIcon({ children }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+      {children}
+    </svg>
+  )
+}
+
+function OrderStatusIcon({ label }) {
+  const tone = label === 'Completado' || label === 'En tránsito' || label === 'Pagado'
+    ? 'bg-brand-green/10 text-brand-green'
+    : label === 'Cancelado' || label === 'Evidencia rechazada'
+      ? 'bg-red-100 text-red-700'
+      : label === 'Por procesar'
+        ? 'bg-brand-yellow/30 text-yellow-700'
+        : 'bg-amber-100 text-amber-900'
+  return (
+    <span title={label} className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${tone}`}>
+      {label === 'Completado' ? <LineIcon><path d="M20 6 9 17l-5-5" /></LineIcon> : null}
+      {label === 'En tránsito' ? <LineIcon><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></LineIcon> : null}
+      {label === 'Pagado' ? <LineIcon><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></LineIcon> : null}
+      {label === 'Evidencia enviada' ? <LineIcon><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></LineIcon> : null}
+      {label === 'Por procesar' ? <LineIcon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></LineIcon> : null}
+      {label === 'Evidencia rechazada' ? <LineIcon><circle cx="12" cy="12" r="9" /><path d="M12 8v5" /><path d="M12 16h.01" /></LineIcon> : null}
+      {label === 'Cancelado' ? <LineIcon><circle cx="12" cy="12" r="9" /><path d="m15 9-6 6M9 9l6 6" /></LineIcon> : null}
+      {!['Completado', 'En tránsito', 'Pagado', 'Evidencia enviada', 'Evidencia rechazada', 'Por procesar', 'Cancelado'].includes(label) ? <LineIcon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></LineIcon> : null}
+    </span>
+  )
+}
 
 export default function CustomerOrdersPage() {
   const {
@@ -120,44 +149,46 @@ export default function CustomerOrdersPage() {
               <ul className="flex flex-col divide-y divide-neutral-300">
                 {visibleCustomerOrders.map((order) => {
                   const evidenceStatus = order.payment_method === 'qvapay' ? order.qvapay?.evidence?.status : null
-                  const highlighted = needsBuyerOrderAttention(order)
                   const statusTone = order.status === 'completed' || order.status === 'in_transit'
                     ? 'bg-brand-green'
                     : order.status === 'cancelled'
                       ? 'bg-red-600'
                       : 'bg-brand-yellow'
                   const statusLabel = getBuyerOrderStatusLabel(order)
-                  const statusText = order.status === 'completed' || order.status === 'in_transit'
-                    ? 'text-brand-green'
-                    : order.status === 'cancelled'
-                      ? 'text-red-700'
-                      : statusLabel === 'Por procesar'
-                        ? 'text-yellow-600'
-                        : 'text-amber-800'
                   const orderCode = String(order.id || '').slice(-6).toUpperCase()
                   const canCancel = canCancelBuyerOrder(order)
                   return (
                     <li key={order.id}>
                       <div className="flex w-full items-stretch">
-                      <button type="button" onClick={() => setSelectedOrder(order)} aria-label={`Ver detalle del pedido de ${order.store_name}`} className="flex min-w-0 flex-1 items-stretch text-left transition active:bg-black/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40">
+                      <button type="button" onClick={() => setSelectedOrder(order)} aria-label={`Ver detalle del pedido de ${order.store_name}. ${statusLabel}`} className="flex min-w-0 flex-1 items-stretch text-left transition active:bg-black/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40">
                         <span className={`my-3.5 w-1 shrink-0 rounded-full ${statusTone}`} aria-hidden="true" />
                         <span className="min-w-0 flex-1 py-3.5 pl-3">
-                          <div className="flex justify-between gap-3">
+                          <div className="flex items-start justify-between gap-3">
                             <span className="min-w-0">
                               <strong className="block truncate">{order.store_name}</strong>
                               <span className="mt-0.5 block text-xs font-bold text-brand-green">#{orderCode}</span>
                             </span>
-                            <span className={`inline-flex shrink-0 items-center gap-1 text-right text-xs font-bold ${statusText}`}>
-                              {highlighted ? <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[0.65rem] font-extrabold leading-none text-white ${evidenceStatus === 'rejected' ? 'bg-red-700' : 'bg-amber-700'}`} aria-hidden="true">!</span> : null}
-                              {statusLabel}
-                            </span>
+                            <OrderStatusIcon label={statusLabel} />
                           </div>
-                          <p className="mt-1 text-xs text-brand-carmelita/60">{formatDate(order.created_at)}</p>
+                          <p className="mt-1 flex items-center gap-1.5 text-xs text-brand-carmelita/60">
+                            <LineIcon><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 10h18" /></LineIcon>
+                            {formatDate(order.created_at)}
+                          </p>
                           {evidenceStatus === 'pending' ? <QvaPayReleaseCountdown deadline={order.qvapay?.evidence?.deadline} compact /> : null}
-                          <p className="mt-2 text-sm">{order.items?.map((item) => `${item.quantity} × ${item.name}`).join(', ')}</p>
-                          {order.store_phone ? <p className="mt-2 text-xs text-brand-carmelita/80">Tienda <span className="font-semibold text-brand-green">{formatPhoneDisplay(order.store_phone)}</span></p> : null}
-                          {order.messenger_phone ? <p className="mt-0.5 text-xs text-brand-carmelita/80">Mensajero <span className="font-semibold text-brand-green">{formatPhoneDisplay(order.messenger_phone)}</span></p> : null}
-                          <p className="mt-2 text-xs text-brand-carmelita/70">{order.subtotals?.map((entry) => formatPrice(entry.amount, entry.currency)).join(' · ')}</p>
+                          {order.store_phone ? (
+                            <p title="Tienda" className="mt-2 flex items-center gap-1.5 text-xs text-brand-carmelita/80">
+                              <LineIcon><path d="M3 9l1.5-5h15L21 9" /><path d="M4 9h16v11H4z" /><path d="M9 20v-6h6v6" /></LineIcon>
+                              <span className="sr-only">Tienda</span>
+                              <span className="font-semibold text-brand-green">{formatPhoneDisplay(order.store_phone)}</span>
+                            </p>
+                          ) : null}
+                          {order.messenger_phone ? (
+                            <p title="Mensajero" className="mt-0.5 flex items-center gap-1.5 text-xs text-brand-carmelita/80">
+                              <LineIcon><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></LineIcon>
+                              <span className="sr-only">Mensajero</span>
+                              <span className="font-semibold text-brand-green">{formatPhoneDisplay(order.messenger_phone)}</span>
+                            </p>
+                          ) : null}
                         </span>
                       </button>
                       {canCancel ? (

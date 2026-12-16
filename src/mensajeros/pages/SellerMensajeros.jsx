@@ -15,7 +15,6 @@ import {
   sellerModalInput,
   sellerModalTitle,
   sellerPageWrap,
-  sellerSection,
 } from '../../seller/componentes/sellerStyles.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
@@ -238,9 +237,9 @@ export default function SellerMensajeros() {
         setOpen(true)
       }}>Agregar mensajero</button>
       {error ? <p className="mb-3 text-sm font-semibold text-red-700">{error}</p> : null}
-      <ul className="space-y-2">
+      <ul className="divide-y divide-brand-green/15">
         {items.map((item) => (
-          <li key={item.id} className={`${sellerSection} px-3 py-3`}>
+          <li key={item.id} className="px-1 py-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold text-brand-carmelita">{item.first_name} {item.last_name}</p>

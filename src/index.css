@@ -1254,6 +1254,25 @@ html.native-app .app-modal-panel {
   display: none;
 }
 
+[data-customer-pane='pedidos'],
+[role='dialog'],
+[role='alertdialog'],
+[role='dialog'] *,
+[role='alertdialog'] * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+[data-customer-pane='pedidos']::-webkit-scrollbar,
+[role='dialog']::-webkit-scrollbar,
+[role='alertdialog']::-webkit-scrollbar,
+[role='dialog'] *::-webkit-scrollbar,
+[role='alertdialog'] *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 html.seller-app,
 html.seller-app * {
   scrollbar-width: none;
@@ -1448,4 +1467,31 @@ html.app-frame .fixed[class*='left-']:not(.inset-0):not(.inset-x-0):not(.right-0
 
 html.app-frame .fixed[class*='right-']:not(.inset-0):not(.inset-x-0):not(.left-0) {
   margin-right: max(0px, calc(50% - (var(--app-max-width) / 2)));
+}
+
+html.app-frame .seller-shell {
+  flex-direction: column !important;
+}
+
+html.app-frame .seller-shell > aside {
+  display: none !important;
+}
+
+html.app-frame .seller-shell header [class~='lg:hidden'] {
+  display: flex !important;
+}
+
+html.app-frame nav.fixed[aria-label='Secciones de tu tienda'] {
+  display: block !important;
+}
+
+html.app-frame .seller-shell [data-seller-pane] > .mx-auto {
+  max-width: 28rem !important;
+  margin-inline: auto !important;
+  padding-bottom: calc(4.75rem + var(--safe-bottom)) !important;
+}
+
+html.app-frame .seller-shell .font-script.text-7xl {
+  font-size: 4.5rem !important;
+  line-height: 1.05 !important;
 }
