@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
+import AppDownloadStatusBar from './appReleases/componentes/AppDownloadStatusBar.jsx'
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom'
 import RouteMotion, { isBuyerMotionPath } from './motion/RouteMotion'
 import { useHorizontalSwipeNav } from './motion/useHorizontalSwipeNav.js'
@@ -122,6 +123,7 @@ function RootLayout() {
         <Outlet />
       )}
       <AppReleasePromptGate />
+      <AppDownloadStatusBar />
       <DevicePermissionPromptGate />
       <CustomerNoticeToasts />
       <ScrollToTopButton />

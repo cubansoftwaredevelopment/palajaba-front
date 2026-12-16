@@ -37,6 +37,10 @@ export function shouldShowDownloadPrompt(inNativeApp = isInNativeApp()) {
 }
 
 export function openAppDownloadChoice(navigate, openDialog) {
+  if (isInNativeApp() && getNativePlatformKey() === 'android') {
+    void import('./appDownloadJob.js').then(({ beginInstalledAppDownload }) => beginInstalledAppDownload())
+    return
+  }
   if (isInNativeApp() || !shouldShowDownloadPrompt()) navigate('/aplicacion')
   else openDialog()
 }
@@ -132,6 +136,11 @@ export function androidDownloadFallbackHref(mains) {
 
 export async function startAppReleaseDownload(release) {
   if (!release?.id) return
+  if (isInNativeApp() && getNativePlatformKey() === 'android' && Capacitor.isNativePlatform()) {
+    const { startAppDownloadJob } = await import('./appDownloadJob.js')
+    startAppDownloadJob(release)
+    return
+  }
   const href = releaseFileHref(release)
   if (!href) return
   const token = sessionTokenForAppDownload()

@@ -2,10 +2,34 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  absoluteDownloadUrl,
+  apkFileName,
+  downloadReadyNotice,
+  readableDownloadError,
+  readableStoredPath,
+} from '../../src/appReleases/utils/appDownloadCopy.js'
+import {
   shouldShowDownloadPrompt,
   shouldShowUpdatePrompt,
 } from '../../src/appReleases/utils/prompt.js'
 import { handleAndroidUpdatePush, shouldAutoDownloadAppUpdatePush } from '../../src/appReleases/utils/pushUpdate.js'
+
+test('la descarga nativa nombra el apk y explica dónde instalarlo', () => {
+  assert.equal(apkFileName({ original_filename: 'Pa La Jaba.apk', version: '1.2.0' }), 'Pa_La_Jaba.apk')
+  assert.equal(apkFileName({ version: '1.2.0' }), 'Pa-La-Jaba-1.2.0.apk')
+  assert.equal(
+    absoluteDownloadUrl('/api/marketplace/app-releases/1/file', 'https://app.palajaba.test'),
+    'https://app.palajaba.test/api/marketplace/app-releases/1/file',
+  )
+  assert.equal(
+    readableStoredPath('/storage/emulated/0/Android/data/com.dev_palajaba.app/files/PaLaJaba/app.apk'),
+    'Android/data/com.dev_palajaba.app/files/PaLaJaba/app.apk',
+  )
+  assert.match(downloadReadyNotice({ location: 'Descargas/PaLaJaba/app.apk', opened: false }), /Descargas\/PaLaJaba\/app\.apk/)
+  assert.match(downloadReadyNotice({ location: 'Descargas/PaLaJaba/app.apk', opened: true }), /instalador/)
+  assert.match(downloadReadyNotice({ location: 'Descargas/PaLaJaba/app.apk', needsPermission: true }), /desconocidas/)
+  assert.match(readableDownloadError(new Error('Error downloading file: timeout')), /conexión/)
+})
 
 test('shouldShowDownloadPrompt solo fuera de la app nativa', () => {
   assert.equal(shouldShowDownloadPrompt(false), true)

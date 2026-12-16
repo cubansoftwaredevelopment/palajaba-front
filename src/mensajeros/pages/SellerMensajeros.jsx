@@ -28,6 +28,7 @@ import { VEHICLE_TYPES, vehicleLabel } from '../utils/constants.js'
 import { sellerHasMensajeros } from '../../subscriptions/utils/constants.js'
 import { guardPlugin, pluginCap } from '../../subscriptions/utils/planPluginGate.js'
 import { MENSAJEROS_QUOTA_MESSAGE } from '../../subscriptions/utils/planPlugins.js'
+import { getMessengerAccessUrl } from '../../seller/utils/storeShare.js'
 
 const SEARCH_HINTS = ['buscar por nombre', 'buscar por apellido']
 
@@ -157,6 +158,7 @@ export default function SellerMensajeros() {
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
+  const { showError, showSuccess, toastNode } = useFormErrorToast({ layerClassName: '!z-[260]' })
 
   const load = useCallback(async () => {
     const data = await fetchSellerMensajeros(getSellerToken(), { search, vehicleType })
@@ -207,8 +209,22 @@ export default function SellerMensajeros() {
     }
   }
 
+  async function copyAccessLink(username) {
+    const url = getMessengerAccessUrl(username)
+    try {
+      await navigator.clipboard.writeText(url)
+      showSuccess(
+        'Enlace copiado',
+        'Compártelo con tu mensajero para que pueda acceder a la plataforma.',
+      )
+    } catch {
+      showError('No se pudo copiar el enlace.')
+    }
+  }
+
   return (
     <div className={sellerPageWrap}>
+      {toastNode}
       <SellerPageHeader eyebrow="Mensajeros" subtitle="Crea el alias con el que entra cada mensajero." />
       <div className="mb-4">
         <SearchBar
@@ -246,7 +262,7 @@ export default function SellerMensajeros() {
                 {item.pending_send ? <p className="text-xs font-semibold text-brand-green">Pendiente de enviar</p> : null}
                 <p className="mt-1 text-sm text-brand-carmelita">{item.phone} · {item.username}</p>
                 <p className="text-xs text-brand-green">{(item.vehicle_types || []).map(vehicleLabel).join(', ') || 'Sin vehículo'}</p>
-                <button type="button" className="mt-1 text-sm font-semibold text-brand-green" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/mensajero/${item.username}`)}>Copiar enlace</button>
+                <button type="button" className="mt-1 text-sm font-semibold text-brand-green" onClick={() => { void copyAccessLink(item.username) }}>Copiar enlace</button>
               </div>
               <div className="flex shrink-0 gap-1">
                 <button type="button" className="flex h-10 w-10 items-center justify-center rounded-xl text-brand-green touch-manipulation active:bg-brand-green/10" aria-label={`Editar a ${item.first_name}`} onClick={() => setEditing(item)}>

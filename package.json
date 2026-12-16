@@ -78,6 +78,7 @@
     "date-fns": "^4.3.0",
     "framer-motion": "^14.14.0",
     "maplibre-gl": "^6.22.0",
+    "palajaba-app-installer": "file:plugins/app-installer",
     "qrcode": "^1.5.4",
     "react": "^19.2.6",
     "react-day-picker": "^10.0.1",

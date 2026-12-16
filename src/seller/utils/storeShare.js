@@ -32,6 +32,11 @@ export function getDevBrowserOrigin() {
   return window.location.origin || ''
 }
 
+export function getMessengerAccessUrl(username) {
+  const alias = encodeURIComponent(String(username || '').trim())
+  return `${getPublicSiteOrigin()}/mensajero/${alias}`
+}
+
 export function getStoreCatalogUrl(profile) {
   const slug = resolveStoreSlug(profile)
   const path = storePublicPath(slug)
