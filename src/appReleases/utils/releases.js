@@ -141,6 +141,11 @@ function rememberReleaseDownload(token, releaseId) {
   })
 }
 
+export function noteAppReleaseDownload(release) {
+  if (!release?.id) return
+  rememberReleaseDownload(sessionTokenForAppDownload(), release.id)
+}
+
 export async function startAppReleaseDownload(release) {
   if (!release?.id) return
   if (isInNativeApp() && getNativePlatformKey() === 'android' && Capacitor.isNativePlatform()) {
@@ -152,11 +157,10 @@ export async function startAppReleaseDownload(release) {
   if (!href) return
   const token = sessionTokenForAppDownload()
 
-  // En el navegador el clic tiene que abrir la URL al momento. Esperar el
-  // archivo en memoria pierde el gesto y Chrome no inicia la descarga.
+  // En el navegador la descarga la inicia un <a href> real. location.assign
+  // a otro origen no abre el archivo.
   if (!isInNativeApp()) {
-    window.location.assign(href)
-    rememberReleaseDownload(token, release.id)
+    noteAppReleaseDownload(release)
     return
   }
 

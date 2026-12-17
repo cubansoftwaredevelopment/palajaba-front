@@ -22,6 +22,7 @@ import {
   loadAppReleasePromptStatus,
   loadMainAppReleases,
   mainsFromPromptStatus,
+  noteAppReleaseDownload,
   startAppReleaseDownload,
   syncNativeInstalledVersion,
 } from '../utils/releases.js'
@@ -303,14 +304,10 @@ export default function AppReleasePromptGate() {
     setUpdateOpen(false)
   }
 
-  async function handleDownload(platform, release, fallbackHref) {
+  function handleDownload(platform, release) {
     setBouncePlatform(platform)
     rememberDownloadPromptDismissed()
-    if (release) {
-      await startAppReleaseDownload(release)
-      return
-    }
-    if (fallbackHref) window.location.assign(fallbackHref)
+    noteAppReleaseDownload(release)
   }
 
   async function handleUpdate() {

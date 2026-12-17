@@ -18,8 +18,8 @@ import {
   isInNativeApp,
   loadMainAppReleases,
   getNativePlatformKey,
+  noteAppReleaseDownload,
   releaseFileHref,
-  startAppReleaseDownload,
 } from '../utils/releases.js'
 
 function AndroidIcon({ className = '' }) {
@@ -43,11 +43,10 @@ const platformButtonClass =
 
 const BOUNCE_MS = 700
 
-function PlatformDownloadButton({ label, version, bouncing, onClick, icon, ariaLabel }) {
+function PlatformDownloadButton({ label, version, bouncing, href, onClick, icon, ariaLabel }) {
   return (
-    <button
-      type="button"
-      disabled={bouncing}
+    <a
+      href={href}
       onClick={onClick}
       className={platformButtonClass}
       aria-label={ariaLabel}
@@ -61,14 +60,13 @@ function PlatformDownloadButton({ label, version, bouncing, onClick, icon, ariaL
         </span>
         <span className="truncate text-base font-semibold tabular-nums text-brand-green">{version}</span>
       </span>
-    </button>
+    </a>
   )
 }
 
 export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, platform = null }) {
   const titleId = useId()
   const exitMs = useSheetExitMs()
-  const [downloadError, setDownloadError] = useState('')
   const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
 
   const android = mains?.android || null
@@ -90,14 +88,9 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
     }
   }, [dismiss])
 
-  async function handlePlatformDownload(platform, release, href) {
-    setDownloadError('')
-    try {
-      await onDownload(platform, release, href)
-      window.setTimeout(() => dismiss(), 220)
-    } catch (err) {
-      setDownloadError(err?.message || 'No pudimos descargar la app.')
-    }
+  function handlePlatformDownload(platform, release, href) {
+    onDownload(platform, release, href)
+    window.setTimeout(() => dismiss(), 220)
   }
 
   return (
@@ -158,9 +151,6 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
                       ? 'Descarga la app para iOS y compra o vende con más comodidad.'
                       : 'Pronto podrás descargar la app móvil.'}
               </p>
-              {downloadError ? (
-                <p className="mt-3 max-w-sm text-sm text-brand-carmelita" role="alert">{downloadError}</p>
-              ) : null}
               <Link
                 to="/aplicacion"
                 onClick={dismiss}
@@ -179,6 +169,7 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
                     label="android"
                     version={android.version}
                     bouncing={bouncePlatform === 'android'}
+                    href={androidHref}
                     onClick={() => handlePlatformDownload('android', android, androidHref)}
                     icon={<AndroidIcon />}
                     ariaLabel={`Descargar Android ${android.version}`}
@@ -189,6 +180,7 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
                     label="apple"
                     version={ios.version}
                     bouncing={bouncePlatform === 'ios'}
+                    href={iosHref}
                     onClick={() => handlePlatformDownload('ios', ios, iosHref)}
                     icon={<AppleIcon />}
                     ariaLabel={`Descargar Apple ${ios.version}`}
@@ -339,14 +331,10 @@ export default function AppDownloadPrompt({ variant = 'header', open: openProp =
     else setOpenState(false)
   }
 
-  async function handleDownload(platform, release, fallbackHref) {
+  function handleDownload(platform, release) {
     setBouncePlatform(platform)
     rememberDownloadPromptDismissed()
-    if (release) {
-      await startAppReleaseDownload(release)
-      return
-    }
-    if (fallbackHref) window.location.assign(fallbackHref)
+    noteAppReleaseDownload(release)
   }
 
   const marks = (
