@@ -15,8 +15,18 @@ function toLngLat(center) {
   return [center.lng, center.lat]
 }
 
+function graphicsAvailable() {
+  try {
+    const canvas = document.createElement('canvas')
+    return Boolean(canvas.getContext('webgl2'))
+  } catch {
+    return false
+  }
+}
+
 /** Una sola forma de abrir el mapa: teselas, centro y gestos. */
 export function createAppMap(node, options = {}) {
+  if (!node || !graphicsAvailable()) return null
   const {
     center = SELLER_MAP_DEFAULT_CENTER,
     zoom = SELLER_MAP_DEFAULT_ZOOM,
@@ -30,26 +40,31 @@ export function createAppMap(node, options = {}) {
     pitch = MAP_PITCH_3D,
     bearing = 0,
   } = options
-  const map = new Map({
-    container: node,
-    style: MAP_STYLE,
-    center: toLngLat(center),
-    zoom,
-    pitch,
-    bearing,
-    maxPitch: MAP_PITCH_MAX,
-    attributionControl: false,
-    interactive,
-    scrollZoom: scrollWheelZoom,
-    doubleClickZoom,
-    dragPan: dragging,
-    touchZoomRotate: touchZoom,
-    boxZoom,
-    keyboard,
-    dragRotate: interactive,
-    touchPitch: interactive,
-    pitchWithRotate: interactive,
-  })
+  let map
+  try {
+    map = new Map({
+      container: node,
+      style: MAP_STYLE,
+      center: toLngLat(center),
+      zoom,
+      pitch,
+      bearing,
+      maxPitch: MAP_PITCH_MAX,
+      attributionControl: false,
+      interactive,
+      scrollZoom: scrollWheelZoom,
+      doubleClickZoom,
+      dragPan: dragging,
+      touchZoomRotate: touchZoom,
+      boxZoom,
+      keyboard,
+      dragRotate: interactive,
+      touchPitch: interactive,
+      pitchWithRotate: interactive,
+    })
+  } catch {
+    return null
+  }
   if (scrollWheelZoom) map.scrollZoom.setWheelZoomRate(1 / 90)
   return map
 }

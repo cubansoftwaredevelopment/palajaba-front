@@ -9,10 +9,11 @@ import {
   SELLER_MAP_LOCATION_ZOOM,
 } from '../../map/utils/sellerMap.js'
 import { createAppMap, flyMapToLocation } from '../../map/componentes/createAppMap.js'
+import { MapErrorBoundary, MapUnavailable } from '../../map/componentes/MapErrorBoundary.jsx'
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
-export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = false, heightClass = 'h-64' }) {
+function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heightClass = 'h-64' }) {
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
   const markerRef = useRef(null)
@@ -24,6 +25,7 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
   const [locateError, setLocateError] = useState('')
   const [expanded, setExpanded] = useState(false)
   const [mapApi, setMapApi] = useState(null)
+  const [graphics, setGraphics] = useState(true)
   onChangeRef.current = onChange
 
   useEffect(() => {
@@ -33,6 +35,10 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
       center: SELLER_MAP_DEFAULT_CENTER,
       zoom: SELLER_MAP_DEFAULT_ZOOM,
     })
+    if (!map) {
+      setGraphics(false)
+      return undefined
+    }
 
     function placeMarker(lat, lng) {
       selectedLocationRef.current = { lat, lng }
@@ -117,6 +123,7 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
     <div className={expanded ? 'fixed inset-0 z-[140] flex h-[100dvh] w-full animate-fade-in flex-col bg-brand-white p-0' : fill ? 'flex min-h-0 flex-1 flex-col' : ''}>
       <div className={`buyer-order-map relative overflow-hidden ${expanded ? 'min-h-0 flex-1 rounded-none border-0' : `rounded-2xl border border-brand-green/12 ${fill ? 'min-h-0 flex-1' : ''}`}`}>
         <div ref={mapRef} className={expanded || fill ? 'h-full min-h-0 w-full' : `${heightClass} w-full`} />
+        {graphics ? null : <MapUnavailable className="absolute inset-0 z-[1] bg-brand-white" />}
         <MapViewControls map={mapApi} />
         <button
           type="button"
@@ -149,4 +156,12 @@ export default function BuyerOrderLocationMap({ initialCoords, onChange, fill = 
 
   if (expanded && typeof document !== 'undefined') return createPortal(mapContent, document.body)
   return mapContent
+}
+
+export default function BuyerOrderLocationMap(props) {
+  return (
+    <MapErrorBoundary>
+      <BuyerOrderLocationMapView {...props} />
+    </MapErrorBoundary>
+  )
 }

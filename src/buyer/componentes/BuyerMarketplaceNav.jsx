@@ -548,7 +548,12 @@ function BuyerMarketplaceNavContent({
               />
             </div>
           ) : accountSignedIn && !sellerSignedIn ? (
-            <BarItem active={false} label="Cuenta" disabled icon={accountIcon} />
+            <BarItem
+              to="/admin/estadisticas"
+              active={route.pathname.startsWith('/admin')}
+              label="Admin"
+              icon={accountIcon}
+            />
           ) : (
             <BarItem
               to={accountTo}

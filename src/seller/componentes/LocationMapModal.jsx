@@ -8,6 +8,7 @@ import {
   SELLER_MAP_LOCATION_ZOOM,
 } from '../../map/utils/sellerMap.js'
 import { createAppMap, flyMapToLocation } from '../../map/componentes/createAppMap.js'
+import { MapErrorBoundary } from '../../map/componentes/MapErrorBoundary.jsx'
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
 import SellerModalPortal from './SellerModalPortal.jsx'
@@ -15,7 +16,7 @@ import SellerModalPortal from './SellerModalPortal.jsx'
 const mapControlButton =
   'grid h-8 w-8 place-items-center rounded-full border border-brand-green/15 bg-white text-brand-green shadow-sm touch-manipulation active:bg-brand-green/8 disabled:opacity-50'
 
-export default function LocationMapModal({ initialLocation, onConfirm, onClose: requestClose }) {
+function LocationMapModalView({ initialLocation, onConfirm, onClose: requestClose }) {
   const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
@@ -58,6 +59,7 @@ export default function LocationMapModal({ initialLocation, onConfirm, onClose: 
 
     const zoom = initialLocation ? SELLER_MAP_LOCATION_ZOOM : SELLER_MAP_DEFAULT_ZOOM
     const map = createAppMap(mapRef.current, { center: start, zoom })
+    if (!map) return undefined
 
     if (initialLocation) {
       placeMarkerRef.current(initialLocation.lat, initialLocation.lng)
@@ -196,5 +198,13 @@ export default function LocationMapModal({ initialLocation, onConfirm, onClose: 
           </div>
       </SellerMotionSheet>
     </SellerModalPortal>
+  )
+}
+
+export default function LocationMapModal(props) {
+  return (
+    <MapErrorBoundary>
+      <LocationMapModalView {...props} />
+    </MapErrorBoundary>
   )
 }

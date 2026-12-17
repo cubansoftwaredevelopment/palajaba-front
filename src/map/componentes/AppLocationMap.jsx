@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { addBuyerMapPin, addHtmlMarker, getCurrentMapPosition } from '../utils/sellerMap.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { createAppMap, fitMapPositions, flyMapToLocation, setRouteTrail } from './createAppMap.js'
+import { MapErrorBoundary, MapUnavailable } from './MapErrorBoundary.jsx'
 import MapViewControls from './MapViewControls.jsx'
 
 function escapeHtml(value) {
@@ -36,7 +37,7 @@ const controlClass = 'absolute z-[1000] grid h-11 w-11 place-items-center rounde
 
 const mapFade = { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
 
-export default function AppLocationMap({
+function AppLocationMapView({
   destination = null,
   points = [],
   pins = [],
@@ -64,6 +65,7 @@ export default function AppLocationMap({
   const [located, setLocated] = useState(null)
   const [locating, setLocating] = useState(false)
   const [locateError, setLocateError] = useState('')
+  const [graphics, setGraphics] = useState(true)
   onCourierClickRef.current = onCourierClick
   const here = liveFollow ? (current || located) : (located || current)
   const routeKey = JSON.stringify({
@@ -90,6 +92,10 @@ export default function AppLocationMap({
       keyboard: interactive,
       interactive,
     })
+    if (!map) {
+      setGraphics(false)
+      return undefined
+    }
     mapInstance.current = map
     setMapApi(map)
     const observer = new ResizeObserver(() => map.resize())
@@ -266,6 +272,7 @@ export default function AppLocationMap({
       transition={reduced ? { duration: 0 } : mapFade}
     >
       <div ref={mapRef} className="absolute inset-0 h-full w-full" role="img" aria-label="Mapa de la ruta" />
+      {graphics ? null : <MapUnavailable className="absolute inset-0 z-[1] bg-brand-white" />}
       {interactive ? (
         <MapViewControls
           map={mapApi}
@@ -320,4 +327,12 @@ export default function AppLocationMap({
   }
 
   return frame(false)
+}
+
+export default function AppLocationMap(props) {
+  return (
+    <MapErrorBoundary>
+      <AppLocationMapView {...props} />
+    </MapErrorBoundary>
+  )
 }

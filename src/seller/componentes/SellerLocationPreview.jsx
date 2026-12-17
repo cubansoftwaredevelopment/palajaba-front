@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { addBuyerMapPin, addSellerMapPin, bounceMapPin, SELLER_MAP_LOCATION_ZOOM, SELLER_MAP_PREVIEW_ZOOM } from '../../map/utils/sellerMap.js'
 import { createAppMap, flyMapToLocation } from '../../map/componentes/createAppMap.js'
+import { MapErrorBoundary, MapUnavailable } from '../../map/componentes/MapErrorBoundary.jsx'
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 
 const ORBIT_MS = 15000
 
-export default function SellerLocationPreview({
+function SellerLocationPreviewView({
   location,
   interactive = false,
   viewOnly = false,
@@ -25,6 +26,7 @@ export default function SellerLocationPreview({
   const viewerMarkerRef = useRef(null)
   const locateTokenRef = useRef(0)
   const [mapApi, setMapApi] = useState(null)
+  const [graphics, setGraphics] = useState(true)
 
   useEffect(() => {
     if (!mapRef.current || !location) return undefined
@@ -43,6 +45,10 @@ export default function SellerLocationPreview({
       boxZoom: interactive,
       ...(orbit ? { pitch: 30 } : {}),
     })
+    if (!map) {
+      setGraphics(false)
+      return undefined
+    }
     const storeMarker = addSellerMapPin(map, location.lat, location.lng)
     bounceMapPin(storeMarker)
 
@@ -167,6 +173,7 @@ export default function SellerLocationPreview({
     return (
       <div className="seller-location-preview pointer-events-none absolute inset-0 overflow-hidden bg-brand-green/10">
         <div ref={mapRef} className="absolute inset-0 h-full w-full" role="presentation" />
+        {graphics ? null : <MapUnavailable className="absolute inset-0" />}
       </div>
     )
   }
@@ -185,6 +192,7 @@ export default function SellerLocationPreview({
           role="img"
           aria-label={location.label ? `Mapa: ${location.label}` : 'Mapa con la ubicación de tu negocio'}
         />
+        {graphics ? null : <MapUnavailable className="absolute inset-0 z-[1] bg-brand-white" />}
         <MapViewControls map={mapApi} compassClassName={compassClassName} pitchClassName={pitchClassName} />
         {mapControl}
         <div className="store-map-sheet-frame pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -209,6 +217,7 @@ export default function SellerLocationPreview({
               : 'Mapa con la ubicación de tu negocio'
           }
         />
+        {graphics ? null : <MapUnavailable className="absolute inset-0 z-[1] bg-brand-white" />}
         {fills ? <MapViewControls map={mapApi} /> : null}
         {mapControl}
         {!interactive ? (
@@ -228,5 +237,13 @@ export default function SellerLocationPreview({
         {footer}
       </div>
     </div>
+  )
+}
+
+export default function SellerLocationPreview(props) {
+  return (
+    <MapErrorBoundary>
+      <SellerLocationPreviewView {...props} />
+    </MapErrorBoundary>
   )
 }

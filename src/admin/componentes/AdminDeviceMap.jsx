@@ -104,6 +104,7 @@ function DeviceMapCanvas({ markers, frameKey, interactive }) {
       zoom: SELLER_MAP_DEFAULT_ZOOM,
       interactive,
     })
+    if (!map) return undefined
     mapRef.current = map
     setMapApi(map)
     requestAnimationFrame(() => map.resize())
