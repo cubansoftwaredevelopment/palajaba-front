@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { addBuyerMapPin, addHtmlMarker, getCurrentMapPosition } from '../utils/sellerMap.js'
+import { addBuyerMapPin, addHtmlMarker, getCurrentMapPosition, watchMapPosition } from '../utils/sellerMap.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
-import { fitMapPositions, flyMapToLocation, openAppMap, setRouteTrail } from './createAppMap.js'
+import { easeMapCamera, fitMapPositions, flyMapToLocation, openAppMap, setRouteTrail } from './createAppMap.js'
 import { MapErrorBoundary, MapUnavailable } from './MapErrorBoundary.jsx'
 import MapViewControls from './MapViewControls.jsx'
 
@@ -34,6 +34,7 @@ function courierPinHtml(profileUrl, vehicleUrl) {
 }
 
 const controlClass = 'absolute z-[1000] grid h-11 w-11 place-items-center rounded-xl border border-brand-green/15 bg-brand-white/95 text-brand-green shadow-lg backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 disabled:opacity-60'
+const FOLLOW_OFFSET_M = 8
 
 const mapFade = { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
 
@@ -57,19 +58,54 @@ function AppLocationMapView({
   const mapInstance = useRef(null)
   const layers = useRef([])
   const liveMarker = useRef(null)
+  const userMarkerRef = useRef(null)
+  const userFixRef = useRef(null)
   const centeredLive = useRef(false)
   const onCourierClickRef = useRef(onCourierClick)
+  const onLocateRef = useRef(onLocate)
   const skipFitRef = useRef(false)
+  const followingRef = useRef(false)
+  const flyLockRef = useRef(false)
+  const followStopRef = useRef(() => {})
+  const followGen = useRef(0)
+  const mapEpoch = useRef(0)
+  const reducedRef = useRef(reduced)
   const [mapApi, setMapApi] = useState(null)
   const [expanded, setExpanded] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [inlineFade, setInlineFade] = useState(false)
   const [located, setLocated] = useState(null)
   const [locating, setLocating] = useState(false)
+  const [following, setFollowing] = useState(false)
   const [locateError, setLocateError] = useState('')
   const [graphics, setGraphics] = useState(true)
   onCourierClickRef.current = onCourierClick
+  onLocateRef.current = onLocate
+  reducedRef.current = reduced
   const here = liveFollow ? (current || located) : (located || current)
+  const hereRef = useRef(here)
+  hereRef.current = here
+
+  function stopFollowing() {
+    followGen.current += 1
+    const was = followingRef.current
+    followingRef.current = false
+    flyLockRef.current = false
+    const stop = followStopRef.current
+    followStopRef.current = () => {}
+    stop()
+    if (was) setFollowing(false)
+  }
+  const stopFollowingRef = useRef(stopFollowing)
+  stopFollowingRef.current = stopFollowing
+
+  function panToUser(map, lat, lng) {
+    if (!map || !followingRef.current || flyLockRef.current) return
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+    const center = map.getCenter()
+    if (center.distanceTo([lng, lat]) < FOLLOW_OFFSET_M) return
+    easeMapCamera(map, { center: [lng, lat] }, Boolean(reducedRef.current))
+  }
   const routeKey = JSON.stringify({
     destination: destination?.lat != null ? [destination.lat, destination.lng, destination.label || '', destination.customer_photo_url || ''] : null,
     here: liveFollow ? null : (here?.lat != null ? [here.lat, here.lng] : null),
@@ -102,11 +138,19 @@ function AppLocationMapView({
       setGraphics(true)
       mapInstance.current = map
       setMapApi(map)
+      const onUserDrag = (event) => {
+        if (!event?.originalEvent) return
+        stopFollowingRef.current()
+      }
+      map.on('dragstart', onUserDrag)
       const observer = new ResizeObserver(() => map.resize())
       observer.observe(node)
       detach = () => {
         observer.disconnect()
+        mapEpoch.current += 1
+        stopFollowingRef.current()
         liveMarker.current = null
+        userMarkerRef.current = null
         centeredLive.current = false
         setMapApi(null)
         map.remove()
@@ -160,8 +204,11 @@ function AppLocationMapView({
       marker.getElement().addEventListener('click', () => onCourierClickRef.current?.())
       next.push(marker)
     }
-    if (!liveFollow && here?.lat != null && here?.lng != null) {
-      next.push(addBuyerMapPin(map, here.lat, here.lng))
+    const userFix = !liveFollow ? (userFixRef.current || (here?.lat != null && here?.lng != null ? { lat: here.lat, lng: here.lng } : null)) : null
+    if (userFix) {
+      const marker = addBuyerMapPin(map, userFix.lat, userFix.lng)
+      userMarkerRef.current = marker
+      next.push(marker)
     }
     layers.current = next
     const bounds = [...line]
@@ -170,13 +217,16 @@ function AppLocationMapView({
       if (pin?.lat != null && pin?.lng != null) bounds.push([pin.lat, pin.lng])
     }
     if (courier?.lat != null && courier?.lng != null) bounds.push([courier.lat, courier.lng])
-    if (!liveFollow && here?.lat != null && here?.lng != null) bounds.push([here.lat, here.lng])
-    if (skipFitRef.current) skipFitRef.current = false
-    else if (!liveFollow && bounds.length > 1) fitMapPositions(map, bounds, { padding: 28 })
-    else if (!liveFollow && bounds.length === 1) map.jumpTo({ center: [bounds[0][1], bounds[0][0]], zoom: 15 })
+    if (userFix) bounds.push([userFix.lat, userFix.lng])
+    if (!followingRef.current) {
+      if (skipFitRef.current) skipFitRef.current = false
+      else if (!liveFollow && bounds.length > 1) fitMapPositions(map, bounds, { padding: 28 })
+      else if (!liveFollow && bounds.length === 1) map.jumpTo({ center: [bounds[0][1], bounds[0][0]], zoom: 15 })
+    }
     const timer = window.setTimeout(() => map.resize(), 60)
     return () => {
       cancelTrail()
+      userMarkerRef.current = null
       window.clearTimeout(timer)
     }
   }, [routeKey, expanded, liveFollow])
@@ -190,7 +240,9 @@ function AppLocationMapView({
     } else {
       liveMarker.current.setLngLat([here.lng, here.lat])
     }
-    if (here.live && !centeredLive.current) {
+    if (followingRef.current && !flyLockRef.current) {
+      panToUser(map, here.lat, here.lng)
+    } else if (here.live && !centeredLive.current) {
       centeredLive.current = true
       map.jumpTo({ center: [here.lng, here.lat], zoom: 16 })
     }
@@ -224,22 +276,76 @@ function AppLocationMapView({
     return () => window.clearTimeout(timer)
   }, [leaving])
 
+  function beginFlight(map, point, epoch) {
+    const generation = followGen.current
+    flyLockRef.current = true
+    centeredLive.current = true
+    Promise.resolve(flyMapToLocation(map, { lat: point.lat, lng: point.lng, zoom: 16 })).then(() => {
+      if (epoch !== mapEpoch.current || generation !== followGen.current) return
+      flyLockRef.current = false
+      const latest = userFixRef.current || hereRef.current
+      if (!latest || !followingRef.current) return
+      panToUser(mapInstance.current, Number(latest.lat), Number(latest.lng))
+    })
+  }
+
   async function locate() {
+    const map = mapInstance.current
+    if (!map) return
+    stopFollowing()
+    const epoch = mapEpoch.current
     setLocateError('')
     setLocating(true)
+    followingRef.current = true
+
+    const keep = () => epoch === mapEpoch.current && followingRef.current
+
     try {
-      const point = await getCurrentMapPosition()
-      if (!liveFollow) {
-        skipFitRef.current = true
-        setLocated(point)
+      if (liveFollow) {
+        const source = hereRef.current
+        const point = source?.lat != null && source?.lng != null
+          ? { lat: Number(source.lat), lng: Number(source.lng) }
+          : await getCurrentMapPosition()
+        if (!keep()) return
+        setLocating(false)
+        setFollowing(true)
+        beginFlight(map, point, epoch)
+        Promise.resolve(onLocateRef.current?.(point)).catch((error) => {
+          setLocateError(error.message || 'No se pudo obtener tu ubicación.')
+        })
+        return
       }
-      centeredLive.current = true
-      flyMapToLocation(mapInstance.current, point)
-      await onLocate?.(point)
+
+      let first = true
+      followStopRef.current = watchMapPosition((point) => {
+        if (!keep()) return
+        userFixRef.current = point
+        if (first) {
+          first = false
+          setLocating(false)
+          setFollowing(true)
+          skipFitRef.current = true
+          setLocated(point)
+          beginFlight(map, point, epoch)
+          Promise.resolve(onLocateRef.current?.(point)).catch((error) => {
+            setLocateError(error.message || 'No se pudo obtener tu ubicación.')
+          })
+          return
+        }
+        userMarkerRef.current?.setLngLat([point.lng, point.lat])
+        panToUser(map, point.lat, point.lng)
+      }, (error) => {
+        if (!keep() || !first) return
+        first = false
+        stopFollowing()
+        setLocating(false)
+        setLocateError(error.message)
+      })
     } catch (error) {
-      setLocateError(error.message || 'No se pudo obtener tu ubicación.')
-    } finally {
+      if (epoch !== mapEpoch.current) return
+      stopFollowing()
       setLocating(false)
+      setLocateError(error.message || 'No se pudo obtener tu ubicación.')
     }
   }
 
@@ -318,9 +424,10 @@ function AppLocationMapView({
         type="button"
         onClick={locate}
         disabled={locating}
-        aria-label={locating ? 'Buscando ubicación' : 'Usar mi ubicación'}
-        title={locating ? 'Buscando ubicación…' : 'Usar mi ubicación'}
-        className={`${controlClass} right-3 ${locateBottom}`}
+        aria-pressed={following}
+        aria-label={locating ? 'Buscando ubicación' : following ? 'Siguiendo tu ubicación' : 'Usar mi ubicación'}
+        title={locating ? 'Buscando ubicación…' : following ? 'Siguiendo tu ubicación' : 'Usar mi ubicación'}
+        className={`${controlClass} right-3 ${locateBottom} ${following ? 'ring-2 ring-brand-green' : ''}`}
       >
         <svg viewBox="0 0 24 24" className={`h-5 w-5 ${locating ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /><circle cx="12" cy="12" r="8" /></svg>
       </button>

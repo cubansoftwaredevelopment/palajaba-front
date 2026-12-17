@@ -103,6 +103,11 @@ export function bounceMapPin(marker) {
   })
 }
 
+function mapPositionError(error) {
+  if (error?.code === 1) return new Error('Activa el permiso de ubicación para centrar el mapa.')
+  return new Error('No se pudo obtener tu ubicación.')
+}
+
 export function getCurrentMapPosition() {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
@@ -117,14 +122,27 @@ export function getCurrentMapPosition() {
           lng: position.coords.longitude,
         })
       },
-      (error) => {
-        const message =
-          error.code === error.PERMISSION_DENIED
-            ? 'Activa el permiso de ubicación para centrar el mapa.'
-            : 'No se pudo obtener tu ubicación.'
-        reject(new Error(message))
-      },
+      (error) => reject(mapPositionError(error)),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
     )
   })
+}
+
+/** Sigue la posición del dispositivo. Devuelve la función que detiene el seguimiento. */
+export function watchMapPosition(onUpdate, onError) {
+  if (!navigator.geolocation) {
+    onError?.(new Error('Tu navegador no soporta geolocalización.'))
+    return () => {}
+  }
+  const id = navigator.geolocation.watchPosition(
+    (position) => {
+      onUpdate({
+        lat: position.coords.latitude,
+        lng: position.coords.longitude,
+      })
+    },
+    (error) => onError?.(mapPositionError(error)),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 1000 },
+  )
+  return () => navigator.geolocation.clearWatch(id)
 }
