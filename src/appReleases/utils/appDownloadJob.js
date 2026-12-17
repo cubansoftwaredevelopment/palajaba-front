@@ -7,6 +7,7 @@ import {
   readableDownloadError,
   readableStoredPath,
 } from './appDownloadCopy.js'
+import { normalizeAppVersion } from './prompt.js'
 import {
   loadMainAppReleases,
   releaseFileHref,
@@ -27,6 +28,7 @@ function idleState() {
     percent: 0,
     location: '',
     path: '',
+    downloadId: '',
     message: '',
     opened: false,
     needsPermission: false,
@@ -72,7 +74,7 @@ export function startAppDownloadJob(release) {
     ...idleState(),
     phase: 'downloading',
     percent: 0,
-    message: 'Descargando la app',
+    message: 'Comprobando la versión local',
   })
   void runAppDownload(release)
 }
@@ -93,24 +95,207 @@ export async function beginInstalledAppDownload() {
 }
 
 export async function retryAppInstall() {
-  if (!state.path || state.phase === 'downloading') return
-  const installed = await openDownloadedApk(state.path)
+  if (state.phase === 'downloading') return
+  if (!state.downloadId && !state.path) return
+  let installed = state.downloadId ? await openSystemDownload(state.downloadId) : null
+  if (!installed?.opened && state.path) installed = await openDownloadedApk(state.path)
+  if (!installed) installed = { opened: false, needsPermission: false, location: state.location }
   emit({
     ...state,
     opened: Boolean(installed.opened),
     needsPermission: Boolean(installed.needsPermission),
     location: installed.location || state.location,
-    message: installed.opened ? 'Se abrió el instalador' : 'La app está lista para instalar',
+    message: describeInstall(installed, 'La app está lista para instalar'),
   })
+}
+
+function wait(ms) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms)
+  })
+}
+
+function describeInstall(installed, pendingText) {
+  const note = String(installed?.message || '').trim()
+  if (note) return note
+  if (installed?.needsPermission) return 'Permite instalar aplicaciones desconocidas.'
+  if (installed?.opened) return 'Se abrió el instalador'
+  return pendingText
+}
+
+function missingDownloadManager(error) {
+  const message = String(error?.message || error || '').toLowerCase()
+  return message.includes('not implemented') || message.includes('unimplemented')
+}
+
+async function findMatchingLocalApk(version) {
+  const wanted = normalizeAppVersion(version)
+  if (!wanted) return null
+  try {
+    const { AppInstaller } = await import('palajaba-app-installer')
+    const result = await AppInstaller.findLocalApk({ version: wanted })
+    return result?.found ? result : null
+  } catch {
+    return null
+  }
+}
+
+async function finishWithLocalApk(local) {
+  const location = local.location || 'Descargas/PaLaJaba'
+  const downloadId = local.id ? String(local.id) : ''
+  emit({
+    phase: 'downloading',
+    percent: 100,
+    location,
+    path: local.path || '',
+    downloadId,
+    message: 'Abriendo el instalador',
+    opened: false,
+    needsPermission: false,
+  })
+  let installed = downloadId ? await openSystemDownload(downloadId) : null
+  if (!installed?.opened && local.path) installed = await openDownloadedApk(local.path)
+  if (!installed) installed = { opened: false, needsPermission: false, location }
+  const readyLocation = installed.location || location
+  emit({
+    phase: 'done',
+    percent: 100,
+    path: local.path || '',
+    downloadId,
+    location: readyLocation,
+    opened: Boolean(installed.opened),
+    needsPermission: Boolean(installed.needsPermission),
+    message: describeInstall(installed, 'La app está lista para instalar'),
+  })
+  await notifyReady({
+    location: readyLocation,
+    opened: installed.opened,
+    needsPermission: installed.needsPermission,
+  })
+}
+
+async function enqueueSystemDownload(url, filename, token, version) {
+  try {
+    const { AppInstaller } = await import('palajaba-app-installer')
+    return await AppInstaller.enqueue({
+      url,
+      filename,
+      version,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+  } catch (error) {
+    if (missingDownloadManager(error)) return null
+    throw error
+  }
+}
+
+async function watchSystemDownload(queued, token, releaseId) {
+  const { AppInstaller } = await import('palajaba-app-installer')
+  const location = queued.location || 'Descargas/PaLaJaba'
+  const downloadId = String(queued.id)
+  emit({
+    phase: 'downloading',
+    percent: 0,
+    location,
+    path: '',
+    downloadId,
+    message: 'Descargando la app en segundo plano',
+    opened: false,
+    needsPermission: false,
+  })
+  while (true) {
+    const progress = await AppInstaller.progress({ id: downloadId })
+    if (progress?.status === 'successful') {
+      emit({ ...state, phase: 'downloading', percent: 100, message: 'Preparando la instalación' })
+      const installed = await openSystemDownload(downloadId)
+      const readyLocation = installed.location || location
+      emit({
+        phase: 'done',
+        percent: 100,
+        path: '',
+        downloadId,
+        location: readyLocation,
+        opened: Boolean(installed.opened),
+        needsPermission: Boolean(installed.needsPermission),
+        message: describeInstall(installed, 'La app está lista para instalar'),
+      })
+      if (token) {
+        void recordAppReleaseDownload(token, releaseId).catch(() => {
+          /* el archivo ya está guardado */
+        })
+      }
+      return
+    }
+    if (progress?.status === 'failed') {
+      throw new Error(progress.message || 'No pudimos descargar la app.')
+    }
+    const total = Number(progress?.total) || 0
+    const bytes = Number(progress?.bytes) || 0
+    const percent = total > 0 ? Math.min(99, Math.round((bytes / total) * 100)) : state.percent
+    const waiting = progress?.status === 'paused' || progress?.status === 'pending'
+    emit({
+      ...state,
+      phase: 'downloading',
+      percent,
+      location,
+      downloadId,
+      message: waiting ? 'La descarga sigue en segundo plano' : 'Descargando la app en segundo plano',
+    })
+    await wait(800)
+  }
+}
+
+async function openSystemDownload(id) {
+  try {
+    const { AppInstaller } = await import('palajaba-app-installer')
+    const result = await AppInstaller.openDownload({ id: String(id) })
+    return {
+      opened: Boolean(result?.opened),
+      needsPermission: Boolean(result?.needsPermission),
+      location: state.location,
+      message: result?.message || '',
+    }
+  } catch {
+    return { opened: false, needsPermission: false, location: state.location }
+  }
+}
+
+async function prepareDownloadNotices() {
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications')
+    if (Capacitor.getPlatform() === 'android') {
+      await LocalNotifications.createChannel({
+        id: CHANNEL_ID,
+        name: 'Descarga de la app',
+        description: 'Aviso cuando la app termina de descargarse',
+        importance: 4,
+        visibility: 1,
+      })
+    }
+    await LocalNotifications.requestPermissions()
+  } catch {
+    /* la barra del sistema puede mostrar la descarga igual */
+  }
 }
 
 async function runAppDownload(release) {
   let progressHandle = null
   try {
+    const local = await findMatchingLocalApk(release?.version)
+    if (local?.found) {
+      await finishWithLocalApk(local)
+      return
+    }
     const href = absoluteDownloadUrl(releaseFileHref(release), window.location.origin)
     if (!href) throw new Error('No hay un archivo para descargar.')
     const token = sessionTokenForAppDownload()
     const filename = apkFileName(release)
+    await prepareDownloadNotices()
+    const queued = await enqueueSystemDownload(href, filename, token, release?.version)
+    if (queued?.id) {
+      await watchSystemDownload(queued, token, release.id)
+      return
+    }
     const relativePath = `PaLaJaba/${filename}`
     const { Directory, Filesystem } = await import('@capacitor/filesystem')
     try {
@@ -123,7 +308,6 @@ async function runAppDownload(release) {
       /* la carpeta ya existe */
     }
     progressHandle = await Filesystem.addListener('progress', (event) => {
-      if (event?.url && event.url !== href) return
       const total = Number(event?.contentLength) || 0
       const bytes = Number(event?.bytes) || 0
       const percent = total > 0 ? Math.min(99, Math.round((bytes / total) * 100)) : state.percent
@@ -165,7 +349,7 @@ async function runAppDownload(release) {
       location,
       opened: Boolean(installed.opened),
       needsPermission: Boolean(installed.needsPermission),
-      message: installed.opened ? 'Se abrió el instalador' : 'La app está lista para instalar',
+      message: describeInstall(installed, 'La app está lista para instalar'),
     })
     await notifyReady({
       location,
@@ -204,24 +388,10 @@ async function openDownloadedApk(path) {
       opened: Boolean(result?.opened),
       needsPermission: Boolean(result?.needsPermission),
       location: result?.location || readableStoredPath(path),
+      message: result?.message || '',
     }
   } catch {
-    await offerShareSheet(path)
     return { opened: false, needsPermission: false, location: readableStoredPath(path) }
-  }
-}
-
-async function offerShareSheet(path) {
-  try {
-    const { Share } = await import('@capacitor/share')
-    const file = path.startsWith('file:') ? path : `file://${path}`
-    await Share.share({
-      title: "Instalar Pa' La Jaba",
-      files: [file],
-      dialogTitle: 'Instalar la app',
-    })
-  } catch {
-    /* cancelar la hoja deja el archivo donde se guardó */
   }
 }
 
@@ -233,7 +403,20 @@ async function notifyFailure(message) {
   await showLocalNotice('No se pudo descargar la app', message)
 }
 
+async function appIsForeground() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false
+  try {
+    const { App } = await import('@capacitor/app')
+    const state = await App.getState()
+    if (state && state.isActive === false) return false
+  } catch {
+    /* la página visible cuenta como app abierta */
+  }
+  return true
+}
+
 async function showLocalNotice(title, body) {
+  if (await appIsForeground()) return
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications')
     if (Capacitor.getPlatform() === 'android') {

@@ -25,9 +25,10 @@ test('la descarga nativa nombra el apk y explica dónde instalarlo', () => {
     readableStoredPath('/storage/emulated/0/Android/data/com.dev_palajaba.app/files/PaLaJaba/app.apk'),
     'Android/data/com.dev_palajaba.app/files/PaLaJaba/app.apk',
   )
-  assert.match(downloadReadyNotice({ location: 'Descargas/PaLaJaba/app.apk', opened: false }), /Descargas\/PaLaJaba\/app\.apk/)
-  assert.match(downloadReadyNotice({ location: 'Descargas/PaLaJaba/app.apk', opened: true }), /instalador/)
-  assert.match(downloadReadyNotice({ location: 'Descargas/PaLaJaba/app.apk', needsPermission: true }), /desconocidas/)
+  assert.equal(downloadReadyNotice({ opened: false }), 'Toca para instalar la app.')
+  assert.match(downloadReadyNotice({ opened: true }), /instalador/)
+  assert.match(downloadReadyNotice({ needsPermission: true }), /desconocidas/)
+  assert.doesNotMatch(downloadReadyNotice({ location: 'Descargas/PaLaJaba/app.apk', opened: false }), /Descargas/)
   assert.match(readableDownloadError(new Error('Error downloading file: timeout')), /conexión/)
 })
 

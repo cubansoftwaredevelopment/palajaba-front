@@ -38,11 +38,9 @@ export default function AppDownloadStatusBar() {
                 />
               </div>
             ) : null}
-            {state.phase === 'done' && state.location ? (
+            {state.phase === 'done' && state.needsPermission ? (
               <p className="mt-1 text-xs leading-snug text-brand-carmelita">
-                {state.needsPermission
-                  ? `Permite instalar aplicaciones desconocidas. El archivo está en ${state.location}.`
-                  : `El archivo está en ${state.location}.`}
+                Permite instalar aplicaciones desconocidas.
               </p>
             ) : null}
           </div>

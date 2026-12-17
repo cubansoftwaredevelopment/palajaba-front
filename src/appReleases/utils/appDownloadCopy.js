@@ -25,15 +25,10 @@ export function readableStoredPath(path) {
   return value
 }
 
-export function downloadReadyNotice({ location, opened, needsPermission } = {}) {
-  const where = String(location || '').trim() || 'la carpeta de descargas'
-  if (needsPermission) {
-    return `Permite instalar aplicaciones desconocidas. El archivo está en ${where}.`
-  }
-  if (opened) {
-    return `Se abrió el instalador. Si no aparece, el archivo está en ${where}.`
-  }
-  return `Abre el archivo para instalarla. Está en ${where}.`
+export function downloadReadyNotice({ opened, needsPermission } = {}) {
+  if (needsPermission) return 'Permite instalar aplicaciones desconocidas.'
+  if (opened) return 'Se abrió el instalador.'
+  return 'Toca para instalar la app.'
 }
 
 export function readableDownloadError(error) {

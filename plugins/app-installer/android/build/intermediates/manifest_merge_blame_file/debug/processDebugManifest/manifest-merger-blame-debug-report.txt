@@ -1,0 +1,113 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.palajaba.appinstaller" >
+4
+5    <uses-sdk android:minSdkVersion="24" />
+6
+7    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+7-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:2:5-83
+7-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:2:22-80
+8    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+8-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:3:5-77
+8-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:3:22-74
+9    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+9-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:4:5-87
+9-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:4:22-84
+10    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+10-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:5:5-77
+10-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:5:22-74
+11    <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" />
+11-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:6:5-88
+11-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:6:22-85
+12
+13    <queries>
+13-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:7:5-21:15
+14        <intent>
+14-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:8:9-11:18
+15            <action android:name="android.intent.action.INSTALL_PACKAGE" />
+15-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:9:13-76
+15-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:9:21-73
+16
+17            <data android:mimeType="application/vnd.android.package-archive" />
+17-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:10:13-80
+17-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:10:19-77
+18        </intent>
+19        <intent>
+19-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:12:9-15:18
+20            <action android:name="android.intent.action.VIEW" />
+20-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:13:13-65
+20-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:13:21-62
+21
+22            <data android:mimeType="application/vnd.android.package-archive" />
+22-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:10:13-80
+22-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:10:19-77
+23        </intent>
+24
+25        <package android:name="com.google.android.packageinstaller" />
+25-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:16:9-71
+25-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:16:18-68
+26        <package android:name="com.android.packageinstaller" />
+26-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:17:9-64
+26-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:17:18-61
+27        <package android:name="com.samsung.android.packageinstaller" />
+27-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:18:9-72
+27-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:18:18-69
+28        <package android:name="com.miui.global.packageinstaller" />
+28-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:19:9-68
+28-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:19:18-65
+29        <package android:name="com.miui.packageinstaller" />
+29-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:20:9-61
+29-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:20:18-58
+30    </queries>
+31
+32    <application>
+32-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:22:5-45:19
+33        <service
+33-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:23:9-26:56
+34            android:name="com.palajaba.appinstaller.AppDownloadService"
+34-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:24:13-47
+35            android:exported="false"
+35-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:25:13-37
+36            android:foregroundServiceType="dataSync" />
+36-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:26:13-53
+37
+38        <activity
+38-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:27:9-32:75
+39            android:name="com.palajaba.appinstaller.InstallRelayActivity"
+39-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:28:13-49
+40            android:excludeFromRecents="true"
+40-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:30:13-46
+41            android:exported="false"
+41-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:29:13-37
+42            android:noHistory="true"
+42-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:31:13-37
+43            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+43-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:32:13-72
+44
+45        <receiver
+45-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:33:9-35:40
+46            android:name="com.palajaba.appinstaller.InstallResultReceiver"
+46-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:34:13-50
+47            android:exported="false" />
+47-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:35:13-37
+48
+49        <provider
+49-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:36:9-44:20
+50            android:name="com.palajaba.appinstaller.AppInstallerFileProvider"
+50-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:37:13-78
+51            android:authorities="${applicationId}.appinstaller.fileprovider"
+51-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:38:13-77
+52            android:exported="false"
+52-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:39:13-37
+53            android:grantUriPermissions="true" >
+53-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:40:13-47
+54            <meta-data
+54-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:41:13-43:63
+55                android:name="android.support.FILE_PROVIDER_PATHS"
+55-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:42:17-67
+56                android:resource="@xml/app_installer_paths" />
+56-->C:\Users\my-things\WORK\PaLaJaba\palajaba-front\plugins\app-installer\android\src\main\AndroidManifest.xml:43:17-60
+57        </provider>
+58    </application>
+59
+60</manifest>

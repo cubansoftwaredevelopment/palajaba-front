@@ -145,6 +145,48 @@ export const SELLER_NOTIFICATIONS_CHANGED_EVENT = 'pala-jaba-seller-notification
 export const OPEN_CUSTOMER_AVISOS_EVENT = 'pala-jaba-open-customer-avisos'
 export const OPEN_APP_UPDATE_EVENT = 'pala-jaba-open-app-update'
 
+let pendingAppUpdateTap = null
+
+export function takePendingAppUpdateTap() {
+  const pending = pendingAppUpdateTap
+  pendingAppUpdateTap = null
+  return pending
+}
+
+function rememberAppUpdateTap(detail) {
+  if (!detail?.releaseId && !detail?.version) return
+  pendingAppUpdateTap = detail
+  window.dispatchEvent(new CustomEvent(OPEN_APP_UPDATE_EVENT, { detail }))
+}
+
+if (typeof window !== 'undefined') {
+  window.__palaJabaAppUpdateTap = () => {
+    void consumeLaunchAppUpdateTap().then((detail) => {
+      if (detail) rememberAppUpdateTap(detail)
+    })
+  }
+}
+
+export async function consumeLaunchAppUpdateTap() {
+  if (!Capacitor.isNativePlatform()) return null
+  try {
+    const { registerPlugin } = await import('@capacitor/core')
+    const PendingRequests = registerPlugin('PendingRequests')
+    const result = await PendingRequests.consumeAppUpdateTap()
+    const releaseId = String(result?.release_id || '').trim()
+    if (!result?.pending && !releaseId) return null
+    if (!releaseId) return null
+    return {
+      platform: String(result.platform || '').toLowerCase(),
+      version: String(result.version || '').trim(),
+      releaseId,
+      action: 'tap',
+    }
+  } catch {
+    return null
+  }
+}
+
 function readPushData(notification) {
   const raw = notification?.data || notification?.notification?.data || {}
   const data = {}
@@ -157,16 +199,12 @@ function readPushData(notification) {
 function dispatchPushNavigation(data, action = 'tap') {
   const screen = String(data.screen || '').trim()
   if (screen === 'app_update') {
-    window.dispatchEvent(
-      new CustomEvent(OPEN_APP_UPDATE_EVENT, {
-        detail: {
-          platform: data.platform || '',
-          version: data.version || '',
-          releaseId: data.release_id || '',
-          action,
-        },
-      }),
-    )
+    rememberAppUpdateTap({
+      platform: String(data.platform || '').toLowerCase(),
+      version: data.version || '',
+      releaseId: data.release_id || '',
+      action,
+    })
     return
   }
   if (screen === 'seller_notifications' || (!screen && pushRole === 'seller')) {

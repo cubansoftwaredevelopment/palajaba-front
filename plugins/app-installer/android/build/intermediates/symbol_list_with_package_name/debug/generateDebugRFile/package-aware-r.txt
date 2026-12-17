@@ -1,0 +1,2 @@
+com.palajaba.appinstaller
+xml app_installer_paths

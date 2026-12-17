@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useMatch } from 'react-router-dom'
-import { OPEN_APP_UPDATE_EVENT } from '../../live/utils'
+import { Capacitor } from '@capacitor/core'
+import { OPEN_APP_UPDATE_EVENT, consumeLaunchAppUpdateTap, takePendingAppUpdateTap } from '../../live/utils'
 import { fetchAppReleaseMetadata } from '../api.js'
 import {
   APP_RELEASE_PROMPT_EVENT,
@@ -69,9 +70,15 @@ export default function AppReleasePromptGate() {
       setForceUpdateCheck(true)
       setPromptTick((value) => value + 1)
     }
+    const startedTaps = new Set()
     function onAppUpdatePush(event) {
+      takePendingAppUpdateTap()
       const detail = event?.detail || {}
       if (shouldAutoDownloadAppUpdatePush(detail) && getNativePlatformKey() === 'android') {
+        const tapKey = `${detail.releaseId}:${detail.action}`
+        if (startedTaps.has(tapKey)) return
+        startedTaps.add(tapKey)
+        window.setTimeout(() => startedTaps.delete(tapKey), 8000)
         void handleAndroidUpdatePush(detail, {
           fetchRelease: fetchAppReleaseMetadata,
           startDownload: startAppReleaseDownload,
@@ -118,7 +125,32 @@ export default function AppReleasePromptGate() {
     }
     window.addEventListener(APP_RELEASE_PROMPT_EVENT, onPromptRequest)
     window.addEventListener(OPEN_APP_UPDATE_EVENT, onAppUpdatePush)
+    const queued = takePendingAppUpdateTap()
+    if (queued) onAppUpdatePush({ detail: queued })
+    let cancelled = false
+    let removeAppState = () => {}
+    void (async () => {
+      const native = await consumeLaunchAppUpdateTap()
+      if (!cancelled && native) onAppUpdatePush({ detail: native })
+      if (!Capacitor.isNativePlatform()) return
+      try {
+        const { App } = await import('@capacitor/app')
+        const handle = await App.addListener('appStateChange', ({ isActive }) => {
+          if (!isActive || cancelled) return
+          const again = takePendingAppUpdateTap()
+          if (again) onAppUpdatePush({ detail: again })
+          void consumeLaunchAppUpdateTap().then((detail) => {
+            if (!cancelled && detail) onAppUpdatePush({ detail })
+          })
+        })
+        removeAppState = () => { void handle.remove() }
+      } catch {
+        /* el aviso nativo sigue en el evento de la ventana */
+      }
+    })()
     return () => {
+      cancelled = true
+      removeAppState()
       window.removeEventListener(APP_RELEASE_PROMPT_EVENT, onPromptRequest)
       window.removeEventListener(OPEN_APP_UPDATE_EVENT, onAppUpdatePush)
     }

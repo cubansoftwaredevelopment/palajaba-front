@@ -36,5 +36,6 @@ ios/App/App/GoogleService-Info.plist
 *.njsproj
 *.sln
 *.sw?
-android/
-ios/
+android/app/pro-google-services.json
+android/app/google-services.json
+android/app/dev-google-services.json
