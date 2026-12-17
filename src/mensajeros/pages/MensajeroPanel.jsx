@@ -505,8 +505,9 @@ export default function MensajeroPanel() {
       }
     } catch (err) {
       const message = err?.message || 'No pudimos comenzar la ruta.'
-      if (err?.status === 409 && String(message).includes('ruta en curso')) showError(message)
-      else setError(message)
+      const text = String(message)
+      if (err?.status === 409 && (text.includes('ruta en curso') || text.includes('no se puede iniciar'))) showError(text)
+      else setError(text)
     }
   }
 
