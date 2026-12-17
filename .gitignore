@@ -17,6 +17,9 @@ apk
 # Credenciales de Firebase de la app. No subir.
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
+android/app/pro-google-services.json
+android/app/google-services.json
+android/app/dev-google-services.json
 
 # Variables de entorno y secretos (NUNCA subir a GitHub)
 .env
@@ -36,6 +39,3 @@ ios/App/App/GoogleService-Info.plist
 *.njsproj
 *.sln
 *.sw?
-android/app/pro-google-services.json
-android/app/google-services.json
-android/app/dev-google-services.json

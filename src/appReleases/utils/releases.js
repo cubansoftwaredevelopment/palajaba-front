@@ -134,6 +134,13 @@ export function androidDownloadFallbackHref(mains) {
   return releaseFileHref(mains?.android) || APP_DOWNLOAD_URL
 }
 
+function rememberReleaseDownload(token, releaseId) {
+  if (!token) return
+  void recordAppReleaseDownload(token, releaseId).catch(() => {
+    /* la descarga sigue aunque falle el registro */
+  })
+}
+
 export async function startAppReleaseDownload(release) {
   if (!release?.id) return
   if (isInNativeApp() && getNativePlatformKey() === 'android' && Capacitor.isNativePlatform()) {
@@ -144,6 +151,15 @@ export async function startAppReleaseDownload(release) {
   const href = releaseFileHref(release)
   if (!href) return
   const token = sessionTokenForAppDownload()
+
+  // En el navegador el clic tiene que abrir la URL al momento. Esperar el
+  // archivo en memoria pierde el gesto y Chrome no inicia la descarga.
+  if (!isInNativeApp()) {
+    window.location.assign(href)
+    rememberReleaseDownload(token, release.id)
+    return
+  }
+
   const response = await fetch(href, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
@@ -162,12 +178,7 @@ export async function startAppReleaseDownload(release) {
   await downloadBlob(blob, release.original_filename || 'app.bin', blob.type || 'application/octet-stream', {
     preserveExtension: true,
   })
-
-  if (token) {
-    void recordAppReleaseDownload(token, release.id).catch(() => {
-      /* la descarga sigue aunque falle el registro */
-    })
-  }
+  rememberReleaseDownload(token, release.id)
 }
 
 /**
