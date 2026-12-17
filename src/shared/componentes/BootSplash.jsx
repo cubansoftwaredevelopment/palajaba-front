@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { FRONTEND_READY_EVENT, isFrontendReady } from '../utils/frontendReady.js'
+import { FRONTEND_READY_EVENT, FRONTEND_READY_FALLBACK_MS, isFrontendReady, markFrontendReady } from '../utils/frontendReady.js'
 
 function dismissSplash(node) {
   if (!node?.isConnected) return
@@ -28,7 +28,11 @@ export default function BootSplash() {
     }
     const onReady = () => dismissSplash(node)
     window.addEventListener(FRONTEND_READY_EVENT, onReady)
-    return () => window.removeEventListener(FRONTEND_READY_EVENT, onReady)
+    const fallback = window.setTimeout(() => markFrontendReady(), FRONTEND_READY_FALLBACK_MS)
+    return () => {
+      window.removeEventListener(FRONTEND_READY_EVENT, onReady)
+      window.clearTimeout(fallback)
+    }
   }, [choosingLocation])
 
   return null

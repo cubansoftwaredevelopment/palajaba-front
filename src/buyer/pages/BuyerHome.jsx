@@ -50,10 +50,25 @@ import {
   DEAD_MASCOT,
   MARKETPLACE_LABEL,
 } from "../../shared/utils/branding.js";
-import { markFrontendReady } from "../../shared/utils/frontendReady.js";
+import { FRONTEND_READY_FALLBACK_MS, markFrontendReady } from "../../shared/utils/frontendReady.js";
 import { readMatchingSnapshot, useSectionSnapshot } from "../../session/useSectionSnapshot";
 
 const ROW_PAGE_SIZE = 5;
+
+function feedReadyDeadline(ms) {
+  let timer = 0;
+  const promise = new Promise((_, reject) => {
+    timer = window.setTimeout(() => {
+      reject(new Error("The marketplace feed timed out"));
+    }, ms);
+  });
+  return {
+    promise,
+    cancel() {
+      window.clearTimeout(timer);
+    },
+  };
+}
 const SEARCH_PAGE_SIZE = 20;
 const SECTION_PAGE_SIZE = 4;
 
@@ -288,7 +303,13 @@ export default function BuyerHome() {
   if (!preview && typeof window !== "undefined") {
     applySharedZoneFromSearch(window.location.search);
   }
-  if (!preview && !hasCompleteBuyerLocation()) {
+  const waitingForZone = !preview && !hasCompleteBuyerLocation();
+
+  useEffect(() => {
+    if (waitingForZone) markFrontendReady();
+  }, [waitingForZone]);
+
+  if (waitingForZone) {
     return (
       <BuyerMarketplaceProviders>
         <BuyerZonePlaceholder />
@@ -380,17 +401,23 @@ function BuyerHomeContent({ preview = null }) {
         setLoadError(null);
       }
 
+      const deadline = append ? null : feedReadyDeadline(FRONTEND_READY_FALLBACK_MS);
+      const feedPromise = fetchMarketplaceFeed({
+        provinceId: location.province.id,
+        municipalityId: location.municipality.id,
+        additionalMunicipalityIds,
+        currency: feedCurrencies,
+        sort: feedSort,
+        limitPerCategory: ROW_PAGE_SIZE,
+        limit: SECTION_PAGE_SIZE,
+        offset,
+      });
+      if (deadline) feedPromise.catch(() => {});
+
       try {
-        const data = await fetchMarketplaceFeed({
-          provinceId: location.province.id,
-          municipalityId: location.municipality.id,
-          additionalMunicipalityIds,
-          currency: feedCurrencies,
-          sort: feedSort,
-          limitPerCategory: ROW_PAGE_SIZE,
-          limit: SECTION_PAGE_SIZE,
-          offset,
-        });
+        const data = deadline
+          ? await Promise.race([feedPromise, deadline.promise])
+          : await feedPromise;
         let nextFeed = data;
         setFeed((current) => {
           if (!append || !current) return data;
@@ -419,6 +446,7 @@ function BuyerHomeContent({ preview = null }) {
           markFrontendReady();
         }
       } finally {
+        deadline?.cancel();
         if (append) {
           loadingMoreRef.current = false;
           setLoadingMore(false);

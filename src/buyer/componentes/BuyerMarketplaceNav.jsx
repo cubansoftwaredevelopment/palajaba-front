@@ -469,11 +469,10 @@ function BuyerMarketplaceNavContent({
   const menu = (
     <>
       <nav
-        className="fixed bottom-0 left-0 right-0 z-30 border-t border-brand-green/10 bg-brand-white/95 shadow-[0_-4px_24px_rgba(89,128,44,0.08)] backdrop-blur-md"
+        className="fixed bottom-0 left-0 right-0 z-30 border-t border-brand-green/10 bg-brand-white shadow-[0_-4px_24px_rgba(89,128,44,0.08)]"
         style={{ paddingBottom: 'max(0.2rem, var(--safe-bottom))' }}
         aria-label="Secciones de compra"
       >
-        <div className="pointer-events-none absolute inset-x-0 bottom-full h-[15px] bg-gradient-to-t from-brand-white to-transparent" aria-hidden="true" />
         <NetworkStatusRibbon />
         <div className="mx-auto flex w-full max-w-md items-stretch px-1">
           {customerSignedIn || sellerSignedIn ? null : (

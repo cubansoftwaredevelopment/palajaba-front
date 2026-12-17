@@ -25,7 +25,7 @@ export default function SellerLogoutModal({ onClose: requestClose, onConfirm }) 
       variant="dialog"
       labelledBy="seller-logout-title"
       overlayClassName="fixed inset-0 z-[200] flex items-center justify-center bg-brand-green/20 p-4 backdrop-blur-sm"
-      panelClassName="relative w-full max-w-[18rem] rounded-2xl border border-brand-green/12 bg-brand-white p-5 shadow-[0_16px_40px_rgba(89,128,44,0.18)]"
+      panelClassName="relative w-full max-w-[22rem] rounded-2xl border border-brand-green/12 bg-brand-white p-5 shadow-[0_16px_40px_rgba(89,128,44,0.18)]"
     >
         <div className="flex flex-col items-center text-center">
           <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-yellow/25 text-brand-green">
@@ -40,14 +40,14 @@ export default function SellerLogoutModal({ onClose: requestClose, onConfirm }) 
             ¿Cerrar sesión?
           </h2>
 
-          <div className="mt-5 flex w-full flex-col gap-2">
-            <button type="button" onClick={onConfirm} className={`${sellerBtnPrimary} !w-full min-h-10 py-2 text-sm`}>
+          <div className="mt-5 flex w-full flex-row gap-2">
+            <button type="button" onClick={onConfirm} className={`${sellerBtnPrimary} min-w-0 flex-1 !w-auto whitespace-nowrap px-3 py-2 text-sm`}>
               Sí, cerrar sesión
             </button>
             <button
               type="button"
               onClick={onClose}
-              className={`${sellerBtnSecondary} !w-full min-h-10 py-2 text-sm ${sellerFocusRing}`}
+              className={`${sellerBtnSecondary} min-w-0 flex-1 !w-auto whitespace-nowrap px-3 py-2 text-sm ${sellerFocusRing}`}
             >
               No, quedarme
             </button>
