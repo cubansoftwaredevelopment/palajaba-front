@@ -20,20 +20,11 @@ function AndroidIcon() {
   )
 }
 
-function AppleIcon() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M16.7 12.2c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.7-1.7-3.3-1.7-1.4-.1-2.7.8-3.4.8s-1.8-.8-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .8 1.1 1.7 2.3 2.9 2.3 1.1 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2-1.1 2.8-2.2.9-1.3 1.2-2.5 1.2-2.6-.1 0-2.4-.9-2.5-3.7Zm-2.4-7c.6-.8 1.1-1.8.9-2.9-1 0-2.1.6-2.7 1.4-.5.7-1.1 1.8-.9 2.8 1.1.1 2.1-.5 2.7-1.3Z" />
-    </svg>
-  )
-}
-
 export function UpdateModal({ onClose, nativeVersion, mainRelease, platform, busy, error, onUpdate }) {
   const titleId = useId()
   const exitMs = useSheetExitMs()
   const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
   const label = platformLabel(platform || mainRelease?.platform)
-  const isApple = (platform || mainRelease?.platform) === 'ios'
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -84,7 +75,7 @@ export function UpdateModal({ onClose, nativeVersion, mainRelease, platform, bus
           <div className={buyerProductDetailBody}>
             <div className="flex flex-col items-center px-5 pb-5 pt-2 text-center">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-green text-brand-white shadow-[0_8px_24px_rgba(89,128,44,0.22)]">
-                {isApple ? <AppleIcon /> : <AndroidIcon />}
+                <AndroidIcon />
               </div>
               <h2 id={titleId} className={`${buyerProductDetailName} !mt-0`}>
                 Actualización para {label}
@@ -107,7 +98,7 @@ export function UpdateModal({ onClose, nativeVersion, mainRelease, platform, bus
                 onClick={onUpdate}
                 className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-brand-green px-4 text-sm font-semibold text-brand-white touch-manipulation disabled:opacity-50"
               >
-                {isApple ? <AppleIcon /> : <AndroidIcon />}
+                <AndroidIcon />
                 {busy ? 'Descargando…' : `Actualizar ${label} · ${mainRelease.version}`}
               </button>
               <button

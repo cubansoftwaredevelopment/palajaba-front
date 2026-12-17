@@ -107,7 +107,7 @@ let promptStatusPromise = null
 
 export function loadMainAppReleases() {
   if (!mainReleasesPromise) {
-    mainReleasesPromise = fetchMainAppReleases().catch(() => ({ android: null, ios: null }))
+    mainReleasesPromise = fetchMainAppReleases().catch(() => ({ android: null }))
   }
   return mainReleasesPromise
 }
@@ -123,10 +123,9 @@ export function loadAppReleasePromptStatus() {
 }
 
 export function mainsFromPromptStatus(status) {
-  if (!status) return { android: null, ios: null }
+  if (!status) return { android: null }
   return {
     android: status.android?.main || null,
-    ios: status.ios?.main || null,
   }
 }
 
@@ -195,7 +194,7 @@ export async function syncNativeInstalledVersion() {
   if (!token) return null
   const platform = getNativePlatformKey()
   const version = await getNativeAppVersion()
-  if (!platform || !version) return null
+  if (platform !== 'android' || !version) return null
   try {
     return await syncAppInstalledVersion(token, {
       platform,

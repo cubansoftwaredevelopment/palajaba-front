@@ -19,21 +19,12 @@ import {
   loadMainAppReleases,
   getNativePlatformKey,
   noteAppReleaseDownload,
-  releaseFileHref,
 } from '../utils/releases.js'
 
 function AndroidIcon({ className = '' }) {
   return (
     <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
       <path d="M17.6 9.48 19.1 6.9a.5.5 0 0 0-.86-.5l-1.55 2.68A8.2 8.2 0 0 0 12 8c-1.7 0-3.27.5-4.69 1.35L5.76 6.4a.5.5 0 1 0-.86.5l1.5 2.58A8 8 0 0 0 4 15.5V16a1 1 0 0 0 1 1h1v2.5a1.5 1.5 0 0 0 3 0V17h6v2.5a1.5 1.5 0 0 0 3 0V17h1a1 1 0 0 0 1-1v-.5a8 8 0 0 0-2.4-5.52ZM9.25 13.25a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm5.5 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" />
-    </svg>
-  )
-}
-
-function AppleIcon({ className = '' }) {
-  return (
-    <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
-      <path d="M16.7 12.2c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.7-1.7-3.3-1.7-1.4-.1-2.7.8-3.4.8s-1.8-.8-3-.8c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .8 1.1 1.7 2.3 2.9 2.3 1.1 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2-1.1 2.8-2.2.9-1.3 1.2-2.5 1.2-2.6-.1 0-2.4-.9-2.5-3.7Zm-2.4-7c.6-.8 1.1-1.8.9-2.9-1 0-2.1.6-2.7 1.4-.5.7-1.1 1.8-.9 2.8 1.1.1 2.1-.5 2.7-1.3Z" />
     </svg>
   )
 }
@@ -70,11 +61,8 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
   const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
 
   const android = mains?.android || null
-  const ios = mains?.ios || null
   const androidHref = androidDownloadFallbackHref(mains)
-  const iosHref = releaseFileHref(ios)
   const showAndroid = Boolean(android && androidHref && (!platform || platform === 'android'))
-  const showIos = Boolean(ios && iosHref && (!platform || platform === 'ios'))
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -143,13 +131,9 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
                 Lleva Pa&apos; La Jaba en el bolsillo
               </h2>
               <p className="mt-2 max-w-sm text-sm leading-relaxed text-brand-carmelita/90">
-                {showAndroid && showIos
-                  ? 'Descarga la app para Android o iOS y compra o vende con más comodidad.'
-                  : showAndroid
-                    ? 'Descarga la app para Android y compra o vende con más comodidad.'
-                    : showIos
-                      ? 'Descarga la app para iOS y compra o vende con más comodidad.'
-                      : 'Pronto podrás descargar la app móvil.'}
+                {showAndroid
+                  ? 'Descarga la app para Android y compra o vende con más comodidad.'
+                  : 'Pronto podrás descargar la app móvil.'}
               </p>
               <Link
                 to="/aplicacion"
@@ -161,31 +145,18 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
             </div>
           </div>
 
-          {showAndroid || showIos ? (
+          {showAndroid ? (
             <div className={buyerProductDetailStickyBar}>
               <div className="flex gap-px">
-                {showAndroid ? (
-                  <PlatformDownloadButton
-                    label="android"
-                    version={android.version}
-                    bouncing={bouncePlatform === 'android'}
-                    href={androidHref}
-                    onClick={() => handlePlatformDownload('android', android, androidHref)}
-                    icon={<AndroidIcon />}
-                    ariaLabel={`Descargar Android ${android.version}`}
-                  />
-                ) : null}
-                {showIos ? (
-                  <PlatformDownloadButton
-                    label="apple"
-                    version={ios.version}
-                    bouncing={bouncePlatform === 'ios'}
-                    href={iosHref}
-                    onClick={() => handlePlatformDownload('ios', ios, iosHref)}
-                    icon={<AppleIcon />}
-                    ariaLabel={`Descargar Apple ${ios.version}`}
-                  />
-                ) : null}
+                <PlatformDownloadButton
+                  label="android"
+                  version={android.version}
+                  bouncing={bouncePlatform === 'android'}
+                  href={androidHref}
+                  onClick={() => handlePlatformDownload('android', android, androidHref)}
+                  icon={<AndroidIcon />}
+                  ariaLabel={`Descargar Android ${android.version}`}
+                />
               </div>
             </div>
           ) : null}

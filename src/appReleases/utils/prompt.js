@@ -108,17 +108,14 @@ export function resolveAppReleasePromptAction({
   guestHasBuild,
 }) {
   if (inNativeApp) {
-    if (nativePlatform !== 'android' && nativePlatform !== 'ios') return 'none'
-    const mainVersion =
-      nativePlatform === 'ios'
-        ? status?.ios?.main?.version
-        : status?.android?.main?.version
+    if (nativePlatform !== 'android') return 'none'
+    const mainVersion = status?.android?.main?.version
     if (shouldShowUpdatePrompt(nativeVersion, mainVersion)) return 'update'
     return 'none'
   }
 
   if (status) {
-    const platforms = [status.android, status.ios].filter((item) => item?.main)
+    const platforms = [status.android].filter((item) => item?.main)
     if (!platforms.length) return 'none'
     const hasAnyDownload = platforms.some((item) => item.downloaded_version)
     const hasOutdated = platforms.some(

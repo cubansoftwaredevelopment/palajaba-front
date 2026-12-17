@@ -28,7 +28,6 @@ import LoadingState from '../../shared/componentes/LoadingState.jsx'
 
 const PLATFORMS = [
   { id: 'android', label: 'Android', accept: '.apk,application/vnd.android.package-archive', ext: '.apk' },
-  { id: 'ios', label: 'iOS', accept: '.ipa,application/octet-stream', ext: '.ipa' },
 ]
 
 function PlatformTable({
@@ -156,11 +155,10 @@ export default function AdminApps() {
     loadReleases()
   }, [loadReleases])
 
-  const byPlatform = useMemo(() => {
-    const android = items.filter((item) => item.platform === 'android')
-    const ios = items.filter((item) => item.platform === 'ios')
-    return { android, ios }
-  }, [items])
+  const androidBuilds = useMemo(
+    () => items.filter((item) => item.platform === 'android'),
+    [items],
+  )
 
   function closeUpload() {
     if (uploading) return
@@ -262,31 +260,21 @@ export default function AdminApps() {
         {loading ? (
           <LoadingState message="Cargando builds…" />
         ) : (
-          <div className="flex flex-col gap-4 lg:flex-row">
-            <PlatformTable
-              platform="android"
-              items={byPlatform.android}
-              busyId={busyId}
-              onUpload={setUploadPlatform}
-              onSetMain={handleSetMain}
-              onDelete={setDeleteTarget}
-            />
-            <PlatformTable
-              platform="ios"
-              items={byPlatform.ios}
-              busyId={busyId}
-              onUpload={setUploadPlatform}
-              onSetMain={handleSetMain}
-              onDelete={setDeleteTarget}
-            />
-          </div>
+          <PlatformTable
+            platform="android"
+            items={androidBuilds}
+            busyId={busyId}
+            onUpload={setUploadPlatform}
+            onSetMain={handleSetMain}
+            onDelete={setDeleteTarget}
+          />
         )}
       </div>
 
       {uploadPlatform && uploadMeta ? (
         <AdminModal
           title={`Subir build ${uploadMeta.label}`}
-          subtitle={`Archivo ${uploadMeta.ext}. La versión debe ser la del binario (versionName / CFBundleShortVersionString).`}
+          subtitle={`Archivo ${uploadMeta.ext}. La versión debe ser el versionName del APK.`}
           onClose={closeUpload}
         >
           <form className="flex flex-col gap-4" onSubmit={handleUpload}>
@@ -304,7 +292,7 @@ export default function AdminApps() {
                 autoFocus
               />
               <p className={`mt-1.5 text-xs ${adminMuted}`}>
-                Debe coincidir con la del APK/IPA. Genera el APK con{' '}
+                Debe coincidir con la del APK. Genera el APK con{' '}
                 <span className="font-mono text-zinc-300">npm run apk -- -AppVersion 1.0.6</span>.
               </p>
             </div>

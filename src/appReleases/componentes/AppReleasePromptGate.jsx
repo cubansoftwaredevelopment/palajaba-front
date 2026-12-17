@@ -60,11 +60,12 @@ export default function AppReleasePromptGate() {
     function showExistingPushUpdateFlow(detail) {
       const currentPlatform = getNativePlatformKey()
       if (detail.platform && currentPlatform && detail.platform !== currentPlatform) return
-      if (!isInNativeApp() && currentPlatform === 'ios') {
-        if (wasDownloadPromptDismissed()) return
-        setIosInstructionsOpen(true)
-        setDownloadOpen(false)
-        setUpdateOpen(false)
+      if (currentPlatform === 'ios') {
+        if (!isInNativeApp() && !wasDownloadPromptDismissed()) {
+          setIosInstructionsOpen(true)
+          setDownloadOpen(false)
+          setUpdateOpen(false)
+        }
         return
       }
       clearUpdatePromptDismissed()
@@ -91,6 +92,15 @@ export default function AppReleasePromptGate() {
       if (release?.version) {
         const inNative = isInNativeApp()
         const currentPlatform = getNativePlatformKey()
+        if (currentPlatform === 'ios') {
+          if (!inNative && !wasDownloadPromptDismissed()) {
+            setIosInstructionsOpen(true)
+            setDownloadOpen(false)
+            setUpdateOpen(false)
+          }
+          return
+        }
+        if (release.platform === 'ios') return
         if (
           (!inNative && (!currentPlatform || (release.platform && release.platform !== currentPlatform))) ||
           (inNative && release.platform && currentPlatform && release.platform !== currentPlatform)
@@ -107,16 +117,8 @@ export default function AppReleasePromptGate() {
           })
           return
         }
-        if (currentPlatform === 'ios') {
-          if (wasDownloadPromptDismissed()) return
-          setIosInstructionsOpen(true)
-          setDownloadOpen(false)
-          setUpdateOpen(false)
-          return
-        }
         setMains((current) => ({
           android: release.platform === 'android' || !release.platform ? release : current?.android ?? null,
-          ios: null,
         }))
         setUpdateOpen(false)
         setDownloadOpen(true)
@@ -168,17 +170,16 @@ export default function AppReleasePromptGate() {
 
       const inNative = isInNativeApp()
       const platform = getNativePlatformKey()
-      if (!inNative && platform === 'ios') {
-        if (wasDownloadPromptDismissed()) {
-          if (pending) consumeAppReleasePromptPending()
-          setIosInstructionsOpen(false)
-          return
-        }
+      if (platform === 'ios') {
         if (pending) consumeAppReleasePromptPending()
+        if (forceUpdateCheck) setForceUpdateCheck(false)
         setDownloadOpen(false)
         setUpdateOpen(false)
-        setIosInstructionsOpen(true)
-        if (forceUpdateCheck) setForceUpdateCheck(false)
+        if (!inNative && !wasDownloadPromptDismissed()) {
+          setIosInstructionsOpen(true)
+        } else {
+          setIosInstructionsOpen(false)
+        }
         return
       }
       if (!inNative && platform !== 'android') {
@@ -212,14 +213,9 @@ export default function AppReleasePromptGate() {
                 downloaded_version: null,
                 needs_download: Boolean(resolvedMains.android),
               },
-              ios: {
-                main: resolvedMains.ios,
-                downloaded_version: null,
-                needs_download: Boolean(resolvedMains.ios),
-              },
             }
           : null)
-      const guestHasBuild = Boolean(resolvedMains?.android || resolvedMains?.ios)
+      const guestHasBuild = Boolean(resolvedMains?.android)
       const action = resolveAppReleasePromptAction({
         inNativeApp: inNative,
         nativeVersion: version,
@@ -229,12 +225,7 @@ export default function AppReleasePromptGate() {
       })
 
       if (action === 'update' || (forceUpdateCheck && inNative)) {
-        const release =
-          platform === 'ios'
-            ? resolvedMains?.ios || publicMains?.ios
-            : platform === 'android'
-              ? resolvedMains?.android || publicMains?.android
-              : null
+        const release = platform === 'android' ? resolvedMains?.android || publicMains?.android : null
         const shouldOpen =
           Boolean(release && version && shouldShowUpdatePrompt(version, release.version)) &&
           (forceUpdateCheck || !wasUpdatePromptDismissed(release.version))

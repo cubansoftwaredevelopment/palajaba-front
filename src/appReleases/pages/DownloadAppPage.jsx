@@ -8,7 +8,6 @@ import {
   loadMainAppReleases,
   getNativePlatformKey,
   noteAppReleaseDownload,
-  releaseFileHref,
 } from '../utils/releases.js'
 import { isNativeAppShell } from '../utils/nativeApp.js'
 import {
@@ -47,37 +46,23 @@ function FeatureIcon({ name }) {
 
 function DownloadButtons({ mains, onDownload, platform = null }) {
   const android = mains?.android || null
-  const ios = mains?.ios || null
   const androidHref = androidDownloadFallbackHref(mains)
-  const iosHref = releaseFileHref(ios)
   const showAndroid = Boolean(android && androidHref && (!platform || platform === 'android'))
-  const showIos = Boolean(ios && iosHref && !platform)
 
-  if (!showAndroid && !showIos) return null
+  if (!showAndroid) return null
 
   return (
     <div className="flex w-full flex-col gap-2">
-      {showAndroid ? (
-        <a
-          href={androidHref}
-          className={downloadButtonClass}
-          onClick={() => onDownload('android', android)}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-          </svg>
-          {`Descargar Android · ${android.version}`}
-        </a>
-      ) : null}
-      {showIos ? (
-        <a
-          href={iosHref}
-          className={`${downloadButtonClass} border border-brand-green/20 bg-brand-white text-brand-green shadow-none sm:hover:bg-brand-green/[0.06]`}
-          onClick={() => onDownload('ios', ios)}
-        >
-          {`Descargar iOS · ${ios.version}`}
-        </a>
-      ) : null}
+      <a
+        href={androidHref}
+        className={downloadButtonClass}
+        onClick={() => onDownload('android', android)}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+        </svg>
+        {`Descargar Android · ${android.version}`}
+      </a>
     </div>
   )
 }
@@ -85,7 +70,6 @@ function DownloadButtons({ mains, onDownload, platform = null }) {
 function PlatformBadge({ mains }) {
   const platforms = []
   if (mains?.android) platforms.push('Android')
-  if (mains?.ios) platforms.push('iOS')
   if (!platforms.length) return null
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-green/15 bg-brand-green/[0.06] px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-brand-green">

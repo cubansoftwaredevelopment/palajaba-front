@@ -12,7 +12,7 @@ export const APP_HEADLINE = 'Tu jaba, en el bolsillo'
 
 export const APP_TAGLINE = 'Compra y vende en Cuba desde tu móvil.'
 
-export const APP_ANDROID_BADGE = 'Android · iOS'
+export const APP_ANDROID_BADGE = 'Android'
 
 export const APP_FEATURES = [
   { label: 'Comprar', icon: 'bag' },

@@ -64,28 +64,6 @@ function Update-AndroidVersion {
     return $nextCode
 }
 
-function Update-IosMarketingVersion {
-    param(
-        [string]$PlistPath,
-        [string]$VersionName
-    )
-
-    if (-not (Test-Path $PlistPath)) {
-        Write-Output "Aviso: no se encontró Info.plist iOS; se omite."
-        return
-    }
-
-    $plist = Get-Content -Raw -Path $PlistPath
-    if ($plist -match 'CFBundleShortVersionString') {
-        $plist = [regex]::Replace(
-            $plist,
-            '(?s)(<key>CFBundleShortVersionString</key>\s*<string>)[^<]*(</string>)',
-            "`${1}$VersionName`${2}"
-        )
-        Set-Content -Path $PlistPath -Value $plist -NoNewline
-    }
-}
-
 function Resolve-ViteMode {
     if ($Prod -and $Dev) {
         throw "Usa solo uno: -Prod o -Dev."
@@ -231,9 +209,7 @@ $siteHost = Get-SiteHostnameFromEnv
 Update-DeepLinkHost -SiteHost $siteHost
 
 $gradlePath = Join-Path $FrontRoot "android\app\build.gradle"
-$iosPlist = Join-Path $FrontRoot "ios\App\App\Info.plist"
 $appliedCode = Update-AndroidVersion -GradlePath $gradlePath -VersionName $AppVersion -Code $VersionCode
-Update-IosMarketingVersion -PlistPath $iosPlist -VersionName $AppVersion
 
 Write-Output "Node $(node -v)"
 Write-Output "Android versionName=$AppVersion versionCode=$appliedCode"
@@ -265,5 +241,3 @@ Write-Output "Modo Vite: $viteMode"
 Write-Output "Deep links: https://$siteHost"
 Write-Output "versionName embebido: $AppVersion (versionCode $appliedCode)"
 Write-Output "Sube este APK en Admin → Apps con versión exacta: $AppVersion"
-Write-Output "Bundle iOS: $(Join-Path $FrontRoot 'ios\App\App\public')"
-Write-Output "El IPA de iOS se compila en un Mac con Xcode; aquí quedó el bundle web actualizado."

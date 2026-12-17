@@ -77,8 +77,6 @@ npm run apk:prod -- -AppVersion 1.0.7 -VersionCode 10
 | APK de salida | `apk/palajaba<versión>.apk` |
 | Main + push | Admin → Apps → Set main |
 
-iOS: el script actualiza el web bundle y el `CFBundleShortVersionString` del Info.plist local; el IPA se genera en un Mac con Xcode.
-
 ## Deep links (Android App Links + iOS Universal Links)
 
 Cualquier URL bajo **`VITE_SITE_URL`** (SITE_URL del front) puede abrir la app nativa cuando está instalada y verificada. El bridge navega a `pathname + search + hash` (todas las rutas de la SPA).
