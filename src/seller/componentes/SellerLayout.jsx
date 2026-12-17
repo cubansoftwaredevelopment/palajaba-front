@@ -393,7 +393,10 @@ export default function SellerLayout() {
     if (!profile?.profile_completed) return undefined
 
     const token = getSellerToken()
-    if (token) startSellerPush(token)
+    if (token) {
+      startSellerPush(token)
+      void refreshUnreadCount()
+    }
     const stopEvents = token
       ? connectSellerEvents(token, (notification) => {
           if (!notification.read_at) {
@@ -428,7 +431,7 @@ export default function SellerLayout() {
     return () => {
       stopEvents()
     }
-  }, [profile?.profile_completed])
+  }, [profile?.profile_completed, refreshUnreadCount])
 
   useEffect(() => {
     const count = Number(catalogSnapshot?.data?.total_products)

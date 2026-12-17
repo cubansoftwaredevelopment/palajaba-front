@@ -20,8 +20,7 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
   const orderCode = order.id.slice(-6).toUpperCase()
   const buyerName = order.buyer_name || order.delivery?.recipient_name || 'Comprador'
   const buyerPhone = order.buyer_phone || order.delivery?.phone_primary
-  const courierName = order.mensajeria?.mensajero_name
-  const courierCancelled = order.mensajeria?.status === 'cancelled'
+  const courierName = order.mensajeria?.status === 'cancelled' ? '' : order.mensajeria?.mensajero_name
   const step = currentStep(orderProgress(order))
   const whenAt = isCancelled
     ? order.updated_at
@@ -85,8 +84,8 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
                 </span>
               ) : null}
               {courierName ? (
-                <span title={courierCancelled ? 'Asignación cancelada' : 'Mensajero'} className="ml-auto flex min-w-0 items-center justify-end gap-1.5 text-[0.68rem] font-semibold text-brand-green/80">
-                  <span className="sr-only">{courierCancelled ? 'Asignación cancelada' : 'Mensajero'}</span>
+                <span title="Mensajero" className="ml-auto flex min-w-0 items-center justify-end gap-1.5 text-[0.68rem] font-semibold text-brand-green/80">
+                  <span className="sr-only">Mensajero</span>
                   <Icon size={13}>
                     <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
                     <path d="M15 18H9" />

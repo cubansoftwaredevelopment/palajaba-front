@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { addBuyerMapPin, addSellerMapPin, bounceMapPin, SELLER_MAP_LOCATION_ZOOM, SELLER_MAP_PREVIEW_ZOOM } from '../../map/utils/sellerMap.js'
-import { createAppMap, flyMapToLocation } from '../../map/componentes/createAppMap.js'
+import { flyMapToLocation, openAppMap } from '../../map/componentes/createAppMap.js'
 import { MapErrorBoundary, MapUnavailable } from '../../map/componentes/MapErrorBoundary.jsx'
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 
@@ -38,17 +38,23 @@ function SellerLocationPreviewView({
 
     const canExplore = interactive || viewOnly
     const center = [location.lat, location.lng]
-    const map = createAppMap(mapRef.current, {
+    let detach = () => {}
+    const cancelOpen = openAppMap(mapRef.current, {
       center,
       zoom: canExplore ? SELLER_MAP_LOCATION_ZOOM : SELLER_MAP_PREVIEW_ZOOM,
       interactive: canExplore,
       boxZoom: interactive,
       ...(orbit ? { pitch: 30 } : {}),
+    }, (map) => {
+      if (!map) {
+        setGraphics(false)
+        return
+      }
+      setGraphics(true)
+      detach = attachMap(map)
     })
-    if (!map) {
-      setGraphics(false)
-      return undefined
-    }
+
+    function attachMap(map) {
     const storeMarker = addSellerMapPin(map, location.lat, location.lng)
     bounceMapPin(storeMarker)
 
@@ -138,6 +144,12 @@ function SellerLocationPreviewView({
       setMapApi(null)
       map.remove()
       mapInstanceRef.current = null
+    }
+    }
+
+    return () => {
+      cancelOpen()
+      detach()
     }
   }, [banner, interactive, viewOnly, orbit, location?.lat, location?.lng])
 

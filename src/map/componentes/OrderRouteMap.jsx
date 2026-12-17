@@ -7,7 +7,16 @@ import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { fetchCustomerOrderTracking, fetchSellerOrderTracking, saveCustomerOrderLocation } from '../../mensajeros/api'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
 
-export default function OrderRouteMap({ orderId, role = 'seller', fullscreen = false, live = true }) {
+export default function OrderRouteMap({
+  orderId,
+  role = 'seller',
+  fullscreen = false,
+  live = true,
+  className = 'mt-3',
+  flush = false,
+  collapsedHeight,
+  chromeTop = '',
+}) {
   const [tracking, setTracking] = useState(null)
   const [message, setMessage] = useState('')
   const [courierOpen, setCourierOpen] = useState(false)
@@ -68,13 +77,16 @@ export default function OrderRouteMap({ orderId, role = 'seller', fullscreen = f
   const photos = messenger?.vehicle_photo_urls || []
 
   return (
-    <div className="mt-3">
+    <div className={className}>
       <AppLocationMap
         destination={destination}
         points={tracking?.points || []}
         current={tracking?.customer_location}
         courier={courier}
         fullscreen={fullscreen}
+        flush={flush}
+        collapsedHeight={collapsedHeight}
+        chromeTop={chromeTop}
         onCourierClick={() => setCourierOpen(true)}
         onLocate={locate}
       />

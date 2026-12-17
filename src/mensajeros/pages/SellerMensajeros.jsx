@@ -189,20 +189,27 @@ export default function SellerMensajeros() {
 
   async function confirmDelete() {
     if (!toDelete || deleting) return
+    const target = toDelete
+    const name = `${target.first_name} ${target.last_name}`.trim()
     setDeleting(true)
     setError('')
     try {
-      const result = await deleteSellerMensajero(getSellerToken(), toDelete.id)
+      const result = await deleteSellerMensajero(getSellerToken(), target.id)
       setToDelete(null)
       if (result?.queuedOffline) {
-        const next = items.filter((item) => item.id !== toDelete.id)
+        const next = items.filter((item) => item.id !== target.id)
         setItems(next)
         commit(next, { search, vehicleType })
+        showSuccess(
+          'Eliminación pendiente',
+          `La eliminación de ${name} se enviará cuando vuelva la conexión.`,
+        )
       } else {
         await load()
+        showSuccess('Mensajero eliminado', `${name} ya no tiene acceso.`)
       }
     } catch (err) {
-      setError(getUserFacingMessage(err, 'No se pudo eliminar el mensajero.'))
+      showError(getUserFacingMessage(err, 'No se pudo eliminar el mensajero.'))
       setToDelete(null)
     } finally {
       setDeleting(false)

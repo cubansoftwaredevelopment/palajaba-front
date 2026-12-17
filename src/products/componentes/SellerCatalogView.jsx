@@ -13,12 +13,16 @@ export default function SellerCatalogView({
   onDeleteCategory,
   onOrganizeProducts,
 }) {
+  const categories = summary.categories || []
+
   return (
-    <div className="flex flex-col gap-3 sm:gap-4">
-      {summary.categories.map((category) => (
+    <div className="flex flex-col rounded-2xl shadow-[0_2px_14px_rgba(89,128,44,0.06)]">
+      {categories.map((category, index) => (
         <SellerCatalogCategoryCard
           key={category.id}
           category={category}
+          index={index}
+          count={categories.length}
           selectedProductIds={category.id === selectedCategoryId ? selectedProductIds : []}
           onToggleProduct={onToggleProduct}
           onShareSelected={onShareSelected}

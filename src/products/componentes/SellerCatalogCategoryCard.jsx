@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { getCategoryInitial } from '../utils/catalog.js'
 import CatalogDotMenu from './CatalogDotMenu.jsx'
 import SellerCatalogProductItem from './SellerCatalogProductItem.jsx'
-import { sellerCatalogCategoryCard } from '../../seller/componentes/sellerStyles.js'
 
 export default function SellerCatalogCategoryCard({
   category,
+  index = 0,
+  count = 1,
   selectedProductIds = [],
   onToggleProduct,
   onShareSelected,
@@ -42,9 +43,14 @@ export default function SellerCatalogCategoryCard({
       : null,
   ].filter(Boolean)
 
+  const first = index === 0
+  const last = index === count - 1
+  const shellRadius = `${first ? 'rounded-t-2xl' : ''} ${last ? 'rounded-b-2xl' : ''}`
+  const headerRadius = `${first ? 'rounded-t-2xl' : ''} ${!open && last ? 'rounded-b-2xl' : ''}`
+
   return (
-    <article className={`${sellerCatalogCategoryCard} !overflow-visible`}>
-      <div className="sticky top-0 z-20 flex items-center gap-2 rounded-t-2xl border-b border-brand-green/8 bg-brand-white px-4 py-3">
+    <article className={`border-x border-t border-brand-green/12 bg-brand-white ${shellRadius} ${last ? 'border-b' : ''}`}>
+      <div className={`sticky top-0 z-20 flex items-center gap-2 bg-brand-white px-4 py-3 ${headerRadius} ${open ? 'border-b border-brand-green/8' : ''}`}>
         <button
           type="button"
           onClick={() => setOpen((current) => !current)}
@@ -82,7 +88,7 @@ export default function SellerCatalogCategoryCard({
       <div
         inert={open ? undefined : true}
         aria-hidden={open ? undefined : true}
-        className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+        className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'} ${last ? 'overflow-hidden rounded-b-2xl' : ''}`}
       >
         <div className="min-h-0 overflow-hidden">
           <div className="px-4 py-3">

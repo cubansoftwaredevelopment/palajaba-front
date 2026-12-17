@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import OrderProgress from '../../orders/componentes/OrderProgress.jsx'
 import { formatOrderDateTime } from '../../shared/utils/dates.js'
 import { convertBetweenCurrencies } from '../../shared/utils/displayPrice.js'
@@ -33,6 +33,7 @@ import { downloadSellerOrderDocument } from '../../seller/api.js'
 import { getSellerToken } from '../utils/sellerAuth.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
+import PhotoLightbox from '../../shared/componentes/PhotoLightbox.jsx'
 import {
   sellerAlertSuccess,
   sellerBtnDanger,
@@ -41,7 +42,6 @@ import {
   sellerHint,
   sellerCheckboxRow,
   sellerIconBtn,
-  sellerIconBtnDanger,
   sellerInput,
   sellerLabel,
   sellerModalSheet,
@@ -51,20 +51,66 @@ import { useSellerReadOnly } from './sellerReadOnly.js'
 
 const PAYMENT_CURRENCIES = ['CUP', 'USD', 'EUR', 'QUSD']
 
-function DetailRow({ label, children }) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-brand-green/8 py-3 last:border-b-0">
-      <dt className={`shrink-0 ${sellerLabel}`}>{label}</dt>
-      <dd className="min-w-0 text-right text-sm font-medium text-brand-green">{children}</dd>
-    </div>
-  )
+function useAnimatedNumber(target, duration = 420) {
+  const [display, setDisplay] = useState(target)
+  const displayRef = useRef(target)
+
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const from = displayRef.current
+    const to = Number(target) || 0
+    if (reduced || Math.abs(from - to) < 0.001) {
+      displayRef.current = to
+      setDisplay(to)
+      return undefined
+    }
+    const start = performance.now()
+    let frame = 0
+    const tick = (now) => {
+      const progress = Math.min(1, (now - start) / duration)
+      const eased = 1 - (1 - progress) ** 3
+      const next = from + (to - from) * eased
+      displayRef.current = next
+      setDisplay(next)
+      if (progress < 1) frame = requestAnimationFrame(tick)
+      else {
+        displayRef.current = to
+        setDisplay(to)
+      }
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [duration, target])
+
+  return display
 }
+
+function AnimatedCount({ value }) {
+  const animated = useAnimatedNumber(value)
+  return <span className="tabular-nums">{Math.round(animated)}</span>
+}
+
+function AnimatedPrice({ amount, currency }) {
+  const animated = useAnimatedNumber(amount)
+  return <span className="tabular-nums">{formatPrice(animated, currency)}</span>
+}
+
+function itemPhotos(item) {
+  const gallery = (Array.isArray(item?.image_urls) ? item.image_urls : [])
+    .map((url) => String(url || '').trim())
+    .filter(Boolean)
+  const cover = String(item?.image_url || '').trim()
+  if (cover && !gallery.includes(cover)) gallery.unshift(cover)
+  return gallery
+}
+
+const quantityCircle = 'grid h-8 w-8 place-items-center rounded-full border border-brand-green/25 bg-brand-white text-lg font-bold leading-none text-brand-green touch-manipulation active:bg-brand-yellow/25 disabled:opacity-40'
 
 function calcPaymentTotal(order, items, paymentCurrency, deliveryPreview, cupPerUnit) {
   if (!paymentCurrency) return null
 
   let total = 0
-  for (const item of items) {
+  for (const item of items || []) {
     const converted = convertBetweenCurrencies(
       item.unit_price * item.quantity,
       item.currency,
@@ -163,6 +209,7 @@ export default function SellerOrderDetailModal({
   const [refundImages, setRefundImages] = useState([])
   const [supportReportedOrderId, setSupportReportedOrderId] = useState('')
   const [documentDownload, setDocumentDownload] = useState(null)
+  const [photoViewer, setPhotoViewer] = useState(null)
   const { present: mapPresent, closing: mapClosing } = useOrderModalPresence(mapOpen, exitMs)
   const mapSheetProps = useSwipeDownSheet(() => setMapOpen(false), { motion: true })
   const { present: cancelPresent, closing: cancelClosing } = useOrderModalPresence(confirmCancel, exitMs)
@@ -282,6 +329,16 @@ export default function SellerOrderDetailModal({
     () => calcPaymentTotal(order, editableItems, resolvedPaymentCurrency, deliveryPreview, cupPerUnit),
     [order, editableItems, resolvedPaymentCurrency, deliveryPreview, cupPerUnit],
   )
+  const articleLines = canEditItems ? (editableItems || []) : (order.items || [])
+  const articleSubtotals = useMemo(() => {
+    const totals = new Map()
+    for (const item of articleLines) {
+      const amount = Number(item.line_total ?? (Number(item.unit_price) || 0) * (Number(item.quantity) || 0))
+      if (!item.currency || !Number.isFinite(amount)) continue
+      totals.set(item.currency, (totals.get(item.currency) || 0) + amount)
+    }
+    return [...totals.entries()]
+  }, [articleLines])
 
   function updateItemQuantity(productId, delta) {
     setEditableItems((current) =>
@@ -483,6 +540,31 @@ export default function SellerOrderDetailModal({
   const deliveryMapUrl = order.delivery
     ? buildOpenStreetMapUrl(order.delivery.latitude, order.delivery.longitude)
     : null
+  const mapHeader = Boolean(order.delivery_requested)
+
+  function sheetHeader(overlay) {
+    return (
+      <div className={overlay
+        ? 'pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 bg-gradient-to-b from-brand-white via-brand-white/88 to-transparent px-5 pb-8 pt-4'
+        : 'flex shrink-0 items-center justify-between gap-3 border-b border-brand-green/8 px-5 py-4'}
+      >
+        <div>
+          <h2 className={sellerModalTitle}>Pedido #{order.id.slice(-6).toUpperCase()}</h2>
+          <p className="mt-0.5 text-xs text-brand-carmelita/80">{formatOrderDateTime(order.created_at)}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className={`flex h-9 w-9 items-center justify-center rounded-full text-brand-green active:bg-brand-green/8 ${overlay ? 'pointer-events-auto bg-brand-white/90 shadow-sm' : ''}`}
+          aria-label="Cerrar"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    )
+  }
 
   return (
     <SellerModalPortal>
@@ -492,167 +574,26 @@ export default function SellerOrderDetailModal({
         sheetProps={sheetProps}
         panelClassName={`${sellerModalSheet} h-[min(92dvh,760px)]`}
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-brand-green/8 px-5 py-4">
-          <div>
-            <h2 className={sellerModalTitle}>Pedido #{order.id.slice(-6).toUpperCase()}</h2>
-            <p className="mt-0.5 text-xs text-brand-carmelita/80">{formatOrderDateTime(order.created_at)}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-brand-green active:bg-brand-green/8"
-            aria-label="Cerrar"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+        {mapHeader ? null : sheetHeader(false)}
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <div className="mb-4">
-            <OrderProgress order={order} />
-          </div>
-
-          <section className="mb-4 rounded-2xl border border-brand-green/10 bg-brand-green/[0.035] px-4 py-3" aria-label="Información del comprador">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-brand-green">Comprador</h3>
-            <p className="mt-1 text-sm font-semibold text-brand-carmelita">
-              {order.buyer_name || order.delivery?.recipient_name || 'No se registró el nombre del comprador'}
-            </p>
-            {order.buyer_phone || order.delivery?.phone_primary ? (
-              <a className="mt-1 block text-sm text-brand-green" href={`tel:${order.buyer_phone || order.delivery.phone_primary}`}>
-                {order.buyer_phone || order.delivery.phone_primary}
-              </a>
-            ) : null}
-            {order.buyer_email ? (
-              <a className="mt-1 block break-all text-sm text-brand-green" href={`mailto:${order.buyer_email}`}>
-                {order.buyer_email}
-              </a>
-            ) : null}
-          </section>
-
-          <div className="rounded-2xl border border-brand-green/10 bg-brand-green/[0.02] px-4">
-            {canEditItems ? (
-              <ul className="divide-y divide-brand-green/8">
-                {editableItems.map((item) => (
-                  <li key={item.product_id} className="py-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-brand-green">{item.name}</p>
-                        <p className="mt-0.5 text-xs text-brand-carmelita/85">
-                          {formatPrice(item.unit_price, item.currency)} c/u
-                        </p>
-                        {resolvedPaymentCurrency && resolvedPaymentCurrency !== item.currency ? (
-                          <p className="mt-0.5 text-xs text-brand-carmelita/70">
-                            ≈ {formatPrice(
-                              convertBetweenCurrencies(
-                                item.unit_price * item.quantity,
-                                item.currency,
-                                resolvedPaymentCurrency,
-                                cupPerUnit,
-                              ),
-                              resolvedPaymentCurrency,
-                            )}
-                          </p>
-                        ) : null}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => updateItemQuantity(item.product_id, -1)}
-                          disabled={item.quantity <= 1}
-                          className={sellerIconBtn}
-                          aria-label={`Menos ${item.name}`}
-                        >
-                          −
-                        </button>
-                        <span className="min-w-[1.5rem] text-center text-sm font-bold text-brand-green">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => updateItemQuantity(item.product_id, 1)}
-                          disabled={item.quantity >= 99}
-                          className={sellerIconBtn}
-                          aria-label={`Más ${item.name}`}
-                        >
-                          +
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeItem(item.product_id)}
-                          className={sellerIconBtnDanger}
-                          aria-label={`Quitar ${item.name}`}
-                        >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                            <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14Z" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <dl>
-                {order.items.map((item) => (
-                  <DetailRow key={item.product_id} label={`${item.name} x${item.quantity}`}>
-                    {formatPrice(item.line_total, item.currency)}
-                  </DetailRow>
-                ))}
-              </dl>
-            )}
-          </div>
-
-          {canEditItems ? (
-            <p className={`mt-2 ${sellerHint}`}>
-              Ajusta cantidades o quita productos si el cliente cambió de opinión.
-            </p>
-          ) : null}
-
-          {!isQvaOrder && !order.payment_currency ? (
-            <div className="mt-4">
-              <label htmlFor="payment-currency" className={sellerLabel}>
-                Moneda de pago
-              </label>
-              <SellerSelect
-                id="payment-currency"
-                ariaLabel="Moneda de pago"
-                value={paymentCurrency}
-                disabled={readOnly || !isPending}
-                onChange={(next) => {
-                  setPaymentCurrency(next)
-                  showError('')
-                }}
-                options={[
-                  { value: '', label: 'Seleccionar…' },
-                  ...PAYMENT_CURRENCIES.map((currency) => ({ value: currency, label: currency })),
-                ]}
+        <div className={`min-h-0 flex-1 overflow-y-auto px-5 ${mapHeader ? 'pb-4' : 'py-4'}`}>
+          {mapHeader ? (
+            <div className="relative -mx-5">
+              <OrderRouteMap
+                orderId={order.id}
+                role="seller"
+                fullscreen
+                flush
+                collapsedHeight="18rem"
+                chromeTop="top-24"
+                className="mt-0"
               />
+              {sheetHeader(true)}
             </div>
-          ) : null}
-          {!isQvaOrder && paymentTotal != null ? (
-            <p className={`mt-2 ${sellerAlertSuccess}`}>
-              Total en {resolvedPaymentCurrency}: {formatPrice(paymentTotal, resolvedPaymentCurrency)}
-            </p>
-          ) : null}
-
-          <OrderDocumentDownloads
-            agreements={order.store_agreements}
-            evidence={evidence}
-            downloading={documentDownload}
-            onDownload={downloadDocument}
-          />
-          <OrderPlatformTerms terms={order.platform_terms} />
-
-          {order.buyer_zone ? (
-            <p className="mt-3 text-xs text-brand-carmelita/85">
-              Zona del comprador: {order.buyer_zone.municipality_name}, {order.buyer_zone.province_name}
-            </p>
           ) : null}
 
           {order.delivery_requested && order.delivery ? (
-            <div className="mt-4 rounded-2xl border border-brand-green/10 bg-brand-yellow/10 px-4 py-3">
+            <div className="-mx-5 border-y border-brand-green/10 bg-brand-yellow/10 px-5 py-4">
               <p className="text-sm font-bold text-brand-green">Entrega a domicilio</p>
               <dl className="mt-2 space-y-1 text-xs text-brand-carmelita/90">
                 <div>
@@ -665,16 +606,11 @@ export default function SellerOrderDetailModal({
                   <span className="font-semibold text-brand-green">Contacto:</span> {order.delivery.phone_primary}
                   {order.delivery.phone_secondary ? `, ${order.delivery.phone_secondary}` : ''}
                 </div>
-                {order.mensajeria?.mensajero_name ? (
+                {order.mensajeria?.mensajero_name && order.mensajeria.status !== 'cancelled' ? (
                   <div>
                     <span className="font-semibold text-brand-green">Mensajero:</span> {order.mensajeria.mensajero_name}
-                    {order.mensajeria.status === 'cancelled' ? ' · asignación cancelada' : ''}
                   </div>
                 ) : null}
-                <div className="pt-2">
-                  <p className="mb-1.5 font-semibold text-brand-green">Ruta del pedido</p>
-                  <OrderRouteMap orderId={order.id} role="seller" fullscreen />
-                </div>
                 {order.mensajeria && order.mensajeria.status === 'assigned' && !order.mensajeria.route_started ? (
                   <CancelAssignmentButton orderId={order.id} onDone={onAssignmentCancelled} />
                 ) : null}
@@ -744,6 +680,215 @@ export default function SellerOrderDetailModal({
               <p>Domicilio: {formatPrice(order.delivery_price, order.delivery_currency ?? 'CUP')}</p>
               <CourierPriceLine amount={order.delivery_price} currency={order.delivery_currency} feeAmount={order.mensajeria?.fee_amount} feeCurrency={order.mensajeria?.fee_currency} />
             </div>
+          ) : null}
+
+          <div className={order.delivery_requested ? 'mb-4 mt-4' : 'mb-4'}>
+            <OrderProgress order={order} />
+          </div>
+
+          <section className="-mx-5 mb-4 border-y border-brand-green/10 bg-brand-green/[0.035] px-5 py-4" aria-label="Información del comprador">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-brand-green">Comprador</h3>
+            <p className="mt-1 text-sm font-semibold text-brand-carmelita">
+              {order.buyer_name || order.delivery?.recipient_name || 'No se registró el nombre del comprador'}
+            </p>
+            {order.buyer_phone || order.delivery?.phone_primary ? (
+              <a className="mt-1 block text-sm text-brand-green" href={`tel:${order.buyer_phone || order.delivery.phone_primary}`}>
+                {order.buyer_phone || order.delivery.phone_primary}
+              </a>
+            ) : null}
+            {order.buyer_email ? (
+              <a className="mt-1 block break-all text-sm text-brand-green" href={`mailto:${order.buyer_email}`}>
+                {order.buyer_email}
+              </a>
+            ) : null}
+          </section>
+
+          <section className="-mx-5 border-y border-brand-green/10" aria-label="Artículos">
+            <ul className="divide-y divide-brand-green/8">
+              {articleLines.map((item) => {
+                const photos = itemPhotos(item)
+                const cover = photos[0]
+                const lineAmount = Number(item.line_total ?? (Number(item.unit_price) || 0) * (Number(item.quantity) || 0))
+                return (
+                  <li key={item.product_id} className="flex items-start gap-3 px-5 py-3">
+                    <button
+                      type="button"
+                      className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-brand-green/5 ring-1 ring-brand-green/10 disabled:cursor-default"
+                      disabled={!cover}
+                      onClick={() => setPhotoViewer({
+                        images: photos.map((url) => ({ image_url: url })),
+                        index: 0,
+                        label: item.name,
+                      })}
+                      aria-label={cover ? `Ver fotos de ${item.name}` : `${item.name} sin foto`}
+                    >
+                      {cover ? (
+                        <img src={resolveMediaUrl(cover, { width: 160 })} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <span className="grid h-full w-full place-items-center px-1 text-center text-[0.65rem] text-brand-carmelita/55">Sin foto</span>
+                      )}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 text-sm font-semibold text-brand-green">{item.name}</p>
+                        <p className="shrink-0 text-sm font-bold text-brand-green">
+                          <AnimatedPrice amount={lineAmount} currency={item.currency} />
+                        </p>
+                      </div>
+                      <p className="mt-0.5 text-xs text-brand-carmelita/85">
+                        {formatPrice(item.unit_price, item.currency)} c/u
+                      </p>
+                      {resolvedPaymentCurrency && resolvedPaymentCurrency !== item.currency ? (
+                        <p className="mt-0.5 text-xs text-brand-carmelita/70">
+                          ≈ {formatPrice(
+                            convertBetweenCurrencies(
+                              item.unit_price * item.quantity,
+                              item.currency,
+                              resolvedPaymentCurrency,
+                              cupPerUnit,
+                            ),
+                            resolvedPaymentCurrency,
+                          )}
+                        </p>
+                      ) : null}
+                      {canEditItems ? (
+                        <div className="mt-2 flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => updateItemQuantity(item.product_id, -1)}
+                            disabled={item.quantity <= 1}
+                            className={quantityCircle}
+                            aria-label={`Menos ${item.name}`}
+                          >
+                            −
+                          </button>
+                          <span className="min-w-6 text-center text-sm font-bold text-brand-green">
+                            <AnimatedCount value={item.quantity} />
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateItemQuantity(item.product_id, 1)}
+                            disabled={item.quantity >= 99}
+                            className={quantityCircle}
+                            aria-label={`Más ${item.name}`}
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeItem(item.product_id)}
+                            className="ml-1 grid h-8 w-8 place-items-center rounded-full text-brand-carmelita/70 touch-manipulation active:bg-brand-carmelita/10"
+                            aria-label={`Quitar ${item.name}`}
+                          >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                              <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14Z" />
+                            </svg>
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="mt-1 text-xs font-semibold text-brand-carmelita">
+                          Cantidad <AnimatedCount value={item.quantity} />
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+            {canEditItems ? (
+              <p className={`px-5 pb-3 ${sellerHint}`}>
+                Ajusta cantidades o quita productos si el cliente cambió de opinión.
+              </p>
+            ) : null}
+            {!isQvaOrder && !order.payment_currency ? (
+              <div className="border-t border-brand-green/10 px-5 py-3">
+                <label htmlFor="payment-currency" className={sellerLabel}>
+                  Moneda de pago
+                </label>
+                <SellerSelect
+                  id="payment-currency"
+                  ariaLabel="Moneda de pago"
+                  value={paymentCurrency}
+                  disabled={readOnly || !isPending}
+                  onChange={(next) => {
+                    setPaymentCurrency(next)
+                    showError('')
+                  }}
+                  options={[
+                    { value: '', label: 'Seleccionar…' },
+                    ...PAYMENT_CURRENCIES.map((currency) => ({ value: currency, label: currency })),
+                  ]}
+                />
+              </div>
+            ) : null}
+            {articleSubtotals.length || (order.delivery_requested && (deliveryPreview || order.delivery_price != null)) || (!isQvaOrder && paymentTotal != null) ? (
+            <div className="border-t border-brand-green/10 bg-brand-green/[0.04] px-5 py-3">
+              {articleSubtotals.map(([currency, amount]) => (
+                <p key={currency} className="flex items-center justify-between gap-3 text-sm text-brand-carmelita">
+                  <span>Artículos · {currency}</span>
+                  <span className="font-semibold text-brand-green">
+                    <AnimatedPrice amount={amount} currency={currency} />
+                  </span>
+                </p>
+              ))}
+              {order.delivery_requested && (deliveryPreview || order.delivery_price != null) ? (
+                <p className="mt-1 flex items-center justify-between gap-3 text-sm text-brand-carmelita">
+                  <span>Domicilio</span>
+                  <span className="font-semibold text-brand-green">
+                    <AnimatedPrice
+                      amount={deliveryPreview ? deliveryPreview.price : Number(order.delivery_price) || 0}
+                      currency={deliveryPreview?.currency ?? order.delivery_currency ?? 'CUP'}
+                    />
+                  </span>
+                </p>
+              ) : null}
+              {!isQvaOrder && paymentTotal != null ? (
+                <p className="mt-2 flex items-center justify-between gap-3 border-t border-brand-green/10 pt-2 text-sm font-bold text-brand-green">
+                  <span>Total en {resolvedPaymentCurrency}</span>
+                  <AnimatedPrice amount={paymentTotal} currency={resolvedPaymentCurrency} />
+                </p>
+              ) : null}
+            </div>
+            ) : null}
+          </section>
+          <div className={`mt-3 grid gap-2 ${order.delivery_requested ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <button
+              type="button"
+              onClick={() => handleDownload('store')}
+              disabled={Boolean(downloading) || saving}
+              className={`${sellerBtnSecondary} min-w-0 px-3 text-center text-xs leading-tight sm:text-sm`}
+            >
+              {downloading === 'store' ? 'Generando…' : 'Factura tienda'}
+            </button>
+            {order.delivery_requested ? (
+              <button
+                type="button"
+                onClick={() => handleDownload('transporter')}
+                disabled={Boolean(downloading) || saving}
+                className={`${sellerBtnSecondary} min-w-0 px-3 text-center text-xs leading-tight sm:text-sm`}
+              >
+                {downloading === 'transporter' ? 'Generando…' : 'Hoja transportista'}
+              </button>
+            ) : null}
+          </div>
+          {order.delivery_requested ? (
+            <p className={`mt-2 ${sellerHint}`}>
+              La hoja para el transportista incluye dirección, productos y total a cobrar.
+            </p>
+          ) : null}
+
+          <OrderDocumentDownloads
+            agreements={order.store_agreements}
+            evidence={evidence}
+            downloading={documentDownload}
+            onDownload={downloadDocument}
+            include={['evidence']}
+          />
+
+          {order.buyer_zone ? (
+            <p className="mt-3 text-xs text-brand-carmelita/85">
+              Zona del comprador: {order.buyer_zone.municipality_name}, {order.buyer_zone.province_name}
+            </p>
           ) : null}
 
           {isQvaOrder ? (
@@ -878,34 +1023,8 @@ export default function SellerOrderDetailModal({
             />
           ) : null}
 
-          <div className="mt-4 flex gap-2">
-            <button
-              type="button"
-              onClick={() => handleDownload('store')}
-              disabled={Boolean(downloading) || saving}
-              className={`${sellerBtnSecondary} min-w-0 flex-1 px-3 text-center leading-tight`}
-            >
-              {downloading === 'store' ? 'Generando…' : 'Factura tienda'}
-            </button>
-            {order.delivery_requested ? (
-              <button
-                type="button"
-                onClick={() => handleDownload('transporter')}
-                disabled={Boolean(downloading) || saving}
-                className={`${sellerBtnSecondary} min-w-0 flex-1 px-3 text-center leading-tight`}
-              >
-                {downloading === 'transporter' ? 'Generando…' : 'Hoja transportista'}
-              </button>
-            ) : null}
-          </div>
-          {order.delivery_requested ? (
-            <p className={`mt-2 ${sellerHint}`}>
-              La hoja para el transportista incluye dirección, productos y total a cobrar.
-            </p>
-          ) : null}
-
           {isPending && !isQvaOrder ? (
-            <div className="mt-5 rounded-2xl border border-dashed border-brand-green/18 bg-gradient-to-br from-brand-green/[0.03] to-brand-white px-4 py-4">
+            <div className="-mx-5 mt-5 border-y border-dashed border-brand-green/18 bg-gradient-to-br from-brand-green/[0.03] to-brand-white px-5 py-4">
               <div className="flex items-start gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-yellow/25 text-brand-carmelita">
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
@@ -942,6 +1061,15 @@ export default function SellerOrderDetailModal({
               </div>
             </div>
           ) : null}
+
+          <OrderDocumentDownloads
+            agreements={order.store_agreements}
+            evidence={evidence}
+            downloading={documentDownload}
+            onDownload={downloadDocument}
+            include={['delivery_policy', 'terms']}
+          />
+          <OrderPlatformTerms terms={order.platform_terms} />
         </div>
 
         <div className="shrink-0 flex gap-2 border-t border-brand-green/8 px-5 py-4">
@@ -1072,6 +1200,16 @@ export default function SellerOrderDetailModal({
             />
           </div>
         </BuyerMotionFrame>
+      ) : null}
+      {photoViewer ? (
+        <PhotoLightbox
+          images={photoViewer.images}
+          index={photoViewer.index}
+          onIndex={(index) => setPhotoViewer((current) => current ? { ...current, index } : current)}
+          onClose={() => setPhotoViewer(null)}
+          label={photoViewer.label || 'Foto del artículo'}
+          layerClassName="z-[320]"
+        />
       ) : null}
       <DisputeSupportModal
         open={supportOpen}

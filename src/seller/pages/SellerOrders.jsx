@@ -969,6 +969,8 @@ export default function SellerOrders() {
           onQvaRefund={handleQvaRefund}
           onSubmitEvidence={handleSubmitEvidence}
           onAssignmentCancelled={() => {
+            const orderId = selectedOrder?.id
+            setOrders((current) => current.map((item) => String(item.id) === String(orderId) ? { ...item, mensajeria: null } : item))
             setSelectedOrder(null)
             loadOrders()
           }}

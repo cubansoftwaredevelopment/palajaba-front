@@ -83,6 +83,10 @@ export function getProductSearchStatus({
 export function createManualOrderLineItem(product, quantity = 1) {
   const stock = productStock(product)
   const requested = Math.max(1, Number(quantity) || 1)
+  const gallery = (Array.isArray(product.images) ? product.images : [])
+    .map((image) => image?.image_url)
+    .filter(Boolean)
+  const imageUrl = product.image_url || gallery[0] || ''
   return {
     product_id: product.id,
     name: product.name,
@@ -92,6 +96,8 @@ export function createManualOrderLineItem(product, quantity = 1) {
     stock_quantity: stock.quantity,
     stock_unit: stock.unit,
     unit_amount: product.unit_amount ?? null,
+    image_url: imageUrl,
+    image_urls: gallery.length ? gallery : (imageUrl ? [imageUrl] : []),
   }
 }
 

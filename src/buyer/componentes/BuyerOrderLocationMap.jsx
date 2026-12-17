@@ -8,7 +8,7 @@ import {
   SELLER_MAP_DEFAULT_ZOOM,
   SELLER_MAP_LOCATION_ZOOM,
 } from '../../map/utils/sellerMap.js'
-import { createAppMap, flyMapToLocation } from '../../map/componentes/createAppMap.js'
+import { flyMapToLocation, openAppMap } from '../../map/componentes/createAppMap.js'
 import { MapErrorBoundary, MapUnavailable } from '../../map/componentes/MapErrorBoundary.jsx'
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
@@ -31,15 +31,20 @@ function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heig
   useEffect(() => {
     if (!mapRef.current || mapInstanceRef.current) return undefined
 
-    const map = createAppMap(mapRef.current, {
+    let detach = () => {}
+    const cancelOpen = openAppMap(mapRef.current, {
       center: SELLER_MAP_DEFAULT_CENTER,
       zoom: SELLER_MAP_DEFAULT_ZOOM,
+    }, (map) => {
+      if (!map) {
+        setGraphics(false)
+        return
+      }
+      setGraphics(true)
+      detach = attachMap(map)
     })
-    if (!map) {
-      setGraphics(false)
-      return undefined
-    }
 
+    function attachMap(map) {
     function placeMarker(lat, lng) {
       selectedLocationRef.current = { lat, lng }
       if (markerRef.current) {
@@ -85,6 +90,12 @@ function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heig
       mapInstanceRef.current = null
       markerRef.current = null
       placeMarkerRef.current = null
+    }
+    }
+
+    return () => {
+      cancelOpen()
+      detach()
     }
   }, [expanded])
 

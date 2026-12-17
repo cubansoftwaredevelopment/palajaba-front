@@ -253,12 +253,14 @@ export default function SellerNotifications({ active = true }) {
     if (!token) return
     try {
       const updated = await markSellerNotificationRead(token, notificationId)
-      const readAt = new Date().toISOString()
-      const next = notifications.map((item) => (item.id === (updated?.id || notificationId)
-        ? (updated?.queuedOffline ? { ...item, read_at: readAt, queuedOffline: true } : updated)
-        : item))
-      setNotifications(next)
-      commit({ items: next, hasMore }, { dateFrom, dateTo })
+      const readAt = updated?.read_at || new Date().toISOString()
+      setNotifications((current) => {
+        const next = current.map((item) => (item.id === (updated?.id || notificationId)
+          ? (updated?.queuedOffline ? { ...item, read_at: readAt, queuedOffline: true } : { ...item, ...updated, read_at: readAt })
+          : item))
+        commit({ items: next, hasMore }, { dateFrom, dateTo })
+        return next
+      })
       notifyChanged()
     } catch {
       notifyChanged()

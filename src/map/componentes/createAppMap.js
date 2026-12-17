@@ -11,22 +11,21 @@ const CAMERA_EASE_MS = 550
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 
 function toLngLat(center) {
-  if (Array.isArray(center)) return [center[1], center[0]]
-  return [center.lng, center.lat]
+  const pair = Array.isArray(center)
+    ? [Number(center[1]), Number(center[0])]
+    : [Number(center?.lng), Number(center?.lat)]
+  if (!Number.isFinite(pair[0]) || !Number.isFinite(pair[1])) return [-82.383, 23.133]
+  return pair
 }
 
-function graphicsAvailable() {
-  try {
-    const canvas = document.createElement('canvas')
-    return Boolean(canvas.getContext('webgl2'))
-  } catch {
-    return false
-  }
+function mapPixelRatio() {
+  const ratio = window.devicePixelRatio || 1
+  return Math.min(Math.max(ratio, 1), 2)
 }
 
 /** Una sola forma de abrir el mapa: teselas, centro y gestos. */
 export function createAppMap(node, options = {}) {
-  if (!node || !graphicsAvailable()) return null
+  if (!node) return null
   const {
     center = SELLER_MAP_DEFAULT_CENTER,
     zoom = SELLER_MAP_DEFAULT_ZOOM,
@@ -40,33 +39,79 @@ export function createAppMap(node, options = {}) {
     pitch = MAP_PITCH_3D,
     bearing = 0,
   } = options
-  let map
-  try {
-    map = new Map({
-      container: node,
-      style: MAP_STYLE,
-      center: toLngLat(center),
-      zoom,
-      pitch,
-      bearing,
-      maxPitch: MAP_PITCH_MAX,
-      attributionControl: false,
-      interactive,
-      scrollZoom: scrollWheelZoom,
-      doubleClickZoom,
-      dragPan: dragging,
-      touchZoomRotate: touchZoom,
-      boxZoom,
-      keyboard,
-      dragRotate: interactive,
-      touchPitch: interactive,
-      pitchWithRotate: interactive,
-    })
-  } catch {
-    return null
+  const config = {
+    container: node,
+    style: MAP_STYLE,
+    center: toLngLat(center),
+    zoom,
+    pitch,
+    bearing,
+    maxPitch: MAP_PITCH_MAX,
+    attributionControl: false,
+    interactive,
+    scrollZoom: scrollWheelZoom,
+    doubleClickZoom,
+    dragPan: dragging,
+    touchZoomRotate: touchZoom,
+    boxZoom,
+    keyboard,
+    dragRotate: interactive,
+    touchPitch: interactive,
+    pitchWithRotate: interactive,
+    pixelRatio: mapPixelRatio(),
   }
-  if (scrollWheelZoom) map.scrollZoom.setWheelZoomRate(1 / 90)
+  const attempts = [
+    config,
+    {
+      ...config,
+      pixelRatio: 1,
+      canvasContextAttributes: {
+        antialias: false,
+        failIfMajorPerformanceCaveat: false,
+        powerPreference: 'default',
+      },
+    },
+  ]
+  let map = null
+  for (const attempt of attempts) {
+    try {
+      map = new Map(attempt)
+      break
+    } catch {
+      map = null
+    }
+  }
+  if (!map) return null
+  try {
+    if (scrollWheelZoom) map.scrollZoom.setWheelZoomRate(1 / 90)
+  } catch {
+    // The map is usable even if this browser ignores the wheel rate.
+  }
   return map
+}
+
+/** Reintenta mientras el contenedor aún no tiene tamaño o el contexto gráfico tarda. */
+export function openAppMap(node, options, onResult) {
+  let stopped = false
+  let map = null
+  let frame = 0
+  let tries = 0
+  const attempt = () => {
+    frame = 0
+    if (stopped || map || !node?.isConnected) return
+    if (node.clientWidth < 2 || node.clientHeight < 2) {
+      tries += 1
+      if (tries < 90) frame = requestAnimationFrame(attempt)
+      return
+    }
+    map = createAppMap(node, options)
+    onResult(map)
+  }
+  attempt()
+  return () => {
+    stopped = true
+    if (frame) cancelAnimationFrame(frame)
+  }
 }
 
 export function easeMapCamera(map, camera, reduced = false) {

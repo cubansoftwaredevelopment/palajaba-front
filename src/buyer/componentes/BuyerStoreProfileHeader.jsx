@@ -193,18 +193,19 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
     <>
       <section data-offers-hero className="relative h-[58dvh] min-h-[380px] overflow-hidden bg-brand-green/10">
         {showMapBanner ? (
-          <button
-            type="button"
-            onClick={() => {
-              setShowMyLocation(false)
-              setMapOpen(true)
-            }}
-            data-offers-banner=""
-            className="absolute inset-0 z-0 block w-full cursor-pointer overflow-hidden bg-brand-green/10 text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
-            aria-label="Ver ubicación en el mapa"
-          >
+          <div className="absolute inset-0 z-0 overflow-hidden bg-brand-green/10">
             <SellerLocationPreview location={catalog.business_location} banner orbit />
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowMyLocation(false)
+                setMapOpen(true)
+              }}
+              data-offers-banner=""
+              className="absolute inset-0 block w-full cursor-pointer bg-transparent text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
+              aria-label="Ver ubicación en el mapa"
+            />
+          </div>
         ) : showLogoCover ? (
           <StoreLogoCover fill />
         ) : (

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { addBuyerMapPin, addHtmlMarker, getCurrentMapPosition } from '../utils/sellerMap.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
-import { createAppMap, fitMapPositions, flyMapToLocation, setRouteTrail } from './createAppMap.js'
+import { fitMapPositions, flyMapToLocation, openAppMap, setRouteTrail } from './createAppMap.js'
 import { MapErrorBoundary, MapUnavailable } from './MapErrorBoundary.jsx'
 import MapViewControls from './MapViewControls.jsx'
 
@@ -44,6 +44,8 @@ function AppLocationMapView({
   current = null,
   courier = null,
   collapsedHeight = '12rem',
+  flush = false,
+  chromeTop = '',
   fullscreen = false,
   liveFollow = false,
   onLocate = null,
@@ -81,7 +83,8 @@ function AppLocationMapView({
     const node = mapRef.current
     if (!node) return undefined
     const center = here || destination || points[points.length - 1] || { lat: 23.13, lng: -82.38 }
-    const map = createAppMap(node, {
+    let detach = () => {}
+    const cancelOpen = openAppMap(node, {
       center,
       zoom: 15,
       dragging: interactive,
@@ -91,23 +94,29 @@ function AppLocationMapView({
       boxZoom: interactive,
       keyboard: interactive,
       interactive,
+    }, (map) => {
+      if (!map) {
+        setGraphics(false)
+        return
+      }
+      setGraphics(true)
+      mapInstance.current = map
+      setMapApi(map)
+      const observer = new ResizeObserver(() => map.resize())
+      observer.observe(node)
+      detach = () => {
+        observer.disconnect()
+        liveMarker.current = null
+        centeredLive.current = false
+        setMapApi(null)
+        map.remove()
+        mapInstance.current = null
+        layers.current = []
+      }
     })
-    if (!map) {
-      setGraphics(false)
-      return undefined
-    }
-    mapInstance.current = map
-    setMapApi(map)
-    const observer = new ResizeObserver(() => map.resize())
-    observer.observe(node)
     return () => {
-      observer.disconnect()
-      liveMarker.current = null
-      centeredLive.current = false
-      setMapApi(null)
-      map.remove()
-      mapInstance.current = null
-      layers.current = []
+      cancelOpen()
+      detach()
     }
   }, [expanded, fullscreen])
 
@@ -237,7 +246,7 @@ function AppLocationMapView({
   const cover = fullscreen && (expanded || leaving)
   const compassTop = onBack
     ? 'top-[max(4.25rem,calc(3.25rem+var(--safe-top)))]'
-    : 'top-[max(0.75rem,var(--safe-top))]'
+    : chromeTop || 'top-[max(0.75rem,var(--safe-top))]'
   const locateBottom = expanded
     ? 'bottom-[max(4.5rem,calc(3.25rem+var(--safe-bottom)))]'
     : 'bottom-3'
@@ -260,13 +269,15 @@ function AppLocationMapView({
     setLeaving(true)
   }
 
-  const frameClass = 'overflow-hidden border border-brand-green/12 bg-brand-white shadow-[0_2px_12px_rgba(89,128,44,0.06)]'
+  const frameClass = flush
+    ? 'overflow-hidden border-b border-brand-green/10 bg-brand-white'
+    : 'overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white shadow-[0_2px_12px_rgba(89,128,44,0.06)]'
   const frame = (isCover) => (
     <motion.div
       className={isCover
         ? `fixed inset-0 z-[280] h-[100dvh] w-screen rounded-none ${frameClass}`
-        : `relative w-full rounded-2xl ${expanded ? '' : 'map-allows-page-scroll'} ${frameClass}`}
-      style={isCover ? undefined : { height: !fullscreen && expanded ? 'calc(100dvh - 5.5rem)' : collapsedHeight, borderRadius: !fullscreen && expanded ? 20 : 16 }}
+        : `relative w-full ${expanded || flush ? '' : 'rounded-2xl'} ${expanded ? '' : 'map-allows-page-scroll'} ${frameClass}`}
+      style={isCover ? undefined : { height: !fullscreen && expanded ? 'calc(100dvh - 5.5rem)' : collapsedHeight, borderRadius: flush ? 0 : (!fullscreen && expanded ? 20 : 16) }}
       initial={isCover ? (reduced ? false : { opacity: 0 }) : (inlineFade && !reduced ? { opacity: 0 } : false)}
       animate={{ opacity: isCover && leaving ? 0 : 1 }}
       transition={reduced ? { duration: 0 } : mapFade}
@@ -320,7 +331,7 @@ function AppLocationMapView({
   if (cover && typeof document !== 'undefined') {
     return (
       <>
-        <div className={`w-full rounded-2xl ${frameClass}`} style={{ height: collapsedHeight }} aria-hidden="true" />
+        <div className={`w-full ${flush ? '' : 'rounded-2xl'} ${frameClass}`} style={{ height: collapsedHeight, borderRadius: flush ? 0 : undefined }} aria-hidden="true" />
         {createPortal(frame(true), document.body)}
       </>
     )

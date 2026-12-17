@@ -27,6 +27,7 @@ export default function PhotoLightbox({
   onClose,
   label = 'Foto',
   imageClassName = '',
+  layerClassName = 'z-[120]',
 }) {
   const image = images[index]
   const src = resolveMediaUrl(image?.image_url)
@@ -209,7 +210,7 @@ export default function PhotoLightbox({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md ${backdropClass}`}
+      className={`fixed inset-0 ${layerClassName} flex items-center justify-center bg-black/70 p-4 backdrop-blur-md ${backdropClass}`}
       role="dialog"
       aria-modal="true"
       aria-label={label}
