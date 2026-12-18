@@ -117,11 +117,7 @@ export default function Login() {
     >
       <section className={`animate-fade-in lg:mx-auto ${authLoginContainer}`} aria-labelledby="login-title">
         <AuthHeader
-          eyebrow={accountType === 'customer' ? 'Clientes' : 'Pa’ La Jaba · cuentas'}
           title="Inicia sesión"
-          description={accountType === 'customer'
-            ? 'Accede con tu teléfono y tu contraseña.'
-            : 'Accede con el nombre de tu tienda o tu teléfono y tu contraseña.'}
         />
 
         <AuthCard>

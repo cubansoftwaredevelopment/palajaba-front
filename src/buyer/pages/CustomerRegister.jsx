@@ -138,7 +138,7 @@ export default function CustomerRegister() {
         <PresenceContext.Provider value={null}>
         <AnimatePresence mode="wait" initial={false}>
         <motion.div key={challenge ? 'verify' : 'form'} {...stepShiftMotion}>
-        <AuthHeader eyebrow="Clientes" title={challenge ? 'Verifica tu cuenta' : 'Crea tu cuenta'} description={challenge ? `Enviamos códigos a ${form.email} y +53 ${form.phone}.` : 'Verifica tu correo y teléfono para guardar tus pedidos, favoritos y direcciones.'} />
+        <AuthHeader eyebrow="Clientes" title={challenge ? 'Verifica tu cuenta' : 'Crea tu cuenta'} description={challenge ? `Enviamos códigos a ${form.email} y +53 ${form.phone}.` : ''} />
         <AuthCard>
           {info ? <p className="mb-4 rounded-xl border border-brand-green/15 bg-brand-green/5 px-3 py-2 text-sm text-brand-green">{info}</p> : null}
           {!challenge ? (
