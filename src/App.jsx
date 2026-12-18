@@ -13,7 +13,6 @@ import { isSellerAuthenticated, SELLER_AUTH_CHANGE_EVENT } from './seller/utils/
 import SellerLayout from './seller/componentes/SellerLayout.jsx'
 import WelcomeGate from './onboarding/pages/WelcomeGate.jsx'
 import Login from './auth/pages/Login'
-import CreateAccount from './auth/pages/CreateAccount'
 import ForgotPassword from './auth/pages/ForgotPassword'
 import ForgotPasswordOtp from './auth/pages/ForgotPasswordOtp'
 import ForgotPasswordNew from './auth/pages/ForgotPasswordNew'
@@ -181,7 +180,7 @@ const router = createBrowserRouter([
       { path: 'registro', element: <RegisterEntry /> },
       { path: 'registro/planes', element: <RegisterPlan /> },
       { path: 'registro/planes/personalizar', element: <RegisterCustomize /> },
-      { path: 'crear-cuenta', element: <CreateAccount /> },
+      { path: 'crear-cuenta', element: <Navigate to="/cliente/registro" replace /> },
       { path: 'registro/promo/datos', element: <Navigate to="/registro" replace /> },
       { path: 'registro/pago', element: <RegisterPayment /> },
       { path: 'registro/verificacion', element: <RegisterForm /> },

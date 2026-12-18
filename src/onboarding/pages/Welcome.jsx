@@ -45,7 +45,7 @@ export default function Welcome() {
           <Button variant="primary" onClick={() => navigate('/login')}>
             Iniciar sesión
           </Button>
-          <Button variant="secondary" onClick={() => navigate('/crear-cuenta')}>
+          <Button variant="secondary" onClick={() => navigate('/cliente/registro')}>
             Crear cuenta
           </Button>
           <Button variant="tertiary" onClick={goToBuy}>

@@ -55,6 +55,7 @@ export default function SlideOffcanvas({
       >
         <SectionRefreshMascot active={refreshing} />
         {fill || !contentClassName ? children : <div className={contentClassName}>{children}</div>}
+        {fill ? null : <div className="h-[max(1rem,var(--safe-bottom))] shrink-0" aria-hidden="true" />}
       </div>
     </div>
   )

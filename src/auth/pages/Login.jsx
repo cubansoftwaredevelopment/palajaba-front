@@ -194,14 +194,29 @@ export default function Login() {
         </AuthCard>
 
         <p className="mt-6 text-center text-sm text-brand-carmelita/90">
-          ¿Aún no tienes cuenta?{' '}
-          <Link
-            to="/crear-cuenta"
-            state={{ backTo: location.state?.backTo || '/login' }}
-            className="font-semibold text-brand-green underline-offset-2 hover:underline"
-          >
-            Crear cuenta
-          </Link>
+          {accountType === 'customer' ? (
+            <>
+              ¿Aún no tienes cuenta?{' '}
+              <Link
+                to="/cliente/registro"
+                state={{ backTo: location.state?.backTo || '/cliente' }}
+                className="font-semibold text-brand-green underline-offset-2 hover:underline"
+              >
+                Crear cuenta
+              </Link>
+            </>
+          ) : (
+            <>
+              ¿Quiere vender en Pa&apos; La Jaba?{' '}
+              <Link
+                to="/registro/planes"
+                state={{ backTo: '/login' }}
+                className="font-semibold text-brand-green underline-offset-2 hover:underline"
+              >
+                Crea tu tienda
+              </Link>
+            </>
+          )}
         </p>
       </section>
     </AuthShell>

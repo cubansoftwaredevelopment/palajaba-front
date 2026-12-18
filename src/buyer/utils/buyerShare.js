@@ -165,12 +165,32 @@ export function canUseSystemShare() {
   return Capacitor.isNativePlatform()
 }
 
+function messageWithoutSharedUrl(text, url) {
+  const body = String(text || '')
+  const link = String(url || '').trim()
+  if (!link) return body.trim()
+  return body
+    .split(link)
+    .join(' ')
+    .replace(/\s+:\s*$/g, '')
+    .replace(/:\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
 export async function shareWithSystem({ title, text, url }) {
+  const link = String(url || '').trim()
+  const message = messageWithoutSharedUrl(text, link)
+  const payload = {
+    title,
+    text: message || undefined,
+    url: link || undefined,
+  }
   if (Capacitor.isNativePlatform()) {
-    await Share.share({ title, text, url, dialogTitle: title })
+    await Share.share({ ...payload, dialogTitle: title })
     return
   }
-  await navigator.share({ title, text, url })
+  await navigator.share(payload)
 }
 
 export { buildWhatsAppShareUrl }

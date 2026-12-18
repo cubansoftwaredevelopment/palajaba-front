@@ -145,9 +145,10 @@ export default function BuyerProductDetailModal({
     if (!stage || !sheet || !scroller) return undefined
 
     const minTop = 76
+    const cornerCover = 36
 
     function restTop() {
-      return Math.max(minTop + 1, stage.clientHeight * 0.5)
+      return Math.max(minTop + 1, stage.clientHeight * 0.5 - cornerCover)
     }
 
     function footerEl() {
@@ -313,13 +314,15 @@ export default function BuyerProductDetailModal({
       >
         <div ref={stageRef} className="relative h-full min-h-0 overflow-hidden bg-brand-white">
           <div className="absolute inset-0 overflow-hidden bg-[#e8e9de]">
-            <ProductPhotoGallery
-              product={product}
-              fill
-              autoplay
-              emptyLabel="Sin foto"
-              imageClassName={soldOut ? 'grayscale' : ''}
-            />
+            <div className="absolute inset-x-0 top-0 h-1/2 overflow-hidden">
+              <ProductPhotoGallery
+                product={product}
+                fill
+                autoplay
+                emptyLabel="Sin foto"
+                imageClassName={soldOut ? 'grayscale' : ''}
+              />
+            </div>
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/25 to-transparent" />
             {discountPercent ? (
               <span className="absolute left-4 top-16 z-20 rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold text-brand-green shadow-sm">-{discountPercent}%</span>
@@ -330,7 +333,7 @@ export default function BuyerProductDetailModal({
               saved={favorite}
               onClick={onFavorite}
               iconSize={18}
-              className="pointer-events-auto absolute right-4 top-[calc(50%-3.25rem)] z-20 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur"
+              className="pointer-events-auto absolute right-4 top-[calc(50%-5.5rem)] z-20 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-brand-white/80 text-brand-carmelita shadow-sm backdrop-blur"
             />
           </div>
           <div className="absolute inset-x-4 top-4 z-30 flex items-center justify-between">

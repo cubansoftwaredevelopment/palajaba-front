@@ -13,7 +13,7 @@ export default function RegisterSuccess() {
   const kind = location.state?.kind || 'paid'
   const isTrial = kind === 'trial'
   const steps = getRegisterSteps(kind)
-  const productStep = steps[steps.length - 1]?.id
+  const finishedStep = (steps[steps.length - 1]?.id || 0) + 1
 
   return (
     <AuthShell backTo="/" backLabel="Inicio" contentWidth="narrow">
@@ -50,7 +50,7 @@ export default function RegisterSuccess() {
           </p>
         </div>
 
-        <RegisterProgress currentStep={productStep} steps={steps} className="mt-6" />
+        <RegisterProgress currentStep={finishedStep} steps={steps} className="mt-6" />
 
         <AuthCard className="mt-6 w-full text-left">
           <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wide text-brand-green">

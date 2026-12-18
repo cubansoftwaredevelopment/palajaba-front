@@ -312,7 +312,7 @@ export default function ProductPhotoGallery({
               aria-label={image.is_frontal ? 'Ampliar foto frontal' : 'Ampliar foto'}
             >
               {src ? (
-                <img src={src} alt="" onLoad={updateEdges} className={`h-full w-full object-cover ${fill && several ? 'pointer-events-none' : ''} ${imageClassName}`} />
+                <img src={src} alt="" onLoad={updateEdges} className={`h-full w-full object-cover object-center ${fill && several ? 'pointer-events-none' : ''} ${imageClassName}`} />
               ) : (
                 <span className="flex h-full items-center justify-center text-sm font-semibold text-brand-carmelita/60">
                   {emptyLabel}
@@ -332,7 +332,7 @@ export default function ProductPhotoGallery({
             type="button"
             onClick={() => scrollByCard(-1)}
             disabled={!canPrev}
-            className={`absolute left-3 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-brand-white/95 text-brand-green shadow touch-manipulation disabled:opacity-35 ${fill ? 'top-[calc(var(--detail-sheet-top,50%)/2)]' : 'top-1/2'}`}
+            className="absolute left-3 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-brand-white/95 text-brand-green shadow touch-manipulation disabled:opacity-35"
             aria-label="Desplazar a la foto anterior"
           >
             <Chevron direction="left" />
@@ -341,7 +341,7 @@ export default function ProductPhotoGallery({
             type="button"
             onClick={() => scrollByCard(1)}
             disabled={!canNext}
-            className={`absolute right-3 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-brand-white/95 text-brand-green shadow touch-manipulation disabled:opacity-35 ${fill ? 'top-[calc(var(--detail-sheet-top,50%)/2)]' : 'top-1/2'}`}
+            className="absolute right-3 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-brand-white/95 text-brand-green shadow touch-manipulation disabled:opacity-35"
             aria-label="Desplazar a la foto siguiente"
           >
             <Chevron direction="right" />
