@@ -26,7 +26,7 @@ export default function RegisterCustomize() {
       <PlanCustomizeView
         eyebrow=""
         title="Arma tu plan"
-        description="Elige las funciones y mira cada precio en USD y CUP."
+        description="Paga solo por lo que necesites."
         showSpecialOffer={false}
         onBack={() => {
           if (location.key !== 'default') {

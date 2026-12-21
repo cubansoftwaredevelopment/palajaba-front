@@ -216,16 +216,16 @@ export default function PlanCustomizeView({
           <AuthHeader eyebrow={eyebrow} title={title} description={description} layout="desktop-left" />
           {progress}
         </div>
-        <div className="mt-5 grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
-          <ul className="flex min-w-0 flex-col gap-3">
+        <div className="mt-4 grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
+          <ul className="flex min-w-0 flex-col gap-2">
             {lines.map((plugin) => (
-              <li key={plugin.id} className="flex min-w-0 flex-row items-center justify-between gap-3 rounded-2xl border border-brand-green/15 bg-brand-white px-4 py-4 shadow-[0_1px_4px_rgba(89,128,44,0.05)]">
+              <li key={plugin.id} className="flex min-w-0 flex-row items-center justify-between gap-2 rounded-xl border border-brand-green/15 bg-brand-white px-3 py-3">
                 <div className="min-w-0">
-                  <p className="font-display text-lg font-bold leading-snug text-brand-green">{plugin.label}</p>
+                  <p className="font-display text-base font-bold leading-snug text-brand-green">{plugin.label}</p>
                   {isUnlimited(plugin.id) ? (
                     <p className="text-xs font-semibold uppercase tracking-wide text-brand-green/80">Plan {planName}</p>
                   ) : (
-                    <div className="text-sm leading-snug text-brand-carmelita/80">
+                    <div className="text-[13px] leading-snug text-brand-carmelita/80">
                       {moneyUsd(plugin.baseUsd)}{moneyCupSuffix(plugin.baseUsd, rate)}{plugin.quantity ? ' por unidad' : ''}
                       {plugin.owned > 0 ? (
                         <p className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-brand-green/80">Plan {planName}</p>
@@ -239,18 +239,18 @@ export default function PlanCustomizeView({
                 {isUnlimited(plugin.id) ? (
                   <span className="ml-auto shrink-0 text-sm font-semibold text-brand-green">Ilimitado</span>
                 ) : plugin.quantity ? (
-                  <div className="ml-auto flex shrink-0 items-center gap-2">
+                  <div className="ml-auto flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
-                      className="h-10 w-10 rounded-full border border-brand-green/20 font-bold text-brand-green transition-colors touch-manipulation active:bg-brand-green/10 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:text-zinc-300"
+                      className="h-9 w-9 rounded-full border border-brand-green/20 font-bold text-brand-green transition-colors touch-manipulation active:bg-brand-green/10 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:text-zinc-300"
                       onClick={() => setQuantity(plugin, plugin.shown - 1)}
                       disabled={plugin.shown <= plugin.owned}
                       aria-label={`Quitar ${plugin.label}`}
                     >
                       −
                     </button>
-                    <span className="w-6 text-center font-semibold tabular-nums text-brand-green">{plugin.shown}</span>
-                    <button type="button" className="h-10 w-10 rounded-full bg-brand-green font-bold text-brand-white transition-colors touch-manipulation active:bg-[#4d7026]" onClick={() => setQuantity(plugin, plugin.shown + 1)} aria-label={`Agregar ${plugin.label}`}>+</button>
+                    <span className="w-5 text-center text-sm font-semibold tabular-nums text-brand-green">{plugin.shown}</span>
+                    <button type="button" className="h-9 w-9 rounded-full bg-brand-green font-bold text-brand-white transition-colors touch-manipulation active:bg-[#4d7026]" onClick={() => setQuantity(plugin, plugin.shown + 1)} aria-label={`Agregar ${plugin.label}`}>+</button>
                   </div>
                 ) : (
                   <button
@@ -275,15 +275,15 @@ export default function PlanCustomizeView({
               </li>
             ))}
           </ul>
-          <aside className="rounded-2xl border border-brand-green/15 bg-brand-white p-4 lg:sticky lg:top-4">
-            <h2 className="font-display text-xl font-bold text-brand-green">Jaba</h2>
+          <aside className="rounded-xl border border-brand-green/15 bg-brand-white p-3 lg:sticky lg:top-4">
+            <h2 className="font-display text-lg font-bold text-brand-green">Jaba</h2>
             {chosen.length ? (
-              <ul className="mt-3 flex flex-col gap-2">
+              <ul className="mt-2 flex flex-col gap-1.5">
                 {chosen.map((line) => {
                   const lineUsd = pluginPeriodUsd(pluginPrices, line.id, billing, line.count)
                   const lineCup = cupFromUsd(lineUsd, rate)
                   return (
-                    <li key={line.id} className="flex items-start justify-between gap-3 text-sm">
+                    <li key={line.id} className="flex items-start justify-between gap-2 text-xs">
                       <span className="text-brand-carmelita">{line.label}{line.quantity ? ` × ${line.count}` : ''}</span>
                       <span className="text-right">
                         <span className="block font-semibold text-brand-green">
@@ -297,8 +297,8 @@ export default function PlanCustomizeView({
                   )
                 })}
               </ul>
-            ) : <p className="mt-3 text-sm text-brand-carmelita/75">Todavía no agregas funciones.</p>}
-            <div className="mt-4">
+            ) : <p className="mt-2 text-sm text-brand-carmelita/75">Todavía no agregas funciones.</p>}
+            <div className="mt-3">
               <p className="text-sm font-semibold text-brand-green">
                 Total <CountingAmount value={totalUsd} currency="USD" fractionDigits={2} />
               </p>
@@ -307,7 +307,7 @@ export default function PlanCustomizeView({
               </p>
             </div>
             {statusMessage ? <p className="mt-3 text-sm font-semibold text-brand-green">{statusMessage}</p> : null}
-            <div className="mt-4 hidden lg:block">
+            <div className="mt-3 hidden lg:block">
               <Button type="button" className="w-full" disabled={!chosen.length} onClick={startCheckout}>
                 Ir a pagar
               </Button>
@@ -363,14 +363,10 @@ export default function PlanCustomizeView({
           <PlanPurchaseSpecialOffer layout="row" className="mt-5 max-w-3xl" title="Oferta especial · junto a tu plan" />
         ) : null}
       </section>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden">
-        <div className="mx-auto flex max-w-xl items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-lg font-bold text-brand-carmelita">Elige tus funciones</p>
-            <p className="truncate text-sm text-brand-carmelita/80">Mira el total aquí</p>
-          </div>
-          <Button type="button" className="w-auto shrink-0 px-6" style={{ width: 'auto' }} disabled={!chosen.length} onClick={startCheckout}>
-            Ir a pagar
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-3 pt-2 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-xl justify-end">
+          <Button type="button" className="w-auto shrink-0 px-8" style={{ width: 'auto' }} disabled={!chosen.length} onClick={startCheckout}>
+            Continuar
           </Button>
         </div>
       </div>
