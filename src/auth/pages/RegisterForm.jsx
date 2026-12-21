@@ -11,12 +11,11 @@ import Button from '../../shared/componentes/Button.jsx'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import {
   alertErrorClass,
-  hintClass,
   inputClass,
   labelClass,
 } from '../componentes/formStyles.js'
 import { PHONE_DIGITS_LENGTH, getPhoneDigits } from '../../shared/utils/phone.js'
-import { BILLING_UNIT_LABELS, normalizeBillingPeriod, normalizePlanTier, PLAN_TIERS } from '../../subscriptions/utils/constants.js'
+import { normalizeBillingPeriod, normalizePlanTier } from '../../subscriptions/utils/constants.js'
 import { confirmRegisterOtp, startRegisterOtp } from '../api.js'
 import { setSellerSession } from '../../seller/utils/sellerAuth.js'
 import { getRegisterSteps } from '../utils/constants.js'
@@ -235,15 +234,7 @@ export default function RegisterForm() {
       <section className="animate-fade-in" aria-labelledby="register-form-title">
         <div className={authPageIntro}>
           <AuthHeader
-            eyebrow="Paso 2 · Datos"
             title="Tu tienda"
-            description={
-              kind === 'account'
-                ? `Plan ${PLAN_TIERS[planTier].name} · ${BILLING_UNIT_LABELS[billing]}. Completa tus datos para crear la cuenta de tu tienda.`
-                : kind === 'trial'
-                  ? 'Verificaremos tu correo y teléfono antes de activar la prueba.'
-                  : 'Verificaremos tu correo y teléfono antes de pasar al pago del plan.'
-            }
             layout="desktop-left"
           />
           <RegisterProgress currentStep={2} steps={getRegisterSteps(kind)} />
@@ -262,7 +253,6 @@ export default function RegisterForm() {
               autoComplete="organization"
               required
             />
-            <p className={hintClass}>Podrás iniciar sesión con este nombre.</p>
           </div>
 
           <div>
@@ -277,7 +267,6 @@ export default function RegisterForm() {
               autoComplete="email"
               required
             />
-            <p className={hintClass}>Te enviaremos un código de 6 dígitos a este correo.</p>
           </div>
 
           <PhoneField

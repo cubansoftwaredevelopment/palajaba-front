@@ -291,11 +291,6 @@ export default function RegisterPlan() {
           })}
         </div>
 
-        <div className="mx-auto mt-5 w-full max-w-5xl rounded-2xl bg-brand-green/10 px-4 py-3 text-sm leading-relaxed text-brand-carmelita sm:px-5">
-          <strong className="font-bold">Pagos protegidos con QvaPay.</strong>{' '}
-          Retenemos el dinero hasta que aceptes la entrega o pasen 48 horas.
-        </div>
-
         <section className="mx-auto mt-8 w-full max-w-5xl" aria-labelledby="plan-extra-options-title">
           <header className="mb-4">
             <h2 id="plan-extra-options-title" className="font-display text-xl font-bold text-brand-carmelita sm:text-2xl">
