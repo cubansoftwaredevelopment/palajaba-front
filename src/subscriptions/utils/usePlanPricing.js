@@ -3,6 +3,7 @@ import {
   DEFAULT_PLAN_PRICES,
   formatPlanAmount,
   getPlanPrice,
+  getPlanPeriodDiscountPercent,
   getPlanPeriodSavings,
   getPlanYearlySavings,
   normalizePlanPrices,
@@ -50,6 +51,8 @@ export function usePlanPricing() {
     qvapayPlanDiscountPercent,
     pluginPrices,
     getPlanPrice: (tier, billing) => getPlanPrice(tier, billing, cupPerUnit, planPrices),
+    getPlanPeriodDiscountPercent: (tier, billing) =>
+      getPlanPeriodDiscountPercent(tier, billing, cupPerUnit, planPrices),
     getPlanYearlySavings: (tier) => getPlanYearlySavings(tier, cupPerUnit, planPrices),
     getPlanPeriodSavings: (tier, billing) =>
       getPlanPeriodSavings(tier, billing, cupPerUnit, planPrices),

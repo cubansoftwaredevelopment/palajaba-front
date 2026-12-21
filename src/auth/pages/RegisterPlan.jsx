@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
 import { buildWhatsAppUrl } from '../../orders/utils/whatsappOrder.js'
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
@@ -19,10 +20,6 @@ import AuthShell from '../componentes/AuthShell.jsx'
 import RegisterProgress from '../componentes/RegisterProgress.jsx'
 import { getRegisterSteps } from '../utils/constants.js'
 
-const PLAN_BILLING_OPTIONS = BILLING_PERIOD_OPTIONS.map((option) => ({
-  ...option,
-  detail: option.id === 'quarterly' ? '-10%' : option.id === 'yearly' ? '-20%' : '',
-}))
 const SOFTWARE_QUOTE_MESSAGE =
   "Hola, quiero solicitar una cotización para el software de gestión de mi tienda en Pa' La Jaba."
 
@@ -52,13 +49,19 @@ function getPlanHighlights(plan) {
 export default function RegisterPlan() {
   const navigate = useNavigate()
   const location = useLocation()
+  const reducedMotion = useReducedMotion()
   const [planTier, setPlanTier] = useState('standard')
   const [trialSelected, setTrialSelected] = useState(false)
   const [billing, setBilling] = useState('monthly')
   const [expandedPlanId, setExpandedPlanId] = useState('')
   const [supportBusy, setSupportBusy] = useState(false)
   const [supportError, setSupportError] = useState('')
-  const { getPlanPrice, cupPerUnit, qvapayPlanDiscountPercent } = usePlanPricing()
+  const {
+    getPlanPrice,
+    getPlanPeriodDiscountPercent,
+    cupPerUnit,
+    qvapayPlanDiscountPercent,
+  } = usePlanPricing()
 
   const canGoBack = location.key !== 'default'
   const returnTo = (() => {
@@ -117,6 +120,17 @@ export default function RegisterPlan() {
 
   const selectedPlan = trialSelected ? null : PLAN_TIERS[planTier]
   const selectedPrice = selectedPlan ? getPlanPrice(planTier, billing) : null
+  const billingOptions = BILLING_PERIOD_OPTIONS.map((option) => {
+    const discountPercent = !trialSelected && planTier && option.id !== 'monthly'
+      ? getPlanPeriodDiscountPercent(planTier, option.id)
+      : null
+    return {
+      ...option,
+      badge: discountPercent ? `-${discountPercent}%` : null,
+      badgePlacement: 'top',
+      badgeClassName: 'bg-brand-yellow text-brand-green',
+    }
+  })
 
   return (
     <AuthShell onBack={goBack} backLabel={canGoBack || returnTo ? 'Volver' : 'Inicio'} contentWidth="plans">
@@ -167,7 +181,7 @@ export default function RegisterPlan() {
           selectionRole="radio"
           value={billing}
           onChange={setBilling}
-          options={PLAN_BILLING_OPTIONS}
+          options={billingOptions}
           className="mx-auto mt-5 min-h-[3.5rem] w-full max-w-3xl sm:min-h-[4.5rem]"
         />
 
@@ -335,7 +349,15 @@ export default function RegisterPlan() {
       </section>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden">
         <div className="mx-auto flex max-w-xl items-center gap-3">
-          <div className="min-w-0 flex-1">
+          <motion.div
+            key={`${trialSelected ? 'trial' : planTier}-${billing}`}
+            initial={reducedMotion ? false : { opacity: 0, y: 7, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={reducedMotion
+              ? { duration: 0 }
+              : { type: 'spring', stiffness: 440, damping: 28 }}
+            className="min-w-0 flex-1"
+          >
             <p className="truncate font-display text-base font-bold text-brand-carmelita">
               {trialSelected ? 'Prueba gratis' : `Plan ${selectedPlan?.name}`}
             </p>
@@ -344,7 +366,7 @@ export default function RegisterPlan() {
                 ? `${formatPlanPriceLabel(selectedPrice)} al ${BILLING_UNIT_LABELS[billing]}`
                 : '7 días sin pagar'}
             </p>
-          </div>
+          </motion.div>
           <Button
             type="button"
             className="shrink-0 rounded-full px-5"

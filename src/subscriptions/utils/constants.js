@@ -240,6 +240,36 @@ export function getPlanPeriodSavings(tier, billing, cupPerUnit = getCupPerUnit()
   return Math.max(0, monthly.amount * months - bundle.amount)
 }
 
+export function getPlanPeriodDiscountPercent(
+  tier,
+  billing,
+  cupPerUnit = getCupPerUnit(),
+  prices = DEFAULT_PLAN_PRICES,
+) {
+  const period = normalizeBillingPeriod(billing)
+  const months = period === 'yearly' ? 12 : period === 'quarterly' ? 3 : 0
+  if (!months) return null
+
+  const monthly = getConfiguredPlanPrice(tier, 'monthly', prices)
+  const bundle = getConfiguredPlanPrice(tier, period, prices)
+  let monthlyAmount = monthly.sourceAmount
+  let bundleAmount = bundle.sourceAmount
+
+  if (monthly.sourceCurrency !== bundle.sourceCurrency) {
+    const convertedMonthly = getPlanPrice(tier, 'monthly', cupPerUnit, prices)
+    const convertedBundle = getPlanPrice(tier, period, cupPerUnit, prices)
+    if (convertedMonthly.amount == null || convertedBundle.amount == null) return null
+    monthlyAmount = convertedMonthly.amount
+    bundleAmount = convertedBundle.amount
+  }
+
+  const regularPrice = monthlyAmount * months
+  if (!Number.isFinite(regularPrice) || regularPrice <= 0) return null
+
+  const discountPercent = Math.round(((regularPrice - bundleAmount) / regularPrice) * 100)
+  return discountPercent > 0 ? discountPercent : null
+}
+
 export function formatPlanPriceLabel(price, formatter = formatPlanAmount) {
   if (price.amount != null) {
     return formatter(price.amount, price.currency || PLAN_DISPLAY_CURRENCY)

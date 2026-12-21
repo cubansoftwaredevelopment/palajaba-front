@@ -115,6 +115,7 @@ export default function PillTabs({
       />
       {options.map((option) => {
         const selected = value === option.id
+        const badgeAtTop = option.badgePlacement === 'top'
         return (
           <button
             key={option.id}
@@ -137,13 +138,20 @@ export default function PillTabs({
               selected ? 'text-brand-white' : 'text-brand-green sm:hover:bg-brand-yellow/15'
             }`}
           >
+            {badgeAtTop && option.badge != null ? (
+              <span
+                className={`absolute -top-2 right-1 z-20 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.62rem] font-bold leading-none tabular-nums ${badgeClass(option, selected)}`}
+              >
+                {option.badge}
+              </span>
+            ) : null}
             <span className="truncate">{option.label}</span>
             {option.detail ? (
               <span className={`text-xs leading-none ${selected ? 'text-brand-white/85' : 'text-brand-green/70'}`}>
                 {option.detail}
               </span>
             ) : null}
-            {option.badge != null ? (
+            {option.badge != null && !badgeAtTop ? (
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.62rem] font-bold tabular-nums ${badgeClass(option, selected)}`}>
                 {option.badge}
               </span>
