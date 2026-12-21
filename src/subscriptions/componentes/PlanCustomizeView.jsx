@@ -311,18 +311,18 @@ export default function PlanCustomizeView({
             aria-modal={summaryOpen ? true : undefined}
             aria-labelledby="plan-summary-title"
             className={summaryOpen
-              ? 'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[2rem] border border-brand-green/10 bg-brand-white px-5 pt-3 pb-[max(1.25rem,var(--safe-bottom))] shadow-[0_-8px_32px_rgba(40,54,24,0.18)] lg:sticky lg:inset-x-auto lg:bottom-auto lg:top-4 lg:z-auto lg:max-h-none lg:max-w-none lg:rounded-xl lg:border-brand-green/15 lg:p-3 lg:shadow-none'
+              ? 'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[84dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-brand-green/10 bg-brand-white px-4 pt-2 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_32px_rgba(40,54,24,0.18)] lg:sticky lg:inset-x-auto lg:bottom-auto lg:top-4 lg:z-auto lg:max-h-none lg:max-w-none lg:rounded-xl lg:border-brand-green/15 lg:p-3 lg:shadow-none'
               : 'hidden rounded-xl border border-brand-green/15 bg-brand-white p-3 lg:sticky lg:top-4 lg:block'}
           >
             {summaryOpen ? (
-              <div className="mb-3 flex justify-center lg:hidden" aria-hidden="true">
-                <span className="h-1.5 w-16 rounded-full bg-brand-yellow/70" />
+              <div className="mb-2 flex justify-center lg:hidden" aria-hidden="true">
+                <span className="h-1 w-12 rounded-full bg-brand-yellow/70" />
               </div>
             ) : null}
-            <div className={`flex items-center justify-between ${summaryOpen ? 'mb-2' : ''}`}>
+            <div className={`flex items-center justify-between ${summaryOpen ? 'mb-1' : ''}`}>
               <h2
                 id="plan-summary-title"
-                className={`font-display font-bold text-brand-green ${summaryOpen ? 'text-2xl lg:text-lg' : 'text-lg'}`}
+                className="font-display text-lg font-bold text-brand-green"
               >
                 {summaryOpen ? 'Tu plan' : 'Jaba'}
               </h2>
@@ -330,10 +330,10 @@ export default function PlanCustomizeView({
                 <button
                   type="button"
                   aria-label="Cerrar resumen de tu plan"
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-brand-carmelita/75 transition-colors hover:bg-brand-green/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-brand-carmelita/75 transition-colors hover:bg-brand-green/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
                   onClick={() => setSummaryOpen(false)}
                 >
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <path d="m18 6-12 12M6 6l12 12" />
                   </svg>
                 </button>
@@ -351,7 +351,7 @@ export default function PlanCustomizeView({
                     return (
                       <li
                         key={line.id}
-                        className={`flex items-start justify-between gap-2 ${summaryOpen ? 'py-3 text-base' : 'text-xs'}`}
+                        className={`flex items-start justify-between gap-2 ${summaryOpen ? 'py-2 text-sm' : 'text-xs'}`}
                       >
                         <span className="text-brand-carmelita">{line.label}{line.quantity ? ` × ${line.count}` : ''}</span>
                         <span className="text-right">
@@ -368,46 +368,46 @@ export default function PlanCustomizeView({
                     )
                   })}
                 </ul>
-              ) : <p className="py-3 text-sm text-brand-carmelita/75">Todavía no agregas funciones.</p>}
-              {statusMessage ? <p className="mt-3 text-sm font-semibold text-brand-green">{statusMessage}</p> : null}
+              ) : <p className="py-2 text-xs text-brand-carmelita/75">Todavía no agregas funciones.</p>}
+              {statusMessage ? <p className="mt-2 text-xs font-semibold text-brand-green">{statusMessage}</p> : null}
               {checkingOut ? (
-                <div ref={checkoutRef} className="mt-4 flex flex-col gap-4">
-                  <div className="grid gap-3 sm:grid-cols-2">
+                <div ref={checkoutRef} className="mt-3 flex flex-col gap-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
                     {[
                       { id: 'qvapay', title: 'Factura QvaPay' },
                       { id: 'cup', title: 'Transferencia en CUP' },
                     ].map((method) => (
-                      <button key={method.id} type="button" onClick={() => { setPaymentMethod(method.id); setCheckout(null) }} className={`rounded-2xl border p-4 text-left font-semibold ${paymentMethod === method.id ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/20' : 'border-brand-green/15 bg-brand-white'}`}>
+                      <button key={method.id} type="button" onClick={() => { setPaymentMethod(method.id); setCheckout(null) }} className={`rounded-xl border p-3 text-left text-sm font-semibold ${paymentMethod === method.id ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/20' : 'border-brand-green/15 bg-brand-white'}`}>
                         {method.title}
                       </button>
                     ))}
                   </div>
                   {paymentMethod === 'cup' ? (
-                    <div className="flex flex-col gap-3">
-                      <img src={PAYMENT_QR_IMAGE} alt="Código QR para transferencia en CUP" width={192} height={192} className="h-44 w-44 object-contain" />
-                      <p className="text-sm text-brand-carmelita/80">Tarjeta {PAYMENT_CARD_NUMBER}</p>
-                      <p className="text-sm text-brand-carmelita/80">Teléfono {PAYMENT_PHONE}</p>
-                      <label htmlFor="custom-transfer-id" className="text-sm font-semibold text-brand-green">ID de la transferencia</label>
-                      <input id="custom-transfer-id" value={transferId} onChange={(event) => setTransferId(event.target.value)} className="w-full rounded-xl border border-brand-green/20 px-3 py-3 text-sm text-brand-green outline-none" placeholder="Ej. 1234567890" />
-                      <Button type="button" disabled={loading} onClick={pay}>{loading ? 'Guardando…' : cupButtonLabel}</Button>
+                    <div className="flex flex-col gap-2">
+                      <img src={PAYMENT_QR_IMAGE} alt="Código QR para transferencia en CUP" width={192} height={192} className="h-36 w-36 object-contain" />
+                      <p className="text-xs text-brand-carmelita/80">Tarjeta {PAYMENT_CARD_NUMBER}</p>
+                      <p className="text-xs text-brand-carmelita/80">Teléfono {PAYMENT_PHONE}</p>
+                      <label htmlFor="custom-transfer-id" className="text-xs font-semibold text-brand-green">ID de la transferencia</label>
+                      <input id="custom-transfer-id" value={transferId} onChange={(event) => setTransferId(event.target.value)} className="w-full rounded-lg border border-brand-green/20 px-3 py-2 text-sm text-brand-green outline-none" placeholder="Ej. 1234567890" />
+                      <Button type="button" className="min-h-10 text-sm" disabled={loading} onClick={pay}>{loading ? 'Guardando…' : cupButtonLabel}</Button>
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-2">
                       {qvapayPlanDiscountPercent > 0 ? (
                         <div>
-                          <p className="text-sm font-semibold text-brand-green">
+                          <p className="text-xs font-semibold text-brand-green">
                             Descuento QvaPay {Number(qvapayPlanDiscountPercent).toLocaleString('es', { maximumFractionDigits: 2 })}%
                           </p>
                           <p className="mt-1 text-xs font-semibold text-brand-carmelita/55 line-through">
                             <CountingAmount value={totalUsd} currency="USD" fractionDigits={2} />
                           </p>
-                          <p className="text-sm font-semibold text-brand-green">
+                          <p className="text-xs font-semibold text-brand-green">
                             <CountingAmount value={qvapayUsd} currency="USD" fractionDigits={2} />
                           </p>
                         </div>
                       ) : null}
-                      <Button type="button" disabled={loading || !chosen.length} onClick={pay}>{loading ? 'Creando factura…' : checkout?.payment_url ? 'Abrir factura otra vez' : 'Crear factura QvaPay'}</Button>
-                      {checkout ? <p className="text-sm text-brand-carmelita/80">{subscriptionCheckoutStatusMessage(checkout)}</p> : null}
+                      <Button type="button" className="min-h-10 text-sm" disabled={loading || !chosen.length} onClick={pay}>{loading ? 'Creando factura…' : checkout?.payment_url ? 'Abrir factura otra vez' : 'Crear factura QvaPay'}</Button>
+                      {checkout ? <p className="text-xs text-brand-carmelita/80">{subscriptionCheckoutStatusMessage(checkout)}</p> : null}
                       {checkout?.purchase_id && !isSubscriptionCheckoutPaid(checkout) ? (
                         <Button type="button" onClick={refreshInvoice}>{paidButtonLabel}</Button>
                       ) : null}
@@ -417,20 +417,20 @@ export default function PlanCustomizeView({
               ) : null}
             </div>
             {summaryOpen ? (
-              <div className="mt-4 shrink-0 border-t border-brand-green/10 pt-3">
+              <div className="mt-2 shrink-0 border-t border-brand-green/10 pt-2">
                 <div className="flex items-end justify-between gap-3">
-                  <p className="font-display text-lg font-bold text-brand-green">Total</p>
+                  <p className="font-display text-sm font-bold text-brand-green">Total</p>
                   <div className="text-right">
-                    <p className="font-display text-3xl font-bold text-brand-carmelita">
+                    <p className="font-display text-2xl font-bold text-brand-carmelita">
                       <CountingAmount value={totalUsd} currency="USD" fractionDigits={2} />
                     </p>
-                    <p className="text-sm text-brand-carmelita/75">
+                    <p className="text-xs text-brand-carmelita/75">
                       {totalCup == null ? '—' : <CountingAmount value={totalCup} currency="CUP" fractionDigits={0} />}
                     </p>
                   </div>
                 </div>
                 {!checkingOut ? (
-                  <Button type="button" className="mt-3 min-h-14 w-full text-lg" disabled={!chosen.length} onClick={startCheckout}>
+                  <Button type="button" className="mt-2 min-h-10 w-full text-sm" disabled={!chosen.length} onClick={startCheckout}>
                     Continuar
                   </Button>
                 ) : null}
@@ -458,8 +458,8 @@ export default function PlanCustomizeView({
           <PlanPurchaseSpecialOffer layout="row" className="mt-5 max-w-3xl" title="Oferta especial · junto a tu plan" />
         ) : null}
       </section>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-3 pt-2 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-3 pt-1.5 pb-[max(0.5rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
           <button
             type="button"
             aria-expanded={summaryOpen}
@@ -467,10 +467,10 @@ export default function PlanCustomizeView({
             className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
             onClick={() => setSummaryOpen(true)}
           >
-            <span className="flex items-center gap-1 font-semibold text-brand-green">
+            <span className="flex items-center gap-1 text-xs font-semibold text-brand-green">
               Tu plan · {chosen.length} {chosen.length === 1 ? 'servicio' : 'servicios'}
               <svg
-                className={`h-5 w-5 shrink-0 transition-transform duration-200 ${summaryOpen ? 'rotate-180' : ''}`}
+                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${summaryOpen ? 'rotate-180' : ''}`}
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -480,14 +480,14 @@ export default function PlanCustomizeView({
                 <path d="m6 15 6-6 6 6" />
               </svg>
             </span>
-            <span className="block font-display text-2xl font-bold leading-tight text-brand-carmelita">
+            <span className="block font-display text-lg font-bold leading-tight text-brand-carmelita">
               <CountingAmount value={totalUsd} currency="USD" fractionDigits={2} />
             </span>
-            <span className="block text-sm leading-tight text-brand-carmelita/75">
+            <span className="block text-xs leading-tight text-brand-carmelita/75">
               {totalCup == null ? '—' : <CountingAmount value={totalCup} currency="CUP" fractionDigits={0} />}
             </span>
           </button>
-          <Button type="button" className="min-h-14 w-auto shrink-0 px-6 text-lg" style={{ width: 'auto' }} disabled={!chosen.length} onClick={continueFromMobileSummary}>
+          <Button type="button" className="min-h-10 w-auto shrink-0 px-4 text-sm" style={{ width: 'auto' }} disabled={!chosen.length} onClick={continueFromMobileSummary}>
             Continuar
           </Button>
         </div>
