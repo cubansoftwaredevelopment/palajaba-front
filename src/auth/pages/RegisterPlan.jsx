@@ -28,17 +28,19 @@ function PlanSelectionMark({ selected }) {
   )
 }
 
-function getPlanHighlights(plan) {
+function getPlanFeatures(plan) {
   const features = plan.features.filter((feature) => feature !== QVAPAY_ESCROW_FEATURE)
-  if (plan.id === 'standard') {
-    const gestorFeature = features.find((feature) => /gestores de venta/i.test(feature))
-    return [features[0], features[1], gestorFeature].filter(Boolean)
-  }
-  return features.slice(0, 3)
+  if (plan.id === 'standard') features.push('Recibe pagos con QvaPay.')
+  return features
 }
 
-function getPlanFeatures(plan) {
-  return plan.features.filter((feature) => feature !== QVAPAY_ESCROW_FEATURE)
+function getPlanHighlights(plan) {
+  const features = getPlanFeatures(plan)
+  if (plan.id === 'standard') {
+    const gestorFeature = features.find((feature) => /gestores de venta/i.test(feature))
+    return [features[0], features[1], gestorFeature, 'Recibe pagos con QvaPay.'].filter(Boolean)
+  }
+  return features.slice(0, 3)
 }
 
 export default function RegisterPlan() {
@@ -113,20 +115,20 @@ export default function RegisterPlan() {
             setTrialSelected(true)
             setPlanTier('')
           }}
-          className={`mt-2 flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:gap-4 sm:px-5 sm:py-4 lg:mx-auto lg:max-w-5xl ${
+          className={`mt-2 flex w-full items-center gap-2 rounded-2xl border-2 px-3 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:gap-4 sm:px-5 sm:py-4 lg:mx-auto lg:max-w-5xl ${
             trialSelected
               ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/20'
               : 'border-brand-yellow bg-brand-yellow/[0.09] hover:border-brand-green/35'
           }`}
         >
-          <span className="shrink-0 rounded-full bg-brand-green px-3 py-1 text-sm font-bold text-brand-white sm:px-4 sm:py-1.5">
+          <span className="shrink-0 rounded-full bg-brand-green px-2.5 py-1 text-xs font-bold text-brand-white sm:px-4 sm:py-1.5 sm:text-sm">
             Gratis
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-display text-base font-bold leading-snug text-brand-green sm:text-lg">
+            <span className="block font-display text-sm font-bold leading-snug tracking-tight text-brand-green sm:text-base">
               Prueba 7 días con todo lo de Pro
             </span>
-            <span className="mt-0.5 block text-sm leading-snug text-brand-carmelita/85">
+            <span className="mt-0.5 block text-xs leading-snug text-brand-carmelita/85 sm:text-sm">
               Sin pagar para empezar
             </span>
           </span>
