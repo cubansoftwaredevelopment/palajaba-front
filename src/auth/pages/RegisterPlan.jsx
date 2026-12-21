@@ -401,7 +401,7 @@ export default function RegisterPlan() {
             disabled={!planTier && !trialSelected}
             onClick={continueToRegistration}
           >
-            {trialSelected ? 'Continuar' : 'Continuar al pago'}
+            Continuar
           </Button>
       </div>
       </div>
