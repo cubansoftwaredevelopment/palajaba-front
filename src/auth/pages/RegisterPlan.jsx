@@ -347,17 +347,28 @@ export default function RegisterPlan() {
           </p>
         </div>
       </section>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden">
+      <motion.div
+        key={`${trialSelected ? 'trial' : planTier}-${billing}`}
+        initial={reducedMotion ? false : {
+          opacity: 0.9,
+          y: 8,
+          scale: 0.985,
+          boxShadow: '0 -8px 30px rgba(89,128,44,0.26)',
+        }}
+        animate={{
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          boxShadow: '0 -8px 24px rgba(40,54,24,0.08)',
+        }}
+        transition={reducedMotion
+          ? { duration: 0 }
+          : { type: 'spring', stiffness: 440, damping: 28 }}
+        style={{ transformOrigin: 'center bottom' }}
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden"
+      >
         <div className="mx-auto flex max-w-xl items-center gap-3">
-          <motion.div
-            key={`${trialSelected ? 'trial' : planTier}-${billing}`}
-            initial={reducedMotion ? false : { opacity: 0, y: 7, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={reducedMotion
-              ? { duration: 0 }
-              : { type: 'spring', stiffness: 440, damping: 28 }}
-            className="min-w-0 flex-1"
-          >
+          <div className="min-w-0 flex-1">
             <p className="truncate font-display text-base font-bold text-brand-carmelita">
               {trialSelected ? 'Prueba gratis' : `Plan ${selectedPlan?.name}`}
             </p>
@@ -366,7 +377,7 @@ export default function RegisterPlan() {
                 ? `${formatPlanPriceLabel(selectedPrice)} al ${BILLING_UNIT_LABELS[billing]}`
                 : '7 días sin pagar'}
             </p>
-          </motion.div>
+          </div>
           <Button
             type="button"
             className="shrink-0 rounded-full px-5"
@@ -376,8 +387,8 @@ export default function RegisterPlan() {
           >
             {trialSelected ? 'Continuar' : 'Continuar al pago'}
           </Button>
-        </div>
       </div>
+      </motion.div>
     </AuthShell>
   )
 }
