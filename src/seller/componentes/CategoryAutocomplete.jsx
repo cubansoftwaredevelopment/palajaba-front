@@ -17,6 +17,8 @@ export default function CategoryAutocomplete({
   emptyLabel = 'Sin coincidencias',
   dropdownZIndex = 60,
   useModalInput = false,
+  variant = 'default',
+  listLabel = 'Categorías',
   inputClassName: inputClassNameOverride,
 }) {
   const listId = useId()
@@ -28,6 +30,7 @@ export default function CategoryAutocomplete({
   const [activeIndex, setActiveIndex] = useState(0)
   const [dropdownStyle, setDropdownStyle] = useState(null)
 
+  const onboarding = variant === 'onboarding'
   const resolvedInputClassName = inputClassNameOverride || (useModalInput ? sellerModalInput : sellerInput)
 
   const selectedIds = useMemo(() => {
@@ -63,6 +66,27 @@ export default function CategoryAutocomplete({
       const input = inputRef.current
       if (!input) return
       const rect = input.getBoundingClientRect()
+      if (onboarding) {
+        const maxHeight = Math.min(288, Math.floor(window.innerHeight * 0.45))
+        const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 12)
+        const spaceAbove = Math.max(0, rect.top - 12)
+        const estimatedHeight = filteredCategories.length === 0
+          ? 64
+          : Math.min(maxHeight, filteredCategories.length * 48 + 12)
+        const opensAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow
+
+        setDropdownStyle({
+          position: 'fixed',
+          top: opensAbove ? undefined : rect.bottom + 6,
+          bottom: opensAbove ? window.innerHeight - rect.top + 6 : undefined,
+          left: rect.left,
+          width: rect.width,
+          maxHeight: Math.max(48, Math.min(maxHeight, opensAbove ? spaceAbove : spaceBelow)),
+          zIndex: dropdownZIndex,
+        })
+        return
+      }
+
       setDropdownStyle({
         position: 'fixed',
         top: rect.bottom + 4,
@@ -80,7 +104,7 @@ export default function CategoryAutocomplete({
       window.removeEventListener('resize', updatePosition)
       window.removeEventListener('scroll', updatePosition, true)
     }
-  }, [open, dropdownZIndex])
+  }, [open, dropdownZIndex, onboarding, filteredCategories.length])
 
   useEffect(() => {
     function handlePointerDown(event) {
@@ -224,7 +248,14 @@ export default function CategoryAutocomplete({
           autoComplete="off"
         />
         <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-brand-carmelita/70">
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden
+            className={onboarding ? `transition-transform duration-200 ${open ? 'rotate-180' : ''}` : ''}
+          >
             <path
               fillRule="evenodd"
               d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
@@ -238,12 +269,18 @@ export default function CategoryAutocomplete({
         <ul
           id={listId}
           role="listbox"
-          aria-label="Categorías"
+          aria-label={listLabel}
           style={dropdownStyle}
-          className="max-h-44 overflow-y-auto rounded-xl border border-brand-green/15 bg-brand-white py-1 shadow-[0_12px_32px_rgba(89,128,44,0.18)]"
+          className={
+            onboarding
+              ? 'overflow-y-auto rounded-2xl border border-brand-green/12 bg-brand-white p-1.5 shadow-[0_16px_40px_rgba(89,128,44,0.2)] ring-1 ring-brand-green/5'
+              : 'max-h-44 overflow-y-auto rounded-xl border border-brand-green/15 bg-brand-white py-1 shadow-[0_12px_32px_rgba(89,128,44,0.18)]'
+          }
         >
           {filteredCategories.length === 0 ? (
-            <li className="px-3 py-2 text-xs text-brand-carmelita/80">{emptyLabel}</li>
+            <li className={onboarding ? 'px-3 py-4 text-center text-sm text-brand-carmelita/75' : 'px-3 py-2 text-xs text-brand-carmelita/80'}>
+              {emptyLabel}
+            </li>
           ) : (
             filteredCategories.map((category, index) => {
               const active = index === activeIndex
@@ -257,11 +294,24 @@ export default function CategoryAutocomplete({
                   onMouseEnter={() => setActiveIndex(index)}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => selectCategory(category)}
-                  className={`cursor-pointer px-3 py-2 text-sm touch-manipulation ${
-                    active ? 'bg-brand-green/10 text-brand-green' : 'text-brand-green'
-                  } ${selected ? 'font-semibold' : ''}`}
+                  className={
+                    onboarding
+                      ? `flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-[0.95rem] touch-manipulation transition-colors ${
+                        active
+                          ? 'bg-brand-green/[0.08] text-brand-green'
+                          : 'text-brand-carmelita hover:bg-brand-yellow/15'
+                      } ${selected ? 'font-semibold text-brand-green' : 'font-medium'}`
+                      : `cursor-pointer px-3 py-2 text-sm touch-manipulation ${
+                        active ? 'bg-brand-green/10 text-brand-green' : 'text-brand-green'
+                      } ${selected ? 'font-semibold' : ''}`
+                  }
                 >
-                  {category.name}
+                  <span>{category.name}</span>
+                  {onboarding && selected ? (
+                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="m5 10 3.2 3.2L15.5 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : null}
                 </li>
               )
             })

@@ -32,9 +32,8 @@ function usePhoneFrame() {
 }
 
 export default function SellerShell({
-  planName,
-  billingLabel = '',
   subscriptionActive = true,
+  subscriptionExpired = false,
   subscriptionNotice = '',
   onConfigure,
   configOpen = false,
@@ -121,16 +120,13 @@ export default function SellerShell({
                   <AppVersionBadge />
                 </span>
               </div>
-              <div className="pointer-events-none absolute inset-x-0 flex justify-center">
-                <div className="pointer-events-auto flex flex-col items-center gap-0.5">
-                  <span className={`rounded-full px-2 py-1 text-[0.55rem] font-extrabold uppercase tracking-wide sm:px-2.5 sm:text-[0.65rem] ${subscriptionActive ? 'bg-brand-green/10 text-brand-green' : 'bg-amber-100 text-amber-800'}`} role="status">
-                    {subscriptionActive ? 'Activa' : 'Inactiva'}
-                  </span>
-                  <span className="whitespace-nowrap text-[0.55rem] font-semibold leading-tight text-brand-carmelita/85 sm:text-[0.62rem]">
-                    Plan {planName}{billingLabel ? ` · ${billingLabel}` : ''}
+              {subscriptionExpired ? (
+                <div className="pointer-events-none absolute inset-x-0 flex justify-center">
+                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[0.6rem] font-extrabold uppercase tracking-wide text-amber-800 sm:text-xs" role="status">
+                    Vencida
                   </span>
                 </div>
-              </div>
+              ) : null}
               <div className="ml-auto flex shrink-0 items-center gap-2">
                 {onConfigure ? (
                   <ConfigMenu

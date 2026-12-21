@@ -257,22 +257,15 @@ export default function SellerCompleteProfile() {
                   onMunicipalityChange={setBusinessMunicipalityId}
                   municipalityHint=""
                   variant="stacked"
-                  provincePlaceholder="Elegir provincia"
-                  municipalityPlaceholder="Primero elige una provincia"
+                  provincePlaceholder="Seleccionar provincia"
                 />
-                <p className="mt-3 text-xs leading-relaxed text-brand-carmelita/75">
-                  Así te encuentran los compradores de tu zona.
-                </p>
               </div>
             </section>
 
             <section>
-              <div className="mb-2 flex items-center justify-between gap-3">
+              <div className="mb-2">
                 <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-carmelita sm:text-sm">
                   Opcional
-                </p>
-                <p className="text-xs text-brand-carmelita/75 sm:text-sm">
-                  Puedes hacerlo después
                 </p>
               </div>
               <div className="overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white">

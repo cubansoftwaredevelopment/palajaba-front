@@ -44,11 +44,10 @@ import {
 } from '../utils/sellerAuth.js'
 import { clearSellerMarketplaceVisit } from '../utils/sellerMarketplaceNav.js'
 import { getSellerDefaultPath, getSellerNavItems } from '../../subscriptions/utils/planAccess.js'
+import { getSubscriptionHoursRemaining } from '../../subscriptions/utils/subscription.js'
 import { bindPlanOpener, pluginLocked } from '../../subscriptions/utils/planPluginGate.js'
 import { PROFILE_PANEL_IDS } from '../utils/sellerProfileHub.js'
 import { SellerReadOnlyContext } from './sellerReadOnly.js'
-import { BILLING_LABELS } from '../../admin/utils/admin.js'
-import { getSellerPlan } from '../../subscriptions/utils/constants.js'
 import { requestSellerOrdersRefresh } from '../utils/sellerOrdersRefresh.js'
 import { requestSellerProductsRefresh, SELLER_PRODUCTS_REFRESH_EVENT } from '../utils/sellerProductsRefresh.js'
 import {
@@ -576,6 +575,8 @@ export default function SellerLayout() {
   ].filter(([, key]) => pluginLocked(profile, key)).map(([id]) => id)
   const paymentUnderReview = profile?.subscription_active === false && !profile?.subscription_ends_at
   const readOnly = profile?.subscription_active === false && !(onCompletePage && paymentUnderReview)
+  const subscriptionExpired = profile?.subscription_active === false
+    && getSubscriptionHoursRemaining(profile) === 0
   const navCovered = Boolean(screen)
 
   function syncPane(element) {
@@ -627,9 +628,8 @@ export default function SellerLayout() {
     <SellerShell
       refreshing={sectionRefreshing}
       storeName={profile?.store_name || ''}
-      planName={getSellerPlan(profile).name}
-      billingLabel={BILLING_LABELS[profile?.billing_period] ?? BILLING_LABELS.monthly}
       subscriptionActive={profile?.subscription_active !== false}
+      subscriptionExpired={subscriptionExpired}
       subscriptionNotice={onCompletePage && paymentUnderReview ? 'Tu pago está en verificación. Completa tu tienda; el catálogo se activa cuando se apruebe.' : ''}
       onConfigure={() => setConfigOpen((open) => !open)}
       configOpen={configOpen}
