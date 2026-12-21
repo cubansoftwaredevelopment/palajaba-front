@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { motion, useReducedMotion } from 'framer-motion'
+import { useReducedMotion } from 'framer-motion'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
 import { buildWhatsAppUrl } from '../../orders/utils/whatsappOrder.js'
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
@@ -50,6 +50,7 @@ export default function RegisterPlan() {
   const navigate = useNavigate()
   const location = useLocation()
   const reducedMotion = useReducedMotion()
+  const footerRef = useRef(null)
   const [planTier, setPlanTier] = useState('standard')
   const [trialSelected, setTrialSelected] = useState(false)
   const [billing, setBilling] = useState('monthly')
@@ -120,6 +121,8 @@ export default function RegisterPlan() {
 
   const selectedPlan = trialSelected ? null : PLAN_TIERS[planTier]
   const selectedPrice = selectedPlan ? getPlanPrice(planTier, billing) : null
+  const selectionKey = `${trialSelected ? 'trial' : planTier}-${billing}`
+  const previousSelectionKey = useRef(selectionKey)
   const billingOptions = BILLING_PERIOD_OPTIONS.map((option) => {
     const discountPercent = !trialSelected && planTier && option.id !== 'monthly'
       ? getPlanPeriodDiscountPercent(planTier, option.id)
@@ -131,6 +134,34 @@ export default function RegisterPlan() {
       badgeClassName: 'bg-brand-yellow text-brand-green',
     }
   })
+
+  useEffect(() => {
+    if (previousSelectionKey.current === selectionKey) return
+    previousSelectionKey.current = selectionKey
+
+    const footer = footerRef.current
+    if (!footer || typeof footer.animate !== 'function') return
+
+    footer.getAnimations().forEach((animation) => animation.cancel())
+    const restingShadow = '0 -8px 24px rgba(40,54,24,0.08)'
+    const highlightedShadow = '0 -8px 36px rgba(89,128,44,0.32)'
+    const keyframes = reducedMotion
+      ? [
+          { boxShadow: restingShadow },
+          { boxShadow: highlightedShadow },
+          { boxShadow: restingShadow },
+        ]
+      : [
+          { transform: 'translateY(0) scale(1)', boxShadow: restingShadow },
+          { transform: 'translateY(-7px) scale(1.025)', boxShadow: highlightedShadow },
+          { transform: 'translateY(0) scale(1)', boxShadow: restingShadow },
+        ]
+
+    footer.animate(keyframes, {
+      duration: reducedMotion ? 240 : 420,
+      easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    })
+  }, [reducedMotion, selectionKey])
 
   return (
     <AuthShell onBack={goBack} backLabel={canGoBack || returnTo ? 'Volver' : 'Inicio'} contentWidth="plans">
@@ -198,12 +229,12 @@ export default function RegisterPlan() {
             return (
               <article
                 key={plan.id}
-                className={`relative flex h-full flex-col rounded-[1.4rem] ${
+                className={`relative flex h-full flex-col rounded-[1.4rem] border-2 border-brand-green/45 transition-[background-color,border-color,box-shadow] duration-150 ease-out ${
                   selected
-                    ? 'border-2 border-brand-green bg-brand-white shadow-[0_3px_0_2px_rgba(89,128,44,0.14)] transition-all duration-200 ease-out'
+                    ? 'border-brand-green bg-brand-white shadow-[0_2px_8px_rgba(89,128,44,0.14)]'
                     : plan.recommended
-                      ? 'border border-brand-green/45 bg-brand-yellow/[0.16]'
-                      : 'border border-brand-green/45 bg-brand-white'
+                      ? 'bg-brand-yellow/[0.16]'
+                      : 'bg-brand-white'
                 }`}
               >
                 {plan.recommended ? (
@@ -347,23 +378,8 @@ export default function RegisterPlan() {
           </p>
         </div>
       </section>
-      <motion.div
-        key={`${trialSelected ? 'trial' : planTier}-${billing}`}
-        initial={reducedMotion ? false : {
-          opacity: 0.9,
-          y: 8,
-          scale: 0.985,
-          boxShadow: '0 -8px 30px rgba(89,128,44,0.26)',
-        }}
-        animate={{
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          boxShadow: '0 -8px 24px rgba(40,54,24,0.08)',
-        }}
-        transition={reducedMotion
-          ? { duration: 0 }
-          : { type: 'spring', stiffness: 440, damping: 28 }}
+      <div
+        ref={footerRef}
         style={{ transformOrigin: 'center bottom' }}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden"
       >
@@ -388,7 +404,7 @@ export default function RegisterPlan() {
             {trialSelected ? 'Continuar' : 'Continuar al pago'}
           </Button>
       </div>
-      </motion.div>
+      </div>
     </AuthShell>
   )
 }
