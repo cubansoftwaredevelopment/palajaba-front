@@ -480,7 +480,7 @@ export default function PlanCustomizeView({
                 <path d="m6 15 6-6 6 6" />
               </svg>
             </span>
-            <span className="block text-xl font-bold text-brand-carmelita" style={{ fontFamily: 'Arial, sans-serif' }}>
+            <span className="block text-lg font-semibold leading-tight text-brand-carmelita" style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>
               <CountingAmount value={totalUsd} currency="USD" fractionDigits={2} />
             </span>
             <span className="block text-xs leading-tight text-brand-carmelita/75">
