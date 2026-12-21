@@ -27,8 +27,6 @@ export default function SellerBusinessAreaFields({
   const fieldLabelClass = stacked
     ? 'mb-1 block text-xs font-semibold tracking-wide text-brand-carmelita/75'
     : sellerLabel
-  const stackedInputClassName =
-    'w-full min-h-11 rounded-xl border border-brand-green/10 bg-brand-green/[0.03] px-3 py-2 text-[15px] font-sans font-medium tracking-normal text-brand-green placeholder:font-normal placeholder:text-brand-carmelita/45 transition-colors hover:border-brand-green/20 focus:border-brand-green/35 focus:bg-brand-white disabled:cursor-not-allowed disabled:bg-brand-green/[0.02] disabled:text-brand-carmelita/45 disabled:placeholder:text-brand-carmelita/45'
 
   const provinceOptions = useMemo(() => {
     if (!allowedAreas) return PROVINCE_OPTIONS
@@ -77,7 +75,6 @@ export default function SellerBusinessAreaFields({
                 onMunicipalityChange('')
               }}
               placeholder={provincePlaceholder}
-              inputClassName={stacked ? stackedInputClassName : undefined}
               variant={stacked ? 'onboarding' : 'default'}
               listLabel="Provincias"
               dropdownZIndex={dropdownZIndex}
@@ -100,7 +97,6 @@ export default function SellerBusinessAreaFields({
                 (provinceId ? 'Seleccionar municipio' : 'Selecciona primero una provincia')
               }
               disabled={!provinceId}
-              inputClassName={stacked ? stackedInputClassName : undefined}
               variant={stacked ? 'onboarding' : 'default'}
               listLabel="Municipios"
               emptyLabel={

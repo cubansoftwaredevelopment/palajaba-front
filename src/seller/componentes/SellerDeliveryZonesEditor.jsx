@@ -206,28 +206,50 @@ export default function SellerDeliveryZonesEditor({
         <div className="rounded-2xl border border-brand-green/12 bg-brand-green/[0.02] p-3.5">
           <p className={sellerLabel}>{editingZone ? 'Editar zona de entrega' : 'Agregar zona de venta'}</p>
           <div className="mt-3 grid grid-cols-1 gap-3">
-            <CategoryAutocomplete
-              id={`${idPrefix}-province`}
-              categories={PROVINCE_OPTIONS}
-              value={provinceId}
-              onChange={(nextProvinceId) => {
-                setProvinceId(nextProvinceId)
-                setMunicipalityId('')
-                setLocalError('')
-              }}
-              placeholder="Provincia de entrega…"
-            />
-            <CategoryAutocomplete
-              id={`${idPrefix}-municipality`}
-              categories={municipalities}
-              value={municipalityId}
-              onChange={(nextMunicipalityId) => {
-                setMunicipalityId(nextMunicipalityId)
-                setLocalError('')
-              }}
-              placeholder={provinceId ? 'Municipio de entrega…' : 'Primero elige una provincia'}
-              disabled={!provinceId}
-            />
+            <div>
+              {compact ? (
+                <label htmlFor={`${idPrefix}-province`} className="mb-1 block text-xs font-semibold tracking-wide text-brand-carmelita/75">
+                  Provincia
+                </label>
+              ) : null}
+              <CategoryAutocomplete
+                id={`${idPrefix}-province`}
+                categories={PROVINCE_OPTIONS}
+                value={provinceId}
+                onChange={(nextProvinceId) => {
+                  setProvinceId(nextProvinceId)
+                  setMunicipalityId('')
+                  setLocalError('')
+                }}
+                placeholder={compact ? 'Seleccionar provincia' : 'Provincia de entrega…'}
+                variant={compact ? 'onboarding' : 'default'}
+                listLabel="Provincias"
+              />
+            </div>
+            <div>
+              {compact ? (
+                <label htmlFor={`${idPrefix}-municipality`} className="mb-1 block text-xs font-semibold tracking-wide text-brand-carmelita/75">
+                  Municipio
+                </label>
+              ) : null}
+              <CategoryAutocomplete
+                id={`${idPrefix}-municipality`}
+                categories={municipalities}
+                value={municipalityId}
+                onChange={(nextMunicipalityId) => {
+                  setMunicipalityId(nextMunicipalityId)
+                  setLocalError('')
+                }}
+                placeholder={
+                  compact
+                    ? provinceId ? 'Seleccionar municipio' : 'Selecciona primero una provincia'
+                    : provinceId ? 'Municipio de entrega…' : 'Primero elige una provincia'
+                }
+                disabled={!provinceId}
+                variant={compact ? 'onboarding' : 'default'}
+                listLabel="Municipios"
+              />
+            </div>
           </div>
           {localError && (
             <p className="mt-2 text-xs text-brand-carmelita" role="alert">

@@ -15,6 +15,7 @@ import {
   sellerBtnGhost,
   sellerBtnPrimary,
   sellerBtnSecondary,
+  sellerCharCounter,
   sellerFormActions,
   sellerPageWrap,
   sellerStickyBar,
@@ -30,6 +31,8 @@ import { dedupeDeliveryAreas } from '../../shared/utils/businessArea.js'
 import { getSellerToken, updateSellerProfileCache } from '../utils/sellerAuth.js'
 import { socialLinksError, socialLinksFromProfile, socialLinksPayload } from '../utils/socialLinks.js'
 import { useSellerReadOnly } from '../componentes/sellerReadOnly.js'
+
+const BIO_MAX = 500
 
 function OptionalProfileSection({ id, title, description, icon, expanded, onToggle, children }) {
   const contentId = `${id}-content`
@@ -311,10 +314,15 @@ export default function SellerCompleteProfile() {
                     value={biography}
                     onChange={(e) => setBiography(e.target.value)}
                     rows={3}
-                    maxLength={500}
+                    maxLength={BIO_MAX}
                     placeholder="¿Qué vendes y qué te hace especial?"
                     className={`${sellerTextarea} min-h-28`}
+                    aria-label="Biografía"
+                    aria-describedby="profile-biography-counter"
                   />
+                  <p id="profile-biography-counter" className={`mt-1.5 ${sellerCharCounter}`}>
+                    {biography.length}/{BIO_MAX}
+                  </p>
                 </OptionalProfileSection>
 
                 <OptionalProfileSection

@@ -2,6 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { resolveSelectedBusinessCategories } from '../../products/utils/businessCategories.js'
 import { sellerChip, sellerFocusRing, sellerInput, sellerModalInput } from './sellerStyles.js'
 
+const ONBOARDING_INPUT_CLASS =
+  'w-full min-h-11 cursor-pointer rounded-xl border border-brand-green/10 bg-brand-green/[0.03] px-3 py-2 text-[15px] font-sans font-medium tracking-normal text-brand-green placeholder:font-normal placeholder:text-brand-carmelita/45 transition-colors hover:border-brand-green/20 focus:border-brand-green/35 focus:bg-brand-white disabled:cursor-not-allowed disabled:bg-brand-green/[0.02] disabled:text-brand-carmelita/45 disabled:placeholder:text-brand-carmelita/45'
+
 function normalizeQuery(value) {
   return value.trim().toLowerCase()
 }
@@ -31,7 +34,8 @@ export default function CategoryAutocomplete({
   const [dropdownStyle, setDropdownStyle] = useState(null)
 
   const onboarding = variant === 'onboarding'
-  const resolvedInputClassName = inputClassNameOverride || (useModalInput ? sellerModalInput : sellerInput)
+  const resolvedInputClassName = inputClassNameOverride
+    || (onboarding ? ONBOARDING_INPUT_CLASS : useModalInput ? sellerModalInput : sellerInput)
 
   const selectedIds = useMemo(() => {
     if (multiple) return Array.isArray(value) ? value : []
@@ -237,13 +241,14 @@ export default function CategoryAutocomplete({
           onChange={handleInputChange}
           onFocus={(event) => {
             openList()
-            if (!multiple) {
+            if (!multiple && !onboarding) {
               requestAnimationFrame(() => event.target.select())
             }
           }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled || categories.length === 0}
+          readOnly={onboarding}
           className={`${resolvedInputClassName} pr-9 ${sellerFocusRing}`}
           autoComplete="off"
         />
