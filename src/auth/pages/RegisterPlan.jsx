@@ -138,7 +138,7 @@ export default function RegisterPlan() {
         <div
           role="radiogroup"
           aria-label="Periodo de facturación"
-          className="mx-auto mt-5 flex min-h-[4.5rem] w-full max-w-3xl rounded-full border border-brand-green/15 bg-brand-white p-1"
+          className="mx-auto mt-5 flex min-h-[3.5rem] w-full max-w-3xl rounded-full border border-brand-green/15 bg-brand-white p-0.5 sm:min-h-[4.5rem] sm:p-1"
         >
           {PLAN_BILLING_OPTIONS.map((option) => {
             const selected = billing === option.id
@@ -149,7 +149,7 @@ export default function RegisterPlan() {
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setBilling(option.id)}
-                className={`relative z-10 flex min-h-11 flex-1 flex-col items-center justify-center rounded-full px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-white ${
+                className={`relative z-10 flex min-h-10 flex-1 flex-col items-center justify-center rounded-full px-1.5 py-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-white sm:min-h-11 sm:px-2 sm:py-2 ${
                   selected ? 'bg-brand-green text-brand-white shadow-sm' : 'text-brand-green hover:bg-brand-yellow/15'
                 }`}
               >
