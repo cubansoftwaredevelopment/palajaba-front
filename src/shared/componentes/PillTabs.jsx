@@ -27,9 +27,12 @@ export default function PillTabs({
   const optionsRef = useRef(options)
   const valueRef = useRef(value)
   const suppressClick = useRef(false)
-  onChangeRef.current = onChange
-  optionsRef.current = options
-  valueRef.current = value
+
+  useEffect(() => {
+    onChangeRef.current = onChange
+    optionsRef.current = options
+    valueRef.current = value
+  }, [onChange, options, value])
 
   const count = Math.max(options.length, 1)
   const index = Math.max(0, options.findIndex((option) => option.id === value))
@@ -126,11 +129,20 @@ export default function PillTabs({
               }
               onChange(option.id)
             }}
-            className={`relative z-10 flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-white ${
+            className={`relative z-10 flex flex-1 items-center justify-center rounded-full text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-white ${
+              option.detail
+                ? 'min-h-10 flex-col gap-0 px-1.5 py-1 sm:min-h-11 sm:px-2 sm:py-2'
+                : 'min-h-11 gap-2 px-3 py-2'
+            } ${
               selected ? 'text-brand-white' : 'text-brand-green sm:hover:bg-brand-yellow/15'
             }`}
           >
             <span className="truncate">{option.label}</span>
+            {option.detail ? (
+              <span className={`text-xs leading-none ${selected ? 'text-brand-white/85' : 'text-brand-green/70'}`}>
+                {option.detail}
+              </span>
+            ) : null}
             {option.badge != null ? (
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.62rem] font-bold tabular-nums ${badgeClass(option, selected)}`}>
                 {option.badge}

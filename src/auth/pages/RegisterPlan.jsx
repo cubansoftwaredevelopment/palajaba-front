@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
+import { buildWhatsAppUrl } from '../../orders/utils/whatsappOrder.js'
+import PillTabs from '../../shared/componentes/PillTabs.jsx'
 import Button from '../../shared/componentes/Button.jsx'
 import PlanPriceBlock from '../../subscriptions/componentes/PlanPriceBlock.jsx'
+import { fetchRenewalContactPhone } from '../../subscriptions/api.js'
 import { usePlanPricing } from '../../subscriptions/utils/usePlanPricing.js'
 import {
   BILLING_PERIOD_OPTIONS,
@@ -19,6 +23,8 @@ const PLAN_BILLING_OPTIONS = BILLING_PERIOD_OPTIONS.map((option) => ({
   ...option,
   detail: option.id === 'quarterly' ? '-10%' : option.id === 'yearly' ? '-20%' : '',
 }))
+const SOFTWARE_QUOTE_MESSAGE =
+  "Hola, quiero solicitar una cotización para el software de gestión de mi tienda en Pa' La Jaba."
 
 function PlanSelectionMark({ selected }) {
   return (
@@ -50,6 +56,8 @@ export default function RegisterPlan() {
   const [trialSelected, setTrialSelected] = useState(false)
   const [billing, setBilling] = useState('monthly')
   const [expandedPlanId, setExpandedPlanId] = useState('')
+  const [supportBusy, setSupportBusy] = useState(false)
+  const [supportError, setSupportError] = useState('')
   const { getPlanPrice, cupPerUnit, qvapayPlanDiscountPercent } = usePlanPricing()
 
   const canGoBack = location.key !== 'default'
@@ -86,6 +94,25 @@ export default function RegisterPlan() {
         backTo: location.state?.backTo,
       },
     })
+  }
+
+  async function requestSoftwareQuote() {
+    if (supportBusy) return
+    setSupportBusy(true)
+    setSupportError('')
+    try {
+      const data = await fetchRenewalContactPhone()
+      const url = buildWhatsAppUrl(data?.renewal_contact_phone, SOFTWARE_QUOTE_MESSAGE)
+      if (!url) {
+        setSupportError('El teléfono de soporte no está configurado todavía.')
+        return
+      }
+      openExternalUrl(url)
+    } catch (error) {
+      setSupportError(error instanceof Error ? error.message : 'No se pudo abrir WhatsApp. Inténtalo nuevamente.')
+    } finally {
+      setSupportBusy(false)
+    }
   }
 
   const selectedPlan = trialSelected ? null : PLAN_TIERS[planTier]
@@ -135,34 +162,14 @@ export default function RegisterPlan() {
           {trialSelected ? <PlanSelectionMark selected /> : null}
         </button>
 
-        <div
-          role="radiogroup"
-          aria-label="Periodo de facturación"
-          className="mx-auto mt-5 flex min-h-[3.5rem] w-full max-w-3xl rounded-full border border-brand-green/15 bg-brand-white p-0.5 sm:min-h-[4.5rem] sm:p-1"
-        >
-          {PLAN_BILLING_OPTIONS.map((option) => {
-            const selected = billing === option.id
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => setBilling(option.id)}
-                className={`relative z-10 flex min-h-10 flex-1 flex-col items-center justify-center rounded-full px-1.5 py-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-white sm:min-h-11 sm:px-2 sm:py-2 ${
-                  selected ? 'bg-brand-green text-brand-white shadow-sm' : 'text-brand-green hover:bg-brand-yellow/15'
-                }`}
-              >
-                <span className="truncate">{option.label}</span>
-                {option.detail ? (
-                  <span className={`text-xs leading-none ${selected ? 'text-brand-white/85' : 'text-brand-green/70'}`}>
-                    {option.detail}
-                  </span>
-                ) : null}
-              </button>
-            )
-          })}
-        </div>
+        <PillTabs
+          ariaLabel="Periodo de facturación"
+          selectionRole="radio"
+          value={billing}
+          onChange={setBilling}
+          options={PLAN_BILLING_OPTIONS}
+          className="mx-auto mt-5 min-h-[3.5rem] w-full max-w-3xl sm:min-h-[4.5rem]"
+        />
 
         <div className="mx-auto mt-7 grid w-full items-stretch gap-4 sm:gap-5 lg:max-w-5xl lg:grid-cols-3">
           {Object.values(PLAN_TIERS).map((plan) => {
@@ -247,7 +254,7 @@ export default function RegisterPlan() {
         <section className="mx-auto mt-8 w-full max-w-5xl" aria-labelledby="plan-extra-options-title">
           <header className="mb-4">
             <h2 id="plan-extra-options-title" className="font-display text-xl font-bold text-brand-carmelita sm:text-2xl">
-              ¿Ninguno te encaja?
+              ¿Ninguno se adapta a ti?
             </h2>
             <p className="mt-1 text-sm text-brand-carmelita/80 sm:text-base">Dos opciones más.</p>
           </header>
@@ -295,12 +302,20 @@ export default function RegisterPlan() {
                 >
                   Ver presentación
                 </Link>
-                <Link
-                  to="/oferta-especial"
+                <button
+                  type="button"
+                  onClick={requestSoftwareQuote}
+                  disabled={supportBusy}
+                  aria-busy={supportBusy}
                   className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-yellow px-3 py-2 text-center text-xs font-bold text-brand-green transition hover:bg-brand-yellow/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-white/50 sm:text-sm"
                 >
-                  Pedir cotización
-                </Link>
+                  {supportBusy ? 'Abriendo WhatsApp…' : 'Solicitar cotización'}
+                </button>
+                {supportError ? (
+                  <p className="col-span-2 text-xs text-brand-white" role="alert">
+                    {supportError}
+                  </p>
+                ) : null}
               </div>
             </article>
           </div>
