@@ -87,7 +87,6 @@ export default function SellerPlanCustomize({ onBack }) {
         ownedQuantities={ownedPluginQuantities(profile)}
         unlimitedPluginIds={includedUnlimitedPluginIds(profile)}
         planName={getSellerPlan(profile)?.name || ''}
-        billingLocked
         cupButtonLabel="Confirmar transferencia"
         paidButtonLabel="Ya pagué"
         statusMessage={statusMessage}
