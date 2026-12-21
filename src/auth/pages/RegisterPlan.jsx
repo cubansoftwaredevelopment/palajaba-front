@@ -198,7 +198,7 @@ export default function RegisterPlan() {
             return (
               <article
                 key={plan.id}
-                className={`relative flex h-full flex-col rounded-[1.4rem] ${
+                className={`relative flex h-full flex-col rounded-[1.4rem] transition-all duration-300 ease-out ${
                   selected
                     ? 'border-2 border-brand-green bg-brand-white shadow-[0_3px_0_2px_rgba(89,128,44,0.14)]'
                     : plan.recommended
