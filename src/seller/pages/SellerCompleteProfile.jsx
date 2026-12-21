@@ -94,6 +94,7 @@ export default function SellerCompleteProfile() {
   const [deliveryAreas, setDeliveryAreas] = useState(profile?.delivery_areas ?? [])
   const [loading, setLoading] = useState(false)
   const { showError, toastNode } = useFormErrorToast({ aboveNav: true })
+  const businessArea = getBusinessAreaFromSelection(businessProvinceId, businessMunicipalityId)
 
   function toggleOptionalSection(section) {
     setExpandedOptionalSections((current) => ({
@@ -137,7 +138,6 @@ export default function SellerCompleteProfile() {
       return
     }
 
-    const businessArea = getBusinessAreaFromSelection(businessProvinceId, businessMunicipalityId)
     if (!businessArea) {
       showError('Selecciona la provincia y el municipio de tu negocio.')
       return
@@ -172,7 +172,7 @@ export default function SellerCompleteProfile() {
     }
   }
 
-  const submitDisabled = readOnly || loading || photoUploading
+  const submitDisabled = readOnly || loading || photoUploading || !photoUrl || !businessArea
 
   const submitButton = (
     <button
