@@ -21,11 +21,13 @@ export default function SellerDeliveryZonesEditor({
   businessArea,
   onChange,
   idPrefix = 'seller-delivery',
+  compact = false,
 }) {
   const [provinceId, setProvinceId] = useState('')
   const [municipalityId, setMunicipalityId] = useState('')
   const [editingKey, setEditingKey] = useState('')
   const [localError, setLocalError] = useState('')
+  const [addingZone, setAddingZone] = useState(false)
 
   const municipalities = useMemo(() => {
     const province = CUBA_PROVINCES.find((item) => item.id === provinceId)
@@ -78,6 +80,7 @@ export default function SellerDeliveryZonesEditor({
     setProvinceId('')
     setMunicipalityId('')
     setEditingKey('')
+    setAddingZone(false)
   }
 
   function handleAddAllMunicipalities() {
@@ -107,6 +110,7 @@ export default function SellerDeliveryZonesEditor({
     onChange(merged)
     setProvinceId('')
     setMunicipalityId('')
+    setAddingZone(false)
   }
 
   function handleRemoveZone(target) {
@@ -130,11 +134,12 @@ export default function SellerDeliveryZonesEditor({
     setProvinceId('')
     setMunicipalityId('')
     setLocalError('')
+    setAddingZone(false)
   }
 
   return (
     <div className="space-y-3">
-      {businessArea && (
+      {businessArea && !compact && (
         <p className={sellerHint}>
           Ya apareces en <strong className="text-brand-green">{formatAreaLabel(businessArea)}</strong>.
           Agrega otros municipios donde también entregas.
@@ -144,12 +149,23 @@ export default function SellerDeliveryZonesEditor({
       {zones.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {zones.map((zone) => (
-            <span key={areaKey(zone)} className={`inline-flex items-center gap-1 ${sellerChip(true)}`}>
+            <span
+              key={areaKey(zone)}
+              className={`inline-flex items-center gap-1 ${
+                compact
+                  ? 'rounded-full border border-brand-green/10 bg-brand-green/10 px-3 py-1.5 text-xs font-semibold text-brand-green'
+                  : sellerChip(true)
+              }`}
+            >
               {formatAreaLabel(zone)}
               <button
                 type="button"
                 onClick={() => handleEditZone(zone)}
-                className="rounded-full p-0.5 text-brand-white/90 touch-manipulation hover:text-brand-white"
+                className={`rounded-full p-0.5 touch-manipulation ${
+                  compact
+                    ? 'text-brand-green/75 hover:text-brand-green'
+                    : 'text-brand-white/90 hover:text-brand-white'
+                }`}
                 aria-label={`Editar ${formatAreaLabel(zone)}`}
                 title="Editar zona"
               >
@@ -160,7 +176,11 @@ export default function SellerDeliveryZonesEditor({
               <button
                 type="button"
                 onClick={() => handleRemoveZone(zone)}
-                className="rounded-full p-0.5 text-brand-white/90 touch-manipulation hover:text-brand-white"
+                className={`rounded-full p-0.5 touch-manipulation ${
+                  compact
+                    ? 'text-brand-green/75 hover:text-brand-green'
+                    : 'text-brand-white/90 hover:text-brand-white'
+                }`}
                 aria-label={`Quitar ${formatAreaLabel(zone)}`}
               >
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
@@ -172,59 +192,76 @@ export default function SellerDeliveryZonesEditor({
         </div>
       )}
 
-      <div className="rounded-2xl border border-brand-green/12 bg-brand-green/[0.02] p-3.5">
-        <p className={sellerLabel}>{editingZone ? 'Editar zona de entrega' : 'Agregar zona de venta'}</p>
-        <div className="mt-3 grid grid-cols-1 gap-3">
-          <CategoryAutocomplete
-            id={`${idPrefix}-province`}
-            categories={PROVINCE_OPTIONS}
-            value={provinceId}
-            onChange={(nextProvinceId) => {
-              setProvinceId(nextProvinceId)
-              setMunicipalityId('')
-              setLocalError('')
-            }}
-            placeholder="Provincia de entrega…"
-          />
-          <CategoryAutocomplete
-            id={`${idPrefix}-municipality`}
-            categories={municipalities}
-            value={municipalityId}
-            onChange={(nextMunicipalityId) => {
-              setMunicipalityId(nextMunicipalityId)
-              setLocalError('')
-            }}
-            placeholder={provinceId ? 'Municipio de entrega…' : 'Primero elige una provincia'}
-            disabled={!provinceId}
-          />
-        </div>
-        {localError && (
-          <p className="mt-2 text-xs text-brand-carmelita" role="alert">
-            {localError}
-          </p>
-        )}
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <button type="button" onClick={handleAddZone} className={sellerBtnSecondary}>
-            {editingZone ? 'Guardar zona' : 'Agregar municipio'}
-          </button>
-          {editingZone ? (
-            <button type="button" onClick={handleCancelEdit} className={sellerBtnGhost}>
-              Cancelar edición
-            </button>
-          ) : provinceId && addableMunicipalityCount > 0 && (
-            <button
-              type="button"
-              onClick={handleAddAllMunicipalities}
-              className={sellerBtnGhost}
-            >
-              Seleccionar todos
-              {selectedProvince
-                ? ` (${addableMunicipalityCount} en ${selectedProvince.name})`
-                : ''}
-            </button>
+      {compact && !addingZone && !editingZone ? (
+        <button
+          type="button"
+          onClick={() => setAddingZone(true)}
+          className="inline-flex min-h-9 items-center rounded-full border border-dashed border-brand-green/25 px-4 py-2 text-sm font-semibold text-brand-green transition-colors hover:bg-brand-green/5"
+        >
+          + Agregar zona
+        </button>
+      ) : null}
+
+      {(!compact || addingZone || editingZone) ? (
+        <div className="rounded-2xl border border-brand-green/12 bg-brand-green/[0.02] p-3.5">
+          <p className={sellerLabel}>{editingZone ? 'Editar zona de entrega' : 'Agregar zona de venta'}</p>
+          <div className="mt-3 grid grid-cols-1 gap-3">
+            <CategoryAutocomplete
+              id={`${idPrefix}-province`}
+              categories={PROVINCE_OPTIONS}
+              value={provinceId}
+              onChange={(nextProvinceId) => {
+                setProvinceId(nextProvinceId)
+                setMunicipalityId('')
+                setLocalError('')
+              }}
+              placeholder="Provincia de entrega…"
+            />
+            <CategoryAutocomplete
+              id={`${idPrefix}-municipality`}
+              categories={municipalities}
+              value={municipalityId}
+              onChange={(nextMunicipalityId) => {
+                setMunicipalityId(nextMunicipalityId)
+                setLocalError('')
+              }}
+              placeholder={provinceId ? 'Municipio de entrega…' : 'Primero elige una provincia'}
+              disabled={!provinceId}
+            />
+          </div>
+          {localError && (
+            <p className="mt-2 text-xs text-brand-carmelita" role="alert">
+              {localError}
+            </p>
           )}
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button type="button" onClick={handleAddZone} className={sellerBtnSecondary}>
+              {editingZone ? 'Guardar zona' : 'Agregar municipio'}
+            </button>
+            {editingZone ? (
+              <button type="button" onClick={handleCancelEdit} className={sellerBtnGhost}>
+                Cancelar edición
+              </button>
+            ) : provinceId && addableMunicipalityCount > 0 && (
+              <button
+                type="button"
+                onClick={handleAddAllMunicipalities}
+                className={sellerBtnGhost}
+              >
+                Seleccionar todos
+                {selectedProvince
+                  ? ` (${addableMunicipalityCount} en ${selectedProvince.name})`
+                  : ''}
+              </button>
+            )}
+            {compact && addingZone && !editingZone ? (
+              <button type="button" onClick={handleCancelEdit} className={sellerBtnGhost}>
+                Cancelar
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   )
 }

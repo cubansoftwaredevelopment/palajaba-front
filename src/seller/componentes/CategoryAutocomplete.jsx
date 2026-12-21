@@ -17,6 +17,7 @@ export default function CategoryAutocomplete({
   emptyLabel = 'Sin coincidencias',
   dropdownZIndex = 60,
   useModalInput = false,
+  inputClassName: inputClassNameOverride,
 }) {
   const listId = useId()
   const rootRef = useRef(null)
@@ -27,7 +28,7 @@ export default function CategoryAutocomplete({
   const [activeIndex, setActiveIndex] = useState(0)
   const [dropdownStyle, setDropdownStyle] = useState(null)
 
-  const inputClassName = useModalInput ? sellerModalInput : sellerInput
+  const resolvedInputClassName = inputClassNameOverride || (useModalInput ? sellerModalInput : sellerInput)
 
   const selectedIds = useMemo(() => {
     if (multiple) return Array.isArray(value) ? value : []
@@ -219,7 +220,7 @@ export default function CategoryAutocomplete({
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled || categories.length === 0}
-          className={`${inputClassName} pr-9 ${sellerFocusRing}`}
+          className={`${resolvedInputClassName} pr-9 ${sellerFocusRing}`}
           autoComplete="off"
         />
         <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-brand-carmelita/70">

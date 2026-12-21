@@ -1,40 +1,23 @@
-export default function ProfileProgressBar({ photo, location, title = 'Perfil obligatorio' }) {
+export default function ProfileProgressBar({ photo, location }) {
   const steps = [
     { done: photo, label: 'Foto' },
     { done: location, label: 'Zona' },
     { done: false, label: '5 productos' },
   ]
-  const doneCount = steps.filter((s) => s.done).length
-  const percent = Math.round((doneCount / steps.length) * 100)
 
   return (
-    <div className="rounded-2xl border border-brand-green/10 bg-brand-green/[0.04] px-3.5 py-3 shadow-[0_2px_12px_rgba(89,128,44,0.04)]">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-brand-green">{title}</p>
-        <span className="text-[0.65rem] font-medium tabular-nums text-brand-carmelita">
-          {doneCount}/{steps.length}
-        </span>
-      </div>
-      <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-brand-green/10">
-        <div
-          className="h-full rounded-full bg-brand-green transition-all duration-300"
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {steps.map((step) => (
-          <span
-            key={step.label}
-            className={`rounded-md px-2 py-0.5 text-[0.65rem] font-medium ${
-              step.done
-                ? 'bg-brand-green/15 text-brand-green'
-                : 'bg-brand-white text-brand-carmelita/70'
-            }`}
-          >
+    <ol
+      aria-label="Progreso de configuración de la tienda"
+      className="grid grid-cols-3 gap-2.5"
+    >
+      {steps.map((step) => (
+        <li key={step.label} aria-label={`${step.label}: ${step.done ? 'completado' : 'pendiente'}`}>
+          <div className={`h-1.5 rounded-full ${step.done ? 'bg-brand-green' : 'bg-brand-green/15'}`} />
+          <span className={`mt-1.5 block text-xs font-semibold ${step.done ? 'text-brand-green' : 'text-brand-carmelita/75'}`}>
             {step.label}
           </span>
-        ))}
-      </div>
-    </div>
+        </li>
+      ))}
+    </ol>
   )
 }

@@ -19,7 +19,16 @@ export default function SellerBusinessAreaFields({
   municipalityHint = 'Tu tienda aparecerá a compradores de este municipio.',
   dropdownZIndex = 60,
   allowedAreas = null,
+  variant = 'default',
+  provincePlaceholder = 'Buscar provincia…',
+  municipalityPlaceholder = '',
 }) {
+  const stacked = variant === 'stacked'
+  const fieldLabelClass = stacked
+    ? 'text-xs font-semibold text-brand-carmelita/80'
+    : sellerLabel
+  const stackedInputClassName = 'w-full min-h-8 rounded-none border-0 bg-transparent px-0 py-0 text-base font-semibold text-brand-carmelita placeholder:text-brand-carmelita/50'
+
   const provinceOptions = useMemo(() => {
     if (!allowedAreas) return PROVINCE_OPTIONS
     const seen = new Set()
@@ -45,49 +54,62 @@ export default function SellerBusinessAreaFields({
   }, [allowedAreas, provinceId])
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:gap-4">
-      <div>
-        <label htmlFor={provinceInputId} className={sellerLabel}>
-          Provincia<span className="text-brand-carmelita"> *</span>
-        </label>
-        <div className="mt-1.5">
-          <CategoryAutocomplete
-            id={provinceInputId}
-            categories={provinceOptions}
-            value={provinceId}
-            onChange={(nextProvinceId) => {
-              onProvinceChange(nextProvinceId)
-              onMunicipalityChange('')
-            }}
-            placeholder="Buscar provincia…"
-            dropdownZIndex={dropdownZIndex}
-          />
+    <>
+      <div
+        className={
+          stacked
+            ? 'rounded-2xl border border-brand-green/12 bg-brand-white'
+            : 'grid grid-cols-1 gap-3 sm:gap-4'
+        }
+      >
+        <div className={stacked ? 'px-4 pb-2 pt-3' : ''}>
+          <label htmlFor={provinceInputId} className={fieldLabelClass}>
+            Provincia<span className="text-brand-carmelita"> *</span>
+          </label>
+          <div className={stacked ? 'mt-0.5' : 'mt-1.5'}>
+            <CategoryAutocomplete
+              id={provinceInputId}
+              categories={provinceOptions}
+              value={provinceId}
+              onChange={(nextProvinceId) => {
+                onProvinceChange(nextProvinceId)
+                onMunicipalityChange('')
+              }}
+              placeholder={provincePlaceholder}
+              inputClassName={stacked ? stackedInputClassName : undefined}
+              dropdownZIndex={dropdownZIndex}
+            />
+          </div>
         </div>
-      </div>
 
-      <div>
-        <label htmlFor={municipalityInputId} className={sellerLabel}>
-          Municipio<span className="text-brand-carmelita"> *</span>
-        </label>
-        <div className="mt-1.5">
-          <CategoryAutocomplete
-            id={municipalityInputId}
-            categories={municipalities}
-            value={municipalityId}
-            onChange={onMunicipalityChange}
-            placeholder={provinceId ? 'Buscar municipio…' : 'Primero elige una provincia'}
-            disabled={!provinceId}
-            emptyLabel={
-              allowedAreas
-                ? 'Esta provincia no tiene municipios permitidos'
-                : 'Sin coincidencias en esta provincia'
-            }
-            dropdownZIndex={dropdownZIndex}
-          />
+        <div className={stacked ? 'border-t border-brand-green/10 px-4 py-3' : ''}>
+          <label htmlFor={municipalityInputId} className={fieldLabelClass}>
+            Municipio<span className="text-brand-carmelita"> *</span>
+          </label>
+          <div className={stacked ? 'mt-0.5' : 'mt-1.5'}>
+            <CategoryAutocomplete
+              id={municipalityInputId}
+              categories={municipalities}
+              value={municipalityId}
+              onChange={onMunicipalityChange}
+              placeholder={
+                municipalityPlaceholder ||
+                (provinceId ? 'Buscar municipio…' : 'Primero elige una provincia')
+              }
+              disabled={!provinceId}
+              inputClassName={stacked ? stackedInputClassName : undefined}
+              emptyLabel={
+                allowedAreas
+                  ? 'Esta provincia no tiene municipios permitidos'
+                  : 'Sin coincidencias en esta provincia'
+              }
+              dropdownZIndex={dropdownZIndex}
+            />
+          </div>
         </div>
-        {municipalityHint ? <p className={`mt-1.5 ${sellerHint}`}>{municipalityHint}</p> : null}
       </div>
-    </div>
+      {municipalityHint ? <p className={`mt-3 ${sellerHint}`}>{municipalityHint}</p> : null}
+    </>
   )
 }
 
