@@ -1,35 +1,53 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../shared/componentes/Button.jsx'
-import PillTabs from '../../shared/componentes/PillTabs.jsx'
 import PlanPriceBlock from '../../subscriptions/componentes/PlanPriceBlock.jsx'
 import { usePlanPricing } from '../../subscriptions/utils/usePlanPricing.js'
 import {
   BILLING_PERIOD_OPTIONS,
+  BILLING_UNIT_LABELS,
   PLAN_TIERS,
-  TRIAL_PLAN,
+  QVAPAY_ESCROW_FEATURE,
+  formatPlanPriceLabel,
 } from '../../subscriptions/utils/constants.js'
-import { LOGO } from '../../shared/utils/branding.js'
-import PlanPurchaseSpecialOffer from '../../subscriptions/componentes/PlanPurchaseSpecialOffer.jsx'
 import AuthHeader from '../componentes/AuthHeader.jsx'
 import AuthShell from '../componentes/AuthShell.jsx'
 import RegisterProgress from '../componentes/RegisterProgress.jsx'
 import { getRegisterSteps } from '../utils/constants.js'
 
+const PLAN_BILLING_OPTIONS = BILLING_PERIOD_OPTIONS.map((option) => ({
+  ...option,
+  detail: option.id === 'quarterly' ? '-10%' : option.id === 'yearly' ? '-20%' : '',
+}))
+
 function PlanSelectionMark({ selected }) {
   return (
-    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${selected ? 'border-brand-green bg-brand-green text-brand-white' : 'border-brand-green/25 bg-brand-white/70 text-transparent'}`} aria-hidden="true">
+    <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${selected ? 'border-brand-green bg-brand-green text-brand-white' : 'border-brand-green/25 bg-brand-white/70 text-transparent'}`} aria-hidden="true">
       {selected ? <span className="text-xs font-bold">✓</span> : null}
     </span>
   )
 }
 
+function getPlanHighlights(plan) {
+  const features = plan.features.filter((feature) => feature !== QVAPAY_ESCROW_FEATURE)
+  if (plan.id === 'standard') {
+    const gestorFeature = features.find((feature) => /gestores de venta/i.test(feature))
+    return [features[0], features[1], gestorFeature].filter(Boolean)
+  }
+  return features.slice(0, 3)
+}
+
+function getPlanFeatures(plan) {
+  return plan.features.filter((feature) => feature !== QVAPAY_ESCROW_FEATURE)
+}
+
 export default function RegisterPlan() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [planTier, setPlanTier] = useState('')
+  const [planTier, setPlanTier] = useState('standard')
   const [trialSelected, setTrialSelected] = useState(false)
   const [billing, setBilling] = useState('monthly')
+  const [expandedPlanId, setExpandedPlanId] = useState('')
   const { getPlanPrice, cupPerUnit, qvapayPlanDiscountPercent } = usePlanPricing()
 
   const canGoBack = location.key !== 'default'
@@ -68,32 +86,23 @@ export default function RegisterPlan() {
     })
   }
 
+  const selectedPlan = trialSelected ? null : PLAN_TIERS[planTier]
+  const selectedPrice = selectedPlan ? getPlanPrice(planTier, billing) : null
+
   return (
     <AuthShell onBack={goBack} backLabel={canGoBack || returnTo ? 'Volver' : 'Inicio'} contentWidth="plans">
-      <section className="animate-fade-in" aria-label="Seleccionar plan de tienda">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(250px,0.8fr)] lg:items-center">
+      <section className="animate-fade-in pb-28 lg:pb-0" aria-label="Seleccionar plan de tienda">
+        <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <AuthHeader
-            eyebrow="Crear cuenta"
             title="Elige tu plan"
-            layout="desktop-left"
+            description="Cambia de plan cuando quieras."
+            layout="center"
           />
-          <RegisterProgress currentStep={1} steps={getRegisterSteps('paid')} className="mx-auto mb-4 w-full max-w-sm lg:mb-6" />
-        </div>
-
-        <div className="mt-2 grid gap-3 sm:grid-cols-[1.2fr_1fr] sm:items-center lg:max-w-4xl">
-          <PillTabs
-            ariaLabel="Periodo de facturación"
-            selectionRole="radio"
-            value={billing}
-            onChange={setBilling}
-            options={BILLING_PERIOD_OPTIONS}
+          <RegisterProgress
+            currentStep={1}
+            steps={getRegisterSteps('paid')}
+            className="mx-auto hidden w-full max-w-sm lg:block"
           />
-          <div className="flex flex-col items-center gap-1">
-            <Button type="button" className="w-full" disabled={!planTier && !trialSelected} onClick={continueToRegistration}>
-              {trialSelected ? 'Continuar con la prueba' : 'Continuar al pago'}
-            </Button>
-            <p className="text-xs text-brand-carmelita/75">¿Ya tienes cuenta? <Link to="/login" className="font-semibold text-brand-green hover:underline">Inicia sesión</Link></p>
-          </div>
         </div>
 
         <button
@@ -104,85 +113,232 @@ export default function RegisterPlan() {
             setTrialSelected(true)
             setPlanTier('')
           }}
-          className={`mt-6 flex h-full flex-col rounded-2xl border p-5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 lg:max-w-5xl ${trialSelected ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/25' : 'border-brand-yellow bg-brand-yellow/[0.07] hover:border-brand-green/35'}`}
+          className={`mt-2 flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:gap-4 sm:px-5 sm:py-4 lg:mx-auto lg:max-w-5xl ${
+            trialSelected
+              ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/20'
+              : 'border-brand-yellow bg-brand-yellow/[0.09] hover:border-brand-green/35'
+          }`}
         >
-          <span className="flex items-start justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-[0.12em] text-brand-carmelita/80">Plan Prueba</span>
-            <PlanSelectionMark selected={trialSelected} />
+          <span className="shrink-0 rounded-full bg-brand-green px-3 py-1 text-sm font-bold text-brand-white sm:px-4 sm:py-1.5">
+            Gratis
           </span>
-          <span className="mt-3 block font-display text-2xl font-bold text-brand-green">Gratis</span>
-          <span className="mt-2 block text-sm leading-relaxed text-brand-carmelita/85">{TRIAL_PLAN.description}</span>
-          <span className="mt-3 flex flex-col gap-1">
-            <span className="flex items-start gap-2 text-xs leading-relaxed text-brand-green"><span aria-hidden="true" className="font-bold">✓</span>Prueba las herramientas del plan Pro</span>
-            <span className="flex items-start gap-2 text-xs leading-relaxed text-brand-green"><span aria-hidden="true" className="font-bold">✓</span>Sin pago para empezar</span>
-            {TRIAL_PLAN.features.map((feature) => (
-              <span key={feature} className="flex items-start gap-2 text-xs leading-relaxed text-brand-green"><span aria-hidden="true" className="font-bold">✓</span>{feature}</span>
-            ))}
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-base font-bold leading-snug text-brand-green sm:text-lg">
+              Prueba 7 días con todo lo de Pro
+            </span>
+            <span className="mt-0.5 block text-sm leading-snug text-brand-carmelita/85">
+              Sin pagar para empezar
+            </span>
           </span>
+          {trialSelected ? <PlanSelectionMark selected /> : null}
         </button>
 
-        <p className="mt-6 text-xs font-bold uppercase tracking-[0.14em] text-brand-carmelita/70 lg:max-w-5xl">
-          Planes del catálogo Palajaba
-        </p>
+        <div
+          role="radiogroup"
+          aria-label="Periodo de facturación"
+          className="mx-auto mt-5 flex min-h-[4.5rem] w-full max-w-3xl rounded-full border border-brand-green/15 bg-brand-white p-1"
+        >
+          {PLAN_BILLING_OPTIONS.map((option) => {
+            const selected = billing === option.id
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setBilling(option.id)}
+                className={`relative z-10 flex min-h-11 flex-1 flex-col items-center justify-center rounded-full px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-white ${
+                  selected ? 'bg-brand-green text-brand-white shadow-sm' : 'text-brand-green hover:bg-brand-yellow/15'
+                }`}
+              >
+                <span className="truncate">{option.label}</span>
+                {option.detail ? (
+                  <span className={`text-xs leading-none ${selected ? 'text-brand-white/85' : 'text-brand-green/70'}`}>
+                    {option.detail}
+                  </span>
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
 
-        <div className="mt-3 grid items-stretch gap-3 sm:gap-4 md:grid-cols-2 lg:max-w-5xl">
+        <div className="mx-auto mt-7 grid w-full items-stretch gap-4 sm:gap-5 lg:max-w-5xl lg:grid-cols-3">
           {Object.values(PLAN_TIERS).map((plan) => {
             const selected = planTier === plan.id
             const price = getPlanPrice(plan.id, billing)
+            const highlights = getPlanHighlights(plan)
+            const features = getPlanFeatures(plan)
+            const expanded = expandedPlanId === plan.id
             const usdEquivalent = price.amount != null && Number(cupPerUnit?.USD) > 0
               ? Number(price.amount) / Number(cupPerUnit.USD)
               : null
             return (
-              <button
+              <article
                 key={plan.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => {
-                  setTrialSelected(false)
-                  setPlanTier(plan.id)
-                }}
-                className={`flex h-full flex-col rounded-2xl border p-5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 ${selected ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/25' : plan.recommended ? 'border-brand-yellow bg-brand-yellow/[0.07]' : 'border-brand-green/12 bg-brand-white hover:border-brand-green/35'}`}
+                className={`relative flex h-full flex-col rounded-[1.4rem] transition ${
+                  selected
+                    ? 'border-2 border-brand-green bg-brand-white shadow-[0_3px_0_2px_rgba(89,128,44,0.14)]'
+                    : plan.recommended
+                      ? 'border border-brand-green/45 bg-brand-yellow/[0.16]'
+                      : 'border border-brand-green/45 bg-brand-white'
+                }`}
               >
-            <span className="flex items-start justify-between gap-2">
-              <span className="whitespace-nowrap text-xs font-bold uppercase tracking-[0.12em] text-brand-carmelita/80">Plan {plan.name}</span>
-              <span className="flex shrink-0 items-center gap-1.5">
-                {plan.recommended ? <span className="rounded-full bg-brand-yellow px-2 py-0.5 text-[0.6rem] font-bold uppercase text-brand-green">Recomendado</span> : null}
-                <PlanSelectionMark selected={selected} />
-              </span>
-                </span>
-                <PlanPriceBlock
-                  price={price}
-                  usdEquivalent={usdEquivalent}
-                  qvapayUsd={usdEquivalent != null && qvapayPlanDiscountPercent > 0
-                    ? Math.round(usdEquivalent * (100 - qvapayPlanDiscountPercent)) / 100
-                    : null}
-                  heroClassName="mt-3 font-display text-2xl"
-                />
-                <span className="mt-2 block text-sm leading-relaxed text-brand-carmelita/85">{plan.description}</span>
-                <span className="mt-3 flex flex-col gap-1">
-                  {plan.features.map((feature) => (
-                    <span key={feature} className="flex items-start gap-2 text-xs leading-relaxed text-brand-green">
-                      <span aria-hidden="true" className="font-bold">✓</span>{feature}
+                {plan.recommended ? (
+                  <span className="absolute -top-3 right-4 rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold text-brand-green shadow-sm">
+                    El más elegido
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setTrialSelected(false)
+                    setPlanTier(plan.id)
+                  }}
+                  className="flex w-full flex-1 flex-col rounded-[inherit] p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:p-6"
+                >
+                  <span className="flex w-full items-center justify-between gap-3">
+                    <span className="text-sm font-bold uppercase tracking-[0.12em] text-brand-carmelita/85">
+                      {plan.name}
                     </span>
-                  ))}
-                </span>
-              </button>
+                    <PlanSelectionMark selected={selected} />
+                  </span>
+                  <span className="mt-1 block text-sm leading-relaxed text-brand-carmelita/85">
+                    {plan.description}
+                  </span>
+                  <PlanPriceBlock
+                    price={price}
+                    usdEquivalent={usdEquivalent}
+                    qvapayUsd={usdEquivalent != null && qvapayPlanDiscountPercent > 0
+                      ? Math.round(usdEquivalent * (100 - qvapayPlanDiscountPercent)) / 100
+                      : null}
+                    heroClassName="mt-3 font-display text-3xl"
+                  />
+                  <span className="mt-4 flex flex-col gap-1.5">
+                    {(expanded ? features : highlights).map((feature) => (
+                      <span key={feature} className="flex items-start gap-2 text-sm leading-relaxed text-brand-green">
+                        <span aria-hidden="true" className="font-bold">✓</span>
+                        {feature}
+                      </span>
+                    ))}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedPlanId(expanded ? '' : plan.id)}
+                  className="mx-5 mb-5 mt-1 self-start text-sm font-bold text-brand-carmelita underline decoration-1 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:mx-6 sm:mb-6"
+                >
+                  {expanded ? 'Ver menos' : 'Ver todo lo incluido'}
+                </button>
+              </article>
             )
           })}
-          <Link
-            to="/registro/planes/personalizar"
-            className="flex h-full flex-col rounded-2xl border border-brand-green/12 bg-brand-white p-5 text-left transition hover:border-brand-green/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
-          >
-            <img src={LOGO.png} alt="" className="h-12 w-12 object-contain" />
-            <span className="mt-3 block font-display text-2xl font-bold text-brand-green">Personalización de plan</span>
-            <span className="mt-2 block text-sm leading-relaxed text-brand-carmelita/85">Arma tu plan eligiendo solo lo que tu tienda va a usar.</span>
-          </Link>
         </div>
 
-        <PlanPurchaseSpecialOffer layout="row" className="mt-6 lg:max-w-5xl" title="Oferta especial · al mismo tiempo que tu plan" />
+        <div className="mx-auto mt-5 w-full max-w-5xl rounded-2xl bg-brand-green/10 px-4 py-3 text-sm leading-relaxed text-brand-carmelita sm:px-5">
+          <strong className="font-bold">Pagos protegidos con QvaPay.</strong>{' '}
+          Retenemos el dinero hasta que aceptes la entrega o pasen 48 horas.
+        </div>
 
+        <section className="mx-auto mt-8 w-full max-w-5xl" aria-labelledby="plan-extra-options-title">
+          <header className="mb-4">
+            <h2 id="plan-extra-options-title" className="font-display text-xl font-bold text-brand-carmelita sm:text-2xl">
+              ¿Ninguno te encaja?
+            </h2>
+            <p className="mt-1 text-sm text-brand-carmelita/80 sm:text-base">Dos opciones más.</p>
+          </header>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <article className="rounded-2xl border border-brand-green/35 bg-brand-white p-5 sm:p-6">
+              <h3 className="font-display text-xl font-bold text-brand-green sm:text-2xl">Arma tu plan</h3>
+              <p className="mt-1 text-sm leading-relaxed text-brand-carmelita/85 sm:text-base">
+                Paga solo por lo que tu tienda va a usar.
+              </p>
+              <Link
+                to="/registro/planes/personalizar"
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-brand-green px-5 py-2 text-sm font-bold text-brand-green transition hover:bg-brand-green/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
+              >
+                Armar mi plan
+              </Link>
+            </article>
+
+            <article className="rounded-2xl bg-brand-green p-5 text-brand-white sm:p-6">
+              <span className="inline-flex rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold text-brand-green">
+                Servicio de desarrollo
+              </span>
+              <h3 className="mt-3 font-display text-xl font-bold leading-tight sm:text-2xl">
+                Tu propia tienda web y gestión
+              </h3>
+              <p className="mt-1 text-sm leading-relaxed text-brand-white/90 sm:text-base">
+                ¿Vendes por WhatsApp y el chat ya no te alcanza? Te hacemos el dominio, la tienda y el panel.
+              </p>
+              <ul className="mt-3 flex flex-col gap-1.5 text-sm leading-relaxed sm:text-base">
+                {[
+                  'Tienda web, panel y operación completa',
+                  'Mensajeros, proveedores y finanzas en orden',
+                  '3 meses de mantenimiento incluidos',
+                ].map((feature) => (
+                  <li key={feature} className="flex items-start gap-2">
+                    <span aria-hidden="true" className="font-bold text-brand-yellow">✓</span>
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Link
+                  to="/oferta-especial"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-brand-white/70 px-3 py-2 text-center text-xs font-bold text-brand-white transition hover:bg-brand-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-white/50 sm:text-sm"
+                >
+                  Ver presentación
+                </Link>
+                <Link
+                  to="/oferta-especial"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-yellow px-3 py-2 text-center text-xs font-bold text-brand-green transition hover:bg-brand-yellow/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-white/50 sm:text-sm"
+                >
+                  Pedir cotización
+                </Link>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <div className="mt-6 hidden flex-col items-center gap-2 lg:flex">
+          <Button type="button" disabled={!planTier && !trialSelected} onClick={continueToRegistration}>
+            {trialSelected ? 'Continuar con la prueba' : 'Continuar al pago'}
+          </Button>
+          <p className="text-xs text-brand-carmelita/75">
+            ¿Ya tienes cuenta?{' '}
+            <Link to="/login" className="font-semibold text-brand-green hover:underline">
+              Inicia sesión
+            </Link>
+          </p>
+        </div>
       </section>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-base font-bold text-brand-carmelita">
+              {trialSelected ? 'Prueba gratis' : `Plan ${selectedPlan?.name}`}
+            </p>
+            <p className="truncate text-sm text-brand-carmelita/80">
+              {selectedPrice
+                ? `${formatPlanPriceLabel(selectedPrice)} al ${BILLING_UNIT_LABELS[billing]}`
+                : '7 días sin pagar'}
+            </p>
+          </div>
+          <Button
+            type="button"
+            className="shrink-0 rounded-full px-5"
+            style={{ width: 'auto' }}
+            disabled={!planTier && !trialSelected}
+            onClick={continueToRegistration}
+          >
+            {trialSelected ? 'Continuar' : 'Continuar al pago'}
+          </Button>
+        </div>
+      </div>
     </AuthShell>
   )
 }
