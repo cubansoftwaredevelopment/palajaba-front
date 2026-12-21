@@ -355,7 +355,7 @@ export default function PlanCustomizeView({
                       >
                         <span className="text-brand-carmelita">{line.label}{line.quantity ? ` × ${line.count}` : ''}</span>
                         <span className="text-right">
-                          <span className="block font-semibold text-brand-green">
+                          <span className="block font-semibold text-brand-green" style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>
                             <CountingAmount value={lineUsd} currency="USD" fractionDigits={2} fromZero />
                           </span>
                           {!summaryOpen ? (
@@ -418,10 +418,10 @@ export default function PlanCustomizeView({
             </div>
             {summaryOpen ? (
               <div className="mt-2 shrink-0 border-t border-brand-green/10 pt-2">
-                <div className="flex items-end justify-between gap-3">
-                  <p className="font-display text-sm font-bold text-brand-green">Total</p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="font-display text-base font-bold text-brand-green">Total</p>
                   <div className="text-right">
-                    <p className="font-display text-2xl font-bold text-brand-carmelita">
+                    <p className="text-2xl font-bold text-brand-carmelita" style={{ fontFamily: 'Arial, sans-serif' }}>
                       <CountingAmount value={totalUsd} currency="USD" fractionDigits={2} />
                     </p>
                     <p className="text-xs text-brand-carmelita/75">
@@ -480,7 +480,7 @@ export default function PlanCustomizeView({
                 <path d="m6 15 6-6 6 6" />
               </svg>
             </span>
-            <span className="block font-display text-lg font-bold leading-tight text-brand-carmelita">
+            <span className="block text-xl font-bold text-brand-carmelita" style={{ fontFamily: 'Arial, sans-serif' }}>
               <CountingAmount value={totalUsd} currency="USD" fractionDigits={2} />
             </span>
             <span className="block text-xs leading-tight text-brand-carmelita/75">
