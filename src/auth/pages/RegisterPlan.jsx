@@ -139,7 +139,7 @@ export default function RegisterPlan() {
 
   return (
     <AuthShell onBack={goBack} backLabel={canGoBack || returnTo ? 'Volver' : 'Inicio'} contentWidth="plans">
-      <section className="animate-fade-in pb-28 lg:pb-0" aria-label="Seleccionar plan de tienda">
+      <section className="animate-fade-in pb-28 @min-[48rem]:pb-0" aria-label="Seleccionar plan de tienda">
         <div className="flex flex-col gap-5 @min-[48rem]:grid @min-[48rem]:grid-cols-[minmax(0,1fr)_auto] @min-[48rem]:items-center @min-[48rem]:gap-4">
           <AuthHeader
             title="Elige tu plan"
@@ -161,7 +161,7 @@ export default function RegisterPlan() {
             setTrialSelected(true)
             setPlanTier('')
           }}
-          className={`mt-2 flex w-full items-center gap-2 rounded-2xl border-2 px-3 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:gap-4 sm:px-5 sm:py-4 lg:mx-auto lg:max-w-5xl ${
+          className={`mt-2 flex w-full items-center gap-2 rounded-2xl border-2 px-3 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:gap-4 sm:px-5 sm:py-4 @min-[48rem]:mx-auto @min-[48rem]:max-w-5xl ${
             trialSelected
               ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/20'
               : 'border-brand-yellow bg-brand-yellow/[0.09] hover:border-brand-green/35'
@@ -190,7 +190,7 @@ export default function RegisterPlan() {
           className="mx-auto mt-5 min-h-[3.5rem] w-full max-w-3xl sm:min-h-[4.5rem]"
         />
 
-        <div className="mx-auto mt-7 grid w-full grid-cols-1 items-stretch gap-4 sm:gap-5 xl:max-w-5xl xl:grid-cols-3">
+        <div className="mx-auto mt-7 grid w-full grid-cols-1 items-stretch gap-4 @min-[48rem]:max-w-5xl @min-[48rem]:grid-cols-3 @min-[48rem]:gap-5">
           {Object.values(PLAN_TIERS).map((plan) => {
             const selected = planTier === plan.id
             const price = getPlanPrice(plan.id, billing)
@@ -291,7 +291,7 @@ export default function RegisterPlan() {
           </div>
         </section>
 
-        <div className="mt-6 hidden flex-col items-center gap-2 lg:flex">
+        <div className="mt-6 hidden flex-col items-center gap-2 @min-[48rem]:flex">
           <Button type="button" disabled={!planTier && !trialSelected} onClick={continueToRegistration}>
             {trialSelected ? 'Continuar con la prueba' : 'Continuar al pago'}
           </Button>
@@ -306,7 +306,7 @@ export default function RegisterPlan() {
       <div
         ref={footerRef}
         style={{ transformOrigin: 'center bottom' }}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md @min-[48rem]:hidden"
       >
         <div className="mx-auto flex max-w-xl items-center gap-3">
           <div className="min-w-0 flex-1">

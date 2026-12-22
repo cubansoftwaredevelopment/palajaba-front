@@ -9,7 +9,7 @@ export default function AuthHeader({ eyebrow, title, description, layout = 'cent
           {eyebrow}
         </p>
       )}
-      <h1 id={titleId} className="font-script text-5xl leading-[1.15] text-brand-carmelita sm:text-6xl">
+      <h1 id={titleId} className="font-script text-5xl leading-[1.15] text-brand-carmelita @min-[40rem]:text-6xl">
         {title}
       </h1>
       {description && (

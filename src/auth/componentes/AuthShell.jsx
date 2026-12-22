@@ -4,7 +4,7 @@ import Logo from '../../shared/componentes/Logo.jsx'
 const CONTENT_WIDTH = {
   default: 'max-w-md lg:max-w-5xl',
   wide: 'max-w-md lg:max-w-5xl',
-  plans: 'max-w-md lg:max-w-7xl',
+  plans: 'max-w-md @min-[48rem]:max-w-7xl',
   narrow: 'max-w-md lg:max-w-2xl',
 }
 
@@ -43,9 +43,9 @@ export default function AuthShell({
       />
 
       {!hideHeader ? (
-        <header className="relative z-10 shrink-0 border-b border-brand-green/8 bg-brand-white/90 pt-[var(--safe-top)] backdrop-blur-sm">
+        <header className="@container relative z-10 shrink-0 border-b border-brand-green/8 bg-brand-white/90 pt-[var(--safe-top)] backdrop-blur-sm">
           <div
-            className={`mx-auto flex w-full max-w-5xl items-center px-5 py-4 lg:px-10 lg:py-4 ${
+            className={`mx-auto flex w-full max-w-5xl items-center px-5 py-4 @min-[48rem]:px-10 @min-[48rem]:py-4 ${
               hideLogo ? 'justify-start' : 'justify-between'
             }`}
           >
@@ -69,7 +69,7 @@ export default function AuthShell({
 
       <div className="page-scroll auth-scroll relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y">
         <div
-          className={`@container mx-auto flex w-full flex-col px-5 pb-[max(2rem,var(--safe-bottom))] sm:px-6 lg:px-10 lg:pb-10 ${
+          className={`@container mx-auto flex w-full flex-col px-5 pb-[max(2rem,var(--safe-bottom))] sm:px-6 @min-[48rem]:px-10 @min-[48rem]:pb-10 ${
             hideHeader
               ? 'min-h-full justify-center pt-[max(1.5rem,var(--safe-top))]'
               : 'pt-4 lg:pt-6'

@@ -2,7 +2,7 @@ import { REGISTER_STEPS } from '../utils/constants.js'
 
 export default function RegisterProgress({ currentStep, steps = REGISTER_STEPS, className = '' }) {
   return (
-    <nav aria-label="Progreso del registro" className={`relative z-10 mb-6 mt-1 lg:mb-0 lg:mt-0 ${className}`}>
+    <nav aria-label="Progreso del registro" className={`relative z-10 mb-6 mt-1 @min-[48rem]:mb-0 @min-[48rem]:mt-0 ${className}`}>
       <ol className="flex items-center justify-between gap-2">
         {steps.map((step, index) => {
           const done = currentStep > step.id
