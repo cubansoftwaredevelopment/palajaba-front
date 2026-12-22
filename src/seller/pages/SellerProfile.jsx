@@ -116,6 +116,7 @@ export default function SellerProfile({ onSubsectionChange }) {
     : { duration: 0.26, ease: [0.4, 0, 1, 1] }
   const readOnly = useSellerReadOnly()
   const fileInputRef = useRef(null)
+  const biographyRef = useRef(null)
   const menuSections = useMemo(() => getProfileMenuSections(profile), [profile])
 
   const { snapshot: panelSnapshot, commit: commitPanel } = useSectionSnapshot('seller', 'profile-panel')
@@ -440,6 +441,13 @@ export default function SellerProfile({ onSubsectionChange }) {
   const canSubmit = Boolean(profile) && hasChanges
   const submitDisabled = readOnly || loading || photoUploading || !canSubmit
 
+  useLayoutEffect(() => {
+    const field = biographyRef.current
+    if (!field) return
+    field.style.height = 'auto'
+    field.style.height = `${Math.max(field.scrollHeight, 88)}px`
+  }, [biography, activePanel])
+
   if (!profile) return null
   const panelMeta = getProfilePanel(activePanel)
   const showFormSave = isProfileFormPanel(activePanel)
@@ -457,11 +465,9 @@ export default function SellerProfile({ onSubsectionChange }) {
 
   const identityFields = (
     <div>
-      <p className={`mb-2.5 ${sellerLabel}`}>
-        <span className="underline decoration-brand-carmelita/80 underline-offset-4">Biografía</span>
-        <span className="ml-1.5 font-normal text-brand-carmelita/70">(opcional)</span>
-      </p>
+      <p className={`mb-2.5 ${sellerLabel}`}>Biografía</p>
       <textarea
+        ref={biographyRef}
         value={biography}
         onChange={(e) => {
           setBiography(e.target.value)
@@ -470,7 +476,7 @@ export default function SellerProfile({ onSubsectionChange }) {
         rows={4}
         maxLength={BIO_MAX}
         placeholder="Ej.: Panadería artesanal en el Vedado. Panes dulces y salados hechos cada mañana."
-        className={sellerTextarea}
+        className={`${sellerTextarea} !resize-none overflow-hidden`}
         aria-label="Biografía"
       />
       <p className={`mt-1.5 ${sellerCharCounter}`}>
@@ -557,9 +563,6 @@ export default function SellerProfile({ onSubsectionChange }) {
       </SellerSection>
 
       <SellerSection
-        label="Zonas de venta"
-        optional
-        hint="Otros municipios donde entregas además del tuyo. Cada producto indica si acepta domicilio."
       >
           <SellerDeliveryZonesEditor
             zones={deliveryAreas}
@@ -667,7 +670,7 @@ export default function SellerProfile({ onSubsectionChange }) {
         <ConfirmModal
           title="Publica las condiciones de tu tienda"
           description="Tu tienda ya tiene usuario QvaPay y todavía no tiene la política de entrega ni los términos y condiciones. Publícalos en Servicio al cliente para que el comprador pueda aceptarlos al comprar."
-          confirmLabel="Ir a Servicio al cliente"
+          confirmLabel="Ir a Páginas"
           cancelLabel={null}
           icon={<span className="text-3xl" aria-hidden="true">⚠️</span>}
           onClose={() => setPolicyWarningDismissed(true)}
@@ -707,7 +710,9 @@ export default function SellerProfile({ onSubsectionChange }) {
       ) : null}
       <section
         className={`relative ${
-          activePanel === PROFILE_PANEL_IDS.banners ? 'w-full' : sellerPageWrap
+          activePanel
+            ? 'w-[calc(100%+2rem)] -mx-4 px-[10px] sm:w-[calc(100%+2.5rem)] sm:-mx-5 lg:w-[calc(100%+4rem)] lg:-mx-8'
+            : sellerPageWrap
         }`}
       >
         <input
@@ -775,14 +780,13 @@ export default function SellerProfile({ onSubsectionChange }) {
           >
             <div className="flex flex-col gap-2">
               <BackToHubButton onClick={goToHub} />
-              <div className="text-center">
-                <h2 className="font-script text-7xl leading-[1.05] text-brand-carmelita sm:text-8xl">
-                  {panelMeta?.label}
-                </h2>
-                {panelMeta?.description ? (
-                  <p className={`mt-1 ${sellerHint}`}>{panelMeta.description}</p>
-                ) : null}
-              </div>
+              {activePanel === PROFILE_PANEL_IDS.identity ? null : (
+                <div className="text-center">
+                  <h2 className="font-script text-7xl leading-[1.05] text-brand-carmelita sm:text-8xl">
+                    {panelMeta?.label}
+                  </h2>
+                </div>
+              )}
             </div>
 
             <SellerSuccessAlert
@@ -794,7 +798,7 @@ export default function SellerProfile({ onSubsectionChange }) {
               <form
                 id="seller-edit-profile-form"
                 onSubmit={handleSubmit}
-                className={`${sellerSectionGap} rounded-2xl border border-brand-green/12 bg-brand-white p-4 shadow-sm sm:p-5`}
+                className={sellerSectionGap}
                 noValidate
               >
                 <fieldset disabled={readOnly} className="min-w-0 border-0 p-0">
@@ -806,7 +810,7 @@ export default function SellerProfile({ onSubsectionChange }) {
                 )}
               </form>
             ) : (
-              <div className="rounded-2xl border border-brand-green/12 bg-brand-white p-4 shadow-sm sm:p-5">
+              <div>
                 {renderActivePanelBody()}
               </div>
             )}

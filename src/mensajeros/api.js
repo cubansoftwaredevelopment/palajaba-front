@@ -184,6 +184,22 @@ export function mensajeroSetup(payload) {
   return request('/api/mensajeros/setup', { method: 'POST', body: JSON.stringify(payload) })
 }
 
+export function startMensajeroPasswordReset(username) {
+  return request('/api/mensajeros/password-reset/start', { method: 'POST', body: JSON.stringify({ username }) })
+}
+
+export function resendMensajeroPasswordReset(challengeId) {
+  return request('/api/mensajeros/password-reset/otp/resend', { method: 'POST', body: JSON.stringify({ challenge_id: challengeId }) })
+}
+
+export function confirmMensajeroPasswordReset(challengeId, code) {
+  return request('/api/mensajeros/password-reset/otp/confirm', { method: 'POST', body: JSON.stringify({ challenge_id: challengeId, code }) })
+}
+
+export function completeMensajeroPasswordReset(challengeId, password) {
+  return request('/api/mensajeros/password-reset/complete', { method: 'POST', body: JSON.stringify({ challenge_id: challengeId, password }) })
+}
+
 export async function fetchMensajeroMe() {
   const token = getMensajeroToken()
   const accountId = accountIdFromToken(token)

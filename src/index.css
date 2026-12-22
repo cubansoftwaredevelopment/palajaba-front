@@ -95,6 +95,9 @@ html.native-app .app-modal-panel {
   --animate-refresh-mascot-in: refresh-mascot-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-pulse-soft: pulse-soft 4s ease-in-out infinite;
   --animate-jaba-badge-bump: jaba-badge-bump 0.35s ease-out;
+  --animate-plan-qty-up: plan-qty-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-plan-qty-down: plan-qty-down 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-plan-pay-panel-in: plan-pay-panel-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-jaba-toast-in: jaba-toast-in 0.28s ease-out;
   --animate-jaba-toast-out: jaba-toast-out 0.25s ease-in forwards;
   --animate-app-download-bounce: app-download-bounce 0.7s cubic-bezier(0.28, 1.4, 0.4, 1);
@@ -173,6 +176,39 @@ html.native-app .app-modal-panel {
     }
     100% {
       transform: scale(1);
+    }
+  }
+
+  @keyframes plan-qty-up {
+    from {
+      opacity: 0;
+      transform: translateY(70%);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes plan-qty-down {
+    from {
+      opacity: 0;
+      transform: translateY(-70%);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes plan-pay-panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
     }
   }
 
@@ -782,7 +818,7 @@ html.native-app .app-modal-panel {
 
   .store-map-sheet .store-map-pitch,
   .store-map-sheet .store-map-locate {
-    bottom: calc(var(--buyer-nav-space) + 0.75rem);
+    bottom: calc(var(--buyer-nav-space) + 10px);
   }
 
   .store-map-sheet-frame {
@@ -798,7 +834,7 @@ html.native-app .app-modal-panel {
 
     .store-map-sheet .store-map-pitch,
     .store-map-sheet .store-map-locate {
-      bottom: max(0.75rem, var(--safe-bottom));
+      bottom: max(10px, var(--safe-bottom));
     }
   }
 
@@ -1419,8 +1455,15 @@ button.jaba-remove-btn:active:not(:disabled) {
 
   button:active:not(:disabled),
   button.jaba-qty-btn:active:not(:disabled),
-  button.jaba-remove-btn:active:not(:disabled) {
+  button.jaba-remove-btn:active:not(:disabled),
+  button.plan-qty-btn:active:not(:disabled) {
     transform: none;
+  }
+
+  .animate-plan-qty-up,
+  .animate-plan-qty-down,
+  .animate-plan-pay-panel-in {
+    animation: none;
   }
 }
 
@@ -1469,6 +1512,28 @@ html.app-frame .fixed[class*='right-']:not(.inset-0):not(.inset-x-0):not(.left-0
   margin-right: max(0px, calc(50% - (var(--app-max-width) / 2)));
 }
 
+/* Las hojas pasan a diálogo en sm y siguen llevando inset-x-0.
+   El marco ya las centra; el translate de escritorio las corre a la izquierda. */
+@media (min-width: 640px) {
+  html.app-frame .fixed.inset-x-0[class*='left-1/2'] {
+    left: 0 !important;
+    right: 0 !important;
+    width: min(24rem, calc(var(--app-max-width) - 1.5rem)) !important;
+    max-width: calc(var(--app-max-width) - 1.5rem) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    translate: 0 -50%;
+    overflow: hidden;
+    border-radius: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  html.app-frame .fixed.inset-x-0[class*='left-1/2'] {
+    width: min(26rem, calc(var(--app-max-width) - 1.5rem)) !important;
+  }
+}
+
 html.app-frame .seller-shell {
   flex-direction: column !important;
 }
@@ -1483,6 +1548,12 @@ html.app-frame .seller-shell header [class~='lg:hidden'] {
 
 html.app-frame nav.fixed[aria-label='Secciones de tu tienda'] {
   display: block !important;
+}
+
+html.app-frame [aria-label='Acciones del catálogo'] {
+  left: 0 !important;
+  right: 0 !important;
+  bottom: calc(4.5rem + var(--safe-bottom)) !important;
 }
 
 html.app-frame .seller-shell [data-seller-pane] > .mx-auto {

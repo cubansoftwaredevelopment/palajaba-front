@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AuthCard from '../../auth/componentes/AuthCard.jsx'
 import AuthHeader from '../../auth/componentes/AuthHeader.jsx'
 import PasswordField from '../../auth/componentes/PasswordField.jsx'
@@ -11,6 +11,7 @@ import { gestorLogin } from '../../gestor/api.js'
 import { fetchMarketplaceStore } from '../../buyer/api.js'
 import {
   gestorPanelPath,
+  gestorResetPath,
   gestorSetupPath,
   isGestorAuthenticated,
   setGestorSession,
@@ -22,6 +23,8 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 export default function GestorLogin() {
   const { storeSlug } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  const resetNotice = location.state?.notice
   const slug = String(storeSlug ?? '').trim()
 
   const [storeName, setStoreName] = useState('')
@@ -116,6 +119,7 @@ export default function GestorLogin() {
 
         <AuthCard>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+            {resetNotice ? <p role="status" className="text-sm font-semibold text-brand-green">{resetNotice}</p> : null}
             <div>
               <label htmlFor="gestor-login-username" className={labelClass}>
                 Usuario <span className="text-brand-carmelita">*</span>
@@ -150,6 +154,13 @@ export default function GestorLogin() {
             <Button type="submit" disabled={loading} className="mt-1">
               {loading ? 'Entrando…' : 'Entrar'}
             </Button>
+            <Link
+              to={gestorResetPath(slug)}
+              state={username.trim() ? { username: username.trim() } : undefined}
+              className="block text-center text-sm font-semibold text-brand-green underline-offset-2 hover:underline"
+            >
+              ¿Olvidaste tu contraseña?
+            </Link>
           </form>
         </AuthCard>
       </section>

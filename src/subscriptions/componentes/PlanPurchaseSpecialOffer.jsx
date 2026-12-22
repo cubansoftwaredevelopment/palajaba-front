@@ -1,9 +1,9 @@
-import WebsiteGestionOfferCard from './WebsiteGestionOfferCard.jsx'
+import WebsiteDevelopmentOfferCard from './WebsiteDevelopmentOfferCard.jsx'
 
 /**
  * Bloque de oferta especial dentro de pantallas de compra de plan (registro y perfil).
  */
-export default function PlanPurchaseSpecialOffer({ layout = 'row', className = '', title = 'Oferta especial' }) {
+export default function PlanPurchaseSpecialOffer({ className = '', title = 'Oferta especial' }) {
   return (
     <section className={className} aria-labelledby="plan-purchase-special-offer-title">
       <h2
@@ -12,7 +12,7 @@ export default function PlanPurchaseSpecialOffer({ layout = 'row', className = '
       >
         {title}
       </h2>
-      <WebsiteGestionOfferCard layout={layout} embeddedInPlans />
+      <WebsiteDevelopmentOfferCard />
     </section>
   )
 }

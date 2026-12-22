@@ -22,6 +22,26 @@ export function resolveCourierPayVia(order, messenger, selectedPayVia) {
     : (choices[0]?.value || 'other')
 }
 
+function moneyAmount(value) {
+  const amount = Number(value)
+  return Number.isFinite(amount) ? Math.round(amount * 100) / 100 : null
+}
+
+export function qvapayDeliverySplit(order, feeAmount) {
+  const client = moneyAmount(order?.delivery_price)
+  const courier = moneyAmount(feeAmount)
+  if (client == null || client < 0) return { error: 'Falta el monto de mensajería cobrado al cliente.' }
+  if (courier == null || feeAmount === '' || feeAmount == null) return { error: 'Escribe la parte del mensajero.' }
+  if (courier < 0) return { error: 'La parte del mensajero no puede ser negativa.' }
+  if (courier > client) return { error: 'La parte del mensajero no puede superar lo cobrado al cliente.' }
+  const store = Math.round((client - courier) * 100) / 100
+  if (store < 0 || store > client) return { error: 'La parte de la tienda no puede superar lo cobrado al cliente.' }
+  if (Math.round((store + courier) * 100) / 100 !== client) {
+    return { error: 'Lo cobrado al cliente debe ser la parte de la tienda más la del mensajero.' }
+  }
+  return { client, store, courier, error: '' }
+}
+
 export function courierAssignmentError(orders, fees, messenger) {
   if (!messenger?.id) return 'Elige un mensajero.'
   if (orders.some((order) => order.payment_method === 'qvapay' && order.qvapay?.payment_status !== 'paid')) {
@@ -32,6 +52,11 @@ export function courierAssignmentError(orders, fees, messenger) {
   }
   if (orders.some((order) => !fees[order.id]?.pay_via || fees[order.id].fee_amount === '' || !fees[order.id]?.fee_currency)) {
     return 'Completa el pago de cada pedido.'
+  }
+  for (const order of orders) {
+    if (fees[order.id]?.pay_via !== 'qvapay') continue
+    const split = qvapayDeliverySplit(order, fees[order.id].fee_amount)
+    if (split.error) return split.error
   }
   return ''
 }

@@ -258,6 +258,11 @@ export default function MensajeroPanel() {
   }, [load])
 
   useEffect(() => {
+    if (pane !== 'avisos') return
+    void load()
+  }, [pane, load])
+
+  useEffect(() => {
     function refreshWhenVisible() {
       if (document.visibilityState === 'hidden' || Date.now() - summaryLoadedAtRef.current < 2000) return
       void load()

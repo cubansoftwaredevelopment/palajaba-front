@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+const SHEET_CORNER = 28
+
 export default function BuyerOffersSheet({ hero = '58dvh', chips, children, resetKey = '' }) {
   const sheetRef = useRef(null)
   const scrollerRef = useRef(null)
@@ -22,7 +24,7 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
       const heroBottom = heroNode
         ? heroNode.getBoundingClientRect().bottom - stageTop
         : stage.clientHeight * 0.55
-      const restTop = Math.max(dockedTop + 1, heroBottom + 10)
+      const restTop = Math.max(dockedTop + 1, heroBottom - SHEET_CORNER)
       return { restTop, travel: Math.max(1, restTop - dockedTop) }
     }
 
@@ -239,7 +241,7 @@ export default function BuyerOffersSheet({ hero = '58dvh', chips, children, rese
     <div
       ref={sheetRef}
       className="absolute inset-x-0 z-20 flex flex-col overflow-hidden rounded-t-[28px] bg-brand-white shadow-[0_-8px_24px_rgba(123,76,56,0.08)]"
-      style={{ top: `calc(${hero} + 10px)`, bottom: 'var(--buyer-nav-space)' }}
+      style={{ top: `calc(${hero} - ${SHEET_CORNER}px)`, bottom: 'var(--buyer-nav-space)' }}
     >
       {chips ? (
         <div className="relative z-20 shrink-0">

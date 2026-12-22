@@ -9,6 +9,58 @@ import { isSubscriptionCheckoutPaid, subscriptionCheckoutStatusMessage } from '.
 import { PAYMENT_CARD_NUMBER, PAYMENT_PHONE, PAYMENT_QR_IMAGE } from '../utils/payment.js'
 import CountingAmount from './CountingAmount.jsx'
 import PlanPurchaseSpecialOffer from './PlanPurchaseSpecialOffer.jsx'
+import { useSwipeDownSheet } from '../../buyer/componentes/useOrderModalPresence.js'
+
+const SUMMARY_SHEET_OUT_MS = 200
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function QuantityStepper({ plugin, onChange }) {
+  const shownRef = useRef(plugin.shown)
+  const [pulse, setPulse] = useState(0)
+  const [direction, setDirection] = useState('up')
+
+  useEffect(() => {
+    if (plugin.shown === shownRef.current) return
+    setDirection(plugin.shown > shownRef.current ? 'up' : 'down')
+    shownRef.current = plugin.shown
+    setPulse((current) => current + 1)
+  }, [plugin.shown])
+
+  return (
+    <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      <button
+        type="button"
+        className="plan-qty-btn h-9 w-9 rounded-full border border-brand-green/20 font-bold text-brand-green transition-[transform,background-color,border-color] duration-150 touch-manipulation active:scale-90 active:bg-brand-green/10 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:text-zinc-300 disabled:active:scale-100"
+        onClick={() => onChange(plugin.shown - 1)}
+        disabled={plugin.shown <= plugin.owned}
+        aria-label={`Quitar ${plugin.label}`}
+      >
+        −
+      </button>
+      <span className="relative h-5 w-6 overflow-hidden text-center text-sm font-semibold tabular-nums text-brand-green">
+        <span
+          key={pulse}
+          className={`absolute inset-0 flex items-center justify-center ${
+            pulse ? (direction === 'up' ? 'animate-plan-qty-up' : 'animate-plan-qty-down') : ''
+          }`}
+        >
+          {plugin.shown}
+        </span>
+      </span>
+      <button
+        type="button"
+        className="plan-qty-btn h-9 w-9 rounded-full bg-brand-green font-bold text-brand-white transition-[transform,background-color] duration-150 touch-manipulation active:scale-90 active:bg-[#4d7026]"
+        onClick={() => onChange(plugin.shown + 1)}
+        aria-label={`Agregar ${plugin.label}`}
+      >
+        +
+      </button>
+    </div>
+  )
+}
 
 const PLUGIN_DISPLAY_LABELS = {
   gestores: 'Gestores de venta',
@@ -60,11 +112,14 @@ export default function PlanCustomizeView({
   const [checkingOut, setCheckingOut] = useState(false)
   const [awaitingConfirm, setAwaitingConfirm] = useState(false)
   const [summaryOpen, setSummaryOpen] = useState(false)
+  const [summaryClosing, setSummaryClosing] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('qvapay')
   const [transferId, setTransferId] = useState('')
   const [checkout, setCheckout] = useState(null)
   const [loading, setLoading] = useState(false)
   const checkoutRef = useRef(null)
+  const summaryCloseTimer = useRef(null)
+  const summaryVisible = summaryOpen || summaryClosing
 
   function ownedCount(id) {
     const value = Number(ownedQuantities?.[id] || 0)
@@ -115,14 +170,44 @@ export default function PlanCustomizeView({
     scroller.scrollTo({ top: Math.max(0, top - 16), behavior: 'smooth' })
   }, [checkingOut, summaryOpen])
 
+  useEffect(() => () => {
+    if (summaryCloseTimer.current) clearTimeout(summaryCloseTimer.current)
+  }, [])
+
+  function openSummary() {
+    if (summaryCloseTimer.current) {
+      clearTimeout(summaryCloseTimer.current)
+      summaryCloseTimer.current = null
+    }
+    setSummaryClosing(false)
+    setSummaryOpen(true)
+  }
+
+  function closeSummary() {
+    if (!summaryOpen || summaryClosing) return
+    if (prefersReducedMotion()) {
+      setSummaryOpen(false)
+      setSummaryClosing(false)
+      return
+    }
+    setSummaryClosing(true)
+    summaryCloseTimer.current = setTimeout(() => {
+      setSummaryOpen(false)
+      setSummaryClosing(false)
+      summaryCloseTimer.current = null
+    }, SUMMARY_SHEET_OUT_MS)
+  }
+
+  const { offset: sheetOffset = 0, dragging: sheetDragging = false, style: sheetStyle, ...sheetPointer } = useSwipeDownSheet(closeSummary, { enabled: summaryVisible })
+
   useEffect(() => {
-    if (!summaryOpen) return undefined
+    if (!summaryVisible) return undefined
     function closeOnEscape(event) {
-      if (event.key === 'Escape') setSummaryOpen(false)
+      if (event.key === 'Escape') closeSummary()
     }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [summaryOpen])
+  }, [summaryVisible, summaryOpen, summaryClosing])
 
   function ownsPlugin(id) {
     return ownedPluginIds.includes(id)
@@ -168,7 +253,7 @@ export default function PlanCustomizeView({
   }
 
   function continueFromMobileSummary() {
-    setSummaryOpen(true)
+    openSummary()
     startCheckout()
   }
 
@@ -233,12 +318,12 @@ export default function PlanCustomizeView({
 
   return (
     <AuthShell backTo={backTo} onBack={onBack} backLabel="Volver" contentWidth="plans">
-      <section className="animate-fade-in pb-36 lg:pb-0">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(250px,0.8fr)] lg:items-center">
+      <section className="animate-fade-in pb-36 @min-[48rem]:pb-0">
+        <div className="flex flex-col gap-5 @min-[48rem]:grid @min-[48rem]:grid-cols-[minmax(0,1.35fr)_minmax(250px,0.8fr)] @min-[48rem]:items-center">
           <AuthHeader eyebrow={eyebrow} title={title} description={description} layout="desktop-left" />
           {progress}
         </div>
-        <div className="mt-4 grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
+        <div className="mt-4 grid min-w-0 items-start gap-3 @min-[48rem]:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
           <ul className="flex min-w-0 flex-col gap-2">
             {lines.map((plugin) => (
               <li key={plugin.id} className="flex min-w-0 flex-row items-center justify-between gap-2 rounded-xl border border-brand-green/15 bg-brand-white px-3 py-3">
@@ -261,19 +346,7 @@ export default function PlanCustomizeView({
                 {isUnlimited(plugin.id) ? (
                   <span className="ml-auto shrink-0 text-sm font-semibold text-brand-green">Ilimitado</span>
                 ) : plugin.quantity ? (
-                  <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      className="h-9 w-9 rounded-full border border-brand-green/20 font-bold text-brand-green transition-colors touch-manipulation active:bg-brand-green/10 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:text-zinc-300"
-                      onClick={() => setQuantity(plugin, plugin.shown - 1)}
-                      disabled={plugin.shown <= plugin.owned}
-                      aria-label={`Quitar ${plugin.label}`}
-                    >
-                      −
-                    </button>
-                    <span className="w-5 text-center text-sm font-semibold tabular-nums text-brand-green">{plugin.shown}</span>
-                    <button type="button" className="h-9 w-9 rounded-full bg-brand-green font-bold text-brand-white transition-colors touch-manipulation active:bg-[#4d7026]" onClick={() => setQuantity(plugin, plugin.shown + 1)} aria-label={`Agregar ${plugin.label}`}>+</button>
-                  </div>
+                  <QuantityStepper plugin={plugin} onChange={(next) => setQuantity(plugin, next)} />
                 ) : (
                   <button
                     type="button"
@@ -297,41 +370,49 @@ export default function PlanCustomizeView({
               </li>
             ))}
           </ul>
-          {summaryOpen ? (
+          {summaryVisible ? (
             <button
               type="button"
               aria-label="Cerrar resumen de tu plan"
-              className="fixed inset-0 z-40 bg-black/40 lg:hidden"
-              onClick={() => setSummaryOpen(false)}
+              className={`fixed inset-0 z-40 bg-black/40 @min-[48rem]:hidden ${
+                summaryClosing ? 'animate-photo-backdrop-out' : 'animate-photo-backdrop-in'
+              }`}
+              onClick={closeSummary}
             />
           ) : null}
           <aside
             id="plan-summary-sheet"
-            role={summaryOpen ? 'dialog' : undefined}
-            aria-modal={summaryOpen ? true : undefined}
+            role={summaryVisible ? 'dialog' : undefined}
+            aria-modal={summaryVisible ? true : undefined}
             aria-labelledby="plan-summary-title"
-            className={summaryOpen
-              ? 'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[84dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-brand-green/10 bg-brand-white px-4 pt-2 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_32px_rgba(40,54,24,0.18)] lg:sticky lg:inset-x-auto lg:bottom-auto lg:top-4 lg:z-auto lg:max-h-none lg:max-w-none lg:rounded-xl lg:border-brand-green/15 lg:p-3 lg:shadow-none'
-              : 'hidden rounded-xl border border-brand-green/15 bg-brand-white p-3 lg:sticky lg:top-4 lg:block'}
+            {...(summaryVisible ? sheetPointer : {})}
+            style={summaryVisible ? sheetStyle : undefined}
+            className={summaryVisible
+              ? `fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[84dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-brand-green/10 bg-brand-white px-4 pt-2 pb-[max(0.75rem,var(--safe-bottom))] shadow-[0_-8px_32px_rgba(40,54,24,0.18)] touch-pan-y @min-[48rem]:sticky @min-[48rem]:inset-x-auto @min-[48rem]:bottom-auto @min-[48rem]:top-4 @min-[48rem]:z-auto @min-[48rem]:max-h-none @min-[48rem]:max-w-none @min-[48rem]:rounded-xl @min-[48rem]:border-brand-green/15 @min-[48rem]:p-3 @min-[48rem]:shadow-none ${
+                sheetDragging || sheetOffset > 0
+                  ? ''
+                  : summaryClosing ? '@max-[48rem]:animate-address-sheet-out' : '@max-[48rem]:animate-address-sheet-in'
+              }`
+              : 'hidden rounded-xl border border-brand-green/15 bg-brand-white p-3 @min-[48rem]:sticky @min-[48rem]:top-4 @min-[48rem]:block'}
           >
-            {summaryOpen ? (
-              <div className="mb-2 flex justify-center lg:hidden" aria-hidden="true">
-                <span className="h-1 w-12 rounded-full bg-brand-yellow/70" />
+            {summaryVisible ? (
+              <div className="mb-1 flex shrink-0 justify-center py-1.5 @min-[48rem]:hidden" aria-hidden="true">
+                <span className="h-1.5 w-12 rounded-full bg-zinc-400" />
               </div>
             ) : null}
-            <div className={`flex items-center justify-between ${summaryOpen ? 'mb-1' : ''}`}>
+            <div className={`flex items-center justify-between ${summaryVisible ? 'mb-1' : ''}`}>
               <h2
                 id="plan-summary-title"
                 className="font-display text-lg font-bold text-brand-green"
               >
-                {summaryOpen ? 'Tu plan' : 'Jaba'}
+                {summaryVisible ? 'Tu plan' : 'Jaba'}
               </h2>
-              {summaryOpen ? (
+              {summaryVisible ? (
                 <button
                   type="button"
                   aria-label="Cerrar resumen de tu plan"
                   className="flex h-8 w-8 items-center justify-center rounded-full text-brand-carmelita/75 transition-colors hover:bg-brand-green/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
-                  onClick={() => setSummaryOpen(false)}
+                  onClick={closeSummary}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <path d="m18 6-12 12M6 6l12 12" />
@@ -340,25 +421,25 @@ export default function PlanCustomizeView({
               ) : null}
             </div>
             <div
-              data-plan-summary-scroll={summaryOpen ? '' : undefined}
-              className={summaryOpen ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'mt-2'}
+              data-plan-summary-scroll={summaryVisible ? '' : undefined}
+              className={summaryVisible ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'mt-2'}
             >
               {chosen.length ? (
-                <ul className={`flex flex-col ${summaryOpen ? 'divide-y divide-brand-green/10' : 'gap-1.5'}`}>
+                <ul className={`flex flex-col ${summaryVisible ? 'divide-y divide-brand-green/10' : 'gap-1.5'}`}>
                   {chosen.map((line) => {
                     const lineUsd = pluginPeriodUsd(pluginPrices, line.id, billing, line.count)
                     const lineCup = cupFromUsd(lineUsd, rate)
                     return (
                       <li
                         key={line.id}
-                        className={`flex items-start justify-between gap-2 ${summaryOpen ? 'py-2 text-sm' : 'text-xs'}`}
+                        className={`flex items-start justify-between gap-2 ${summaryVisible ? 'py-2 text-sm' : 'text-xs'}`}
                       >
                         <span className="text-brand-carmelita">{line.label}{line.quantity ? ` × ${line.count}` : ''}</span>
                         <span className="text-right">
                           <span className="block font-semibold text-brand-green" style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>
                             <CountingAmount value={lineUsd} currency="USD" fractionDigits={2} fromZero />
                           </span>
-                          {!summaryOpen ? (
+                          {!summaryVisible ? (
                             <span className="block text-xs font-semibold text-brand-carmelita/70">
                               {lineCup == null ? '—' : <CountingAmount value={lineCup} currency="CUP" fractionDigits={0} fromZero />}
                             </span>
@@ -372,27 +453,29 @@ export default function PlanCustomizeView({
               {statusMessage ? <p className="mt-2 text-xs font-semibold text-brand-green">{statusMessage}</p> : null}
               {checkingOut ? (
                 <div ref={checkoutRef} className="mt-3 flex flex-col gap-3">
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-2">
                     {[
-                      { id: 'qvapay', title: 'Factura QvaPay' },
                       { id: 'cup', title: 'Transferencia en CUP' },
+                      { id: 'qvapay', title: 'Factura QvaPay' },
                     ].map((method) => (
-                      <button key={method.id} type="button" onClick={() => { setPaymentMethod(method.id); setCheckout(null) }} className={`rounded-xl border p-3 text-left text-sm font-semibold ${paymentMethod === method.id ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/20' : 'border-brand-green/15 bg-brand-white'}`}>
+                      <button key={method.id} type="button" onClick={() => { setPaymentMethod(method.id); setCheckout(null) }} className={`rounded-xl border p-3 text-left text-sm font-semibold transition-colors ${paymentMethod === method.id ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/20' : 'border-brand-green/15 bg-brand-white'}`}>
                         {method.title}
                       </button>
                     ))}
                   </div>
                   {paymentMethod === 'cup' ? (
-                    <div className="flex flex-col gap-2">
-                      <img src={PAYMENT_QR_IMAGE} alt="Código QR para transferencia en CUP" width={192} height={192} className="h-36 w-36 object-contain" />
-                      <p className="text-xs text-brand-carmelita/80">Tarjeta {PAYMENT_CARD_NUMBER}</p>
-                      <p className="text-xs text-brand-carmelita/80">Teléfono {PAYMENT_PHONE}</p>
+                    <div key="cup" className="flex animate-plan-pay-panel-in flex-col gap-2">
+                      <div className="flex justify-center py-1">
+                        <img src={PAYMENT_QR_IMAGE} alt="Código QR para transferencia en CUP" width={192} height={192} className="h-36 w-36 object-contain" />
+                      </div>
+                      <p className="text-center text-xs text-brand-carmelita/80">Tarjeta {PAYMENT_CARD_NUMBER}</p>
+                      <p className="text-center text-xs text-brand-carmelita/80">Teléfono {PAYMENT_PHONE}</p>
                       <label htmlFor="custom-transfer-id" className="text-xs font-semibold text-brand-green">ID de la transferencia</label>
                       <input id="custom-transfer-id" value={transferId} onChange={(event) => setTransferId(event.target.value)} className="w-full rounded-lg border border-brand-green/20 px-3 py-2 text-sm text-brand-green outline-none" placeholder="Ej. 1234567890" />
                       <Button type="button" className="min-h-10 text-sm" disabled={loading} onClick={pay}>{loading ? 'Guardando…' : cupButtonLabel}</Button>
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-2">
+                    <div key="qvapay" className="flex animate-plan-pay-panel-in flex-col gap-2">
                       {qvapayPlanDiscountPercent > 0 ? (
                         <div>
                           <p className="text-xs font-semibold text-brand-green">
@@ -416,7 +499,7 @@ export default function PlanCustomizeView({
                 </div>
               ) : null}
             </div>
-            {summaryOpen ? (
+            {summaryVisible ? (
               <div className="mt-2 shrink-0 border-t border-brand-green/10 pt-2">
                 <div className="flex items-center justify-between gap-3">
                   <p className="font-display text-base font-bold text-brand-green">Total</p>
@@ -445,7 +528,7 @@ export default function PlanCustomizeView({
                     {totalCup == null ? '—' : <CountingAmount value={totalCup} currency="CUP" fractionDigits={0} />}
                   </p>
                 </div>
-                <div className="mt-3 hidden lg:block">
+                <div className="mt-3 hidden @min-[48rem]:block">
                   <Button type="button" className="w-full" disabled={!chosen.length} onClick={startCheckout}>
                     Ir a pagar
                   </Button>
@@ -458,19 +541,19 @@ export default function PlanCustomizeView({
           <PlanPurchaseSpecialOffer layout="row" className="mt-5 max-w-3xl" title="Oferta especial · junto a tu plan" />
         ) : null}
       </section>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-3 pt-1.5 pb-[max(0.5rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-green/10 bg-brand-white/95 px-3 pt-1.5 pb-[max(0.5rem,var(--safe-bottom))] shadow-[0_-8px_24px_rgba(40,54,24,0.08)] backdrop-blur-md @min-[48rem]:hidden">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
           <button
             type="button"
-            aria-expanded={summaryOpen}
+            aria-expanded={summaryVisible && !summaryClosing}
             aria-controls="plan-summary-sheet"
             className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40"
-            onClick={() => setSummaryOpen(true)}
+            onClick={() => (summaryVisible && !summaryClosing ? closeSummary() : openSummary())}
           >
             <span className="flex items-center gap-1 text-xs font-semibold text-brand-green">
               Tu plan · {chosen.length} {chosen.length === 1 ? 'servicio' : 'servicios'}
               <svg
-                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${summaryOpen ? 'rotate-180' : ''}`}
+                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${summaryVisible && !summaryClosing ? 'rotate-180' : ''}`}
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

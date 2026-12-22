@@ -28,6 +28,10 @@ function customerMensajeriaLabel(order) {
   const feeOk = Number.isFinite(fee)
   const currency = order.delivery_currency || 'CUP'
   const feeCurrency = order.courier_fee_currency || currency
+  if (order.payment_method === 'qvapay') {
+    if (deliveryOk) return formatPrice(delivery, currency)
+    return 'Por definir'
+  }
   if (deliveryOk && feeOk && feeCurrency === currency) return formatPrice(delivery + fee, currency)
   if (deliveryOk && feeOk) return `${formatPrice(delivery, currency)} + ${formatPrice(fee, feeCurrency)}`
   if (deliveryOk) return formatPrice(delivery, currency)

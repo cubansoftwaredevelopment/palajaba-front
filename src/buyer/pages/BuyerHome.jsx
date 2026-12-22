@@ -262,27 +262,19 @@ function CategoryChipRail({ chips }) {
   );
 }
 
-function MarketplaceSlogan() {
+function MarketplaceQvapayButton() {
   return (
-    <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 bg-gradient-to-t from-brand-white via-brand-white/85 to-transparent px-5 pb-12 pt-20">
-      <div className="pointer-events-none min-w-0 max-w-[78%]">
-        <p className="font-script text-[2.5rem] leading-none text-brand-carmelita">Pa' La Jaba</p>
-        <p className="mt-1 text-xs font-semibold leading-snug text-brand-carmelita">
-          El que quiere vender vende, y el que quiere comprar resuelve.
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={() => openExternalUrl("https://www.qvapay.com/register")}
-        aria-label="Crear cuenta en QvaPay"
-        className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-yellow text-brand-carmelita shadow-md touch-manipulation active:scale-95"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <line x1="7" x2="17" y1="17" y2="7" />
-          <polyline points="7 7 17 7 17 17" />
-        </svg>
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={() => openExternalUrl("https://www.qvapay.com/register")}
+      aria-label="Crear cuenta en QvaPay"
+      className="absolute bottom-12 right-5 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-brand-yellow text-brand-carmelita shadow-md touch-manipulation active:scale-95"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <line x1="7" x2="17" y1="17" y2="7" />
+        <polyline points="7 7 17 7 17 17" />
+      </svg>
+    </button>
   );
 }
 
@@ -291,7 +283,7 @@ function BuyerZonePlaceholder() {
     <BuyerShell bleed>
       <div className="relative h-full overflow-hidden bg-brand-green/10">
         <section data-offers-hero className="relative h-[55dvh]">
-          <MarketplaceSlogan />
+          <MarketplaceQvapayButton />
         </section>
       </div>
     </BuyerShell>
@@ -610,12 +602,7 @@ function BuyerHomeContent({ preview = null }) {
     ? sortByPopularity(collectChipProducts(feedChip, visibleSections, directorySections))
     : null;
   const gridProducts = storesOnly ? [] : (selectedProducts ?? flatProducts);
-  const railStores = feedChip.kind === "todo"
-    ? storeChips.slice(0, 4)
-    : feedChip.kind === "tiendas"
-      ? storeChips
-      : [];
-  const railTitle = feedChip.kind === "todo" ? "Tiendas destacadas" : "Tiendas";
+  const railStores = feedChip.kind === "tiendas" ? storeChips : [];
   const hasProducts = (feed?.total_products ?? 0) > 0;
   const hasMoreSections = Boolean(feed?.has_more);
   const searchEmpty =
@@ -709,7 +696,7 @@ function BuyerHomeContent({ preview = null }) {
             provinceId={location.province.id}
             initialBannerId={preview?.bannerId}
           />
-          <MarketplaceSlogan />
+          <MarketplaceQvapayButton />
         </section>
         <button
           type="button"
@@ -825,7 +812,7 @@ function BuyerHomeContent({ preview = null }) {
               animate={{ opacity: 1, y: 0 }}
               transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
             >
-              {railStores.length ? <StoreRail title={railTitle} stores={railStores} /> : null}
+              {railStores.length ? <StoreRail title="Tiendas" stores={railStores} /> : null}
               {storesOnly && !railStores.length ? (
                 <p className="px-4 py-8 text-center text-sm text-brand-carmelita">No hay tiendas en esta zona.</p>
               ) : null}

@@ -158,11 +158,20 @@ function CancelAssignmentButton({ orderId, onDone }) {
   )
 }
 
-function CourierPriceLine({ amount, currency, feeAmount, feeCurrency }) {
+function CourierPriceLine({ amount, currency, feeAmount, feeCurrency, qvaPay = false }) {
   const fee = Number(feeAmount)
   const base = Number(amount)
   if (!Number.isFinite(fee)) return null
   const sameCurrency = !feeCurrency || !currency || feeCurrency === currency
+  if (qvaPay) {
+    const store = sameCurrency && Number.isFinite(base) ? Math.round((base - fee) * 100) / 100 : null
+    return (
+      <p className="col-span-2 text-sm font-semibold text-brand-carmelita" aria-readonly="true">
+        Mensajero {formatPrice(fee, feeCurrency || currency || 'CUP')}
+        {store != null ? ` · Tienda ${formatPrice(store, currency || 'CUP')}` : ''}
+      </p>
+    )
+  }
   const sum = sameCurrency && Number.isFinite(base) ? base + fee : null
   return (
     <p className="col-span-2 text-sm font-semibold text-brand-carmelita" aria-readonly="true">
@@ -668,7 +677,7 @@ export default function SellerOrderDetailModal({
                   }))}
                 />
               </div>
-              <CourierPriceLine amount={parseSellerDeliveryPrice(deliveryPrice, { qvaPay: isQvaOrder })} currency={deliveryCurrency} feeAmount={order.mensajeria?.fee_amount} feeCurrency={order.mensajeria?.fee_currency} />
+              <CourierPriceLine amount={parseSellerDeliveryPrice(deliveryPrice, { qvaPay: isQvaOrder })} currency={deliveryCurrency} feeAmount={order.mensajeria?.fee_amount} feeCurrency={order.mensajeria?.fee_currency} qvaPay={isQvaOrder} />
               <p className={`col-span-2 ${sellerHint}`}>
                 {isQvaOrder ? 'Define el costo de entrega para emitir la factura QvaPay.' : 'Si lo dejas vacío, se guardará como 0.'}
               </p>
@@ -678,7 +687,7 @@ export default function SellerOrderDetailModal({
           {order.delivery_requested && (!isPending || readOnly) && order.delivery_price != null ? (
             <div className={`mt-4 ${sellerAlertSuccess}`}>
               <p>Domicilio: {formatPrice(order.delivery_price, order.delivery_currency ?? 'CUP')}</p>
-              <CourierPriceLine amount={order.delivery_price} currency={order.delivery_currency} feeAmount={order.mensajeria?.fee_amount} feeCurrency={order.mensajeria?.fee_currency} />
+              <CourierPriceLine amount={order.delivery_price} currency={order.delivery_currency} feeAmount={order.mensajeria?.fee_amount} feeCurrency={order.mensajeria?.fee_currency} qvaPay={order.payment_method === 'qvapay'} />
             </div>
           ) : null}
 

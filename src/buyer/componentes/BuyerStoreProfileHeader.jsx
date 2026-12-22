@@ -12,6 +12,7 @@ import BuyerStoreBio from './BuyerStoreBio.jsx'
 import BuyerStoreBannerCover, { storeHasCoverPhoto, StoreLogoCover } from './BuyerStoreBannerCover.jsx'
 import { socialLinkLabel, socialLinkUrl, socialLinksFromProfile } from '../../seller/utils/socialLinks.js'
 import { useLiveLocation } from '../../live/context/LiveLocationContext.jsx'
+import { mapControlButtonClass, mapControlLayout } from '../../map/componentes/mapControlLayout.js'
 import {
   buyerStoreMapModal,
   buyerStoreMapModalBody,
@@ -133,7 +134,7 @@ function StoreSocialModal({ links, onClose }) {
   )
 }
 
-export default function BuyerStoreProfileHeader({ catalog, location = null }) {
+export default function BuyerStoreProfileHeader({ catalog, location = null, preview = false, previewHeight = 0 }) {
   const store = catalog.store
   const photoSrc = resolveMediaUrl(store.profile_photo_url)
   const initials = store.store_name?.trim().slice(0, 2).toUpperCase() || '?'
@@ -161,7 +162,12 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
   const mapSheetProps = useSwipeDownSheet(closeMap, { motion: true })
   const [shareOpen, setShareOpen] = useState(false)
   const [socialOpen, setSocialOpen] = useState(false)
-  const canShare = Boolean(location?.province?.id && location?.municipality?.id && store.store_slug)
+  const canShare = !preview && Boolean(location?.province?.id && location?.municipality?.id && store.store_slug)
+  const storeMapLayout = mapControlLayout({
+    fullscreen: true,
+    top: 'top-[max(2.75rem,calc(10px+var(--safe-top)))]',
+    bottom: 'bottom-[max(10px,var(--safe-bottom))]',
+  })
   const shareUrl = canShare
     ? buildStoreShareUrl(store.store_slug, location, catalog.gestor?.username)
     : ''
@@ -191,20 +197,26 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
 
   return (
     <>
-      <section data-offers-hero className="relative h-[58dvh] min-h-[380px] overflow-hidden bg-brand-green/10">
+      <section
+        data-offers-hero
+        className={`relative overflow-hidden bg-brand-green/10 ${preview ? '' : 'h-[58dvh] min-h-[380px]'}`}
+        style={preview && previewHeight ? { height: previewHeight } : undefined}
+      >
         {showMapBanner ? (
           <div className="absolute inset-0 z-0 overflow-hidden bg-brand-green/10">
             <SellerLocationPreview location={catalog.business_location} banner orbit />
-            <button
-              type="button"
-              onClick={() => {
-                setShowMyLocation(false)
-                setMapOpen(true)
-              }}
-              data-offers-banner=""
-              className="absolute inset-0 block w-full cursor-pointer bg-transparent text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
-              aria-label="Ver ubicación en el mapa"
-            />
+            {preview ? null : (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMyLocation(false)
+                  setMapOpen(true)
+                }}
+                data-offers-banner=""
+                className="absolute inset-0 block w-full cursor-pointer bg-transparent text-left touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
+                aria-label="Ver ubicación en el mapa"
+              />
+            )}
           </div>
         ) : showLogoCover ? (
           <StoreLogoCover fill />
@@ -214,7 +226,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/35 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-brand-white via-brand-white/90 to-transparent px-4 pb-2 pt-16">
           <div className="pointer-events-auto flex items-end justify-between gap-3">
-            {photoSrc ? (
+            {photoSrc && !preview ? (
               <button
                 type="button"
                 onClick={() => setPhotoOpen(true)}
@@ -223,17 +235,22 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
               >
                 <img src={photoSrc} alt="" className="h-full w-full object-cover" />
               </button>
+            ) : photoSrc ? (
+              <div className={buyerStorePageAvatar}>
+                <img src={photoSrc} alt="" className="h-full w-full object-cover" />
+              </div>
             ) : (
               <div className={buyerStorePageAvatar}>
                 <span>{initials}</span>
               </div>
             )}
-            {canShare || hasMap ? (
+            {canShare || hasMap || preview ? (
               <div className="mb-1 flex shrink-0 items-center gap-2">
                 {hasMap ? (
                   <button
                     type="button"
                     onClick={() => {
+                      if (preview) return
                       setShowMyLocation(false)
                       setMapOpen(true)
                     }}
@@ -250,6 +267,15 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
                     onClick={() => setShareOpen(true)}
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-green text-brand-white shadow-sm touch-manipulation"
                   />
+                ) : preview ? (
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-green text-brand-white shadow-sm" aria-hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="18" cy="5" r="3" />
+                      <circle cx="6" cy="12" r="3" />
+                      <circle cx="18" cy="19" r="3" />
+                      <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+                    </svg>
+                  </span>
                 ) : null}
               </div>
             ) : null}
@@ -282,7 +308,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
         </div>
       </section>
 
-      {mapPresent && catalog.business_location ? (
+      {!preview && mapPresent && catalog.business_location ? (
         <BuyerModalPortal>
           <BuyerMotionFrame
             closing={mapClosing}
@@ -307,8 +333,8 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
                   interactive
                   flush
                   viewer={viewer}
-                  compassClassName="left-3 top-[2.75rem]"
-                  pitchClassName="store-map-pitch left-3"
+                  compassClassName={storeMapLayout.compass}
+                  pitchClassName={`store-map-pitch ${storeMapLayout.pitch}`}
                   locateRequest={locateRequest}
                   mapControl={
                     <button
@@ -323,7 +349,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
                       aria-pressed={showMyLocation}
                       aria-label="Mostrar mi ubicación"
                       title="Mostrar mi ubicación"
-                      className={`store-map-locate pointer-events-auto absolute right-3 z-[1300] flex h-11 w-11 items-center justify-center rounded-full border border-brand-green/15 bg-brand-white/95 shadow-lg backdrop-blur touch-manipulation active:scale-95 ${showMyLocation ? 'text-brand-green' : 'text-zinc-500'}`}
+                      className={`store-map-locate pointer-events-auto absolute z-[1300] flex h-11 w-11 items-center justify-center rounded-full border border-brand-green/15 bg-brand-white/95 shadow-lg backdrop-blur touch-manipulation active:scale-95 ${storeMapLayout.locate} ${showMyLocation ? 'text-brand-green' : 'text-zinc-500'}`}
                     >
                       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
                         <circle cx="12" cy="12" r="3.25" fill="currentColor" stroke="none" />
@@ -338,7 +364,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null }) {
                   <button
                     type="button"
                     onClick={closeMap}
-                    className="pointer-events-auto absolute right-3 top-[2.75rem] grid h-11 w-11 place-items-center rounded-xl border border-brand-green/15 bg-brand-white/95 text-brand-carmelita shadow-lg backdrop-blur touch-manipulation active:scale-95"
+                    className={`${mapControlButtonClass} pointer-events-auto ${storeMapLayout.minimize} text-brand-carmelita`}
                     aria-label="Cerrar mapa"
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

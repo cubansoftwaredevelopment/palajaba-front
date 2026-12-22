@@ -120,3 +120,9 @@ export function gestorSetupPath(storeSlug) {
   if (!slug) return '/g'
   return `/g/${encodeURIComponent(slug)}/gestor/setup`
 }
+
+export function gestorResetPath(storeSlug) {
+  const slug = String(storeSlug ?? '').trim()
+  if (!slug) return '/g'
+  return `/g/${encodeURIComponent(slug)}/gestor/recuperar`
+}

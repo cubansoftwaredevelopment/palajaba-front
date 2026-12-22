@@ -15,7 +15,7 @@ function unreadCount(list) {
   return (Array.isArray(list) ? list : []).filter((item) => !item.read_at).length
 }
 
-function publishCustomerNotices(list) {
+export function publishCustomerNotices(list) {
   noticeCache = Array.isArray(list) ? list : []
   noticeListeners.forEach((listener) => listener(noticeCache))
 }

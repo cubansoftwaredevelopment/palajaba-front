@@ -17,12 +17,14 @@ import ForgotPassword from './auth/pages/ForgotPassword'
 import ForgotPasswordOtp from './auth/pages/ForgotPasswordOtp'
 import ForgotPasswordNew from './auth/pages/ForgotPasswordNew'
 import MensajeroLogin from './mensajeros/pages/MensajeroLogin.jsx'
+import MensajeroPasswordReset from './mensajeros/pages/MensajeroPasswordReset.jsx'
 import MensajeroSetup from './mensajeros/pages/MensajeroSetup.jsx'
 import MensajeroPanel from './mensajeros/pages/MensajeroPanel.jsx'
 import MensajeroRouteGuard from './mensajeros/componentes/MensajeroRouteGuard.jsx'
 import GestorRoute from './gestor/componentes/GestorRoute.jsx'
 import GestorLogin from './gestor/pages/GestorLogin.jsx'
 import GestorSetup from './gestor/pages/GestorSetup.jsx'
+import GestorPasswordReset from './gestor/pages/GestorPasswordReset.jsx'
 import GestorPanel from './gestor/pages/GestorPanel.jsx'
 import SellerCompleteProfile from './seller/pages/SellerCompleteProfile.jsx'
 import RegisterEntry from './auth/pages/RegisterEntry'
@@ -78,7 +80,7 @@ if (typeof window !== 'undefined' && new URLSearchParams(window.location.search)
 }
 
 function sellerStaysInStore(pathname) {
-  return pathname === '/tienda' || pathname.startsWith('/tienda/')
+  return pathname === '/tienda' || pathname.startsWith('/tienda/') || pathname === '/oferta-especial'
 }
 
 function RootLayout() {
@@ -226,6 +228,7 @@ const router = createBrowserRouter([
       { path: 'admin/inicio', element: <Navigate to="/admin/estadisticas" replace /> },
       { path: 'g/:storeSlug/gestor', element: <GestorLogin /> },
       { path: 'g/:storeSlug/gestor/setup', element: <GestorSetup /> },
+      { path: 'g/:storeSlug/gestor/recuperar', element: <GestorPasswordReset /> },
       {
         path: 'g/:storeSlug/gestor/panel',
         element: (
@@ -236,6 +239,7 @@ const router = createBrowserRouter([
       },
       { path: 'mensajero/:alias', element: <MensajeroLogin /> },
       { path: 'mensajero/:alias/setup', element: <MensajeroSetup /> },
+      { path: 'mensajero/:alias/recuperar', element: <MensajeroPasswordReset /> },
       {
         path: 'mensajero/:alias/panel',
         element: (

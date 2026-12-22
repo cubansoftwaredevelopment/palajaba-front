@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { updateSellerStorePage, uploadSellerStorePageImage } from '../../auth/api'
 import RichDocContent from '../../buyer/componentes/RichDocContent.jsx'
 import { getSellerToken, updateSellerProfileCache } from '../utils/sellerAuth.js'
 import { EMPTY_STORE_PAGE, STORE_PAGES } from '../utils/storePages.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
-import { sellerAlertError, sellerBtnPrimary, sellerBtnSecondary, sellerHint, sellerModalBody, sellerModalSheet, sellerModalTitle } from './sellerStyles.js'
+import { sellerAlertError, sellerBtnPrimary, sellerBtnSecondary, sellerModalBody, sellerModalSheet, sellerModalTitle } from './sellerStyles.js'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
 import SellerRichTextEditor from './SellerRichTextEditor.jsx'
 
@@ -70,7 +70,25 @@ export default function SellerStorePages({ profile, onUpdated, readOnly = false 
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const [previewOpen, setPreviewOpen] = useState(false)
+  const tabsRef = useRef(null)
   const activePage = STORE_PAGES.find((page) => page.key === pageKey) || STORE_PAGES[0]
+
+  useEffect(() => {
+    const tabs = tabsRef.current
+    if (!tabs) return undefined
+    function onWheel(event) {
+      if (tabs.scrollWidth <= tabs.clientWidth + 1) return
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+      if (!delta) return
+      const next = tabs.scrollLeft + delta
+      const max = tabs.scrollWidth - tabs.clientWidth
+      if ((delta < 0 && tabs.scrollLeft <= 0) || (delta > 0 && tabs.scrollLeft >= max - 1)) return
+      event.preventDefault()
+      tabs.scrollLeft = Math.max(0, Math.min(max, next))
+    }
+    tabs.addEventListener('wheel', onWheel, { passive: false })
+    return () => tabs.removeEventListener('wheel', onWheel)
+  }, [])
 
   const uploadImage = useCallback(async (file) => {
     return uploadSellerStorePageImage(getSellerToken(), file)
@@ -107,13 +125,12 @@ export default function SellerStorePages({ profile, onUpdated, readOnly = false 
 
   return (
     <div className="flex flex-col gap-4">
-      <p className={sellerHint}>
-        Estas páginas aparecen en el pie de tu tienda cuando tienen texto o una imagen.
-      </p>
       <div
+        ref={tabsRef}
         role="tablist"
         aria-label="Páginas de servicio al cliente"
-        className="flex gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        data-swipe-ignore=""
+        className="flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {STORE_PAGES.map((page) => {
           const selected = page.key === pageKey
@@ -147,15 +164,25 @@ export default function SellerStorePages({ profile, onUpdated, readOnly = false 
         onChange={updateDraft}
         uploadImage={uploadImage}
         placeholder={`Escribe ${activePage.label.toLowerCase()}…`}
+        framed={false}
       />
       {error ? <p className={sellerAlertError} role="alert">{error}</p> : null}
       {saved === pageKey ? <p className="text-sm font-semibold text-brand-green">Página guardada.</p> : null}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <button type="button" onClick={() => setPreviewOpen(true)} className={sellerBtnSecondary}>
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setPreviewOpen(true)}
+          className={`${sellerBtnSecondary} !min-h-8 !w-auto !px-3 !py-1.5 !text-xs`}
+        >
           Vista previa
         </button>
-        <button type="button" onClick={savePage} disabled={readOnly || saving} className={sellerBtnPrimary}>
-          {saving ? 'Guardando…' : `Guardar ${activePage.label}`}
+        <button
+          type="button"
+          onClick={savePage}
+          disabled={readOnly || saving}
+          className={`${sellerBtnPrimary} !min-h-8 !w-auto !px-3 !py-1.5 !text-xs`}
+        >
+          {saving ? 'Guardando…' : 'Guardar'}
         </button>
       </div>
       {previewOpen ? (

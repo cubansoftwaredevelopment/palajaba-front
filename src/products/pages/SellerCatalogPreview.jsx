@@ -231,7 +231,7 @@ function SellerCatalogPreviewContent() {
     const normalizedTheme = normalizeCatalogTheme(nextTheme)
     const normalizedPalette = normalizeCatalogPalette(nextPalette, normalizedTheme)
     if (!canCustomizeTheme) {
-      setThemeError('La personalización del catálogo está disponible en el plan Premium.')
+      setThemeError('La personalización del catálogo no está incluida en tu plan.')
       return
     }
 

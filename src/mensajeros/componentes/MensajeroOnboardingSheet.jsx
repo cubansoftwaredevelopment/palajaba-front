@@ -129,7 +129,8 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
       return
     }
     if (photos.length < 1) {
-      setError('Sube al menos una foto del vehículo.')
+      setError('')
+      showError('Sube al menos una foto del vehículo.')
       return
     }
     setSaving(true)

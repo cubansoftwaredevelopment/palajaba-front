@@ -6,7 +6,7 @@ import { customerAccountPath } from '../utils/customerAccountPath.js'
 import { buzzStoredCustomerNotices, showCustomerBrowserNotice } from '../utils/customerNotices.js'
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { fetchMarketplaceProduct } from '../../buyer/api.js'
-import { CUSTOMER_NOTICES_EVENT } from '../../buyer/componentes/BuyerHeaderTools.jsx'
+import { CUSTOMER_NOTICES_EVENT, publishCustomerNotices, upsertCustomerNotice } from '../../buyer/componentes/BuyerHeaderTools.jsx'
 import { needsBuyerOrderAttention } from '../utils/constants.js'
 import { getBuyerLocation } from '../../buyer/utils/buyerLocation.js'
 import { runSectionRefresh } from '../../session/sectionStore'
@@ -332,10 +332,11 @@ export function CustomerAccountProvider({ children }) {
   useEffect(() => {
     if (!token) return undefined
     return connectCustomerEvents(token, (notification) => {
+      upsertCustomerNotice(notification)
       setPaymentNotifications((current) => {
         if (current.some((item) => item.id === notification.id)) return current
         queueMicrotask(() => showCustomerBrowserNotice(notification))
-        setNoticesUnreadTotal((count) => count + 1)
+        if (!notification.read_at) setNoticesUnreadTotal((count) => count + 1)
         return [notification, ...current]
       })
       if (!isCustomerAccountPath(window.location.pathname)) return
@@ -372,6 +373,7 @@ export function CustomerAccountProvider({ children }) {
       setPaymentNotifications((current) =>
         current.map((item) => (item.read_at ? item : { ...item, read_at: now })),
       )
+      setNoticesUnreadTotal(0)
     } catch (cause) {
       setError(getUserFacingMessage(cause, 'No pudimos marcar los avisos como leídos.'))
     }
@@ -404,8 +406,14 @@ export function CustomerAccountProvider({ children }) {
   const unreadNotificationCount = noticesUnreadTotal
 
   useEffect(() => {
+    publishCustomerNotices(paymentNotifications)
     window.dispatchEvent(new Event(CUSTOMER_NOTICES_EVENT))
   }, [paymentNotifications])
+
+  useEffect(() => {
+    if (section !== 'avisos' || !token) return
+    void loadPaymentNotifications({ silent: true })
+  }, [section, token, loadPaymentNotifications])
 
   const hasOrderWarning = ordersAttention || orders.some(needsBuyerOrderAttention)
 

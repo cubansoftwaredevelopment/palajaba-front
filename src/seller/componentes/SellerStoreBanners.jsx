@@ -12,9 +12,8 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import { sellerHasStoreBanners } from '../../subscriptions/utils/constants.js'
 import { guardPlugin, pluginCap } from '../../subscriptions/utils/planPluginGate.js'
-import BuyerStoreBannerCover, { storeBannerAspectClass, storeHasCoverPhoto, StoreLogoCover } from '../../buyer/componentes/BuyerStoreBannerCover.jsx'
-import SellerLocationPreview from './SellerLocationPreview.jsx'
-import { buyerStorePageHeader, buyerStorePageName } from '../../buyer/componentes/buyerStyles.js'
+import { storeBannerAspectClass } from '../../buyer/componentes/BuyerStoreBannerCover.jsx'
+import BuyerStoreProfileHeader from '../../buyer/componentes/BuyerStoreProfileHeader.jsx'
 
 const PREVIEW_MIN_WIDTH = 320
 
@@ -152,7 +151,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
         onChange={handleFileChange}
       />
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5">
         <section className="flex min-w-0 flex-col gap-3" aria-labelledby="store-banners-list-title">
           <div className="flex items-center justify-between gap-3">
             <h3 id="store-banners-list-title" className={sellerLabel}>
@@ -255,9 +254,6 @@ function StoreBannerPreview({ banners, profile }) {
   const frameRef = useRef(null)
   const [maxWidth, setMaxWidth] = useState(PREVIEW_MIN_WIDTH)
   const [widthPx, setWidthPx] = useState(PREVIEW_MIN_WIDTH)
-  const photoSrc = resolveMediaUrl(profile?.profile_photo_url)
-  const initials = profile?.store_name?.trim().slice(0, 2).toUpperCase() || '?'
-  const wide = widthPx >= 640
 
   useEffect(() => {
     const frame = frameRef.current
@@ -277,45 +273,27 @@ function StoreBannerPreview({ banners, profile }) {
 
   const minWidth = Math.min(PREVIEW_MIN_WIDTH, maxWidth)
   const previewWidth = Math.min(Math.max(widthPx, minWidth), maxWidth)
+  const previewHeight = Math.max(
+    Math.round(previewWidth * 1.18),
+    Math.round(380 * (previewWidth / 443)),
+  )
+  const catalog = {
+    store: {
+      store_name: profile?.store_name || 'Tu tienda',
+      profile_photo_url: profile?.profile_photo_url,
+      store_slug: profile?.store_slug,
+    },
+    banners,
+    business_location: profile?.business_location,
+    business_area: profile?.business_area,
+    biography: profile?.biography,
+    social_links: profile?.social_links,
+  }
 
   return (
     <div ref={frameRef} className="flex w-full flex-col gap-3">
-      <div className="mx-auto w-full" style={{ maxWidth: previewWidth }}>
-        <section className={`${buyerStorePageHeader} !mx-0 !w-full`}>
-          {storeHasCoverPhoto(banners) ? (
-            <BuyerStoreBannerCover banners={banners} />
-          ) : profile?.business_location ? (
-            <div className={`relative z-0 block w-full overflow-hidden bg-brand-green/10 ${storeBannerAspectClass}`} aria-hidden="true">
-              <SellerLocationPreview location={profile.business_location} banner orbit />
-              <span className="pointer-events-none absolute bottom-14 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[0.65rem] font-bold text-brand-green shadow-sm">
-                Ver mapa
-              </span>
-            </div>
-          ) : (
-            <StoreLogoCover />
-          )}
-          <div className={`relative z-10 pb-5 ${wide ? 'px-5' : 'px-4'}`}>
-            <div className={`flex items-center justify-between gap-3 ${wide ? '-mt-12' : '-mt-10'}`}>
-              <div
-                className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-zinc-100 font-display font-bold text-zinc-500 shadow-[0_4px_16px_rgba(15,23,42,0.18)] ${
-                  wide ? 'h-24 w-24 text-xl' : 'h-20 w-20 text-lg'
-                }`}
-              >
-                {photoSrc ? (
-                  <img src={photoSrc} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <span>{initials}</span>
-                )}
-              </div>
-              <div className="mb-1 flex shrink-0 items-center" aria-hidden>
-                <span className="inline-flex h-10 items-center rounded-full bg-brand-green px-4 text-sm font-bold text-white shadow-[0_4px_14px_rgba(89,128,44,0.28)]">
-                  Compartir
-                </span>
-              </div>
-            </div>
-            <h4 className={`${buyerStorePageName} mt-3`}>{profile?.store_name || 'Tu tienda'}</h4>
-          </div>
-        </section>
+      <div className="mx-auto w-full overflow-hidden rounded-2xl" style={{ maxWidth: previewWidth }}>
+        <BuyerStoreProfileHeader catalog={catalog} preview previewHeight={previewHeight} />
       </div>
       <label className="flex items-center gap-3">
         <span className="shrink-0 text-xs font-semibold text-brand-carmelita/80">{previewWidth} px</span>

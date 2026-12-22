@@ -85,7 +85,7 @@ export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
   }
 
   return (
-    <SellerSection label="Cuenta QvaPay" hint="Los pagos se retienen hasta que el cliente acepte la entrega o venza el plazo de revisión de 48 horas.">
+    <SellerSection>
       <form onSubmit={save} className="flex flex-col gap-3">
         <label htmlFor="qvapay-username" className={sellerLabel}>Usuario QvaPay</label>
         <input id="qvapay-username" value={username} onChange={(event) => setUsername(event.target.value)} className={sellerInput} placeholder="Tu usuario de QvaPay" autoComplete="off" disabled={readOnly || loading || saving} />

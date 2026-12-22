@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AuthHeader from '../../auth/componentes/AuthHeader.jsx'
 import PasswordField from '../../auth/componentes/PasswordField.jsx'
 import Button from '../../shared/componentes/Button.jsx'
@@ -18,6 +18,8 @@ import {
 export default function MensajeroLogin() {
   const { alias } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  const resetNotice = location.state?.notice
   const username = String(alias || '').trim().toLowerCase()
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -91,8 +93,12 @@ export default function MensajeroLogin() {
       <AuthHeader titleId="mensajero-login-title" title="Mensajero" description={ready ? `Entra con el alias ${username}` : 'Revisando tu acceso…'} />
       {ready ? (
         <form className="space-y-4" noValidate onSubmit={handleSubmit}>
+          {resetNotice ? <p role="status" className="text-sm font-semibold text-brand-green">{resetNotice}</p> : null}
           <PasswordField id="mensajero-password" label="Contraseña" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required={false} />
           <Button type="submit" disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</Button>
+          <Link to={`/mensajero/${encodeURIComponent(username)}/recuperar`} className="block text-center text-sm font-semibold text-brand-green underline-offset-2 hover:underline">
+            ¿Olvidaste tu contraseña?
+          </Link>
         </form>
       ) : null}
     </MensajeroEntrySheet>

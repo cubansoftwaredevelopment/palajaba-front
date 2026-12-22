@@ -1,9 +1,9 @@
 export default function AuthHeader({ eyebrow, title, description, layout = 'center', titleId }) {
   const alignment =
-    layout === 'desktop-left' ? 'text-center lg:text-left' : 'text-center'
+    layout === 'desktop-left' ? 'text-center @min-[48rem]:text-left' : 'text-center'
 
   return (
-    <header className={`mb-6 sm:mb-8 ${alignment}`}>
+    <header className={`mb-6 overflow-visible sm:mb-8 ${alignment}`}>
       {eyebrow && (
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-brand-carmelita">
           {eyebrow}

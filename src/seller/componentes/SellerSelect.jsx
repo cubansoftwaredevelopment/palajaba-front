@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { sellerFocusRing, sellerInput, sellerModalInput } from './sellerStyles.js'
 
 export default function SellerSelect({
@@ -11,6 +12,8 @@ export default function SellerSelect({
   modal = false,
   dropdownZIndex = 220,
   ariaLabel,
+  iconOnly = false,
+  className = '',
 }) {
   const listId = useId()
   const rootRef = useRef(null)
@@ -23,6 +26,7 @@ export default function SellerSelect({
   const selectedIndex = options.findIndex((option) => option.value === value)
   const selected = selectedIndex >= 0 ? options[selectedIndex] : null
   const inputClassName = modal ? sellerModalInput : sellerInput
+  const reduced = useReducedMotion()
 
   useEffect(() => {
     if (!open) return undefined
@@ -36,7 +40,7 @@ export default function SellerSelect({
       setPanelStyle({
         position: 'fixed',
         left: rect.left,
-        width: rect.width,
+        width: iconOnly ? Math.max(rect.width, 176) : rect.width,
         zIndex: dropdownZIndex,
         ...(openUp
           ? { bottom: window.innerHeight - rect.top + 4 }
@@ -51,7 +55,7 @@ export default function SellerSelect({
       window.removeEventListener('resize', updatePosition)
       window.removeEventListener('scroll', updatePosition, true)
     }
-  }, [open, dropdownZIndex])
+  }, [open, dropdownZIndex, iconOnly])
 
   useEffect(() => {
     if (!open) return undefined
@@ -114,29 +118,47 @@ export default function SellerSelect({
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={handleTriggerKeyDown}
-        className={`${inputClassName} flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60 ${sellerFocusRing}`}
+        className={`${iconOnly ? 'grid h-8 w-8 place-items-center rounded-lg text-brand-green' : `${inputClassName} flex items-center justify-between gap-2 text-left`} disabled:cursor-not-allowed disabled:opacity-60 ${sellerFocusRing} ${className}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel || selected?.label}
       >
-        <span className={selected ? 'font-semibold text-brand-green' : 'text-brand-carmelita/70'}>
-          {selected?.label ?? 'Seleccionar…'}
-        </span>
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className={`shrink-0 text-brand-carmelita/70 transition-transform ${open ? 'rotate-180' : ''}`}
-          aria-hidden
-        >
-          <path
-            fillRule="evenodd"
-            d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-            clipRule="evenodd"
-          />
-        </svg>
+        {iconOnly ? (
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={selected?.value ?? 'empty'}
+              className="grid place-items-center"
+              initial={reduced ? false : { opacity: 0, scale: 0.55, rotate: -18 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.55, rotate: 18 }}
+              transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 28 }}
+            >
+              {selected?.icon ?? <span className="text-xs font-semibold">{selected?.label ?? '…'}</span>}
+            </motion.span>
+          </AnimatePresence>
+        ) : (
+          <>
+            <span className={`flex min-w-0 items-center gap-2 ${selected ? 'font-semibold text-brand-green' : 'text-brand-carmelita/70'}`}>
+              {selected?.icon}
+              <span className="truncate">{selected?.label ?? 'Seleccionar…'}</span>
+            </span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className={`shrink-0 text-brand-carmelita/70 transition-transform ${open ? 'rotate-180' : ''}`}
+              aria-hidden
+            >
+              <path
+                fillRule="evenodd"
+                d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </>
+        )}
       </button>
 
       {open && panelStyle
@@ -160,10 +182,11 @@ export default function SellerSelect({
                   aria-selected={isSelected}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => choose(option)}
-                  className={`flex w-full px-3 py-2 text-left text-sm text-brand-green touch-manipulation ${
+                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-brand-green touch-manipulation ${
                     active || isSelected ? 'bg-brand-green/10' : 'active:bg-brand-yellow/15'
                   } ${isSelected ? 'font-semibold' : ''}`}
                 >
+                  {option.icon}
                   {option.label}
                 </button>
               </li>

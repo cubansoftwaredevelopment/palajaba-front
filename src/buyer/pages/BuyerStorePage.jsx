@@ -117,7 +117,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
     currencyKey: feedCurrencies.join(","),
     gestor: gestorUsername || "",
   };
-  const { snapshot, commit, skipInitialRef } = useSectionSnapshot(
+  const { snapshot, commit } = useSectionSnapshot(
     "customer",
     `marketplace-store:${storeSlug}:${gestorUsername || ""}`,
   );
@@ -130,8 +130,8 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
   const [loadError, setLoadError] = useState(null);
   const isGestorCatalog = Boolean(gestorUsername);
 
-  const loadCatalog = useCallback(async () => {
-    setLoading(true);
+  const loadCatalog = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setLoadError(null);
 
     try {
@@ -196,8 +196,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
   ]);
 
   useEffect(() => {
-    if (skipInitialRef.current && cachedCatalog) return;
-    loadCatalog();
+    loadCatalog({ silent: Boolean(cachedCatalog) });
   }, [loadCatalog]);
 
   const catalogCategories = useMemo(

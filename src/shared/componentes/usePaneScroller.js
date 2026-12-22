@@ -81,10 +81,8 @@ export function usePaneScroller(panes, { swipe = false, paneAttr = '', rowSelect
           if (rowSelector && node.closest(rowSelector)) return true
           const style = getComputedStyle(node)
           const overflowX = style.overflowX
-          const scrollsX = (overflowX === 'auto' || overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 1
-          const overflowY = style.overflowY
-          const scrollsY = (overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1
-          if (scrollsX && !scrollsY) {
+          const scrollsX = (overflowX === 'auto' || overflowX === 'scroll' || overflowX === 'overlay') && node.scrollWidth > node.clientWidth + 1
+          if (scrollsX) {
             const maxScrollLeft = node.scrollWidth - node.clientWidth
             const canScrollLeft = node.scrollLeft > 1
             const canScrollRight = node.scrollLeft < maxScrollLeft - 1

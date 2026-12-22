@@ -20,13 +20,17 @@ export default function PlanPriceBlock({ price, usdEquivalent, qvapayUsd, heroCl
         {showQvapay ? (
           <span className="mb-0.5 block text-[0.65rem] font-bold uppercase tracking-[0.08em] text-brand-green">Con QvaPay</span>
         ) : null}
-        <CountingAmount value={heroValue} currency={heroCurrency} fractionDigits={showQvapay ? 2 : amountDigits(heroValue)} />
-        <span className="ml-1 text-xs font-semibold text-brand-carmelita/80">/{price.label}</span>
+        <span className="inline-flex items-baseline whitespace-nowrap">
+          <CountingAmount value={heroValue} currency={heroCurrency} fractionDigits={showQvapay ? 2 : amountDigits(heroValue)} />
+          <span className="ml-1 text-xs font-semibold text-brand-carmelita/80">/{price.label}</span>
+        </span>
       </span>
       {showQvapay ? (
         <span className="mt-1 block text-sm font-semibold text-brand-carmelita/75">
-          <CountingAmount value={cupAmount} currency="CUP" fractionDigits={amountDigits(cupAmount)} />
-          <span className="ml-1 text-xs">/{price.label}</span>
+          <span className="inline-flex items-baseline whitespace-nowrap">
+            <CountingAmount value={cupAmount} currency="CUP" fractionDigits={amountDigits(cupAmount)} />
+            <span className="ml-1 text-xs">/{price.label}</span>
+          </span>
         </span>
       ) : null}
       {!showQvapay && usdEquivalent != null ? (

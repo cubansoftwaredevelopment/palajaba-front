@@ -128,7 +128,7 @@ export default function RegisterPayment() {
     <>
     <AuthShell backTo="/registro/planes" backLabel="Plan" contentWidth="narrow">
       <section className="animate-fade-in" aria-labelledby="payment-title">
-        <div className={"grid gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(240px,0.8fr)] sm:items-center"}>
+        <div className="flex flex-col gap-5 @min-[48rem]:grid @min-[48rem]:grid-cols-[minmax(0,1.2fr)_minmax(240px,0.8fr)] @min-[48rem]:items-center">
           <AuthHeader
             eyebrow="Crear cuenta"
             title="Paga tu plan"

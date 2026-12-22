@@ -9,7 +9,7 @@ import {
   shareWithSystem,
 } from '../../buyer/utils/buyerShare.js'
 import { GroupedAreaPowers } from '../../shared/componentes/LocationPower.jsx'
-import { areaKey } from '../../shared/utils/businessArea.js'
+import { areaKey, storeServiceAreas } from '../../shared/utils/businessArea.js'
 import { getPublicShareUrl } from '../../seller/utils/storeShare.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
@@ -34,14 +34,15 @@ function salesAreaKey(area) {
   return `${provinceId}:${municipalityId}`
 }
 
-function productSalesAreas(product) {
+function productSalesAreas(product, storeAreas) {
   const areas = product?.sales_areas
-  if (!Array.isArray(areas)) return []
-  return areas.filter((area) => salesAreaKey(area))
+  const own = Array.isArray(areas) ? areas.filter((area) => salesAreaKey(area)) : []
+  if (own.length) return own
+  return (storeAreas || []).filter((area) => salesAreaKey(area))
 }
 
-function intersectSalesLocations(products) {
-  const lists = products.map(productSalesAreas)
+function intersectSalesLocations(products, storeAreas) {
+  const lists = products.map((product) => productSalesAreas(product, storeAreas))
   if (!lists.length || lists.some((areas) => areas.length === 0)) return []
 
   let shared = new Set(lists[0].map(salesAreaKey))
@@ -99,11 +100,14 @@ export default function ShareSelectedProductsModal({
     [products],
   )
   const locations = useMemo(() => {
-    const shared = intersectSalesLocations((products ?? []).filter((product) => product?.id))
+    const shared = intersectSalesLocations(
+      (products ?? []).filter((product) => product?.id),
+      storeServiceAreas(profile),
+    )
     const provinceId = chooseSharedProvinceId(shared, profile?.business_area?.province_id)
     if (!provinceId) return shared
     return shared.filter((location) => location.province.id === provinceId)
-  }, [products, profile?.business_area?.province_id])
+  }, [products, profile])
   const locationsKey = locations.map((location) => areaKey({
     province_id: location.province.id,
     municipality_id: location.municipality.id,

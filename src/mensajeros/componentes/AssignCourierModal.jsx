@@ -18,9 +18,11 @@ import {
   buildCourierBatchPayload,
   courierAssignmentError,
   courierPayChoices,
+  qvapayDeliverySplit,
   resolveCourierPayVia,
 } from '../utils/courierQvaPay.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
+import { formatPrice } from '../../shared/utils/money.js'
 
 export default function AssignCourierModal({ orders, onClose: requestClose, onDone }) {
   const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
@@ -144,6 +146,8 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
                 const fee = fees[order.id]
                 const payChoices = courierPayChoices(order, messenger)
                 const payVia = resolveCourierPayVia(order, messenger, fee.pay_via)
+                const split = payVia === 'qvapay' ? qvapayDeliverySplit(order, fee.fee_amount) : null
+                const currency = order.delivery_currency || fee.fee_currency || 'CUP'
                 return (
                   <fieldset key={order.id} className="space-y-2 rounded-2xl border border-brand-green/12 p-3">
                     <legend className="px-1 text-sm font-semibold text-brand-carmelita">#{order.id.slice(-6).toUpperCase()}</legend>
@@ -159,17 +163,45 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
                         })}
                       />
                     ) : null}
-                    <input className={sellerInput} required type="number" min="0" step="0.01" placeholder="Monto" value={fee.fee_amount} onChange={(event) => updateFee(order.id, { fee_amount: event.target.value })} />
                     {payVia === 'qvapay' ? (
-                      <p className="text-sm text-brand-carmelita">Moneda: {order.delivery_currency || fee.fee_currency}</p>
+                      <>
+                        <p className="text-sm text-brand-carmelita">
+                          Cobrado al cliente: {formatPrice(order.delivery_price, currency)}
+                        </p>
+                        <label className="block text-sm font-semibold text-brand-carmelita" htmlFor={`courier-fee-${order.id}`}>
+                          Parte del mensajero
+                        </label>
+                        <input
+                          id={`courier-fee-${order.id}`}
+                          className={sellerInput}
+                          required
+                          type="number"
+                          min="0"
+                          max={order.delivery_price ?? undefined}
+                          step="0.01"
+                          placeholder="Parte del mensajero"
+                          value={fee.fee_amount}
+                          onChange={(event) => updateFee(order.id, { fee_amount: event.target.value })}
+                        />
+                        <p className="text-sm text-brand-carmelita">
+                          Parte de la tienda: {split?.store != null && !split.error ? formatPrice(split.store, currency) : '—'}
+                        </p>
+                        <p className="text-sm text-brand-carmelita">Moneda: {currency}</p>
+                        {fee.fee_amount !== '' && split?.error ? (
+                          <p className="text-sm font-semibold text-red-700">{split.error}</p>
+                        ) : null}
+                      </>
                     ) : (
-                      <SellerFilterDropdown
-                        label="Moneda"
-                        placeholder="Moneda"
-                        options={FEE_CURRENCIES}
-                        value={fee.fee_currency}
-                        onChange={(value) => { if (value) updateFee(order.id, { fee_currency: value }) }}
-                      />
+                      <>
+                        <input className={sellerInput} required type="number" min="0" step="0.01" placeholder="Monto" value={fee.fee_amount} onChange={(event) => updateFee(order.id, { fee_amount: event.target.value })} />
+                        <SellerFilterDropdown
+                          label="Moneda"
+                          placeholder="Moneda"
+                          options={FEE_CURRENCIES}
+                          value={fee.fee_currency}
+                          onChange={(value) => { if (value) updateFee(order.id, { fee_currency: value }) }}
+                        />
+                      </>
                     )}
                   </fieldset>
                 )

@@ -42,8 +42,8 @@ const SWIPE_FLICK = 0.65
 const SWIPE_IGNORE =
   'button, a, input, textarea, select, label, [role="slider"], [draggable="true"], .maplibregl-map, [data-swipe-ignore]'
 
-function swipeEnabled() {
-  return window.matchMedia(SWIPE_MEDIA).matches
+function swipeEnabled(media = SWIPE_MEDIA) {
+  return window.matchMedia(media).matches
 }
 
 function scrollable(element) {
@@ -98,8 +98,13 @@ export function useSwipeDownSheet(onDismiss, options = {}) {
     return () => node.removeEventListener('touchmove', blockScroll)
   }, [node])
 
+  const swipeMedia = options.media || SWIPE_MEDIA
+  const swipeForced = options.enabled
+
   const onPointerDown = useCallback((event) => {
-    if (!swipeEnabled() || event.pointerType === 'mouse' || event.button !== 0) return
+    if (swipeForced === false) return
+    if (swipeForced !== true && !swipeEnabled(swipeMedia)) return
+    if (event.pointerType === 'mouse' || event.button !== 0) return
     const sheet = event.currentTarget
     const target = event.target
     if (!(target instanceof Element)) return
@@ -116,7 +121,7 @@ export function useSwipeDownSheet(onDismiss, options = {}) {
       active: false,
       scroller,
     }
-  }, [])
+  }, [swipeForced, swipeMedia])
 
   const onPointerMove = useCallback((event) => {
     const drag = dragRef.current

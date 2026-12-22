@@ -6,6 +6,7 @@ import AuthShell from '../componentes/AuthShell.jsx'
 import PasswordField from '../componentes/PasswordField.jsx'
 import Button from '../../shared/componentes/Button.jsx'
 import { completePasswordReset } from '../api.js'
+import { alertErrorClass } from '../componentes/formStyles.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
 export default function ForgotPasswordNew() {

@@ -53,6 +53,7 @@ import { requestSellerProductsRefresh, SELLER_PRODUCTS_REFRESH_EVENT } from '../
 import {
   connectSellerEvents,
   OPEN_SELLER_NOTIFICATIONS_EVENT,
+  SELLER_LIVE_NOTIFICATION_EVENT,
   SELLER_NOTIFICATIONS_CHANGED_EVENT,
   startSellerPush,
   stopSellerPush,
@@ -398,6 +399,7 @@ export default function SellerLayout() {
     }
     const stopEvents = token
       ? connectSellerEvents(token, (notification) => {
+          window.dispatchEvent(new CustomEvent(SELLER_LIVE_NOTIFICATION_EVENT, { detail: notification }))
           if (!notification.read_at) {
             setNotificationCount((count) => {
               const next = count + 1

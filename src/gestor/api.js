@@ -24,6 +24,34 @@ export function gestorSetup({ setup_token, password, phone }) {
   });
 }
 
+export function startGestorPasswordReset({ store_name, username }) {
+  return request("/api/gestores/password-reset/start", {
+    method: "POST",
+    body: JSON.stringify({ store_name, username }),
+  });
+}
+
+export function resendGestorPasswordReset(challengeId) {
+  return request("/api/gestores/password-reset/otp/resend", {
+    method: "POST",
+    body: JSON.stringify({ challenge_id: challengeId }),
+  });
+}
+
+export function confirmGestorPasswordReset(challengeId, code) {
+  return request("/api/gestores/password-reset/otp/confirm", {
+    method: "POST",
+    body: JSON.stringify({ challenge_id: challengeId, code }),
+  });
+}
+
+export function completeGestorPasswordReset(challengeId, password) {
+  return request("/api/gestores/password-reset/complete", {
+    method: "POST",
+    body: JSON.stringify({ challenge_id: challengeId, password }),
+  });
+}
+
 export function fetchGestorMe(token) {
   return request("/api/gestores/me", {
     headers: {

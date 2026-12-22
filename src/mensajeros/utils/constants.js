@@ -24,6 +24,11 @@ export function mensajeriaPrice(order) {
   const deliveryCurrency = order?.delivery_currency || null
   const feeOk = Number.isFinite(fee)
   const deliveryOk = Number.isFinite(delivery)
+  if (order?.payment_method === 'qvapay' || order?.pay_via === 'qvapay') {
+    if (feeOk) return { amount: fee, currency: feeCurrency || deliveryCurrency || 'CUP' }
+    if (deliveryOk) return { amount: delivery, currency: deliveryCurrency || 'CUP' }
+    return null
+  }
   if (feeOk && deliveryOk && feeCurrency && deliveryCurrency && feeCurrency === deliveryCurrency) {
     return { amount: fee + delivery, currency: feeCurrency }
   }

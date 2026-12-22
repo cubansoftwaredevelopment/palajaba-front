@@ -17,7 +17,7 @@ import { useSellerReadOnly } from '../componentes/sellerReadOnly.js'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import LoadMoreSentinel from '../../shared/componentes/LoadMoreSentinel.jsx'
-import { sellerBtnPrimaryCompact, sellerChip, sellerFocusRing, sellerPageWrap, sellerSectionGap } from '../componentes/sellerStyles.js'
+import { sellerBtnPrimary, sellerBtnPrimaryCompact, sellerChip, sellerFocusRing, sellerPageWrap, sellerSectionGap } from '../componentes/sellerStyles.js'
 import {
   createSellerManualOrder,
   deleteSellerOrder,
@@ -331,7 +331,11 @@ export default function SellerOrders() {
     const completed = []
 
     for (const order of orders) {
-      if (order.status === 'completed' || order.status === 'cancelled') {
+      const qvaStillOpen = order.payment_method === 'qvapay'
+        && order.qvapay?.payment_status === 'paid'
+        && order.qvapay?.release_status !== 'released'
+        && order.status === 'completed'
+      if (order.status === 'cancelled' || (order.status === 'completed' && !qvaStillOpen)) {
         completed.push(order)
       } else {
         pending.push(order)
@@ -674,7 +678,7 @@ export default function SellerOrders() {
         action={readOnly ? null : (
           <button
             type="button"
-            className={sellerBtnPrimaryCompact}
+            className={`${sellerBtnPrimary} w-full`}
             onClick={() => { if (!guardPlugin(profile, 'manual_orders', navigate)) setManualOrderOpen(true) }}
           >
             Registrar venta

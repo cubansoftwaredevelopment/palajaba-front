@@ -10,28 +10,35 @@ import {
 import { createAppMap, flyMapToLocation } from '../../map/componentes/createAppMap.js'
 import { MapErrorBoundary } from '../../map/componentes/MapErrorBoundary.jsx'
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
+import { mapControlButtonClass, mapControlLayout } from '../../map/componentes/mapControlLayout.js'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
 import SellerModalPortal from './SellerModalPortal.jsx'
 
-const mapControlButton =
-  'grid h-8 w-8 place-items-center rounded-full border border-brand-green/15 bg-white text-brand-green shadow-sm touch-manipulation active:bg-brand-green/8 disabled:opacity-50'
-
 function LocationMapModalView({ initialLocation, onConfirm, onClose: requestClose }) {
-  const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
-  const mapRef = useRef(null)
-  const mapInstanceRef = useRef(null)
-  const markerRef = useRef(null)
   const selectedRef = useRef(
     initialLocation
       ? { lat: initialLocation.lat, lng: initialLocation.lng, label: initialLocation.label ?? '' }
       : null,
   )
-  const [hasPoint, setHasPoint] = useState(Boolean(initialLocation))
+
+  function finish() {
+    if (selectedRef.current) {
+      onConfirm(selectedRef.current)
+      return
+    }
+    requestClose()
+  }
+
+  const { dismiss: onClose, closing, sheetProps } = useSellerSheet(finish)
+  const mapRef = useRef(null)
+  const mapInstanceRef = useRef(null)
+  const markerRef = useRef(null)
   const [expanded, setExpanded] = useState(false)
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
   const [mapApi, setMapApi] = useState(null)
   const placeMarkerRef = useRef(null)
+  const controlLayout = mapControlLayout({ fullscreen: expanded })
 
   placeMarkerRef.current = (lat, lng) => {
     const map = mapInstanceRef.current
@@ -41,7 +48,6 @@ function LocationMapModalView({ initialLocation, onConfirm, onClose: requestClos
       lng,
       label: selectedRef.current?.label ?? '',
     }
-    setHasPoint(true)
     if (markerRef.current) {
       markerRef.current.setLngLat([lng, lat])
     } else {
@@ -105,11 +111,6 @@ function LocationMapModalView({ initialLocation, onConfirm, onClose: requestClos
     }
   }, [onClose])
 
-  function handleConfirm() {
-    if (!selectedRef.current) return
-    onConfirm(selectedRef.current)
-  }
-
   async function useMyLocation() {
     setLocating(true)
     setLocationError('')
@@ -135,66 +136,46 @@ function LocationMapModalView({ initialLocation, onConfirm, onClose: requestClos
         overlayClassName={`fixed inset-0 z-[500] flex bg-black/40 ${expanded ? '' : 'items-end justify-center sm:items-center sm:p-4'}`}
         panelClassName={`flex w-full min-w-0 flex-col overflow-hidden bg-brand-white ${expanded ? 'h-dvh max-h-dvh rounded-none' : 'h-[min(88dvh,760px)] max-w-5xl rounded-t-2xl border border-brand-green/12 shadow-xl sm:rounded-2xl'}`}
       >
-          <div className={`relative z-20 flex shrink-0 items-center gap-2 border-b border-brand-green/8 bg-brand-white px-3 py-2 ${expanded ? 'pt-[max(0.5rem,var(--safe-top))]' : ''}`}>
-            <button
-              type="button"
-              onClick={onClose}
-              className={mapControlButton}
-              aria-label="Cerrar mapa"
-              title="Cerrar"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
-            <h2 id="map-modal-title" className="min-w-0 flex-1 font-display text-sm font-bold leading-tight text-brand-green">
-              Ubicación del negocio
-            </h2>
-            <button
-              type="button"
-              onClick={useMyLocation}
-              disabled={locating}
-              className={mapControlButton}
-              aria-label="Usar mi ubicación"
-              title="Usar mi ubicación"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M12 21s7-4.5 7-11a7 7 0 1 0-14 0c0 6.5 7 11 7 11Z" />
-                <circle cx="12" cy="10" r="2.5" />
-              </svg>
-            </button>
+          <h2 id="map-modal-title" className="sr-only">
+            Ubicación del negocio
+          </h2>
+          <div className="relative z-0 min-h-0 flex-1">
+            <div ref={mapRef} className="h-full w-full" />
+            <MapViewControls
+              map={mapApi}
+              compassClassName={controlLayout.compass}
+              pitchClassName={controlLayout.pitch}
+            />
             <button
               type="button"
               onClick={() => setExpanded((value) => !value)}
-              className={mapControlButton}
+              className={`${mapControlButtonClass} ${controlLayout.minimize}`}
               aria-label={expanded ? 'Reducir a modal' : 'Ampliar a pantalla completa'}
               title={expanded ? 'Reducir a modal' : 'Ampliar a pantalla completa'}
             >
               {expanded ? (
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m12-6h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4m12-6v4a2 2 0 0 1-2 2h-4" /></svg>
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4l6 6m-5-1 5 1-1-5M20 20l-6-6m5 1-5-1 1 5" /></svg>
               ) : (
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" /></svg>
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" /></svg>
               )}
             </button>
-          </div>
-
-          <div className="relative z-0 min-h-0 flex-1">
-            <div ref={mapRef} className="h-full w-full" />
-            <MapViewControls map={mapApi} />
-          </div>
-
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-brand-green/8 px-3 py-2">
-            {locationError ? (
-              <p className="min-w-0 flex-1 text-xs text-brand-carmelita" role="alert">{locationError}</p>
-            ) : null}
             <button
               type="button"
-              onClick={handleConfirm}
-              disabled={!hasPoint}
-              className="h-8 shrink-0 rounded-full bg-brand-green px-3.5 text-xs font-semibold text-white touch-manipulation disabled:opacity-50"
+              onClick={useMyLocation}
+              disabled={locating}
+              className={`${mapControlButtonClass} ${controlLayout.locate}`}
+              aria-label="Usar mi ubicación"
+              title="Usar mi ubicación"
             >
-              Confirmar
+              <svg viewBox="0 0 24 24" className={`h-5 w-5 ${locating ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+                <circle cx="12" cy="12" r="8" />
+              </svg>
             </button>
+            {locationError ? (
+              <p className="absolute bottom-[3.75rem] left-[3.75rem] right-[3.75rem] z-[1000] rounded-lg bg-white/95 px-3 py-2 text-xs text-brand-carmelita shadow" role="alert">{locationError}</p>
+            ) : null}
           </div>
       </SellerMotionSheet>
     </SellerModalPortal>

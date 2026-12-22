@@ -201,9 +201,9 @@ export default function DevicePermissions({ heading = true, onNotificationGrante
       {heading ? (
         <h2 id="device-permissions-title" className="mb-4 font-script text-3xl leading-[1.15] text-brand-carmelita">Permisos</h2>
       ) : null}
-      <ul className="space-y-3">
+      <ul className="divide-y divide-neutral-300">
         {rows.map((row) => (
-          <li key={row.id} className="flex items-center justify-between gap-3">
+          <li key={row.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
             <span className="text-sm font-semibold text-brand-carmelita">{row.label}</span>
             <PermissionSwitch
               on={row.value === 'granted'}

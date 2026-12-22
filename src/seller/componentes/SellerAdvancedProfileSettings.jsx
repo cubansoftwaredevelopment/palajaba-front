@@ -11,6 +11,7 @@ import {
   sellerBtnSecondary,
   sellerFocusRing,
   sellerHint,
+  sellerInput,
   sellerInputBare,
   sellerInputPrefix,
   sellerInputPrefixWrap,
@@ -47,14 +48,17 @@ function isValidEmail(value) {
   return email.includes('@') && email.split('@')[1]?.includes('.')
 }
 
-function CollapsibleSection({ title, open, onToggle, children }) {
+function CollapsibleSection({ title, open, onToggle, first = false, last = false, children }) {
+  const shellRadius = `${first ? 'rounded-t-2xl' : ''} ${last ? 'rounded-b-2xl' : ''}`
+  const headerRadius = `${first ? 'rounded-t-2xl' : ''} ${!open && last ? 'rounded-b-2xl' : ''}`
+
   return (
-    <SellerSection>
+    <section className={`border-x border-t border-brand-green/12 bg-brand-white ${shellRadius} ${last ? 'border-b' : ''}`}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className={`flex w-full items-center justify-between rounded-2xl border border-brand-green/15 bg-brand-white px-4 py-3 text-left text-sm font-semibold text-brand-green touch-manipulation active:bg-brand-yellow/10 ${sellerFocusRing}`}
+        className={`flex w-full items-center justify-between bg-brand-white px-4 py-3 text-left text-sm font-semibold text-brand-green touch-manipulation active:bg-brand-yellow/10 ${headerRadius} ${open ? 'border-b border-brand-green/8' : ''} ${sellerFocusRing}`}
       >
         <span>{title}</span>
         <svg
@@ -73,13 +77,13 @@ function CollapsibleSection({ title, open, onToggle, children }) {
         </svg>
       </button>
       <div
-        className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+        className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'} ${last ? 'overflow-hidden rounded-b-2xl' : ''}`}
       >
-        <div className="overflow-hidden" inert={open ? undefined : true}>
-          {children}
+        <div className="min-h-0 overflow-hidden" inert={open ? undefined : true}>
+          <div className="px-4 py-3">{children}</div>
         </div>
       </div>
-    </SellerSection>
+    </section>
   )
 }
 
@@ -96,7 +100,7 @@ function OtpCodeField({ id, label, hint, value, onChange }) {
         autoComplete="one-time-code"
         value={value}
         onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
-        className={`mt-1.5 ${sellerInputBare} tracking-[0.35em]`}
+        className={`mt-1.5 ${sellerInput} tracking-[0.35em]`}
         placeholder="000000"
       />
       <p className={`mt-2 ${sellerHint}`}>{hint}</p>
@@ -369,57 +373,53 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
 
   const body = (
     <>
-      <CollapsibleSection
-        title="Cambiar nombre del negocio"
-        open={storeNameOpen}
-        onToggle={() => setStoreNameOpen((current) => !current)}
-      >
-        <form
-          onSubmit={handleStoreNameSubmit}
-          className="mt-3 rounded-2xl border border-brand-green/12 bg-brand-green/[0.02] p-4"
+      <div className="flex flex-col rounded-2xl shadow-[0_2px_14px_rgba(89,128,44,0.06)]">
+        <CollapsibleSection
+          title="Cambiar nombre del negocio"
+          open={storeNameOpen}
+          onToggle={() => setStoreNameOpen((current) => !current)}
+          first
         >
-          <label htmlFor="seller-advanced-store-name" className={sellerLabel}>
-            Nuevo nombre del negocio
-          </label>
-          <input
-            id="seller-advanced-store-name"
-            type="text"
-            value={storeName}
-            onChange={(event) => {
-              setStoreName(event.target.value)
-              showError('')
-              setStoreNameSaved(false)
-            }}
-            className={`mt-1.5 ${sellerInputBare}`}
-            placeholder="Ej. Ferretería El Martillo"
-            autoComplete="organization"
-            maxLength={120}
-          />
-          <p className={`mt-2 ${sellerHint}`}>
-            Actual: {profile?.store_name || '—'}. Usarás este nombre para iniciar sesión.
-          </p>
-
-          {storeNameSaved ? (
-            <p className="mt-3 text-center text-xs font-semibold text-brand-green sm:text-sm" role="status">
-              Nombre actualizado.
+          <form onSubmit={handleStoreNameSubmit}>
+            <label htmlFor="seller-advanced-store-name" className={sellerLabel}>
+              Nuevo nombre del negocio
+            </label>
+            <input
+              id="seller-advanced-store-name"
+              type="text"
+              value={storeName}
+              onChange={(event) => {
+                setStoreName(event.target.value)
+                showError('')
+                setStoreNameSaved(false)
+              }}
+              className={`mt-1.5 ${sellerInput}`}
+              placeholder="Ej. Ferretería El Martillo"
+              autoComplete="organization"
+              maxLength={120}
+            />
+            <p className={`mt-2 ${sellerHint}`}>
+              Actual: {profile?.store_name || '—'}. Usarás este nombre para iniciar sesión.
             </p>
-          ) : null}
 
-          <button type="submit" disabled={readOnly || !canSaveStoreName} className={`mt-4 ${sellerBtnPrimary}`}>
-            {storeNameLoading ? 'Guardando…' : 'Guardar nombre'}
-          </button>
-        </form>
-      </CollapsibleSection>
+            {storeNameSaved ? (
+              <p className="mt-3 text-center text-xs font-semibold text-brand-green sm:text-sm" role="status">
+                Nombre actualizado.
+              </p>
+            ) : null}
 
-      <CollapsibleSection
-        title="Cambiar número de teléfono"
-        open={phoneOpen}
-        onToggle={() => setPhoneOpen((current) => !current)}
-      >
-        <form
-          onSubmit={phoneChallengeId ? handlePhoneConfirm : handlePhoneSend}
-          className="mt-3 rounded-2xl border border-brand-green/12 bg-brand-green/[0.02] p-4"
+            <button type="submit" disabled={readOnly || !canSaveStoreName} className={`mt-4 ${sellerBtnPrimary}`}>
+              {storeNameLoading ? 'Guardando…' : 'Guardar nombre'}
+            </button>
+          </form>
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          title="Cambiar número de teléfono"
+          open={phoneOpen}
+          onToggle={() => setPhoneOpen((current) => !current)}
         >
+          <form onSubmit={phoneChallengeId ? handlePhoneConfirm : handlePhoneSend}>
           <label htmlFor="seller-advanced-phone" className={sellerLabel}>
             Nuevo teléfono
           </label>
@@ -501,10 +501,10 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
         title="Cambiar correo electrónico"
         open={emailOpen}
         onToggle={() => setEmailOpen((current) => !current)}
+        last
       >
         <form
           onSubmit={emailChallengeId ? handleEmailConfirm : handleEmailSend}
-          className="mt-3 rounded-2xl border border-brand-green/12 bg-brand-green/[0.02] p-4"
         >
           <label htmlFor="seller-advanced-email" className={sellerLabel}>
             Nuevo correo
@@ -519,7 +519,7 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
               setEmailSaved(false)
               resetEmailChallenge()
             }}
-            className={`mt-1.5 ${sellerInputBare}`}
+            className={`mt-1.5 ${sellerInput}`}
             placeholder="tucorreo@ejemplo.com"
             autoComplete="email"
           />
@@ -575,6 +575,7 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
           </button>
         </form>
       </CollapsibleSection>
+      </div>
 
       <SellerSection>
         <p className={`mt-2 ${sellerHint}`}>

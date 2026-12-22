@@ -1,5 +1,21 @@
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { sellerPageWrap } from '../../seller/componentes/sellerStyles.js'
+
+function usePhoneFrame() {
+  const [framed, setFramed] = useState(() => document.documentElement.classList.contains('app-frame'))
+
+  useEffect(() => {
+    const root = document.documentElement
+    const sync = () => setFramed(root.classList.contains('app-frame'))
+    const observer = new MutationObserver(sync)
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] })
+    sync()
+    return () => observer.disconnect()
+  }, [])
+
+  return framed
+}
 
 const ACTIONS = [
   {
@@ -78,16 +94,21 @@ const ACTIONS = [
 ]
 
 export default function SellerCatalogActionsMenu(props) {
+  const framed = usePhoneFrame()
   const actions = ACTIONS.filter((action) => action.show(props))
   if (!actions.length) return null
 
   return createPortal(
     <div
-      className="pointer-events-none fixed inset-x-0 z-40 bottom-[calc(4.5rem+var(--safe-bottom))] lg:bottom-6 lg:left-56 xl:left-60"
+      className={`pointer-events-none fixed inset-x-0 z-40 ${
+        framed
+          ? 'bottom-[calc(4.5rem+var(--safe-bottom))]'
+          : 'bottom-[calc(4.5rem+var(--safe-bottom))] lg:bottom-6 lg:left-56 xl:left-60'
+      }`}
       role="toolbar"
       aria-label="Acciones del catálogo"
     >
-      <div className={`${sellerPageWrap} px-4 sm:px-5 lg:px-8`}>
+      <div className={`${sellerPageWrap} px-4 sm:px-5 ${framed ? '' : 'lg:px-8'}`}>
         <div className="pointer-events-auto overflow-hidden rounded-2xl border border-brand-green/12 bg-brand-white/95 shadow-[0_10px_28px_rgba(89,128,44,0.16)] backdrop-blur-md">
           <div className="flex items-stretch px-1 py-1.5">
             {actions.map((action, index) => (

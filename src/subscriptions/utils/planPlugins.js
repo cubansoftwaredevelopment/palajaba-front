@@ -13,7 +13,7 @@ export const PLAN_PLUGINS = [
   { id: 'customer_notices', label: 'Avisos a clientes', quantity: false, defaultUsd: 1 },
   { id: 'manual_orders', label: 'Pedidos manuales', quantity: false, defaultUsd: 1 },
   { id: 'statistics', label: 'Estadísticas', quantity: false, defaultUsd: 2 },
-  { id: 'discounts', label: 'Descuentos', quantity: true, defaultUsd: 1 },
+  { id: 'discounts', label: 'Descuentos', quantity: false, defaultUsd: 1 },
   { id: 'banners', label: 'Portadas', quantity: true, defaultUsd: 1 },
 ]
 

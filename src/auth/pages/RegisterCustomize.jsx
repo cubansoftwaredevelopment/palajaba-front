@@ -35,7 +35,7 @@ export default function RegisterCustomize() {
           }
           navigate('/registro/planes')
         }}
-        progress={<RegisterProgress currentStep={1} steps={getRegisterSteps('custom')} className="mx-auto mb-4 w-full max-w-sm lg:mb-6" />}
+        progress={<RegisterProgress currentStep={1} steps={getRegisterSteps('custom')} className="mx-auto mb-4 w-full max-w-sm @min-[48rem]:mb-6" />}
         showError={showError}
         onPay={({ billing, plugins, paymentMethod, transferId }) => createCustomPlanCheckout({
           billing_period: billing,

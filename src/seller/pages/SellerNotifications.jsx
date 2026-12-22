@@ -24,6 +24,7 @@ import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 const NOTIFICATION_PAGE = 10
 import {
   OPEN_SELLER_NOTIFICATIONS_EVENT,
+  SELLER_LIVE_NOTIFICATION_EVENT,
   SELLER_NOTIFICATIONS_CHANGED_EVENT,
 } from '../../live/utils'
 
@@ -171,7 +172,7 @@ function NotificationCard({ notification, onMarkRead, storeName = '', onOpenOrde
 export default function SellerNotifications({ active = true }) {
   const { profile, openOrders } = useSellerPanel()
   const storeName = profile?.store_name || ''
-  const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'notifications')
+  const { snapshot, commit } = useSectionSnapshot('seller', 'notifications')
   const cachedNotes = snapshot?.data
   const [notifications, setNotifications] = useState(cachedNotes?.items ?? [])
   const [hasMore, setHasMore] = useState(Boolean(cachedNotes?.hasMore))
@@ -234,9 +235,13 @@ export default function SellerNotifications({ active = true }) {
   }, [dateFrom, dateTo, commit])
 
   useEffect(() => {
-    if (skipInitialRef.current) return
-    void loadNotifications()
+    void loadNotifications({ silent: Boolean(cachedNotes) })
   }, [loadNotifications])
+
+  useEffect(() => {
+    if (!active) return
+    void loadNotifications({ silent: true })
+  }, [active, loadNotifications])
 
   useRegisterSectionRefresh(() => runSectionRefresh('seller', 'notifications', () => loadNotifications({ silent: true })))
 
@@ -244,9 +249,23 @@ export default function SellerNotifications({ active = true }) {
     function onOpen() {
       void loadNotifications()
     }
+    function onLive(event) {
+      const notification = event.detail
+      if (!notification?.id || datesActive) return
+      setNotifications((current) => {
+        if (current.some((item) => item.id === notification.id)) return current
+        const next = [notification, ...current]
+        commit({ items: next, hasMore, total: next.length }, { dateFrom, dateTo })
+        return next
+      })
+    }
     window.addEventListener(OPEN_SELLER_NOTIFICATIONS_EVENT, onOpen)
-    return () => window.removeEventListener(OPEN_SELLER_NOTIFICATIONS_EVENT, onOpen)
-  }, [loadNotifications])
+    window.addEventListener(SELLER_LIVE_NOTIFICATION_EVENT, onLive)
+    return () => {
+      window.removeEventListener(OPEN_SELLER_NOTIFICATIONS_EVENT, onOpen)
+      window.removeEventListener(SELLER_LIVE_NOTIFICATION_EVENT, onLive)
+    }
+  }, [loadNotifications, datesActive, hasMore, dateFrom, dateTo, commit])
 
   async function handleMarkRead(notificationId) {
     const token = getSellerToken()

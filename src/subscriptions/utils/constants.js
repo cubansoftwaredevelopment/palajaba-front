@@ -51,6 +51,7 @@ export const PLAN_TIERS = {
     description: 'Todo lo esencial para publicar tu catálogo y recibir pedidos.',
     features: [
       'Catálogos a tu medida',
+      'Personaliza la paleta de colores del catálogo',
       'Pedidos directos a Whatsapp',
       'Control total de tus ganancias',
       'Clientes y avisos',
@@ -78,11 +79,10 @@ export const PLAN_TIERS = {
     id: 'premium',
     name: 'Premium',
     recommended: false,
-    description: 'Máxima visibilidad y paleta de colores a tu medida.',
+    description: 'Máxima visibilidad y prioridad para tu tienda.',
     features: [
       'Todo lo del plan Pro',
       PLAN_GESTOR_FEATURES.premium,
-      'Personaliza la paleta de colores del catálogo',
       'Prioridad en las búsquedas de negocios',
       'Boost en recomendaciones (×4 visibilidad)',
       'Soporte VIP',
@@ -316,9 +316,13 @@ export function sellerHasStoreBanners(profile) {
 }
 
 export function sellerHasFullStoreCustomization(profile) {
-  return Boolean(
-    profile?.has_full_store_customization ?? normalizePlanTier(profile?.plan_tier) === 'premium',
-  )
+  if (typeof profile?.has_full_store_customization === 'boolean') {
+    return profile.has_full_store_customization
+  }
+  if (profile?.plan_tier === 'custom') {
+    return Number(profile?.plugin_access?.catalog_palette || profile?.plan_plugins?.catalog_palette || 0) > 0
+  }
+  return Boolean(profile)
 }
 
 export function sellerHasProductDiscounts(profile) {

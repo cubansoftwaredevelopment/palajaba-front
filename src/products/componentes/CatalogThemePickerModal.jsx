@@ -100,7 +100,7 @@ export default function CatalogThemePickerModal({
             <h2 id="catalog-theme-title" className={sellerModalTitle}>Paleta del catálogo</h2>
             <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/85">
               {locked
-                ? 'La paleta de colores está disponible en el plan Premium.'
+                ? 'La paleta de colores no está incluida en tu plan.'
                 : 'Elige un tema y ajusta cada color y su opacidad.'}
             </p>
           </div>
@@ -123,7 +123,7 @@ export default function CatalogThemePickerModal({
           </button>
           <p className="mt-3 text-sm leading-relaxed text-brand-carmelita/85">
             {locked
-              ? 'La paleta de colores está disponible en el plan Premium.'
+              ? 'La paleta de colores no está incluida en tu plan.'
               : 'Elige un tema y ajusta cada color y su opacidad.'}
           </p>
         </div>
@@ -202,7 +202,7 @@ export default function CatalogThemePickerModal({
         ) : (
           <p className="mt-2 text-center text-xs text-brand-carmelita/75">
             {locked
-              ? 'Pasa a Premium para personalizar la paleta de tu catálogo.'
+              ? 'Incluye la paleta de colores en tu plan para personalizar el catálogo.'
               : 'Los cambios se ven al instante y se guardan al soltar el control.'}
           </p>
         )}

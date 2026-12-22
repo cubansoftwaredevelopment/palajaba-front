@@ -71,8 +71,8 @@ function AngleSlider({ open, label, maxLabel, value, max, trackClass, fillClass,
 export default function MapViewControls({
   map,
   tone = 'brand',
-  compassClassName = 'left-3 top-[max(0.75rem,var(--safe-top))]',
-  pitchClassName = 'bottom-[max(0.75rem,var(--safe-bottom))] left-3',
+  compassClassName = 'left-[10px] top-[10px]',
+  pitchClassName = 'bottom-[10px] left-[10px]',
   pitchPanelClassName = 'left-0',
 }) {
   const reduced = useReducedMotion()

@@ -11,6 +11,7 @@ import {
 import { flyMapToLocation, openAppMap } from '../../map/componentes/createAppMap.js'
 import { MapErrorBoundary, MapUnavailable } from '../../map/componentes/MapErrorBoundary.jsx'
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
+import { mapControlButtonClass, mapControlLayout } from '../../map/componentes/mapControlLayout.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
 function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heightClass = 'h-64' }) {
@@ -128,20 +129,25 @@ function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heig
     }
   }
 
-  const controlClass = 'absolute z-[1000] grid h-11 w-11 place-items-center rounded-xl border border-brand-green/15 bg-brand-white/95 text-brand-green shadow-lg backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 disabled:opacity-60'
+  const controlClass = mapControlButtonClass
+  const layout = mapControlLayout({ fullscreen: expanded })
 
   const mapContent = (
     <div className={expanded ? 'fixed inset-0 z-[140] flex h-[100dvh] w-full animate-fade-in flex-col bg-brand-white p-0' : fill ? 'flex min-h-0 flex-1 flex-col' : ''}>
       <div className={`buyer-order-map relative overflow-hidden ${expanded ? 'min-h-0 flex-1 rounded-none border-0' : `rounded-2xl border border-brand-green/12 ${fill ? 'min-h-0 flex-1' : ''}`}`}>
         <div ref={mapRef} className={expanded || fill ? 'h-full min-h-0 w-full' : `${heightClass} w-full`} />
         {graphics ? null : <MapUnavailable className="absolute inset-0 z-[1] bg-brand-white" />}
-        <MapViewControls map={mapApi} />
+        <MapViewControls
+          map={mapApi}
+          compassClassName={layout.compass}
+          pitchClassName={layout.pitch}
+        />
         <button
           type="button"
           onClick={() => setExpanded((value) => !value)}
           aria-label={expanded ? 'Cerrar mapa ampliado' : 'Ampliar mapa'}
           title={expanded ? 'Cerrar mapa ampliado' : 'Ampliar mapa'}
-          className={`${controlClass} right-3 top-[max(0.75rem,var(--safe-top))]`}
+          className={`${controlClass} ${layout.minimize}`}
         >
           {expanded ? (
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4l6 6m-5-1 5 1-1-5M20 20l-6-6m5 1-5-1 1 5" /></svg>
@@ -155,11 +161,11 @@ function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heig
           disabled={locating}
           aria-label={locating ? 'Buscando ubicación' : 'Usar mi ubicación'}
           title={locating ? 'Buscando ubicación…' : 'Usar mi ubicación'}
-          className={`${controlClass} bottom-3 right-3`}
+          className={`${controlClass} ${layout.locate}`}
         >
           <svg viewBox="0 0 24 24" className={`h-5 w-5 ${locating ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /><circle cx="12" cy="12" r="8" /></svg>
         </button>
-        {locateError ? <p role="alert" className="absolute bottom-3 left-16 z-[1000] max-w-[70%] rounded-lg bg-white/95 px-3 py-2 text-xs text-red-700 shadow">{locateError}</p> : null}
+        {locateError ? <p role="alert" className={`absolute left-[3.75rem] right-[3.75rem] z-[1000] rounded-lg bg-white/95 px-3 py-2 text-xs text-red-700 shadow ${layout.bottom}`}>{locateError}</p> : null}
       </div>
       {!expanded ? <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/90">Arrastra el pin o toca el mapa para mover el punto.</p> : null}
     </div>

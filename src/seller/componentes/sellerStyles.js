@@ -20,7 +20,7 @@ export const sellerContent = 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidd
 
 /** Contenedor de scroll (mismo patrón que buyer-scroll) */
 export const sellerScrollArea =
-  'page-scroll seller-scroll relative z-0 min-h-0 flex-1 basis-0 overflow-y-auto overscroll-y-contain [touch-action:pan-y]'
+  'page-scroll seller-scroll relative z-0 min-h-0 flex-1 basis-0 overflow-y-auto overscroll-y-contain [touch-action:pan-x_pan-y]'
 
 export const sellerMain =
   'mx-auto w-full max-w-md px-4 pb-28 pt-4 sm:px-5 sm:pb-8 lg:mx-0 lg:max-w-none lg:px-8 lg:py-8 lg:pb-8'

@@ -2,6 +2,7 @@ import OrderStatusMark from '../../orders/componentes/OrderStatusMark.jsx'
 import { currentStep, orderProgress } from '../../orders/utils/orderProgress.js'
 import { formatOrderDateTime } from '../../shared/utils/dates.js'
 import SellerEvidenceCountdown from './SellerEvidenceCountdown.jsx'
+import { formatPhoneDisplay } from '../../shared/utils/phone.js'
 import { sellerFocusRing } from './sellerStyles.js'
 
 function Icon({ size = 14, children }) {
@@ -13,7 +14,12 @@ function Icon({ size = 14, children }) {
 }
 
 export default function SellerOrderItem({ order, variant = 'pending', onOpen, selecting = false, selected = false, onLongPress, onToggle }) {
-  const isPending = variant === 'pending'
+  const isPending = variant === 'pending' || (
+    order.payment_method === 'qvapay'
+    && order.qvapay?.payment_status === 'paid'
+    && order.qvapay?.release_status !== 'released'
+    && order.status !== 'cancelled'
+  )
   const evidence = order.payment_method === 'qvapay' ? order.qvapay?.evidence : null
   const evidenceStatus = evidence?.status
   const isCancelled = order.status === 'cancelled'
@@ -71,18 +77,18 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
               ) : null}
               <span className="shrink-0 rounded-full bg-brand-green/10 px-2 py-0.5 text-xs font-bold text-brand-green">#{orderCode}</span>
             </span>
-            <span className="min-w-0 truncate text-sm font-bold text-brand-green">{buyerName}</span>
             <span className="shrink-0 text-xs text-brand-carmelita/60">{formatOrderDateTime(whenAt)}</span>
           </span>
-          {buyerPhone || courierName || evidenceStatus === 'pending' ? (
-            <span className="mt-1.5 flex w-full items-center justify-between gap-3">
-              {buyerPhone ? (
-                <span title="Teléfono" className="flex min-w-0 items-center gap-1.5 text-xs text-brand-green">
-                  <Icon size={13}><path d="M22 16.9v2a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h2a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L7.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7A2 2 0 0 1 22 16.9z" /></Icon>
-                  <span className="sr-only">Teléfono</span>
-                  <span className="truncate">{buyerPhone}</span>
-                </span>
-              ) : null}
+          <span className="mt-1 block truncate text-sm font-bold text-brand-green">{buyerName}</span>
+          {buyerPhone ? (
+            <span title="Teléfono" className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-brand-green">
+              <Icon size={13}><path d="M22 16.9v2a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h2a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L7.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7A2 2 0 0 1 22 16.9z" /></Icon>
+              <span className="sr-only">Teléfono</span>
+              <span className="truncate">{formatPhoneDisplay(buyerPhone)}</span>
+            </span>
+          ) : null}
+          {courierName || evidenceStatus === 'pending' ? (
+            <span className="mt-1.5 flex w-full items-center justify-end gap-3">
               {courierName ? (
                 <span title="Mensajero" className="ml-auto flex min-w-0 items-center justify-end gap-1.5 text-[0.68rem] font-semibold text-brand-green/80">
                   <span className="sr-only">Mensajero</span>
