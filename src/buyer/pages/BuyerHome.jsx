@@ -8,7 +8,7 @@ import BuyerHeaderSearch from "../componentes/BuyerHeaderSearch.jsx";
 import BuyerOffersSheet from "../componentes/BuyerOffersSheet.jsx";
 import BuyerFeedFooter from "../componentes/BuyerFeedFooter.jsx";
 import BuyerProductCard from "../componentes/BuyerProductCard.jsx";
-import { buyerProductGrid, OFFERS_HERO_HEIGHT, offersHeroHeightClass } from "../componentes/buyerStyles.js";
+import { buyerProductGrid, buyerStoreFeedGrid, OFFERS_HERO_HEIGHT, offersHeroHeightClass } from "../componentes/buyerStyles.js";
 import StoreMark from "../componentes/StoreMark.jsx";
 import { MARKETPLACE_CATEGORY_EVENT } from "../componentes/BuyerMarketplaceNav.jsx";
 import { BuyerSearchResults } from "../componentes/BuyerMarketplaceSearch.jsx";
@@ -113,7 +113,7 @@ function FeaturedStoreCard({ store }) {
   return (
     <Link
       to={store.path || "/comprar"}
-      className="flex w-[6.5rem] shrink-0 flex-col items-center gap-1.5 touch-manipulation active:scale-95"
+      className="flex w-full min-w-0 flex-col items-center gap-1.5 touch-manipulation active:scale-95"
     >
       <span className="relative inline-flex">
         <span className="inline-flex rounded-full bg-gradient-to-tr from-brand-green via-brand-yellow to-brand-carmelita p-[2px]">
@@ -126,15 +126,12 @@ function FeaturedStoreCard({ store }) {
   );
 }
 
-function StoreRail({ title, stores }) {
+function StoreGrid({ stores }) {
   return (
-    <section className="mb-6 pt-2">
-      <h2 className="px-4 font-script text-[1.7rem] leading-none text-brand-carmelita">{title}</h2>
-      <div className="mt-3 flex gap-3 overflow-x-auto px-4 py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {stores.map((store) => (
-          <FeaturedStoreCard key={store.id} store={store} />
-        ))}
-      </div>
+    <section className={buyerStoreFeedGrid} aria-label="Tiendas">
+      {stores.map((store) => (
+        <FeaturedStoreCard key={store.id} store={store} />
+      ))}
     </section>
   );
 }
@@ -812,7 +809,7 @@ function BuyerHomeContent({ preview = null }) {
               animate={{ opacity: 1, y: 0 }}
               transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
             >
-              {railStores.length ? <StoreRail title="Tiendas" stores={railStores} /> : null}
+              {railStores.length ? <StoreGrid stores={railStores} /> : null}
               {storesOnly && !railStores.length ? (
                 <p className="px-4 py-8 text-center text-sm text-brand-carmelita">No hay tiendas en esta zona.</p>
               ) : null}

@@ -44,7 +44,7 @@ function FeedFilterSheet({ onClose }) {
   }, [dismiss])
 
   function chooseCurrency(code) {
-    setDraftCurrency((current) => (current === code ? '' : code))
+    setDraftCurrency(code)
   }
 
   function apply() {
@@ -93,11 +93,11 @@ function FeedFilterSheet({ onClose }) {
           <fieldset>
             <legend className="text-xs font-semibold text-brand-green">Moneda</legend>
             <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Moneda">
-              {DISPLAY_CURRENCIES.map((item) => {
+              {[{ code: '', label: 'Todas las monedas' }, ...DISPLAY_CURRENCIES].map((item) => {
                 const selected = draftCurrency === item.code
                 return (
                   <button
-                    key={item.code}
+                    key={item.code || 'all'}
                     type="button"
                     role="radio"
                     aria-checked={selected}

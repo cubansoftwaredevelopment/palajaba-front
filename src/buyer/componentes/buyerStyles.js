@@ -73,6 +73,9 @@ export const buyerCapitalBadge =
 export const buyerProductGrid =
   'grid w-full min-w-0 grid-cols-2 items-stretch gap-3'
 
+export const buyerStoreFeedGrid =
+  'grid w-full min-w-0 grid-cols-3 items-start gap-3 px-4 pt-2'
+
 export const buyerHomeSections = 'flex min-w-0 flex-col gap-7 sm:gap-8'
 
 export const buyerCategorySectionTitle =
