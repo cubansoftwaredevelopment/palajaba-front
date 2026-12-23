@@ -48,6 +48,7 @@ const EMPTY_FILTERS = {
   approved: '',
   plan: 'all',
   billing: 'all',
+  productos: '',
   gestores: '',
   transportistas: '',
   viajes: '',
@@ -269,6 +270,7 @@ export default function AdminDashboard() {
         if (!includesText(item.approved_at ? formatDateTime(item.approved_at) : '', filters.approved)) return false
         if (filters.plan !== 'all' && getSellerPlan(item).id !== filters.plan) return false
         if (filters.billing !== 'all' && item.billing_period !== filters.billing) return false
+        if (!includesText(String(item.total_product_count ?? 0), filters.productos)) return false
         if (!includesText(String(item.gestor_count ?? 0), filters.gestores)) return false
         if (!includesText(String(item.mensajero_count ?? 0), filters.transportistas)) return false
         if (!includesText(String(item.trip_count ?? 0), filters.viajes)) return false
@@ -355,7 +357,7 @@ export default function AdminDashboard() {
 
         {!loading ? (
           <div className="overflow-x-auto rounded-2xl border border-brand-green/10">
-            <table className="w-full min-w-[80rem] border-collapse text-left text-sm xl:min-w-full">
+            <table className="w-full min-w-[86rem] border-collapse text-left text-sm xl:min-w-full">
               <thead>
                 <tr className="border-b border-zinc-800 text-[0.65rem] font-semibold uppercase tracking-wide text-zinc-400">
                   <th className="px-3 py-2">Negocio</th>
@@ -368,6 +370,7 @@ export default function AdminDashboard() {
                   <th className="px-3 py-2">Mejoras</th>
                   <th className="px-3 py-2">Tiempo de suscripción</th>
                   <th className="px-3 py-2">Pedidos pendientes / confirmados</th>
+                  <th className="px-3 py-2">Productos</th>
                   <th className="px-3 py-2">Gestores</th>
                   <th className="px-3 py-2">Transportistas</th>
                   <th className="px-3 py-2">Viajes</th>
@@ -466,6 +469,16 @@ export default function AdminDashboard() {
                   <th className="px-2 py-2" />
                   <th className="px-2 py-2">
                     <input
+                      value={filters.productos}
+                      onChange={(event) => updateFilter('productos', event.target.value)}
+                      className={filterInput}
+                      placeholder="Cantidad"
+                      aria-label="Filtrar por cantidad de productos"
+                      inputMode="numeric"
+                    />
+                  </th>
+                  <th className="px-2 py-2">
+                    <input
                       value={filters.gestores}
                       onChange={(event) => updateFilter('gestores', event.target.value)}
                       className={filterInput}
@@ -509,7 +522,7 @@ export default function AdminDashboard() {
               <tbody>
                 {pageItems.length === 0 ? (
                   <tr>
-                    <td colSpan={15} className={`px-3 py-8 text-center text-sm ${adminSubtle}`}>
+                    <td colSpan={16} className={`px-3 py-8 text-center text-sm ${adminSubtle}`}>
                       Ningún negocio coincide con estos filtros.
                     </td>
                   </tr>
@@ -569,6 +582,9 @@ export default function AdminDashboard() {
                         <div className="mt-1 text-xs text-zinc-400">
                           {item.completed_orders_count ?? 0} confirmados
                         </div>
+                      </td>
+                      <td className="px-3 py-3 tabular-nums text-zinc-100">
+                        {item.total_product_count ?? 0}
                       </td>
                       <td className="px-3 py-3 tabular-nums text-zinc-100">
                         {item.gestor_count ?? 0}

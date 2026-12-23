@@ -252,9 +252,11 @@ export default function BuyerOffersSheet({ hero = '55dvh', chips, children, rese
       <div
         ref={scrollerRef}
         data-offers-scroller
-        className={`min-h-0 min-w-0 flex-1 overflow-x-clip overscroll-y-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${chips ? 'pt-[15px]' : ''} ${docked ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
+        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-x-clip overscroll-y-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${chips ? 'pt-[15px]' : ''} ${docked ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
       >
-        {children}
+        <div className="flex min-h-full flex-col">
+          {children}
+        </div>
       </div>
       <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8 bg-gradient-to-r from-brand-white to-transparent" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-8 bg-gradient-to-l from-brand-white to-transparent" aria-hidden="true" />

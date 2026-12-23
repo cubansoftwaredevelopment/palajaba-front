@@ -47,7 +47,7 @@ export default function BuyerFeedFooter() {
   }
 
   return (
-    <footer className="px-4 pb-8 pt-10 text-brand-carmelita" aria-label="Pa' La Jaba">
+    <footer className="mt-auto px-4 pb-8 pt-10 text-brand-carmelita" aria-label="Pa' La Jaba">
       <div className="mx-auto flex w-full max-w-md flex-col items-center">
         <Logo className="h-16 w-16" />
         <p className="mt-3 font-display text-lg font-bold text-brand-green">{BRAND_NAME}</p>

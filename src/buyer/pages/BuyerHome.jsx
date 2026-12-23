@@ -710,7 +710,7 @@ function BuyerHomeContent({ preview = null }) {
         {!showSearchGrid && loading ? (
           <LoadingState
             message="Cargando productos…"
-            className="lg:items-start lg:text-left"
+            className="min-h-[16rem] justify-center"
           />
         ) : null}
 
