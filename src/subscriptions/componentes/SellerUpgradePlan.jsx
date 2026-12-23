@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import PlanPurchaseSpecialOffer from './PlanPurchaseSpecialOffer.jsx'
 
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
 import CountingAmount from './CountingAmount.jsx'
 import PlanPriceBlock from './PlanPriceBlock.jsx'
+import WebsiteDevelopmentOfferCard from './WebsiteDevelopmentOfferCard.jsx'
 import { BILLING_LABELS } from '../../admin/utils/admin.js'
 import {
   BILLING_PERIOD_OPTIONS,
@@ -283,10 +283,7 @@ export default function SellerUpgradePlan({ profile, onUpdated }) {
         </header>
         <div className="grid gap-4 @min-[40rem]:grid-cols-2">
           <SellerPluginAddons profile={profile} onUpdated={onUpdated} />
-          <PlanPurchaseSpecialOffer
-            className="flex min-w-0 flex-col rounded-2xl border border-brand-green/35 bg-brand-white p-5 sm:p-6"
-            title="Oferta especial"
-          />
+          <WebsiteDevelopmentOfferCard />
         </div>
       </section>
     </div>
