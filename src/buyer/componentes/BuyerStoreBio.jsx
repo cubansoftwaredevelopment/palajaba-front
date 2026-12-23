@@ -1,16 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
 import { useDismissibleModal } from './useOrderModalPresence.js'
 import { buyerStorePageBio, buyerStorePageBioLink } from './buyerStyles.js'
-
-const BIO_PREVIEW_LENGTH = 60
-
-function collapsedBio(text) {
-  if (text.length <= BIO_PREVIEW_LENGTH) return text
-  return `${text.slice(0, BIO_PREVIEW_LENGTH).trimEnd()}…`
-}
 
 function StoreBioModal({ text, onClose }) {
   const exitMs = useSheetExitMs()
@@ -66,29 +59,41 @@ function StoreBioModal({ text, onClose }) {
 
 export default function BuyerStoreBio({ biography, storeSlug }) {
   const text = biography?.trim()
-  const [open, setOpen] = useState(false)
+  const [openFor, setOpenFor] = useState(null)
+  const [isTruncated, setIsTruncated] = useState(false)
+  const previewRef = useRef(null)
+  const isOpen = openFor?.storeSlug === storeSlug && openFor?.text === text
 
   useEffect(() => {
-    setOpen(false)
-  }, [storeSlug, text])
+    const preview = previewRef.current
+    if (!preview) return undefined
+
+    const updateTruncation = () => {
+      const truncated = preview.scrollHeight > preview.clientHeight + 1
+      setIsTruncated((current) => current === truncated ? current : truncated)
+    }
+    updateTruncation()
+
+    const observer = new ResizeObserver(updateTruncation)
+    observer.observe(preview)
+    return () => observer.disconnect()
+  }, [text])
 
   if (!text) return null
 
-  const isTruncated = text.length > BIO_PREVIEW_LENGTH
-
   return (
-    <div className="mt-3">
-      <p className={`${buyerStorePageBio} mt-0 whitespace-pre-wrap`}>{collapsedBio(text)}</p>
+    <div className="relative mt-3">
+      <p ref={previewRef} className={`${buyerStorePageBio} mt-0 line-clamp-2 whitespace-pre-wrap pr-20`}>{text}</p>
       {isTruncated ? (
         <button
           type="button"
-          onClick={() => setOpen(true)}
-          className={buyerStorePageBioLink}
+          onClick={() => setOpenFor({ storeSlug, text })}
+          className={`${buyerStorePageBioLink} absolute bottom-0 right-0 mt-0 bg-brand-white pl-1`}
         >
           Leer más
         </button>
       ) : null}
-      {open ? <StoreBioModal text={text} onClose={() => setOpen(false)} /> : null}
+      {isOpen ? <StoreBioModal text={text} onClose={() => setOpenFor(null)} /> : null}
     </div>
   )
 }

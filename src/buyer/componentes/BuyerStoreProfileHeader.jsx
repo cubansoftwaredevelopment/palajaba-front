@@ -225,87 +225,90 @@ export default function BuyerStoreProfileHeader({ catalog, location = null, prev
           <BuyerStoreBannerCover banners={banners} fill />
         )}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/35 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-brand-white via-brand-white/90 to-transparent px-4 pb-2 pt-16">
-          <div className="pointer-events-auto flex items-end justify-between gap-3">
-            {photoSrc && !preview ? (
-              <button
-                type="button"
-                onClick={() => setPhotoOpen(true)}
-                className={`${buyerStorePageAvatar} cursor-zoom-in touch-manipulation`}
-                aria-label="Ver foto de perfil"
-              >
-                <img src={photoSrc} alt="" className="h-full w-full object-cover" />
-              </button>
-            ) : photoSrc ? (
-              <div className={buyerStorePageAvatar}>
-                <img src={photoSrc} alt="" className="h-full w-full object-cover" />
-              </div>
-            ) : (
-              <div className={buyerStorePageAvatar}>
-                <span>{initials}</span>
-              </div>
-            )}
-            {canShare || hasMap || preview ? (
-              <div className="mb-1 flex shrink-0 items-center gap-2">
-                {hasMap ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (preview) return
-                      setShowMyLocation(false)
-                      setMapOpen(true)
-                    }}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-green/10 bg-brand-white text-brand-carmelita shadow-sm touch-manipulation"
-                    aria-label="Ver mapa"
-                  >
-                    <MapPinIcon />
-                  </button>
-                ) : null}
-                {canShare ? (
-                  <BuyerShareButton
-                    iconOnly
-                    label="Compartir tienda"
-                    onClick={() => setShareOpen(true)}
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-green text-brand-white shadow-sm touch-manipulation"
-                  />
-                ) : preview ? (
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-green text-brand-white shadow-sm" aria-hidden>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="18" cy="5" r="3" />
-                      <circle cx="6" cy="12" r="3" />
-                      <circle cx="18" cy="19" r="3" />
-                      <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
-                    </svg>
-                  </span>
-                ) : null}
-              </div>
+        <div className="absolute inset-x-0 bottom-0 z-20 px-4 pb-2 pt-16">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-48 bg-gradient-to-t from-brand-white via-brand-white/90 to-transparent" />
+          <div className="relative z-10">
+            <div className="pointer-events-auto flex items-end justify-between gap-3">
+              {photoSrc && !preview ? (
+                <button
+                  type="button"
+                  onClick={() => setPhotoOpen(true)}
+                  className={`${buyerStorePageAvatar} cursor-zoom-in touch-manipulation`}
+                  aria-label="Ver foto de perfil"
+                >
+                  <img src={photoSrc} alt="" className="h-full w-full object-cover" />
+                </button>
+              ) : photoSrc ? (
+                <div className={buyerStorePageAvatar}>
+                  <img src={photoSrc} alt="" className="h-full w-full object-cover" />
+                </div>
+              ) : (
+                <div className={buyerStorePageAvatar}>
+                  <span>{initials}</span>
+                </div>
+              )}
+              {canShare || hasMap || preview ? (
+                <div className="mb-1 flex shrink-0 items-center gap-2">
+                  {hasMap ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (preview) return
+                        setShowMyLocation(false)
+                        setMapOpen(true)
+                      }}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-green/10 bg-brand-white text-brand-carmelita shadow-sm touch-manipulation"
+                      aria-label="Ver mapa"
+                    >
+                      <MapPinIcon />
+                    </button>
+                  ) : null}
+                  {canShare ? (
+                    <BuyerShareButton
+                      iconOnly
+                      label="Compartir tienda"
+                      onClick={() => setShareOpen(true)}
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-green text-brand-white shadow-sm touch-manipulation"
+                    />
+                  ) : preview ? (
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-green text-brand-white shadow-sm" aria-hidden>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+                      </svg>
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            <div className="pointer-events-auto mt-3 flex items-center justify-between gap-2">
+              <h1 className={buyerStorePageName}>{store.store_name}</h1>
+              {socialLinks.length ? (
+                <button
+                  type="button"
+                  onClick={() => setSocialOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-green/15 bg-brand-white px-3 py-1 text-xs font-semibold text-brand-carmelita shadow-sm touch-manipulation"
+                >
+                  <LinkIcon />
+                  <span>Redes</span>
+                </button>
+              ) : null}
+            </div>
+            {catalog.gestor?.username ? (
+              <p className="pointer-events-none mt-1 text-xs text-brand-carmelita">Ofrecido por @{catalog.gestor.username}</p>
+            ) : null}
+            <div className="pointer-events-auto">
+              <BuyerStoreBio biography={catalog.biography} storeSlug={store.store_slug} />
+            </div>
+            {businessArea ? (
+              <p className="pointer-events-none mt-2 flex items-center gap-1.5 text-xs text-brand-carmelita">
+                <MapPinIcon />
+                <span>{businessArea}</span>
+              </p>
             ) : null}
           </div>
-          <div className="pointer-events-auto mt-3 flex items-center justify-between gap-2">
-            <h1 className={buyerStorePageName}>{store.store_name}</h1>
-            {socialLinks.length ? (
-              <button
-                type="button"
-                onClick={() => setSocialOpen(true)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-green/15 bg-brand-white px-3 py-1 text-xs font-semibold text-brand-carmelita shadow-sm touch-manipulation"
-              >
-                <LinkIcon />
-                <span>Redes</span>
-              </button>
-            ) : null}
-          </div>
-          {catalog.gestor?.username ? (
-            <p className="pointer-events-none mt-1 text-xs text-brand-carmelita">Ofrecido por @{catalog.gestor.username}</p>
-          ) : null}
-          <div className="pointer-events-auto">
-            <BuyerStoreBio biography={catalog.biography} storeSlug={store.store_slug} />
-          </div>
-          {businessArea ? (
-            <p className="pointer-events-none mt-2 flex items-center gap-1.5 text-xs text-brand-carmelita">
-              <MapPinIcon />
-              <span>{businessArea}</span>
-            </p>
-          ) : null}
         </div>
       </section>
 
