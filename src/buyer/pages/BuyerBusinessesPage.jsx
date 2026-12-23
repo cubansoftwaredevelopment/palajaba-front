@@ -156,8 +156,7 @@ function BuyerBusinessesPageContent() {
       additionalMunicipalityIds,
       currency: feedCurrencies,
       sort: feedSort,
-      limitPerCategory: 1,
-      limit: 50,
+      limit: 1,
       offset: 0,
     })
       .then((data) => {

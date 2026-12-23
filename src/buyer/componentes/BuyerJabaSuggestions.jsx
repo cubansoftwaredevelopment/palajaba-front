@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchMarketplaceFeed } from '../api.js'
 import { useBuyerDisplayCurrency, useBuyerJaba, useDisplayedLocation } from '../context/buyerContexts.js'
 import { getAdditionalMunicipalities } from '../utils/buyerLocation.js'
+import { isProductPurchasable } from '../../products/utils/marketplaceProduct.js'
 import BuyerProductCard from './BuyerProductCard.jsx'
 import { buyerCategorySectionTitle, buyerProductRow, buyerProductRowItem, buyerProductRowWrap } from './buyerStyles.js'
 
@@ -27,20 +28,16 @@ export default function BuyerJabaSuggestions() {
       municipalityId,
       additionalMunicipalityIds,
       currency: feedCurrencies,
-      limitPerCategory: 4,
-      limit: 4,
+      limit: 20,
     })
       .then((feed) => {
         if (cancelled) return
         const products = []
         const seen = new Set()
-        for (const section of feed?.sections || []) {
-          for (const product of section.products || []) {
-            if (!product?.id || seen.has(product.id)) continue
-            seen.add(product.id)
-            products.push(product)
-            if (products.length >= OFFER_LIMIT + 8) break
-          }
+        for (const product of feed?.products || []) {
+          if (!product?.id || seen.has(product.id) || !isProductPurchasable(product)) continue
+          seen.add(product.id)
+          products.push(product)
           if (products.length >= OFFER_LIMIT + 8) break
         }
         setOffers(products)

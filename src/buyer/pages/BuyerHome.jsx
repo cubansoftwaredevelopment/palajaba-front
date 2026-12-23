@@ -33,7 +33,7 @@ import {
 } from "../utils/buyerLocation.js";
 import { requestLocationPanel } from "../utils/locationPanel.js";
 import { openExternalUrl } from "../../appReleases/utils/nativeApp.js";
-import { rankStoresFromProducts, sortByPopularity } from "../utils/offerFeed.js";
+import { rankStoresFromProducts } from "../utils/offerFeed.js";
 import { offerEnterTransition, offerPop } from "../../motion/presets.js";
 import {
   getMunicipalityById,
@@ -53,7 +53,7 @@ import {
 import { FRONTEND_READY_FALLBACK_MS, markFrontendReady } from "../../shared/utils/frontendReady.js";
 import { readMatchingSnapshot, useSectionSnapshot } from "../../session/useSectionSnapshot";
 
-const ROW_PAGE_SIZE = 5;
+const FEED_PAGE_SIZE = 20;
 
 function feedReadyDeadline(ms) {
   let timer = 0;
@@ -70,7 +70,6 @@ function feedReadyDeadline(ms) {
   };
 }
 const SEARCH_PAGE_SIZE = 20;
-const SECTION_PAGE_SIZE = 4;
 
 function readPreviewLocation() {
   if (typeof window === "undefined") return null;
@@ -89,24 +88,20 @@ function readPreviewLocation() {
   };
 }
 
-function productStoreKey(product) {
-  return product?.store?.id || product?.store?.store_slug || "";
-}
-
-function collectChipProducts(chip, sections, directorySections) {
-  const pools = [...directorySections, ...sections];
-  const seen = new Set();
+function storesFromFeedSections(sections) {
   const products = [];
-  for (const section of pools) {
-    if (chip.kind === "category" && section.category_id !== chip.id) continue;
-    for (const product of section.products || []) {
-      if (!product?.id || seen.has(product.id)) continue;
-      if (chip.kind === "store" && productStoreKey(product) !== chip.id) continue;
-      seen.add(product.id);
-      products.push(product);
+  for (const section of sections || []) {
+    for (const business of section.stores || []) {
+      if (!business?.store) continue;
+      products.push({
+        store: business.store,
+        popularity: business.popularity,
+        offers_delivery: business.offers_delivery,
+        category_name: section.category_name,
+      });
     }
   }
-  return products;
+  return rankStoresFromProducts(products);
 }
 
 function FeaturedStoreCard({ store }) {
@@ -327,9 +322,10 @@ function BuyerHomeContent({ preview = null }) {
     currencyKey: `${feedCurrencies.join(",")}|${feedSort}`,
   };
   const { snapshot, commit } = useSectionSnapshot("customer", preview ? "marketplace-preview" : "marketplace-home");
-  const cachedFeed = preview ? null : readMatchingSnapshot(snapshot, placeQuery);
+  const cachedSnapshot = preview ? null : readMatchingSnapshot(snapshot, placeQuery);
+  const cachedFeed = Array.isArray(cachedSnapshot?.products) ? cachedSnapshot : null;
   const zoneKey = `${placeQuery.provinceId}|${placeQuery.municipalityKey}|${placeQuery.currencyKey}`;
-  const localFeedKeyRef = useRef(cachedFeed ? zoneKey : "");
+  const localFeedKeyRef = useRef("");
   const [feed, setFeed] = useState(cachedFeed);
   const [loading, setLoading] = useState(!cachedFeed);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -340,7 +336,6 @@ function BuyerHomeContent({ preview = null }) {
   );
   const [feedChip, setFeedChip] = useState({ kind: "todo", id: "" });
   const [cardsScrollKey, setCardsScrollKey] = useState(0);
-  const [directory, setDirectory] = useState(null);
   const [searchResults, setSearchResults] = useState(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState(null);
@@ -397,9 +392,9 @@ function BuyerHomeContent({ preview = null }) {
         additionalMunicipalityIds,
         currency: feedCurrencies,
         sort: feedSort,
-        limitPerCategory: ROW_PAGE_SIZE,
-        limit: SECTION_PAGE_SIZE,
+        limit: FEED_PAGE_SIZE,
         offset,
+        globalCategoryId: feedChip.kind === "category" ? feedChip.id : undefined,
       });
       if (deadline) feedPromise.catch(() => {});
 
@@ -410,17 +405,17 @@ function BuyerHomeContent({ preview = null }) {
         let nextFeed = data;
         setFeed((current) => {
           if (!append || !current) return data;
-          const seen = new Set(current.sections.map((section) => section.category_id));
+          const seen = new Set((current.products || []).map((product) => product.id));
           nextFeed = {
             ...data,
-            sections: [
-              ...current.sections,
-              ...data.sections.filter((section) => !seen.has(section.category_id)),
+            products: [
+              ...(current.products || []),
+              ...(data.products || []).filter((product) => !seen.has(product.id)),
             ],
           };
           return nextFeed;
         });
-        if (!preview) commit(nextFeed, placeQuery);
+        if (!preview && feedChip.kind !== "category") commit(nextFeed, placeQuery);
         if (!append) markFrontendReady();
       } catch (err) {
         if (!append) {
@@ -444,46 +439,25 @@ function BuyerHomeContent({ preview = null }) {
         }
       }
     },
-    [additionalMunicipalityIds, commit, feedCurrencies, feedSort, location.municipality.id, location.province.id, preview],
+    [additionalMunicipalityIds, commit, feedChip.id, feedChip.kind, feedCurrencies, feedSort, location.municipality.id, location.province.id, preview],
   );
 
   useEffect(() => {
     setFeedChip({ kind: "todo", id: "" });
   }, [zoneKey]);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchMarketplaceFeed({
-      provinceId: location.province.id,
-      municipalityId: location.municipality.id,
-      additionalMunicipalityIds,
-      currency: feedCurrencies,
-      sort: feedSort,
-      limitPerCategory: 8,
-      limit: 50,
-      offset: 0,
-    })
-      .then((data) => {
-        if (!cancelled) setDirectory(data);
-      })
-      .catch(() => {
-        if (!cancelled) setDirectory(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [additionalMunicipalityIds, feedCurrencies, feedSort, location.municipality.id, location.province.id]);
+  const feedRequestKey = `${zoneKey}|${feedChip.kind}|${feedChip.id}`;
 
   useEffect(() => {
-    if (cachedFeed) {
-      localFeedKeyRef.current = zoneKey;
+    if (localFeedKeyRef.current === feedRequestKey) return;
+    if (!localFeedKeyRef.current && feedChip.kind !== "category" && cachedFeed) {
+      localFeedKeyRef.current = feedRequestKey;
       markFrontendReady();
       return;
     }
-    if (localFeedKeyRef.current === zoneKey) return;
-    localFeedKeyRef.current = zoneKey;
+    localFeedKeyRef.current = feedRequestKey;
     loadFeed();
-  }, [cachedFeed, loadFeed, zoneKey]);
+  }, [cachedFeed, feedChip.kind, feedRequestKey, loadFeed]);
 
   useEffect(() => {
     if (!loadError) return undefined;
@@ -578,30 +552,20 @@ function BuyerHomeContent({ preview = null }) {
   }, [runSearch, showSearchGrid]);
 
   const sections = feed?.sections ?? [];
-  const visibleSections = sections.filter((section) => section.products?.length);
-  const flatProducts = sortByPopularity(
-    visibleSections.flatMap((section) => section.products || []),
-  );
-  const directorySections = (directory?.sections || []).filter(
-    (section) => (section.total_products ?? section.products?.length ?? 0) > 0,
-  );
-  const categoryChips = (directorySections.length ? directorySections : visibleSections).map((section) => ({
-    id: section.category_id,
-    name: section.category_name,
-  }));
-  const storeChips = rankStoresFromProducts(
-    directorySections.length
-      ? directorySections.flatMap((section) => section.products || [])
-      : flatProducts,
-  );
+  const categoryChips = sections
+    .filter((section) => (section.total_products ?? 0) > 0)
+    .map((section) => ({
+      id: section.category_id,
+      name: section.category_name,
+    }));
+  const storeChips = storesFromFeedSections(sections);
   const storesOnly = feedChip.kind === "tiendas";
-  const selectedProducts = feedChip.kind === "category" || feedChip.kind === "store"
-    ? sortByPopularity(collectChipProducts(feedChip, visibleSections, directorySections))
-    : null;
-  const gridProducts = storesOnly ? [] : (selectedProducts ?? flatProducts);
+  const gridProducts = storesOnly ? [] : (feed?.products ?? []);
   const railStores = feedChip.kind === "tiendas" ? storeChips : [];
-  const hasProducts = (feed?.total_products ?? 0) > 0;
-  const hasMoreSections = Boolean(feed?.has_more);
+  const hasProducts = storesOnly
+    ? storeChips.length > 0
+    : (feed?.total_products ?? 0) > 0 || gridProducts.length > 0;
+  const hasMoreProducts = Boolean(feed?.has_more) && !storesOnly;
   const searchEmpty =
     showSearchGrid &&
     !searchLoading &&
@@ -649,25 +613,6 @@ function BuyerHomeContent({ preview = null }) {
   const assortmentNotice = (
     <BuyerAssortmentHints hints={assortmentHints} onCurrency={(code) => setFeedCurrencies([code])} />
   );
-
-  function rememberSectionProducts(categoryId, incoming, hasMore) {
-    let nextFeed = null;
-    setFeed((current) => {
-      if (!current) return current;
-      const sections = current.sections.map((item) => {
-        if (item.category_id !== categoryId) return item;
-        const seen = new Set((item.products || []).map((product) => product.id));
-        return {
-          ...item,
-          products: [...(item.products || []), ...incoming.filter((product) => !seen.has(product.id))],
-          has_more: hasMore,
-        };
-      });
-      nextFeed = { ...current, sections };
-      return nextFeed;
-    });
-    if (nextFeed && !preview) commit(nextFeed, placeQuery);
-  }
 
   const chipClass = (active) =>
     `shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold ${active ? "bg-brand-green text-brand-white shadow-sm" : "border border-brand-green/20 bg-brand-white text-brand-carmelita"}`;
@@ -831,10 +776,10 @@ function BuyerHomeContent({ preview = null }) {
               )}
             </motion.div>
             <LoadMoreSentinel
-              active={hasMoreSections && !loading}
+              active={hasMoreProducts && !loading}
               loading={loadingMore}
-              onLoad={() => loadFeed({ offset: sections.length, append: true })}
-              resetKey={sections.length}
+              onLoad={() => loadFeed({ offset: gridProducts.length, append: true })}
+              resetKey={gridProducts.length}
               message="Cargando más ofertas"
             />
           </div>

@@ -62,8 +62,9 @@ export function fetchMarketplaceFeed({
   currency,
   sort = 'popularity',
   limitPerCategory = 20,
-  limit = 4,
+  limit = 20,
   offset = 0,
+  globalCategoryId,
   deliveryOnly = false,
 }) {
   const params = new URLSearchParams({
@@ -76,6 +77,7 @@ export function fetchMarketplaceFeed({
   appendAdditionalMunicipalities(params, additionalMunicipalityIds)
   appendDisplayCurrency(params, currency)
   appendFeedSort(params, sort)
+  if (globalCategoryId) params.set('global_category_id', globalCategoryId)
   if (deliveryOnly) params.set('solo_domicilio', 'true')
   return request(`/api/marketplace/feed?${params}`)
 }

@@ -308,7 +308,7 @@ function BuyerMarketplaceNavContent({
       municipalityId,
       currencyKey: `${feedCurrencies.join(',')}|${feedSort}`,
     })
-    if (home?.sections && home.has_more === false) {
+    if (home?.sections) {
       const stocked = stockedCategories(home.sections)
       stockedCategoryCache.set(key, stocked)
       void Promise.resolve().then(() => {
@@ -343,8 +343,7 @@ function BuyerMarketplaceNavContent({
           additionalMunicipalityIds: getAdditionalMunicipalities(provinceId),
           currency: feedCurrencies,
           sort: feedSort,
-          limitPerCategory: 1,
-          limit: 50,
+          limit: 1,
           offset: 0,
         })
         if (cancelled) return
