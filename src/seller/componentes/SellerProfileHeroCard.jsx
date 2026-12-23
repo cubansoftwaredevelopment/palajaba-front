@@ -1,12 +1,10 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { canUpgradePlan, getSellerPlan } from '../../subscriptions/utils/constants.js'
 import { fixedCounterLabels, fixedCounterMap, includedUnlimitedPluginIds, PLAN_PLUGINS, pluginSelectionLabels, unlimitedPluginLabel } from '../../subscriptions/utils/planPlugins.js'
 import { parseApiDateTime } from '../../shared/utils/dates.js'
 import { getProfileHubSubtitle } from '../utils/sellerProfileHub.js'
 import { sellerFocusRing } from './sellerStyles.js'
-import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
 import PhotoLightbox from '../../shared/componentes/PhotoLightbox.jsx'
-import { readSellerDark, SELLER_THEME_EVENT, writeSellerDark } from './sellerTheme.js'
 import SellerProfileAvatarUpload from './SellerProfileAvatarUpload.jsx'
 
 function currentPlanLabels(profile) {
@@ -42,14 +40,47 @@ function addonLabels(profile, skipIds = []) {
 
 function FeatureList({ title, labels, waiting = false }) {
   return (
-    <div className="mt-2">
-      <p className={`text-[0.65rem] font-semibold uppercase tracking-wide ${waiting ? 'text-amber-800' : 'text-brand-green/80'}`}>
-        {title}
-      </p>
-      <ul className="mt-1 space-y-0.5 text-xs text-brand-carmelita/90">
-        {labels.map((label) => <li key={label}>{label}</li>)}
+    <section
+      className={`mt-3 rounded-2xl border p-3 ${
+        waiting
+          ? 'border-amber-200/70 bg-amber-50/70'
+          : 'border-brand-green/10 bg-brand-green/[0.025]'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className={`text-[0.65rem] font-bold uppercase tracking-wide ${waiting ? 'text-amber-800' : 'text-brand-green/80'}`}>
+          {title}
+        </p>
+        <span className={`rounded-full px-2 py-0.5 text-[0.65rem] font-semibold tabular-nums ${waiting ? 'bg-brand-white/80 text-amber-800' : 'bg-brand-white text-brand-green'}`}>
+          {labels.length}
+        </span>
+      </div>
+      <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        {labels.map((label) => (
+          <li
+            key={label}
+            className={`flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-2.5 py-2 text-xs ${
+              waiting
+                ? 'bg-brand-white/80 text-amber-900'
+                : 'bg-brand-white/80 text-brand-carmelita'
+            }`}
+          >
+            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${waiting ? 'bg-amber-100 text-amber-800' : 'bg-brand-green/10 text-brand-green'}`}>
+              {waiting ? (
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 2.5v1M8 12.5v1M3.5 8h1m7 0h1M4.8 4.8l.7.7m5 5 .7.7m0-6.4-.7.7m-5 5-.7.7M8 5.5v3l2 1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                </svg>
+              ) : (
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="m3.5 8 3 3 6-6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </span>
+            <span className="min-w-0 leading-snug">{label}</span>
+          </li>
+        ))}
       </ul>
-    </div>
+    </section>
   )
 }
 
@@ -85,21 +116,9 @@ export default function SellerProfileHeroCard({
     : ''
   const handleEdit = onEditClick ?? onPhotoClick
   const [photoOpen, setPhotoOpen] = useState(false)
-  const [dark, setDark] = useState(readSellerDark)
   const [planDetailsOpen, setPlanDetailsOpen] = useState(false)
   const planDetailsId = useId()
 
-  useEffect(() => {
-    function sync() { setDark(readSellerDark()) }
-    window.addEventListener(SELLER_THEME_EVENT, sync)
-    return () => window.removeEventListener(SELLER_THEME_EVENT, sync)
-  }, [])
-
-  function toggleDark() {
-    const next = !dark
-    writeSellerDark(next)
-    setDark(next)
-  }
   const showUpgrade = canUpgradePlan(profile) && typeof onUpgradeClick === 'function'
   const planName = getSellerPlan(profile)?.name || 'Básico'
   const unlimitedIds = profile?.plan_tier === 'custom' ? [] : includedUnlimitedPluginIds(profile)
@@ -126,36 +145,36 @@ export default function SellerProfileHeroCard({
 
   return (
     <div className="relative z-10 overflow-hidden rounded-2xl border border-brand-green/10 bg-brand-white shadow-[0_8px_28px_rgba(89,128,44,0.12)]">
-      <div className="p-4 sm:p-5">
-        <div className="flex items-center gap-3.5">
-          <SellerProfileAvatarUpload
-            photoUrl={photoUrl}
-            uploading={photoUploading}
-            onSelectClick={onPhotoClick}
-            onViewClick={photoUrl ? () => setPhotoOpen(true) : undefined}
-            size="account"
-            storeName={profile.store_name}
-          />
+      <div className="p-3 sm:p-4">
+        <div className="flex items-center gap-3">
+          <div className="relative shrink-0">
+            <SellerProfileAvatarUpload
+              photoUrl={photoUrl}
+              uploading={photoUploading}
+              onSelectClick={onPhotoClick}
+              onViewClick={photoUrl ? () => setPhotoOpen(true) : undefined}
+              size="account"
+              storeName={profile.store_name}
+            />
+            <button
+              type="button"
+              onClick={handleEdit}
+              disabled={photoUploading}
+              aria-label="Editar foto de perfil"
+              className={`absolute -bottom-1 -right-1 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-brand-white bg-brand-green text-brand-white shadow-sm touch-manipulation active:bg-brand-green/85 disabled:opacity-60 ${sellerFocusRing}`}
+            >
+              <EditPencilIcon />
+            </button>
+          </div>
 
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
               <h3 className="min-w-0 flex-1 truncate font-display text-lg font-bold text-brand-green sm:text-xl">
                 {profile.store_name}
               </h3>
-              <DarkModeSwitch on={dark} onToggle={toggleDark} />
             </div>
             <p className="mt-0.5 truncate text-xs text-brand-carmelita/80 sm:text-sm">{subtitle}</p>
           </div>
-
-          <button
-            type="button"
-            onClick={handleEdit}
-            disabled={photoUploading}
-            aria-label="Editar foto de perfil"
-            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-green/15 bg-brand-green/[0.04] text-brand-green touch-manipulation active:bg-brand-yellow/15 disabled:opacity-60 ${sellerFocusRing}`}
-          >
-            <EditPencilIcon />
-          </button>
         </div>
       </div>
 
@@ -164,24 +183,24 @@ export default function SellerProfileHeroCard({
         aria-expanded={planDetailsOpen}
         aria-controls={planDetailsId}
         onClick={() => setPlanDetailsOpen((open) => !open)}
-        className={`flex min-h-[5.5rem] w-full items-center gap-3 border-t border-brand-green/10 px-4 py-3.5 text-left transition-colors hover:bg-brand-green/[0.025] touch-manipulation sm:px-5 ${sellerFocusRing}`}
+        className={`flex min-h-[4.25rem] w-full items-center gap-3 border-t border-brand-green/10 px-3 py-2.5 text-left transition-colors hover:bg-brand-green/[0.025] touch-manipulation sm:px-4 ${sellerFocusRing}`}
       >
-        <span className="inline-flex shrink-0 items-center rounded-full bg-brand-yellow px-3.5 py-1.5 font-display text-sm font-bold text-brand-carmelita sm:text-base">
+        <span className="inline-flex shrink-0 items-center rounded-full bg-brand-yellow px-3 py-1 font-display text-xs font-bold text-brand-carmelita sm:px-3.5 sm:text-sm">
           {planName}
         </span>
         <span className="min-w-0 flex-1">
           {endsLabel ? (
-            <span className="block truncate text-sm font-medium text-brand-carmelita sm:text-base">
+            <span className="block truncate text-[0.8rem] font-medium leading-snug text-brand-carmelita sm:text-sm">
               {endsLabel}
             </span>
           ) : null}
-          <span className="mt-0.5 block text-sm leading-snug text-brand-carmelita/85 sm:text-base">
+          <span className="mt-0.5 block text-xs leading-snug text-brand-carmelita/85 sm:text-sm">
             {planDetailsOpen ? 'Ocultar detalles de tu plan' : 'Ver lo que incluye tu plan'}
           </span>
         </span>
         <svg
-          width="20"
-          height="20"
+          width="18"
+          height="18"
           viewBox="0 0 20 20"
           fill="currentColor"
           aria-hidden="true"
@@ -196,11 +215,11 @@ export default function SellerProfileHeroCard({
       </button>
 
       {planDetailsOpen ? (
-        <div id={planDetailsId} className="border-t border-brand-green/10 px-4 pb-4 pt-1 sm:px-5">
+        <div id={planDetailsId} className="border-t border-brand-green/10 px-3 pb-3 pt-0.5 sm:px-4">
           {pluginLabels.length ? (
             <FeatureList title="Incluye tu plan" labels={pluginLabels} />
           ) : (
-            <p className="mt-2 text-sm text-brand-carmelita/80">
+            <p className="mt-3 rounded-xl bg-brand-green/[0.025] px-3 py-2.5 text-sm text-brand-carmelita/80">
               Tu plan no incluye plugins adicionales.
             </p>
           )}

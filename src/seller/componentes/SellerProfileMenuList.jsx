@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react'
+import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
+import { readSellerDark, SELLER_THEME_EVENT, writeSellerDark } from './sellerTheme.js'
 import { sellerFocusRing } from './sellerStyles.js'
 
 const ICONS = {
@@ -83,6 +86,13 @@ const ICONS = {
       <path d="M2.5 10h19M7 15h3" />
     </>
   ),
+  moon: (
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M20.9 13A9 9 0 0111 3.1 9 9 0 1020.9 13z"
+    />
+  ),
 }
 
 function MenuIcon({ name }) {
@@ -124,6 +134,20 @@ function Chevron() {
 }
 
 export default function SellerProfileMenuList({ sections, onSelect }) {
+  const [dark, setDark] = useState(readSellerDark)
+
+  useEffect(() => {
+    function sync() { setDark(readSellerDark()) }
+    window.addEventListener(SELLER_THEME_EVENT, sync)
+    return () => window.removeEventListener(SELLER_THEME_EVENT, sync)
+  }, [])
+
+  function toggleDark() {
+    const next = !dark
+    writeSellerDark(next)
+    setDark(next)
+  }
+
   return (
     <div className="flex flex-col gap-5">
       {sections.map((section) => (
@@ -164,6 +188,22 @@ export default function SellerProfileMenuList({ sections, onSelect }) {
                 </button>
               </li>
             ))}
+            {section.id === 'account' ? (
+              <li>
+                <div className="flex min-h-14 items-center gap-3 py-3.5">
+                  <MenuIcon name="moon" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-display text-sm font-bold text-brand-green">
+                      Modo oscuro
+                    </span>
+                    <span className="mt-0.5 block text-[0.7rem] text-brand-carmelita/75">
+                      Cambia el aspecto de la app
+                    </span>
+                  </span>
+                  <DarkModeSwitch on={dark} onToggle={toggleDark} />
+                </div>
+              </li>
+            ) : null}
           </ul>
         </section>
       ))}
