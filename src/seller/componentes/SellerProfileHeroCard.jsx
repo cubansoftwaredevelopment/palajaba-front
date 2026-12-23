@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { canUpgradePlan, getSellerPlan } from '../../subscriptions/utils/constants.js'
 import { fixedCounterLabels, fixedCounterMap, includedUnlimitedPluginIds, PLAN_PLUGINS, pluginSelectionLabels, unlimitedPluginLabel } from '../../subscriptions/utils/planPlugins.js'
 import { parseApiDateTime } from '../../shared/utils/dates.js'
@@ -86,6 +86,8 @@ export default function SellerProfileHeroCard({
   const handleEdit = onEditClick ?? onPhotoClick
   const [photoOpen, setPhotoOpen] = useState(false)
   const [dark, setDark] = useState(readSellerDark)
+  const [planDetailsOpen, setPlanDetailsOpen] = useState(false)
+  const planDetailsId = useId()
 
   useEffect(() => {
     function sync() { setDark(readSellerDark()) }
@@ -123,34 +125,85 @@ export default function SellerProfileHeroCard({
     : []
 
   return (
-    <div className="relative z-10 rounded-2xl border border-brand-green/10 bg-brand-white p-4 shadow-[0_8px_28px_rgba(89,128,44,0.12)] sm:p-5">
-      <div className="flex items-center gap-3.5">
-        <SellerProfileAvatarUpload
-          photoUrl={photoUrl}
-          uploading={photoUploading}
-          onSelectClick={onPhotoClick}
-          onViewClick={photoUrl ? () => setPhotoOpen(true) : undefined}
-          size="account"
-          storeName={profile.store_name}
-        />
+    <div className="relative z-10 overflow-hidden rounded-2xl border border-brand-green/10 bg-brand-white shadow-[0_8px_28px_rgba(89,128,44,0.12)]">
+      <div className="p-4 sm:p-5">
+        <div className="flex items-center gap-3.5">
+          <SellerProfileAvatarUpload
+            photoUrl={photoUrl}
+            uploading={photoUploading}
+            onSelectClick={onPhotoClick}
+            onViewClick={photoUrl ? () => setPhotoOpen(true) : undefined}
+            size="account"
+            storeName={profile.store_name}
+          />
 
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <h3 className="min-w-0 flex-1 truncate font-display text-lg font-bold text-brand-green sm:text-xl">
-              {profile.store_name}
-            </h3>
-            <DarkModeSwitch on={dark} onToggle={toggleDark} />
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <h3 className="min-w-0 flex-1 truncate font-display text-lg font-bold text-brand-green sm:text-xl">
+                {profile.store_name}
+              </h3>
+              <DarkModeSwitch on={dark} onToggle={toggleDark} />
+            </div>
+            <p className="mt-0.5 truncate text-xs text-brand-carmelita/80 sm:text-sm">{subtitle}</p>
           </div>
-          <p className="mt-0.5 truncate text-xs text-brand-carmelita/80 sm:text-sm">{subtitle}</p>
+
+          <button
+            type="button"
+            onClick={handleEdit}
+            disabled={photoUploading}
+            aria-label="Editar foto de perfil"
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-green/15 bg-brand-green/[0.04] text-brand-green touch-manipulation active:bg-brand-yellow/15 disabled:opacity-60 ${sellerFocusRing}`}
+          >
+            <EditPencilIcon />
+          </button>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        aria-expanded={planDetailsOpen}
+        aria-controls={planDetailsId}
+        onClick={() => setPlanDetailsOpen((open) => !open)}
+        className={`flex min-h-[5.5rem] w-full items-center gap-3 border-t border-brand-green/10 px-4 py-3.5 text-left transition-colors hover:bg-brand-green/[0.025] touch-manipulation sm:px-5 ${sellerFocusRing}`}
+      >
+        <span className="inline-flex shrink-0 items-center rounded-full bg-brand-yellow px-3.5 py-1.5 font-display text-sm font-bold text-brand-carmelita sm:text-base">
+          {planName}
+        </span>
+        <span className="min-w-0 flex-1">
           {endsLabel ? (
-            <p className="mt-1.5 text-[0.7rem] font-semibold text-brand-green/85">{endsLabel}</p>
+            <span className="block truncate text-sm font-medium text-brand-carmelita sm:text-base">
+              {endsLabel}
+            </span>
           ) : null}
-          <p className="mt-2 text-[0.65rem] font-semibold uppercase tracking-wide text-brand-green/80">
-            Plan {planName}
-          </p>
+          <span className="mt-0.5 block text-sm leading-snug text-brand-carmelita/85 sm:text-base">
+            {planDetailsOpen ? 'Ocultar detalles de tu plan' : 'Ver lo que incluye tu plan'}
+          </span>
+        </span>
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          aria-hidden="true"
+          className={`shrink-0 text-brand-carmelita/60 transition-transform duration-200 ${planDetailsOpen ? 'rotate-90' : ''}`}
+        >
+          <path
+            fillRule="evenodd"
+            d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </button>
+
+      {planDetailsOpen ? (
+        <div id={planDetailsId} className="border-t border-brand-green/10 px-4 pb-4 pt-1 sm:px-5">
           {pluginLabels.length ? (
-            <FeatureList title="Plugins" labels={pluginLabels} />
-          ) : null}
+            <FeatureList title="Incluye tu plan" labels={pluginLabels} />
+          ) : (
+            <p className="mt-2 text-sm text-brand-carmelita/80">
+              Tu plan no incluye plugins adicionales.
+            </p>
+          )}
           {pendingUpgrade.length ? (
             <FeatureList title="Mejoras por confirmar" labels={pendingUpgrade} waiting />
           ) : null}
@@ -158,23 +211,13 @@ export default function SellerProfileHeroCard({
             <button
               type="button"
               onClick={onUpgradeClick}
-              className={`mt-2 inline-flex min-h-8 items-center rounded-full bg-brand-green px-3 py-1 text-[0.7rem] font-semibold text-brand-white touch-manipulation active:scale-[0.98] ${sellerFocusRing}`}
+              className={`mt-3 inline-flex min-h-9 items-center rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-white touch-manipulation active:scale-[0.98] ${sellerFocusRing}`}
             >
               Mejorar plan
             </button>
           ) : null}
         </div>
-
-        <button
-          type="button"
-          onClick={handleEdit}
-          disabled={photoUploading}
-          aria-label="Editar foto de perfil"
-          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-green/15 bg-brand-green/[0.04] text-brand-green touch-manipulation active:bg-brand-yellow/15 disabled:opacity-60 ${sellerFocusRing}`}
-        >
-          <EditPencilIcon />
-        </button>
-      </div>
+      ) : null}
 
       {photoOpen && photoUrl ? (
         <PhotoLightbox
