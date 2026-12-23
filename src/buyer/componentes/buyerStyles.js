@@ -1,5 +1,9 @@
 /** Estilos del área comprador (onboarding de ubicación y marketplace) */
 
+/** Misma altura para el banner de la pantalla principal y el de la tienda. */
+export const OFFERS_HERO_HEIGHT = '55dvh'
+export const offersHeroHeightClass = 'h-[55dvh]'
+
 export function buyerStoreFrameClass(embedded) {
   return embedded ? 'flex h-full min-h-0 flex-col overflow-hidden' : 'flex min-h-dvh flex-col'
 }

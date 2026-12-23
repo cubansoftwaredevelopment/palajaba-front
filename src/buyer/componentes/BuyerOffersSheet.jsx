@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 const SHEET_CORNER = 28
 
-export default function BuyerOffersSheet({ hero = '58dvh', chips, children, resetKey = '' }) {
+export default function BuyerOffersSheet({ hero = '55dvh', chips, children, resetKey = '' }) {
   const sheetRef = useRef(null)
   const scrollerRef = useRef(null)
   const liftRef = useRef(0)

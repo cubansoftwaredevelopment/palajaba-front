@@ -4,8 +4,7 @@ import { isUnservableLegacyBannerUrl, resolveMediaUrl } from '../../shared/utils
 
 const NO_BANNERS = []
 
-/** 16/9 con el alto reducido un 10%. */
-export const storeBannerAspectClass = 'aspect-[160/81]'
+export const storeBannerAspectClass = 'aspect-[16/9]'
 
 export function storeHasCoverPhoto(banners) {
   return (banners ?? []).some(

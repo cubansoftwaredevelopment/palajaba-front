@@ -273,10 +273,7 @@ function StoreBannerPreview({ banners, profile }) {
 
   const minWidth = Math.min(PREVIEW_MIN_WIDTH, maxWidth)
   const previewWidth = Math.min(Math.max(widthPx, minWidth), maxWidth)
-  const previewHeight = Math.max(
-    Math.round(previewWidth * 1.18),
-    Math.round(380 * (previewWidth / 443)),
-  )
+  const previewHeight = Math.round(previewWidth * 1.12)
   const catalog = {
     store: {
       store_name: profile?.store_name || 'Tu tienda',

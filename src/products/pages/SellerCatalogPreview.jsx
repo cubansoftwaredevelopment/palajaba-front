@@ -8,7 +8,7 @@ import CatalogThemePickerModal from '../componentes/CatalogThemePickerModal.jsx'
 import CatalogThemeScope from '../componentes/CatalogThemeScope.jsx'
 import BuyerOffersSheet from '../../buyer/componentes/BuyerOffersSheet.jsx'
 import BuyerProductCard from '../../buyer/componentes/BuyerProductCard.jsx'
-import { buyerProductGrid } from '../../buyer/componentes/buyerStyles.js'
+import { buyerProductGrid, OFFERS_HERO_HEIGHT } from '../../buyer/componentes/buyerStyles.js'
 import BuyerShell from '../../buyer/componentes/BuyerShell.jsx'
 import BuyerStoreProfileHeader from '../../buyer/componentes/BuyerStoreProfileHeader.jsx'
 import BuyerStoreServiceFooter from '../../buyer/componentes/BuyerStoreServiceFooter.jsx'
@@ -399,7 +399,7 @@ function SellerCatalogPreviewContent() {
             <BuyerDisplayedLocationProvider location={buyerLocation}>
               <div className="relative h-full overflow-hidden">
                 <BuyerStoreProfileHeader catalog={catalog} location={buyerLocation} />
-                <BuyerOffersSheet hero="58dvh" resetKey={`${categoryId}:${cardsScrollKey}`} chips={visibleSections.length ? (
+                <BuyerOffersSheet hero={OFFERS_HERO_HEIGHT} resetKey={`${categoryId}:${cardsScrollKey}`} chips={visibleSections.length ? (
                   <div className="relative">
                   <div data-chip-rail className="flex gap-2 overflow-x-auto px-4 pb-1 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button type="button" onClick={() => { setCategoryId(''); setCardsScrollKey((value) => value + 1) }} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ${categoryId ? 'border border-brand-green/15 bg-brand-white text-brand-carmelita' : 'bg-brand-green text-brand-white shadow-sm'}`}>

@@ -9,7 +9,7 @@ import BuyerProductCard from "../componentes/BuyerProductCard.jsx";
 import BuyerMarketplaceNav from "../componentes/BuyerMarketplaceNav.jsx";
 import BuyerShell from "../componentes/BuyerShell.jsx";
 import { BuyerEmbeddedContext } from "../componentes/buyerEmbeddedContext.js";
-import { buyerProductGrid, buyerStoreFrameClass } from "../componentes/buyerStyles.js";
+import { buyerProductGrid, buyerStoreFrameClass, OFFERS_HERO_HEIGHT } from "../componentes/buyerStyles.js";
 import BuyerStoreProfileHeader from "../componentes/BuyerStoreProfileHeader.jsx";
 import BuyerStoreServiceFooter from "../componentes/BuyerStoreServiceFooter.jsx";
 import StatePanel from "../../shared/componentes/StatePanel.jsx";
@@ -381,7 +381,7 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
                 location={location}
               />
               <BuyerOffersSheet
-                hero="58dvh"
+                hero={OFFERS_HERO_HEIGHT}
                 resetKey={`${categoryId}:${cardsScrollKey}`}
                 chips={visibleSections.length ? (
                   <div data-chip-rail className="flex gap-2 overflow-x-auto px-4 pt-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

@@ -8,7 +8,7 @@ import BuyerHeaderSearch from "../componentes/BuyerHeaderSearch.jsx";
 import BuyerOffersSheet from "../componentes/BuyerOffersSheet.jsx";
 import BuyerFeedFooter from "../componentes/BuyerFeedFooter.jsx";
 import BuyerProductCard from "../componentes/BuyerProductCard.jsx";
-import { buyerProductGrid } from "../componentes/buyerStyles.js";
+import { buyerProductGrid, OFFERS_HERO_HEIGHT, offersHeroHeightClass } from "../componentes/buyerStyles.js";
 import StoreMark from "../componentes/StoreMark.jsx";
 import { MARKETPLACE_CATEGORY_EVENT } from "../componentes/BuyerMarketplaceNav.jsx";
 import { BuyerSearchResults } from "../componentes/BuyerMarketplaceSearch.jsx";
@@ -282,7 +282,7 @@ function BuyerZonePlaceholder() {
   return (
     <BuyerShell bleed>
       <div className="relative h-full overflow-hidden bg-brand-green/10">
-        <section data-offers-hero className="relative h-[55dvh]">
+        <section data-offers-hero className={`relative ${offersHeroHeightClass}`}>
           <MarketplaceQvapayButton />
         </section>
       </div>
@@ -690,7 +690,7 @@ function BuyerHomeContent({ preview = null }) {
         }
       >
         <div className="relative h-full overflow-hidden">
-        <section data-offers-hero className="relative h-[55dvh] overflow-hidden bg-brand-green/10">
+        <section data-offers-hero className={`relative ${offersHeroHeightClass} overflow-hidden bg-brand-green/10`}>
           <BuyerBannerCarousel
             hero
             provinceId={location.province.id}
@@ -723,7 +723,7 @@ function BuyerHomeContent({ preview = null }) {
           </svg>
         </button>
         <BuyerOffersSheet
-          hero="55dvh"
+          hero={OFFERS_HERO_HEIGHT}
           resetKey={cardsScrollKey}
           chips={(
             <CategoryChipRail

@@ -14,6 +14,7 @@ import { socialLinkLabel, socialLinkUrl, socialLinksFromProfile } from '../../se
 import { useLiveLocation } from '../../live/context/LiveLocationContext.jsx'
 import { mapControlButtonClass, mapControlLayout } from '../../map/componentes/mapControlLayout.js'
 import {
+  offersHeroHeightClass,
   buyerStoreMapModal,
   buyerStoreMapModalBody,
   buyerStoreMapModalHeader,
@@ -199,7 +200,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null, prev
     <>
       <section
         data-offers-hero
-        className={`relative overflow-hidden bg-brand-green/10 ${preview ? '' : 'h-[58dvh] min-h-[380px]'}`}
+        className={`relative overflow-hidden bg-brand-green/10 ${preview ? '' : offersHeroHeightClass}`}
         style={preview && previewHeight ? { height: previewHeight } : undefined}
       >
         {showMapBanner ? (
