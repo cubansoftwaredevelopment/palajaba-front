@@ -738,12 +738,13 @@ export default function SellerCustomers() {
       <motion.div key={sectionTab} className={tabMotion && !reducedMotion ? 'screen-step' : ''} {...tabShift}>
       {sectionTab === 'notices' ? (
         <>
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <p className="text-sm text-brand-carmelita/75 sm:order-2 sm:shrink-0">
-            SMS: <strong className="text-brand-green">{smsCredits}</strong>
-          </p>
-          <div className="min-w-0 flex-1 sm:order-1">
+        <div className="mb-4 flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-brand-carmelita/75">
+              SMS: <strong className="text-brand-green">{smsCredits}</strong>
+            </p>
             <NoticeDateFilter
+              compact
               from={noticeDateFrom}
               to={noticeDateTo}
               onChange={(from, to) => {
@@ -752,12 +753,12 @@ export default function SellerCustomers() {
               }}
             />
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2 sm:order-3">
+          <div className="flex items-center justify-start gap-2">
             <button
               type="button"
               onClick={() => { if (!guardPlugin(profile, 'customer_notices', navigate)) setSmsPurchaseOpen(true) }}
               disabled={readOnly || !smsQvapay}
-              className="rounded-xl border border-brand-green/25 bg-brand-white px-4 py-2 text-sm font-bold text-brand-green disabled:opacity-50"
+              className="inline-flex min-h-11 items-center rounded-xl border border-brand-green/25 bg-brand-white px-4 text-sm font-bold text-brand-green disabled:opacity-50"
             >
               Comprar SMS
             </button>
@@ -765,7 +766,7 @@ export default function SellerCustomers() {
               type="button"
               onClick={() => { if (!guardPlugin(profile, 'customer_notices', navigate)) setNoticeOpen(true) }}
               disabled={readOnly}
-              className="rounded-xl bg-brand-green px-4 py-2 text-sm font-bold text-brand-white disabled:opacity-50"
+              className="inline-flex min-h-11 items-center rounded-xl bg-brand-green px-4 text-sm font-bold text-brand-white disabled:opacity-50"
             >
               Enviar aviso
             </button>
@@ -773,11 +774,11 @@ export default function SellerCustomers() {
         </div>
         {noticesLoading && !notices.length ? <LoadingState message="Cargando avisos…" /> : notices.length ? (
           <>
-            <ul className="grid gap-3">
+            <ul className="flex flex-col divide-y divide-neutral-300">
               {notices.map((notice) => (
-                <li key={notice.id} className="rounded-2xl border border-brand-green/10 bg-brand-white p-4 shadow-sm lg:p-6">
+                <li key={notice.id} className="py-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <h2 className="font-bold text-brand-carmelita lg:text-lg">{notice.title}</h2>
+                    <h2 className="font-bold text-brand-carmelita">{notice.title}</h2>
                     <span className="text-xs text-brand-carmelita/60">{notice.pending_send ? 'Pendiente de enviar' : dateLabel(notice.created_at)}</span>
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-brand-carmelita/80">{notice.content}</p>
@@ -799,7 +800,7 @@ export default function SellerCustomers() {
             ) : null}
           </>
         ) : (
-          <p className="rounded-2xl bg-brand-white p-5 text-sm text-brand-carmelita/70">{noticeDateFrom || noticeDateTo ? 'No hay avisos en esas fechas.' : 'Aún no has enviado avisos a tus clientes.'}</p>
+          <p className="py-5 text-sm text-brand-carmelita/70">{noticeDateFrom || noticeDateTo ? 'No hay avisos en esas fechas.' : 'Aún no has enviado avisos a tus clientes.'}</p>
         )}
         </>
       ) : loading ? <LoadingState message="Cargando clientes…" /> : customersEmpty ? <p className="rounded-2xl bg-brand-white p-5 text-sm text-brand-carmelita/70">Aún no tienes clientes registrados por pedidos.</p> : (
@@ -815,12 +816,12 @@ export default function SellerCustomers() {
                 aria-label={`Ver cliente ${customer.full_name} y sus pedidos`}
               >
                 <span className="flex items-start justify-between gap-3">
-                  <span className="font-bold text-brand-carmelita lg:text-lg">{customer.full_name}</span>
-                  <span className="shrink-0 rounded-full bg-brand-green/8 px-2.5 py-1 text-xs font-bold text-brand-green lg:px-3 lg:py-1.5">{customer.orders_count} pedido{customer.orders_count === 1 ? '' : 's'}</span>
+                  <span className="font-bold text-brand-carmelita">{customer.full_name}</span>
+                  <span className="shrink-0 rounded-full bg-brand-green/8 px-2.5 py-1 text-xs font-bold text-brand-green">{customer.orders_count} pedido{customer.orders_count === 1 ? '' : 's'}</span>
                 </span>
-                <span className="mt-3 block text-sm text-brand-green lg:mt-4 lg:text-base">{customer.phone || 'Teléfono no disponible'}</span>
-                <span className="mt-1 block break-all text-sm text-brand-green lg:text-base">{customer.email || 'Correo no disponible'}</span>
-                <span className="mt-2 block text-xs text-brand-carmelita/60 lg:mt-3 lg:text-sm">Último pedido: {dateLabel(customer.last_order_at)}</span>
+                <span className="mt-3 block text-sm text-brand-green">{customer.phone || 'Teléfono no disponible'}</span>
+                <span className="mt-1 block break-all text-sm text-brand-green">{customer.email || 'Correo no disponible'}</span>
+                <span className="mt-2 block text-xs text-brand-carmelita/60">Último pedido: {dateLabel(customer.last_order_at)}</span>
               </button>
             </li>
           ))}

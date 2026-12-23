@@ -70,6 +70,8 @@ function MessengerPane({ id, quiet, onRefresh, children }) {
   )
 }
 
+const NOTICE_KEEP_READ_MS = 24 * 60 * 60 * 1000
+
 function noticeCreatedInRange(value, from, to) {
   if (!from && !to) return true
   const date = parseApiDateTime(value)
@@ -77,6 +79,12 @@ function noticeCreatedInRange(value, from, to) {
   if (from && date < new Date(`${from}T00:00:00`)) return false
   if (to && date > new Date(`${to}T23:59:59`)) return false
   return true
+}
+
+function noticeIsRecent(value) {
+  const date = parseApiDateTime(value)
+  if (!date) return false
+  return Date.now() - date.getTime() < NOTICE_KEEP_READ_MS
 }
 
 function noticeMatchesDates(item, from, to) {
@@ -383,7 +391,7 @@ export default function MensajeroPanel() {
     if (item.status === 'cancelled' || item.status === 'assigned') return false
     if (!noticeDatesActive) {
       if (item.status === 'completed') return false
-      if (item.notice_read_at && !seenNoticeIds.includes(item.id)) return false
+      if (item.notice_read_at && !seenNoticeIds.includes(item.id) && !noticeIsRecent(item.created_at) && !noticeIsRecent(item.closed_at)) return false
       return true
     }
     return noticeMatchesDates(item, noticeFrom, noticeTo)
@@ -391,7 +399,7 @@ export default function MensajeroPanel() {
   const visibleNotices = notices.slice(0, noticeLimit)
   const visibleAlerts = alerts.filter((item) => {
     if (noticeDatesActive) return noticeCreatedInRange(item.created_at, noticeFrom, noticeTo)
-    if (item.read_at && !seenNoticeIds.includes(item.id)) return false
+    if (item.read_at && !seenNoticeIds.includes(item.id) && !noticeIsRecent(item.created_at)) return false
     return true
   })
   const showMoreNotices = Boolean(noticeFrom && noticeTo) && notices.length > 10 && visibleNotices.length < notices.length

@@ -53,7 +53,7 @@ function CalendarIcon() {
   )
 }
 
-export default function NoticeDateFilter({ from, to, onChange }) {
+export default function NoticeDateFilter({ from, to, onChange, compact = false }) {
   const rootRef = useRef(null)
   const reduced = useReducedMotion()
   const [shown, setShown] = useState(false)
@@ -92,9 +92,7 @@ export default function NoticeDateFilter({ from, to, onChange }) {
     )
   }
 
-  return (
-    <div ref={rootRef} className="w-full">
-      <div className="flex justify-end">
+  const calendarButton = (
       <button
         type="button"
         onClick={() => setShown((current) => !current)}
@@ -109,7 +107,9 @@ export default function NoticeDateFilter({ from, to, onChange }) {
         <CalendarIcon />
         {active ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand-carmelita" aria-hidden="true" /> : null}
       </button>
-      </div>
+  )
+
+  const calendarPanel = (
       <AnimatePresence initial={false}>
         {shown ? (
           <motion.div
@@ -145,6 +145,23 @@ export default function NoticeDateFilter({ from, to, onChange }) {
           </motion.div>
         ) : null}
       </AnimatePresence>
+  )
+
+  if (compact) {
+    return (
+      <div ref={rootRef} className="contents">
+        {calendarButton}
+        <div className="order-last w-full basis-full empty:hidden">{calendarPanel}</div>
+      </div>
+    )
+  }
+
+  return (
+    <div ref={rootRef} className="w-full">
+      <div className="flex justify-end">
+      {calendarButton}
+      </div>
+      {calendarPanel}
     </div>
   )
 }
