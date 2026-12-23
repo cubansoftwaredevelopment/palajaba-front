@@ -12,6 +12,7 @@ import {
   normalizeBillingPeriod,
   PLAN_TIERS,
   PLAN_TIER_ORDER,
+  QVAPAY_ESCROW_FEATURE,
 } from '../utils/constants.js'
 import { usePlanPricing } from '../utils/usePlanPricing.js'
 import UpgradeToPremiumButton from './UpgradeToPremiumButton.jsx'
@@ -90,20 +91,27 @@ function QvaPayCheckout({ tier, billing, onActivated, secondaryAction, canPay = 
   )
 }
 
-function CheckIcon() {
+function PlanSelectionMark({ selected }) {
   return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.75"
-      aria-hidden
-    >
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
+    <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${selected ? 'border-brand-green bg-brand-green text-brand-white' : 'border-brand-green/25 bg-brand-white/70 text-transparent'}`} aria-hidden="true">
+      {selected ? <span className="text-xs font-bold">✓</span> : null}
+    </span>
   )
+}
+
+function getPlanFeatures(tier) {
+  const features = tier.features.filter((feature) => feature !== QVAPAY_ESCROW_FEATURE)
+  if (tier.id === 'standard') features.push('Recibe pagos con QvaPay.')
+  return features
+}
+
+function getPlanHighlights(tier) {
+  const features = getPlanFeatures(tier)
+  if (tier.id === 'standard') {
+    const gestorFeature = features.find((feature) => /gestores de venta/i.test(feature))
+    return [features[0], features[1], gestorFeature, 'Recibe pagos con QvaPay.'].filter(Boolean)
+  }
+  return features.slice(0, 3)
 }
 
 export default function SellerUpgradePlan({ profile, onUpdated }) {
@@ -115,12 +123,30 @@ export default function SellerUpgradePlan({ profile, onUpdated }) {
   const paidPlanActive = !isTrial && !subscriptionInactive
   const [billing, setBilling] = useState(currentBilling)
   const [selectedPlanId, setSelectedPlanId] = useState(null)
-  const { getPlanPrice, getPlanPeriodSavings, cupPerUnit, qvapayPlanDiscountPercent } = usePlanPricing()
+  const [expandedPlanId, setExpandedPlanId] = useState('')
+  const {
+    getPlanPrice,
+    getPlanPeriodDiscountPercent,
+    getPlanPeriodSavings,
+    cupPerUnit,
+    qvapayPlanDiscountPercent,
+  } = usePlanPricing()
   const currentPlanName = currentPlan.name
   const planOptions = PLAN_TIER_ORDER.map((tierId) => PLAN_TIERS[tierId])
+  const billingOptions = BILLING_PERIOD_OPTIONS.map((option) => {
+    const discountPercent = option.id !== 'monthly'
+      ? getPlanPeriodDiscountPercent(selectedPlanId || 'standard', option.id)
+      : null
+    return {
+      ...option,
+      badge: discountPercent ? `-${discountPercent}%` : null,
+      badgePlacement: 'top',
+      badgeClassName: 'bg-brand-yellow text-brand-green',
+    }
+  })
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 @container">
       <p className={sellerHint}>
         {subscriptionInactive
           ? 'Tu tienda aún no tiene una suscripción activa. Elige un plan y paga con QvaPay o solicita el cambio por WhatsApp.'
@@ -135,92 +161,95 @@ export default function SellerUpgradePlan({ profile, onUpdated }) {
             }`}
       </p>
 
-      <SellerPluginAddons profile={profile} onUpdated={onUpdated} />
-
       {planOptions.length > 0 ? (
         <PillTabs
           ariaLabel="Periodo de facturación"
           selectionRole="radio"
           value={billing}
           onChange={setBilling}
-          options={BILLING_PERIOD_OPTIONS}
+          options={billingOptions}
+          className="w-full"
         />
       ) : null}
 
       {planOptions.length === 0 ? (
         <p className={sellerHint} role="status">No hay planes disponibles para esta cuenta.</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <div className="grid w-full grid-cols-1 items-stretch gap-4 @min-[48rem]:grid-cols-3 @min-[48rem]:gap-5" role="radiogroup" aria-label="Planes disponibles">
           {planOptions.map((tier) => {
             const isCurrentTier = tier.id === currentPlan.id && !isTrial
             const isSelected = selectedPlanId === tier.id
             const price = getPlanPrice(tier.id, billing)
+            const features = getPlanFeatures(tier)
+            const highlights = getPlanHighlights(tier)
+            const expanded = expandedPlanId === tier.id
             const usdEquivalent = price.amount != null && Number(cupPerUnit?.USD) > 0
               ? Number(price.amount) / Number(cupPerUnit.USD)
               : null
             const savings = getPlanPeriodSavings(tier.id, billing)
             const recommended = Boolean(tier.recommended)
             return (
-              <li
+              <article
                 key={tier.id}
-                onClick={() => setSelectedPlanId(tier.id)}
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget) return
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    setSelectedPlanId(tier.id)
-                  }
-                }}
-                tabIndex={0}
-                className={`cursor-pointer rounded-2xl border p-4 shadow-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 ${
+                className={`relative flex h-full flex-col rounded-[1.4rem] border-2 border-brand-green/45 transition-[background-color,border-color,box-shadow] duration-150 ease-out ${
                   isSelected
-                    ? 'border-brand-green bg-brand-green/[0.08] ring-2 ring-brand-green/55 shadow-[0_8px_24px_rgba(45,80,22,0.24)]'
+                    ? 'border-brand-green bg-brand-white shadow-[0_2px_8px_rgba(89,128,44,0.14)]'
                     : recommended
-                      ? 'border-brand-yellow bg-brand-yellow/[0.08] ring-2 ring-brand-yellow/35'
-                      : 'border-brand-green/12 bg-brand-white hover:border-brand-green/30'
+                      ? 'bg-brand-yellow/[0.16]'
+                      : 'bg-brand-white'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-carmelita/80">
-                    Plan {tier.name}
-                  </p>
-                  {recommended ? (
-                    <span className="rounded-full bg-brand-yellow px-2.5 py-0.5 text-[0.62rem] font-semibold uppercase tracking-[0.08em] text-brand-green">
-                      Recomendado
+                {recommended ? (
+                  <span className="absolute -top-3 right-4 rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold text-brand-green shadow-sm">
+                    El más elegido
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => setSelectedPlanId(tier.id)}
+                  className="flex w-full flex-1 flex-col rounded-[inherit] p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:p-6"
+                >
+                  <span className="flex w-full items-center justify-between gap-3">
+                    <span className="text-sm font-bold uppercase tracking-[0.12em] text-brand-carmelita/85">
+                      {tier.name}
+                    </span>
+                    <PlanSelectionMark selected={isSelected} />
+                  </span>
+                  <span className="mt-1 block text-sm leading-relaxed text-brand-carmelita/85">
+                    {tier.description}
+                  </span>
+                  <PlanPriceBlock
+                    price={price}
+                    usdEquivalent={usdEquivalent}
+                    qvapayUsd={usdEquivalent != null && qvapayPlanDiscountPercent > 0
+                      ? Math.round(usdEquivalent * (100 - qvapayPlanDiscountPercent)) / 100
+                      : null}
+                    heroClassName="mt-3 font-display text-3xl"
+                  />
+                  {savings != null && savings > 0 ? (
+                    <span className="mt-1.5 text-xs font-medium text-brand-green">
+                      Ahorra <CountingAmount value={savings} currency="CUP" fractionDigits={Number.isInteger(savings) ? 0 : 2} /> frente al mensual.
                     </span>
                   ) : null}
-                </div>
-
-                <PlanPriceBlock
-                  price={price}
-                  usdEquivalent={usdEquivalent}
-                  qvapayUsd={usdEquivalent != null && qvapayPlanDiscountPercent > 0
-                    ? Math.round(usdEquivalent * (100 - qvapayPlanDiscountPercent)) / 100
-                    : null}
-                  heroClassName="mt-2 font-display text-3xl leading-none tracking-tight"
-                />
-                <p className="mt-2 text-sm leading-relaxed text-brand-carmelita/90">
-                  {tier.description}
-                </p>
-                {savings != null && savings > 0 ? (
-                  <p className="mt-1.5 text-xs font-medium text-brand-green">
-                    Ahorra <CountingAmount value={savings} currency="CUP" fractionDigits={Number.isInteger(savings) ? 0 : 2} /> frente al mensual.
-                  </p>
-                ) : null}
-
-                <ul className="mt-3 flex flex-col gap-1">
-                  {tier.features.map((feature) => (
-                    <li
-                      key={feature}
-                      className="flex items-center gap-2 text-[0.8rem] leading-snug text-brand-green"
-                    >
-                      <span className="flex h-4 w-4 shrink-0 items-center justify-center text-brand-green">
-                        <CheckIcon />
+                  <span className="mt-4 flex flex-col gap-1.5">
+                    {(expanded ? features : highlights).map((feature) => (
+                      <span key={feature} className="flex items-start gap-2 text-sm leading-relaxed text-brand-green">
+                        <span aria-hidden="true" className="font-bold">✓</span>
+                        {feature}
                       </span>
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
+                    ))}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedPlanId(expanded ? '' : tier.id)}
+                  className="mx-5 mb-1 mt-1 self-start text-sm font-bold text-brand-carmelita underline decoration-1 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/40 sm:mx-6"
+                >
+                  {expanded ? 'Ver menos' : 'Ver todo lo incluido'}
+                </button>
 
                 <QvaPayCheckout
                   tier={tier}
@@ -239,13 +268,27 @@ export default function SellerUpgradePlan({ profile, onUpdated }) {
                     />
                   )}
                 />
-              </li>
+              </article>
             )
           })}
-        </ul>
+        </div>
       )}
 
-      <PlanPurchaseSpecialOffer layout="row" title="Oferta especial · junto a tu plan" />
+      <section className="@container mt-5 w-full" aria-labelledby="seller-plan-extra-options-title">
+        <header className="mb-4">
+          <h2 id="seller-plan-extra-options-title" className="font-display text-xl font-bold text-brand-carmelita sm:text-2xl">
+            ¿Ninguno se adapta a ti?
+          </h2>
+          <p className="mt-1 text-sm text-brand-carmelita/80 sm:text-base">Dos opciones más.</p>
+        </header>
+        <div className="grid gap-4 @min-[40rem]:grid-cols-2">
+          <SellerPluginAddons profile={profile} onUpdated={onUpdated} />
+          <PlanPurchaseSpecialOffer
+            className="flex min-w-0 flex-col rounded-2xl border border-brand-green/35 bg-brand-white p-5 sm:p-6"
+            title="Oferta especial"
+          />
+        </div>
+      </section>
     </div>
   )
 }

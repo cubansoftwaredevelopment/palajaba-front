@@ -125,10 +125,10 @@ export default function SellerProfileHeroCard({
   const fixedTotals = profile?.plan_tier === 'custom' ? {} : fixedCounterMap(profile)
   const unlimitedLabels = PLAN_PLUGINS
     .filter((plugin) => unlimitedIds.includes(plugin.id))
-    .map((plugin) => unlimitedPluginLabel(plugin.label, planName))
+    .map((plugin) => unlimitedPluginLabel(plugin.label))
   const pluginLabels = profile?.plan_tier === 'custom'
     ? currentPlanLabels(profile)
-    : [...unlimitedLabels, ...fixedCounterLabels(profile, planName), ...addonLabels(profile, [...unlimitedIds, ...Object.keys(fixedTotals)])]
+    : [...unlimitedLabels, ...fixedCounterLabels(profile), ...addonLabels(profile, [...unlimitedIds, ...Object.keys(fixedTotals)])]
   const pendingSelection = { ...(profile?.pending_plan_upgrade?.plan_plugins || {}) }
   for (const id of unlimitedIds) delete pendingSelection[id]
   for (const id of Object.keys(fixedTotals)) {
@@ -136,11 +136,7 @@ export default function SellerProfileHeroCard({
     if (extra > 0) pendingSelection[id] = fixedTotals[id] + extra
   }
   const pendingUpgrade = profile?.pending_plan_upgrade?.payment_method === 'cup'
-    ? pluginSelectionLabels(pendingSelection).map((label) => {
-      const match = PLAN_PLUGINS.find((plugin) => label === plugin.label || label.startsWith(`${plugin.label} ×`))
-      if (!match || !fixedTotals[match.id]) return label
-      return `${label} · Plan ${planName}`
-    })
+    ? pluginSelectionLabels(pendingSelection)
     : []
 
   return (
