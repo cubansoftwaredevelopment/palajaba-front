@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminAppDownloadsCell, { formatAppDownloadsText } from '../componentes/AdminAppDownloadsCell.jsx'
+import {
+  AdminStoreLocationsButton,
+  AdminStoreLocationsModal,
+  storeLocationsFilterText,
+} from '../componentes/AdminStoreLocationsCell.jsx'
 import { CustomPlanFeaturesButton, CustomPlanFeaturesModal, customPlanFeatureLines, fixedPlanFeatureItem } from '../componentes/CustomPlanFeaturesButton.jsx'
 import AdminPillSelect from '../componentes/AdminPillSelect.jsx'
 import AdminSelect from '../componentes/AdminSelect.jsx'
@@ -49,6 +54,7 @@ const EMPTY_FILTERS = {
   plan: 'all',
   billing: 'all',
   productos: '',
+  ubicaciones: '',
   gestores: '',
   transportistas: '',
   viajes: '',
@@ -132,6 +138,7 @@ export default function AdminDashboard() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [planFeatures, setPlanFeatures] = useState(null)
   const [upgradeReview, setUpgradeReview] = useState(null)
+  const [locationsModal, setLocationsModal] = useState(null)
   const [section, setSection] = useState('businesses')
 
   const loadRegistrations = useCallback(
@@ -271,6 +278,7 @@ export default function AdminDashboard() {
         if (filters.plan !== 'all' && getSellerPlan(item).id !== filters.plan) return false
         if (filters.billing !== 'all' && item.billing_period !== filters.billing) return false
         if (!includesText(String(item.total_product_count ?? 0), filters.productos)) return false
+        if (!includesText(storeLocationsFilterText(item), filters.ubicaciones)) return false
         if (!includesText(String(item.gestor_count ?? 0), filters.gestores)) return false
         if (!includesText(String(item.mensajero_count ?? 0), filters.transportistas)) return false
         if (!includesText(String(item.trip_count ?? 0), filters.viajes)) return false
@@ -357,7 +365,7 @@ export default function AdminDashboard() {
 
         {!loading ? (
           <div className="overflow-x-auto rounded-2xl border border-brand-green/10">
-            <table className="w-full min-w-[86rem] border-collapse text-left text-sm xl:min-w-full">
+            <table className="w-full min-w-[92rem] border-collapse text-left text-sm xl:min-w-full">
               <thead>
                 <tr className="border-b border-zinc-800 text-[0.65rem] font-semibold uppercase tracking-wide text-zinc-400">
                   <th className="px-3 py-2">Negocio</th>
@@ -371,6 +379,7 @@ export default function AdminDashboard() {
                   <th className="px-3 py-2">Tiempo de suscripción</th>
                   <th className="px-3 py-2">Pedidos pendientes / confirmados</th>
                   <th className="px-3 py-2">Productos</th>
+                  <th className="px-3 py-2">Ubicaciones</th>
                   <th className="px-3 py-2">Gestores</th>
                   <th className="px-3 py-2">Transportistas</th>
                   <th className="px-3 py-2">Viajes</th>
@@ -479,6 +488,15 @@ export default function AdminDashboard() {
                   </th>
                   <th className="px-2 py-2">
                     <input
+                      value={filters.ubicaciones}
+                      onChange={(event) => updateFilter('ubicaciones', event.target.value)}
+                      className={filterInput}
+                      placeholder="Municipio"
+                      aria-label="Filtrar por ubicación"
+                    />
+                  </th>
+                  <th className="px-2 py-2">
+                    <input
                       value={filters.gestores}
                       onChange={(event) => updateFilter('gestores', event.target.value)}
                       className={filterInput}
@@ -522,7 +540,7 @@ export default function AdminDashboard() {
               <tbody>
                 {pageItems.length === 0 ? (
                   <tr>
-                    <td colSpan={16} className={`px-3 py-8 text-center text-sm ${adminSubtle}`}>
+                    <td colSpan={17} className={`px-3 py-8 text-center text-sm ${adminSubtle}`}>
                       Ningún negocio coincide con estos filtros.
                     </td>
                   </tr>
@@ -585,6 +603,12 @@ export default function AdminDashboard() {
                       </td>
                       <td className="px-3 py-3 tabular-nums text-zinc-100">
                         {item.total_product_count ?? 0}
+                      </td>
+                      <td className="px-3 py-3">
+                        <AdminStoreLocationsButton
+                          item={item}
+                          onOpen={() => setLocationsModal(item)}
+                        />
                       </td>
                       <td className="px-3 py-3 tabular-nums text-zinc-100">
                         {item.gestor_count ?? 0}
@@ -705,6 +729,13 @@ export default function AdminDashboard() {
           pluginPrices={pluginPrices}
           cupPerUsd={Number(cupPerUnit?.USD) || 0}
           onClose={() => setPlanFeatures(null)}
+        />
+      ) : null}
+
+      {locationsModal ? (
+        <AdminStoreLocationsModal
+          item={locationsModal}
+          onClose={() => setLocationsModal(null)}
         />
       ) : null}
 
