@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { canUpgradePlan, getSellerPlan } from '../../subscriptions/utils/constants.js'
 import { fixedCounterLabels, fixedCounterMap, includedUnlimitedPluginIds, PLAN_PLUGINS, pluginSelectionLabels, unlimitedPluginLabel } from '../../subscriptions/utils/planPlugins.js'
 import { parseApiDateTime } from '../../shared/utils/dates.js'
@@ -40,18 +41,12 @@ function addonLabels(profile, skipIds = []) {
 
 function FeatureList({ title, labels, waiting = false }) {
   return (
-    <section
-      className={`mt-3 rounded-2xl border p-3 ${
-        waiting
-          ? 'border-amber-200/70 bg-amber-50/70'
-          : 'border-brand-green/10 bg-brand-green/[0.025]'
-      }`}
-    >
+    <section className="mt-3">
       <div className="flex items-center justify-between gap-2">
         <p className={`text-[0.65rem] font-bold uppercase tracking-wide ${waiting ? 'text-amber-800' : 'text-brand-green/80'}`}>
           {title}
         </p>
-        <span className={`rounded-full px-2 py-0.5 text-[0.65rem] font-semibold tabular-nums ${waiting ? 'bg-brand-white/80 text-amber-800' : 'bg-brand-white text-brand-green'}`}>
+        <span className={`text-[0.65rem] font-semibold tabular-nums ${waiting ? 'text-amber-800' : 'text-brand-green'}`}>
           {labels.length}
         </span>
       </div>
@@ -59,10 +54,8 @@ function FeatureList({ title, labels, waiting = false }) {
         {labels.map((label) => (
           <li
             key={label}
-            className={`flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-2.5 py-2 text-xs ${
-              waiting
-                ? 'bg-brand-white/80 text-amber-900'
-                : 'bg-brand-white/80 text-brand-carmelita'
+            className={`flex min-h-10 min-w-0 items-center gap-2 py-1.5 text-xs ${
+              waiting ? 'text-amber-900' : 'text-brand-carmelita'
             }`}
           >
             <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${waiting ? 'bg-amber-100 text-amber-800' : 'bg-brand-green/10 text-brand-green'}`}>
@@ -118,6 +111,7 @@ export default function SellerProfileHeroCard({
   const [photoOpen, setPhotoOpen] = useState(false)
   const [planDetailsOpen, setPlanDetailsOpen] = useState(false)
   const planDetailsId = useId()
+  const reducedMotion = useReducedMotion()
 
   const showUpgrade = canUpgradePlan(profile) && typeof onUpgradeClick === 'function'
   const planName = getSellerPlan(profile)?.name || 'Básico'
@@ -210,29 +204,41 @@ export default function SellerProfileHeroCard({
         </svg>
       </button>
 
-      {planDetailsOpen ? (
-        <div id={planDetailsId} className="border-t border-brand-green/10 px-3 pb-3 pt-0.5 sm:px-4">
-          {pluginLabels.length ? (
-            <FeatureList title="Incluye tu plan" labels={pluginLabels} />
-          ) : (
-            <p className="mt-3 rounded-xl bg-brand-green/[0.025] px-3 py-2.5 text-sm text-brand-carmelita/80">
-              Tu plan no incluye plugins adicionales.
-            </p>
-          )}
-          {pendingUpgrade.length ? (
-            <FeatureList title="Mejoras por confirmar" labels={pendingUpgrade} waiting />
-          ) : null}
-          {showUpgrade ? (
-            <button
-              type="button"
-              onClick={onUpgradeClick}
-              className={`mt-3 inline-flex min-h-9 items-center rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-white touch-manipulation active:scale-[0.98] ${sellerFocusRing}`}
-            >
-              Mejorar plan
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {planDetailsOpen ? (
+          <motion.div
+            id={planDetailsId}
+            key="plan-details"
+            initial={reducedMotion ? false : { height: 0, opacity: 0, y: -10 }}
+            animate={{ height: 'auto', opacity: 1, y: 0 }}
+            exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0, y: -10 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.24, ease: 'easeOut' }}
+            className="overflow-hidden border-t border-brand-green/10"
+          >
+            <div className="px-3 pb-3 pt-0.5 sm:px-4">
+              {pluginLabels.length ? (
+                <FeatureList title="Incluye tu plan" labels={pluginLabels} />
+              ) : (
+                <p className="mt-3 text-sm text-brand-carmelita/80">
+                  Tu plan no incluye plugins adicionales.
+                </p>
+              )}
+              {pendingUpgrade.length ? (
+                <FeatureList title="Mejoras por confirmar" labels={pendingUpgrade} waiting />
+              ) : null}
+              {showUpgrade ? (
+                <button
+                  type="button"
+                  onClick={onUpgradeClick}
+                  className={`mt-3 inline-flex min-h-9 items-center rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-white touch-manipulation active:scale-[0.98] ${sellerFocusRing}`}
+                >
+                  Mejorar plan
+                </button>
+              ) : null}
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {photoOpen && photoUrl ? (
         <PhotoLightbox
