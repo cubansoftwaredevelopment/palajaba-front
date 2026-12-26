@@ -8,7 +8,7 @@ import { markPitchSeen } from '../../onboarding/utils/welcomeOnboarding.js'
 const COVER_LOGO = '/app-logo.PNG'
 const PITCH_ACTION = 'pitch-action pointer-events-auto relative flex min-h-11 w-full overflow-hidden rounded-full shadow-[0_6px_20px_rgba(89,128,44,0.3)]'
 const PITCH_BACK = 'absolute inset-y-0 left-0 z-10 flex w-1/5 items-center justify-center bg-brand-white text-brand-green touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green/30'
-const PITCH_NEXT = 'flex min-h-11 min-w-0 flex-1 items-center justify-center bg-brand-green px-5 text-sm font-semibold text-brand-white touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40'
+const PITCH_NEXT = 'flex min-h-11 min-w-0 flex-1 items-center justify-center bg-brand-green px-3 text-center text-sm font-semibold leading-tight text-brand-white touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40'
 
 const BEATS = [
   'Pa\' la jaba, mi socio',
@@ -16,6 +16,7 @@ const BEATS = [
   'Gestores',
   'Envíos',
   'Pagos',
+  'Tu tienda',
 ]
 
 function PitchBrand() {
@@ -39,7 +40,7 @@ const FEATURES = [
     src: '/images/pitch/gestores.webp',
     phrase: (
       <>
-        Ten gestores que venden por ti y siempre con el catálogo al día
+        Ten <PitchStrong> gestores </PitchStrong> que venden por ti y siempre con el catálogo al día
       </>
     ),
   },
@@ -47,7 +48,7 @@ const FEATURES = [
     src: '/images/pitch/envios.webp',
     phrase: (
       <>
-        Tu cliente ve en vivo por dónde va tu mensajero.
+        Tu cliente ve en vivo por dónde va tu <PitchStrong>mensajero</PitchStrong>.
       </>
     ),
   },
@@ -55,7 +56,15 @@ const FEATURES = [
     src: '/images/pitch/pagos.webp',
     phrase: (
       <>
-        Con <PitchBrand /> puedes hacer <PitchStrong>pagos electrónicos</PitchStrong> por <PitchQvaPay /> más rápidos y antiestafas
+        Puedes hacer <PitchStrong>pagos electrónicos</PitchStrong> por <PitchQvaPay /> más rápidos y antiestafas
+      </>
+    ),
+  },
+  {
+    src: '/images/pitch/closing_pitch.webp',
+    phrase: (
+      <>
+        <PitchBrand /> es como tener tu sitio web, pero más barato y <PitchStrong>sin complicaciones. </PitchStrong>
       </>
     ),
   },
@@ -299,7 +308,7 @@ function Pitch() {
           <div className={`flex min-w-0 flex-1 ${index === 0 ? 'pl-0' : 'pl-[20%]'} ${reduced ? '' : 'transition-[padding] duration-300 ease-out'}`}>
             {last ? (
               <Link to="/registro/planes" className={PITCH_NEXT}>
-                Crear cuenta de negocio
+                Quiero tener mi tienda online
               </Link>
             ) : (
               <button type="button" onClick={goNext} className={PITCH_NEXT}>
