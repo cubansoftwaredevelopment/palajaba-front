@@ -4,12 +4,17 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { backdropFade } from '../../motion/presets'
 import CourierEvidenceDownload from './CourierEvidenceDownload.jsx'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 export default function EvidenceGallery({ evidence, images, note, inline = false, orderId = '' }) {
   const photos = images || evidence?.images || []
   const caption = note ?? evidence?.note ?? ''
   const [open, setOpen] = useState(null)
   const reduced = useReducedMotion()
+  useDeviceBackHandler({
+    active: Boolean(open),
+    onBack: () => setOpen(null),
+  })
   useEffect(() => {
     if (!open) return undefined
     function onKey(event) {

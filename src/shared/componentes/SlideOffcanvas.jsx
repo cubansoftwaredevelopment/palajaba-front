@@ -1,5 +1,6 @@
 import SectionRefreshMascot from './SectionRefreshMascot.jsx'
 import { usePullToRefresh } from './usePullToRefresh.js'
+import { useDeviceBackHandler } from './useDeviceBackToHome.js'
 import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
 
 export default function SlideOffcanvas({
@@ -17,6 +18,10 @@ export default function SlideOffcanvas({
 }) {
   const pull = fill || (leaving && blockWhileLeaving) || !onRefresh ? null : onRefresh
   const { handlers } = usePullToRefresh(pull)
+  useDeviceBackHandler({
+    active: !leaving,
+    onBack: () => onBack?.(),
+  })
   return (
     <div
       className={`fixed inset-0 z-40 flex flex-col bg-brand-white shadow-[-16px_0_40px_rgba(89,128,44,0.14)] ${

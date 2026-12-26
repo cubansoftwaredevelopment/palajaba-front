@@ -124,6 +124,7 @@ export default function CustomerAddressesPage() {
       </section>
       {addressPresent ? (
         <BuyerMotionFrame
+          onClose={() => setAddressOpen(false)}
           closing={addressClosing}
           sheetProps={addressSheetProps}
           panelAs="section"

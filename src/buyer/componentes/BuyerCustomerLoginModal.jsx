@@ -42,6 +42,7 @@ export default function BuyerCustomerLoginModal({ onClose, onLogin }) {
     <BuyerModalPortal>
     <BuyerMotionFrame
       variant="dialog"
+      onClose={dismiss}
       closing={closing}
       sheetProps={sheetProps}
       panelAs="section"

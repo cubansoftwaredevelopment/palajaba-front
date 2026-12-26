@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useSellerPanel } from '../componentes/sellerPanel.js'
 import { openPlanPanel, pluginCap } from '../../subscriptions/utils/planPluginGate.js'
 import ConfirmModal from '../../shared/componentes/ConfirmModal.jsx'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 import SellerPageHeader from '../componentes/SellerPageHeader.jsx'
 import SellerSuccessAlert from '../componentes/SellerSuccessAlert.jsx'
 import Checkbox from '../../shared/componentes/Checkbox.jsx'
@@ -162,6 +163,13 @@ export default function SellerGestores() {
   const [firstSetup, setFirstSetup] = useState(() => {
     if (!cached) return null
     return readSetupStep(profile, (cached.list ?? []).length)
+  })
+  useDeviceBackHandler({
+    active: firstSetup === 'step2',
+    onBack: () => {
+      writeSetupStep(profile, 'step1')
+      setFirstSetup('step1')
+    },
   })
   const [setupUsername, setSetupUsername] = useState('')
   const [savingSetup, setSavingSetup] = useState(false)

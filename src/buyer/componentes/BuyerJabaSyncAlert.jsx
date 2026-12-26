@@ -61,6 +61,7 @@ export default function BuyerJabaSyncAlert({ removed, onClose: requestClose }) {
   return (
     <BuyerModalPortal>
       <BuyerMotionFrame
+        onClose={onClose}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName={buyerJabaSyncOverlay}

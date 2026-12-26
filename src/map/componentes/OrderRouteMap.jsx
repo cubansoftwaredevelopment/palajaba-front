@@ -6,6 +6,7 @@ import AppLocationMap from './AppLocationMap.jsx'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { fetchCustomerOrderTracking, fetchSellerOrderTracking, saveCustomerOrderLocation } from '../../mensajeros/api'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 export default function OrderRouteMap({
   orderId,
@@ -21,6 +22,10 @@ export default function OrderRouteMap({
   const [message, setMessage] = useState('')
   const [courierOpen, setCourierOpen] = useState(false)
   const reducedMotion = useReducedMotion()
+  useDeviceBackHandler({
+    active: courierOpen,
+    onBack: () => setCourierOpen(false),
+  })
 
   useEffect(() => {
     if (!orderId) return undefined

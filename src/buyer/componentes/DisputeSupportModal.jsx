@@ -5,6 +5,7 @@ import { useSwipeDownSheet } from './useOrderModalPresence.js'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import { prepareUploadImage } from '../../shared/utils/imageUpload.js'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 const MAX_IMAGES = 6
 
@@ -32,6 +33,13 @@ export default function DisputeSupportModal({ open, onClose, onSubmit, whatsappU
     setReady(false)
     return undefined
   }, [open])
+
+  useDeviceBackHandler({
+    active: open,
+    onBack: () => {
+      if (!submitting) onClose()
+    },
+  })
 
   if (!open) return null
 

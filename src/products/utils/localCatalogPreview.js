@@ -1,21 +1,4 @@
-import { getCupPerUnit } from '../../shared/utils/exchangeRates.js'
-
-function previewCupPerUnit(profile) {
-  const platform = getCupPerUnit()
-  const saved = profile?.exchange_rates
-  const legacyManual = profile?.exchange_rate_source === 'manual' && saved && typeof saved.USD === 'number'
-  const cup = { CUP: 1 }
-  for (const code of ['USD', 'EUR']) {
-    const choice = saved?.[code]
-    const manual = choice && typeof choice === 'object' && choice.source === 'manual' ? Number(choice.amount) : null
-    const legacy = legacyManual ? Number(saved[code]) : null
-    const value = manual > 0 ? manual : legacy > 0 ? legacy : Number(platform[code])
-    if (Number.isFinite(value) && value > 0) cup[code] = value
-  }
-  if (!cup.USD || !cup.EUR) return undefined
-  cup.QUSD = cup.USD
-  return cup
-}
+import { previewCupPerUnit } from './sellerExchangeRates.js'
 
 export function buildLocalCatalogPreview(catalog, profile, storeSlug) {
   if (!Array.isArray(catalog?.categories) || !profile?.store_name || !storeSlug) return null

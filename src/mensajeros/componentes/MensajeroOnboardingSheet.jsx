@@ -163,6 +163,14 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
       {toastNode}
       <BuyerMotionFrame
         variant="detail"
+        onClose={() => {
+          if (step === 2) {
+            setError('')
+            setStep(1)
+            return
+          }
+          dismiss()
+        }}
         closing={closing}
         overlayClassName={`${buyerProductDetailOverlay} !z-[220]`}
         panelClassName={`${buyerProductDetailModal} h-[min(92dvh,44rem)]`}

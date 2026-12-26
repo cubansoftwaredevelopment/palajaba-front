@@ -254,6 +254,7 @@ export default function BuyerDeliveryCheckoutModal({
     <BuyerMotionFrame
       split
       overlayAs="button"
+      onClose={onClose}
       closing={closing}
       sheetProps={sheetProps}
       overlayClassName={buyerDeliveryOverlay}

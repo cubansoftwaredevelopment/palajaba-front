@@ -9,6 +9,7 @@ import { jabaItemMotion, jabaStoreMotion, qtyTick, useSheetExitMs } from '../../
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import { useDismissibleModal } from './useOrderModalPresence.js'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 import { readSellerDark, retainSellerDarkClass, SELLER_THEME_EVENT } from '../../seller/componentes/sellerTheme.js'
 import { BuyerEmbeddedContext } from './buyerEmbeddedContext.js'
 import { useBuyerDisplayCurrency, useBuyerJaba, useDisplayedLocation } from '../context/buyerContexts.js'
@@ -204,6 +205,7 @@ function ClearStoreModal({ title, message, confirmLabel, onClose: requestClose, 
     <BuyerModalPortal>
       <BuyerMotionFrame
         variant="detail"
+        onClose={dismiss}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName={`${buyerProductDetailOverlay} !z-[140]`}
@@ -445,6 +447,10 @@ function isCartGuest() {
 }
 
 export function BuyerJabaOffcanvas({ leaving = false, onClose, onExited }) {
+  useDeviceBackHandler({
+    active: !leaving,
+    onBack: () => onClose?.(),
+  })
   useEffect(() => {
     let release = () => {}
     const sync = () => {

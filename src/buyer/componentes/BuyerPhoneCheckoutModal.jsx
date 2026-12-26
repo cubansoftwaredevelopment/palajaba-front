@@ -54,6 +54,7 @@ export default function BuyerPhoneCheckoutModal({
   return (
     <BuyerModalPortal>
     <BuyerMotionFrame
+      onClose={onClose}
       closing={closing}
       sheetProps={sheetProps}
       overlayClassName={buyerDeliveryOverlay}

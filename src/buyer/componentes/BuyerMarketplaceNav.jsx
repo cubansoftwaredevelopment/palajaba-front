@@ -142,6 +142,7 @@ function CategoryModal({ categories, loading, selectedId, onClose: requestClose,
   const { dismiss: onClose, closing, sheetProps } = useDismissibleModal(requestClose, exitMs, { motion: true })
   return (
     <BuyerMotionFrame
+      onClose={onClose}
       closing={closing}
       sheetProps={sheetProps}
       overlayClassName={`${buyerProductDetailOverlay} z-[85]`}

@@ -87,6 +87,7 @@ function StoreSocialModal({ links, onClose }) {
     <BuyerModalPortal>
       <BuyerMotionFrame
         variant="detail"
+        onClose={dismiss}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName="fixed inset-0 z-[110] flex items-end justify-center bg-brand-green/25 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
@@ -315,6 +316,7 @@ export default function BuyerStoreProfileHeader({ catalog, location = null, prev
       {!preview && mapPresent && catalog.business_location ? (
         <BuyerModalPortal>
           <BuyerMotionFrame
+            onClose={closeMap}
             closing={mapClosing}
             sheetProps={mapSheetProps}
             overlayClassName={buyerStoreMapOverlay}

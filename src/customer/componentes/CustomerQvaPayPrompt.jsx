@@ -34,6 +34,7 @@ export default function CustomerQvaPayPrompt({
       <BuyerMotionFrame
         split
         overlayAs="button"
+        onClose={dismiss}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName={buyerDeliveryOverlay}

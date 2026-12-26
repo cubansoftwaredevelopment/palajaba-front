@@ -41,6 +41,7 @@ export function UpdateModal({ onClose, nativeVersion, mainRelease, platform, bus
   return (
     <BuyerModalPortal>
       <BuyerMotionFrame
+        onClose={dismiss}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName={`${buyerProductDetailOverlay} z-[110]`}

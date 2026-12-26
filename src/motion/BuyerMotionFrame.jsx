@@ -1,4 +1,5 @@
 import { PresenceContext, motion, useReducedMotion } from 'framer-motion'
+import { useDeviceBackHandler } from '../shared/componentes/useDeviceBackToHome.js'
 import { backdropFade, detailSpring, dialogSpring, sheetSpring } from './presets'
 
 const PANEL = {
@@ -43,8 +44,13 @@ export default function BuyerMotionFrame({
   overlayAs = 'div',
   panelAs = 'div',
   split = false,
+  onClose,
   children,
 }) {
+  useDeviceBackHandler({
+    active: true,
+    onBack: () => onClose?.(),
+  })
   const reduced = useReducedMotion()
   const { offset = 0, dragging = false, style: _ignoredStyle, ...pointer } = sheetProps ?? {}
   const spec = PANEL[variant] ?? PANEL.sheet

@@ -8,6 +8,7 @@ import { CUBA_PROVINCES, getProvinceById } from '../../shared/utils/cubaLocation
 import { municipalityMatchesQuery } from '../../shared/utils/municipalityDisplay.js'
 import { getAdditionalMunicipalities, getBuyerLocation, setAdditionalMunicipalities, setBuyerLocation } from '../utils/buyerLocation.js'
 import { publishZoneChanged, takeLocationPanelOrigin } from '../utils/locationPanel.js'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 const PANEL_MS = 420
 const PANEL_EASING = 'cubic-bezier(0.16, 0.84, 0.24, 1)'
@@ -136,6 +137,10 @@ export default function BuyerLocationPanel({ open, onClose }) {
   }
 
   closeRef.current = requestClose
+  useDeviceBackHandler({
+    active: present,
+    onBack: () => closeRef.current(),
+  })
 
   function chooseProvince(next) {
     setListMotion('cascade')

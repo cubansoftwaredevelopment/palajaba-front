@@ -10,8 +10,9 @@ import {
 
 const EMPTY_ROUTE = { outlet: null, matches: [], isDataRoute: false }
 
-export default function IsolatedMemoryRouter({ initialEntries, children }) {
+export default function IsolatedMemoryRouter({ initialEntries, historyRef, children }) {
   const [history] = useState(() => createMemoryHistory({ initialEntries, v5Compat: true }))
+  if (historyRef) historyRef.current = history
   const [state, setState] = useState({ action: history.action, location: history.location })
 
   useLayoutEffect(() => history.listen(setState), [history])

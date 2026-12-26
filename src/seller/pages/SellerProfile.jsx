@@ -17,6 +17,7 @@ import SellerUpgradePlan from '../../subscriptions/componentes/SellerUpgradePlan
 import SellerQvaPaySettings from '../componentes/SellerQvaPaySettings.jsx'
 import { useSellerReadOnly } from '../componentes/sellerReadOnly.js'
 import ConfirmModal from '../../shared/componentes/ConfirmModal.jsx'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 import SellerProfileHeroCard from '../componentes/SellerProfileHeroCard.jsx'
 import SellerProfileMenuList from '../componentes/SellerProfileMenuList.jsx'
 import SellerSection from '../componentes/SellerSection.jsx'
@@ -274,6 +275,11 @@ export default function SellerProfile({ onSubsectionChange }) {
     setActivePanel(closeProfilePanel())
     showFormError('')
   }
+
+  useDeviceBackHandler({
+    active: Boolean(activePanel),
+    onBack: goToHub,
+  })
 
   function handleMenuSelect(panelId) {
     const action = resolveProfileMenuAction(panelId)

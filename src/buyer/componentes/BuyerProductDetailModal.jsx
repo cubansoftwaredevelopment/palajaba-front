@@ -296,6 +296,7 @@ export default function BuyerProductDetailModal({
     <BuyerModalPortal>
       <BuyerMotionFrame
         variant="detail"
+        onClose={onClose}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName={`${buyerProductDetailOverlay} !items-end !p-0 sm:!items-end sm:!p-0`}

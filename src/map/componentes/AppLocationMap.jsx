@@ -7,6 +7,7 @@ import { easeMapCamera, fitMapPositions, flyMapToLocation, openAppMap, setRouteT
 import { MapErrorBoundary, MapUnavailable } from './MapErrorBoundary.jsx'
 import MapViewControls from './MapViewControls.jsx'
 import { mapControlButtonClass, mapControlLayout } from './mapControlLayout.js'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 function escapeHtml(value) {
   return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -395,6 +396,11 @@ function AppLocationMapView({
     }
     setLeaving(true)
   }
+
+  useDeviceBackHandler({
+    active: expanded,
+    onBack: closeCover,
+  })
 
   const frameClass = flush
     ? 'overflow-hidden border-b border-brand-green/10 bg-brand-white'

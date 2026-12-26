@@ -13,6 +13,7 @@ import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 import { mapControlButtonClass, mapControlLayout } from '../../map/componentes/mapControlLayout.js'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
 import SellerModalPortal from './SellerModalPortal.jsx'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 function LocationMapModalView({ initialLocation, onConfirm, onClose: requestClose }) {
   const selectedRef = useRef(
@@ -34,6 +35,10 @@ function LocationMapModalView({ initialLocation, onConfirm, onClose: requestClos
   const mapInstanceRef = useRef(null)
   const markerRef = useRef(null)
   const [expanded, setExpanded] = useState(false)
+  useDeviceBackHandler({
+    active: expanded,
+    onBack: () => setExpanded(false),
+  })
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
   const [mapApi, setMapApi] = useState(null)

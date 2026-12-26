@@ -60,7 +60,7 @@ import {
 } from '../../live/utils'
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
 import { seedSellerSections } from '../utils/sellerAccountCache.js'
-import { useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
+import { useDeviceBackHandler, useDeviceBackToHome } from '../../shared/componentes/useDeviceBackToHome.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 
 const PANE_SECTION = {
@@ -507,6 +507,14 @@ export default function SellerLayout() {
     isHome: !onCompletePage && atStoreHome
       && !screen && !catalogPreview && !planCustomize && !configOpen && !showLogoutConfirm,
     onBack: returnToOrders,
+  })
+  useDeviceBackHandler({
+    active: catalogPreview,
+    onBack: closeCatalogPreview,
+  })
+  useDeviceBackHandler({
+    active: planCustomize,
+    onBack: closePlanCustomize,
   })
   const sectionKey = onCompletePage ? null : visibleSectionKey({ screen, catalogPreview, activeId })
   const sectionRefreshing = useSectionRefreshing('seller', sectionKey)

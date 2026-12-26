@@ -77,6 +77,7 @@ export default function BuyerShareSheet({ title, message, url, onClose: requestC
     <BuyerModalPortal>
       <BuyerMotionFrame
         variant="detail"
+        onClose={onClose}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName="fixed inset-0 z-[110] flex items-end justify-center bg-brand-green/25 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"

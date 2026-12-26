@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import Checkbox from '../../shared/componentes/Checkbox.jsx'
 import { EXCHANGE_RATES_ATTRIBUTION } from '../../shared/utils/currencies.js'
 import { getCupPerUnit, loadExchangeRates } from '../../shared/utils/exchangeRates.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
+import SellerSelect from '../../seller/componentes/SellerSelect.jsx'
 import {
   sellerAlertError,
   sellerBtnPrimary,
@@ -16,32 +16,27 @@ import {
 import { updateCatalogExchangeRates } from '../api.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
+import {
+  RATE_MODES,
+  effectiveSellerRate,
+  rateText,
+  readSellerRateChoice,
+} from '../utils/sellerExchangeRates.js'
 
 const RATE_FIELDS = [
   { code: 'USD', label: 'Dólar' },
   { code: 'EUR', label: 'Euro' },
 ]
 
-function rateText(value) {
-  const number = Number(value)
-  if (!Number.isFinite(number) || number <= 0) return ''
-  return String(Math.round(number * 100) / 100)
-}
-
 function initialChoices(profile) {
   const platform = getCupPerUnit()
-  const saved = profile?.exchange_rates
-  const legacyManual = profile?.exchange_rate_source === 'manual' && saved && typeof saved.USD === 'number'
   return Object.fromEntries(RATE_FIELDS.map(({ code }) => {
-    const choice = saved?.[code]
-    const perCurrency = choice && typeof choice === 'object' && choice.source === 'manual'
-    const manualAmount = perCurrency
-      ? rateText(choice.amount)
-      : legacyManual
-        ? rateText(saved[code])
-        : ''
-    const eltoque = !(perCurrency || (legacyManual && manualAmount))
-    return [code, { eltoque, manual: manualAmount, shown: eltoque ? rateText(platform[code]) : manualAmount }]
+    const choice = readSellerRateChoice(profile, code)
+    return [code, {
+      source: choice.source,
+      amount: choice.source === 'manual' ? choice.amount : (choice.source === 'eltoque' ? '' : choice.amount),
+      platform: rateText(platform[code]),
+    }]
   }))
 }
 
@@ -59,7 +54,7 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
         const platform = getCupPerUnit()
         setChoices((current) => Object.fromEntries(RATE_FIELDS.map(({ code }) => {
           const item = current[code]
-          return [code, item.eltoque ? { ...item, shown: rateText(platform[code]) } : item]
+          return [code, { ...item, platform: rateText(platform[code]) }]
         })))
       })
       .catch(() => {})
@@ -80,22 +75,26 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
     }
   }, [onClose])
 
-  function toggleEltoque(code, checked) {
+  function setMode(code, source) {
     setError('')
     setChoices((current) => {
       const item = current[code]
-      const shown = checked ? rateText(getCupPerUnit()[code]) : (item.manual || rateText(getCupPerUnit()[code]))
+      const platform = item.platform || rateText(getCupPerUnit()[code])
+      const amount = source === 'manual'
+        ? (item.source === 'manual' ? item.amount : (rateText(effectiveSellerRate(item, platform)) || platform))
+        : (source === 'eltoque' ? '' : (item.source === 'above' || item.source === 'below' ? item.amount : ''))
       return {
         ...current,
-        [code]: { ...item, eltoque: checked, shown: checked ? shown : item.manual || shown, manual: item.manual || (checked ? item.manual : shown) },
+        [code]: { ...item, source, amount, platform },
       }
     })
   }
 
-  function editManual(code, value) {
+  function editAmount(code, value) {
+    setError('')
     setChoices((current) => ({
       ...current,
-      [code]: { ...current[code], manual: value, shown: value },
+      [code]: { ...current[code], amount: value },
     }))
   }
 
@@ -103,16 +102,37 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
     const payload = {}
     for (const { code, label } of RATE_FIELDS) {
       const item = choices[code]
-      if (item.eltoque) {
+      if (item.source === 'eltoque') {
         payload[code] = { source: 'eltoque', amount: null }
         continue
       }
-      const amount = Number(item.shown)
-      if (!Number.isFinite(amount) || amount <= 0) {
-        setError(`Escribe la tasa de ${label} en CUP.`)
+      const amount = Number(item.amount)
+      const platform = Number(item.platform)
+      if (item.source === 'manual') {
+        if (!Number.isFinite(amount) || amount <= 0) {
+          setError(`Escribe la tasa de ${label} en CUP.`)
+          return
+        }
+        payload[code] = { source: 'manual', amount }
+        continue
+      }
+      if (!Number.isFinite(amount) || amount < 0.01) {
+        setError(`Escribe un margen de al menos 0.01 para el ${label.toLowerCase()}.`)
         return
       }
-      payload[code] = { source: 'manual', amount }
+      if (!Number.isFinite(platform) || platform <= 0) {
+        setError(`No hay tasa de elTOQUE para el ${label.toLowerCase()}.`)
+        return
+      }
+      if (amount > platform) {
+        setError(`El margen del ${label.toLowerCase()} no puede ser mayor que la tasa de elTOQUE.`)
+        return
+      }
+      if (item.source === 'below' && platform - amount <= 0) {
+        setError(`El margen del ${label.toLowerCase()} debe dejar una tasa mayor que cero.`)
+        return
+      }
+      payload[code] = { source: item.source, amount }
     }
     setSaving(true)
     setError('')
@@ -133,7 +153,7 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
         <div className="flex items-start justify-between gap-3 border-b border-brand-green/8 px-5 py-4">
           <div className="min-w-0">
             <h2 id="catalog-rates-title" className={sellerModalTitle}>Tasas</h2>
-            <p className={`mt-1 ${sellerHint}`}>Cada moneda puede usar la tasa de elTOQUE o una tasa manual en CUP. QvaPay usa la misma tasa que el dólar.</p>
+            <p className={`mt-1 ${sellerHint}`}>Cada moneda puede usar la tasa de elTOQUE, una tasa manual o un margen por encima o por debajo. QvaPay usa la misma tasa que el dólar.</p>
           </div>
           <button type="button" onClick={onClose} className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-brand-carmelita ${sellerFocusRing}`} aria-label="Cerrar tasas">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -144,32 +164,48 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
         <div className="space-y-4 px-5 py-4">
           {RATE_FIELDS.map((field) => {
             const item = choices[field.code]
+            const effective = effectiveSellerRate(item, item.platform)
+            const showAmount = item.source !== 'eltoque'
+            const amountLabel = item.source === 'manual' ? `1 ${field.code} en CUP` : 'Margen en CUP'
             return (
               <div key={field.code} className="rounded-2xl border border-brand-green/12 px-3 py-3">
                 <div className="flex items-center justify-between gap-3">
                   <span className={sellerLabel}>{field.label}</span>
-                  <label className="flex items-center gap-2">
-                    <Checkbox
-                      checked={item.eltoque}
-                      onChange={(event) => toggleEltoque(field.code, event.target.checked)}
-                      aria-label={`Usar la tasa de elTOQUE para ${field.label}`}
+                  <div className="w-[11.5rem] shrink-0">
+                    <SellerSelect
+                      modal
+                      value={item.source}
+                      options={RATE_MODES}
+                      disabled={saving}
+                      ariaLabel={`Modo de tasa para ${field.label}`}
+                      onChange={(value) => setMode(field.code, value)}
                     />
-                    <span className="text-xs font-semibold text-brand-green">elTOQUE</span>
-                  </label>
+                  </div>
                 </div>
-                <label className="mt-2 block">
-                  <span className={sellerHint}>1 {field.code} en CUP</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min="0.01"
-                    step="0.01"
-                    disabled={item.eltoque || saving}
-                    value={item.shown}
-                    onChange={(event) => editManual(field.code, event.target.value)}
-                    className={`${sellerModalInput} mt-1 disabled:bg-brand-green/[0.04] disabled:text-brand-carmelita`}
-                  />
-                </label>
+                {showAmount ? (
+                  <label className="mt-2 block">
+                    <span className={sellerHint}>{amountLabel}</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={item.source === 'manual' ? '0.01' : '0.01'}
+                      max={item.source === 'manual' ? undefined : item.platform || undefined}
+                      step="0.01"
+                      disabled={saving}
+                      value={item.amount}
+                      onChange={(event) => editAmount(field.code, event.target.value)}
+                      className={`${sellerModalInput} mt-1`}
+                    />
+                  </label>
+                ) : (
+                  <p className={`mt-2 ${sellerHint}`}>1 {field.code} = {item.platform || '—'} CUP según elTOQUE</p>
+                )}
+                {item.source !== 'manual' && item.source !== 'eltoque' ? (
+                  <p className={`mt-2 ${sellerHint}`}>
+                    Tasa efectiva: {effective ? `${rateText(effective)} CUP` : '—'}
+                    {item.platform ? ` (elTOQUE ${item.platform})` : ''}
+                  </p>
+                ) : null}
               </div>
             )
           })}

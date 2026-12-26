@@ -13,6 +13,7 @@ import { MapErrorBoundary, MapUnavailable } from '../../map/componentes/MapError
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
 import { mapControlButtonClass, mapControlLayout } from '../../map/componentes/mapControlLayout.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heightClass = 'h-64' }) {
   const mapRef = useRef(null)
@@ -26,6 +27,10 @@ function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heig
   const [locateError, setLocateError] = useState('')
   const [expanded, setExpanded] = useState(false)
   const [mapApi, setMapApi] = useState(null)
+  useDeviceBackHandler({
+    active: expanded,
+    onBack: () => setExpanded(false),
+  })
   const [graphics, setGraphics] = useState(true)
   onChangeRef.current = onChange
 

@@ -84,6 +84,7 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
   return (
     <BuyerModalPortal>
       <BuyerMotionFrame
+        onClose={dismiss}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName={`${buyerProductDetailOverlay} z-[110]`}
@@ -185,6 +186,7 @@ export function IosInstallInstructionsModal({ onClose }) {
   return (
     <BuyerModalPortal>
       <BuyerMotionFrame
+        onClose={dismiss}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName={`${buyerProductDetailOverlay} z-[110]`}

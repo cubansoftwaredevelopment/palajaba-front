@@ -98,6 +98,7 @@ export default function FilterModal({
   return (
     <SellerModalPortal>
       <BuyerMotionFrame
+        onClose={onClose}
         closing={closing}
         sheetProps={sheetProps}
         panelAs="section"

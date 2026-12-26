@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { addHtmlMarker, bindMarkerTip, SELLER_MAP_DEFAULT_CENTER, SELLER_MAP_DEFAULT_ZOOM } from '../../map/utils/sellerMap.js'
 import { createAppMap, fitMapPositions } from '../../map/componentes/createAppMap.js'
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 const BUYER_LOGO = '/images/states/loading.png'
 
@@ -166,6 +167,10 @@ function DeviceMapCanvas({ markers, frameKey, interactive }) {
 
 export default function AdminDeviceMap({ markers, frameKey }) {
   const [expanded, setExpanded] = useState(false)
+  useDeviceBackHandler({
+    active: expanded,
+    onBack: () => setExpanded(false),
+  })
 
   useEffect(() => {
     if (!expanded) return undefined

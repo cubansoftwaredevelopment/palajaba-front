@@ -57,6 +57,7 @@ function FeedFilterSheet({ onClose }) {
     <BuyerModalPortal>
       <BuyerMotionFrame
         variant="detail"
+        onClose={dismiss}
         closing={closing}
         sheetProps={sheetProps}
         overlayClassName={buyerProductDetailOverlay}

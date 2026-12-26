@@ -58,6 +58,7 @@ export default function CustomerCancelOrderModal({ order, onClose, onCancelled }
     <BuyerModalPortal>
       <BuyerMotionFrame
         variant="dialog"
+        onClose={dismiss}
         closing={closing}
         overlayClassName="fixed inset-0 z-[140] flex items-center justify-center bg-brand-green/25 p-4 backdrop-blur-[3px]"
         panelClassName="relative w-full max-w-sm rounded-3xl border border-brand-green/12 bg-brand-white p-5 shadow-[0_24px_60px_rgba(89,128,44,0.22)]"

@@ -126,6 +126,7 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
   return (
     <BuyerModalPortal>
       <BuyerMotionFrame
+        onClose={dismiss}
         closing={closing}
         sheetProps={sheetProps}
         panelAs="section"

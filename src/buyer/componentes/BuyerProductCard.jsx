@@ -18,6 +18,7 @@ import BuyerProductDetailModal from './BuyerProductDetailModal.jsx'
 import { requestLocationPanel } from '../utils/locationPanel.js'
 import BuyerProductImage from './BuyerProductImage.jsx'
 import BuyerProductPrices from './BuyerProductPrices.jsx'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 import BuyerProductSoldOutOverlay from './BuyerProductSoldOutOverlay.jsx'
 import JabaAddButton from './JabaAddButton.jsx'
 import { isCustomerAuthenticated, getCustomerProfile, getCustomerToken, updateCustomerProfile, CUSTOMER_AUTH_CHANGE_EVENT } from '../../customer/utils/customerAuth.js'
@@ -57,6 +58,10 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   const [buyPulse, setBuyPulse] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
   const [buyWarningOpen, setBuyWarningOpen] = useState(false)
+  useDeviceBackHandler({
+    active: buyWarningOpen,
+    onBack: () => setBuyWarningOpen(false),
+  })
   const [warningAction, setWarningAction] = useState('buy')
   const [inJaba, setInJaba] = useState(() => checkInJaba(product.id))
   const [favorite, setFavorite] = useState(() => getCustomerProfile()?.favorite_product_ids?.includes(product.id) ?? false)

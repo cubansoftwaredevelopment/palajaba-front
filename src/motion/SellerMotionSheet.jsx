@@ -28,6 +28,7 @@ export default function SellerMotionSheet({
       panelAs={panelAs}
       overlayClassName={overlayClassName}
       panelClassName={panelClassName}
+      onClose={onClose}
       overlayProps={{
         role: 'presentation',
         onMouseDown: (event) => {

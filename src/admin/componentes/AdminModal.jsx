@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import { useDismissibleModal, useSwipeDownSheet } from '../../buyer/componentes/useOrderModalPresence.js'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 import { adminFocusRing } from './adminStyles.js'
 import { readAdminTheme } from './adminTheme.js'
 
@@ -19,6 +20,7 @@ export default function AdminModal({
   }, [presenceClass, onClose, owned.dismiss])
   const motionClass = presenceClass ?? owned.motionClass
   const sheetProps = useSwipeDownSheet(close)
+  useDeviceBackHandler({ active: true, onBack: close })
   useEffect(() => {
     function onKeyDown(e) {
       if (e.key === 'Escape') close()

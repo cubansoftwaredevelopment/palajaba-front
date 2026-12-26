@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useDrag } from '@use-gesture/react'
 import { resolveMediaUrl } from '../utils/media.js'
 import { useDismissibleModal } from '../../buyer/componentes/useOrderModalPresence.js'
+import { useDeviceBackHandler } from './useDeviceBackToHome.js'
 
 const MIN_SCALE = 1
 const MAX_SCALE = 4
@@ -42,6 +43,7 @@ export default function PhotoLightbox({
   const previousIndexRef = useRef(index)
   const [slideDir, setSlideDir] = useState(null)
   const { dismiss, closing } = useDismissibleModal(onClose)
+  useDeviceBackHandler({ active: true, onBack: dismiss })
 
   useEffect(() => {
     setScale(MIN_SCALE)

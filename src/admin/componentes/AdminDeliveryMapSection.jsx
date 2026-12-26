@@ -5,6 +5,7 @@ import { adminCard, adminMuted, adminSubtle } from './adminStyles.js'
 import { addHtmlMarker, bindMarkerTip, SELLER_MAP_DEFAULT_CENTER, SELLER_MAP_DEFAULT_ZOOM } from '../../map/utils/sellerMap.js'
 import { createAppMap, fitMapPositions } from '../../map/componentes/createAppMap.js'
 import MapViewControls from '../../map/componentes/MapViewControls.jsx'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 function formatCount(value) {
   return Math.round(Number(value) || 0).toLocaleString('es')
@@ -92,6 +93,10 @@ function OrderPinsCanvas({ pins, frameKey, interactive }) {
 
 function OrderPinsMap({ pins, frameKey }) {
   const [expanded, setExpanded] = useState(false)
+  useDeviceBackHandler({
+    active: expanded,
+    onBack: () => setExpanded(false),
+  })
 
   useEffect(() => {
     if (!expanded) return undefined

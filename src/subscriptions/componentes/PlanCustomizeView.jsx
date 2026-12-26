@@ -10,6 +10,7 @@ import { PAYMENT_CARD_NUMBER, PAYMENT_PHONE, PAYMENT_QR_IMAGE } from '../utils/p
 import CountingAmount from './CountingAmount.jsx'
 import PlanPurchaseSpecialOffer from './PlanPurchaseSpecialOffer.jsx'
 import { useSwipeDownSheet } from '../../buyer/componentes/useOrderModalPresence.js'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
 const SUMMARY_SHEET_OUT_MS = 200
 
@@ -111,6 +112,10 @@ export default function PlanCustomizeView({
   const [basket, setBasket] = useState({})
   const [checkingOut, setCheckingOut] = useState(false)
   const [awaitingConfirm, setAwaitingConfirm] = useState(false)
+  useDeviceBackHandler({
+    active: awaitingConfirm,
+    onBack: () => setAwaitingConfirm(false),
+  })
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [summaryClosing, setSummaryClosing] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('qvapay')

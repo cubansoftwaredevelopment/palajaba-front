@@ -1134,6 +1134,7 @@ export default function SellerOrderDetailModal({
         {cancelPresent ? (
           <BuyerMotionFrame
             variant="dialog"
+            onClose={() => { if (!cancelling) setConfirmCancel(false) }}
             closing={cancelClosing}
             sheetProps={cancelSheetProps}
             overlayClassName="absolute inset-0 z-10 flex items-end justify-center bg-brand-green/25 p-4 backdrop-blur-[3px] sm:items-center"
@@ -1180,6 +1181,7 @@ export default function SellerOrderDetailModal({
       {mapPresent && deliveryMapUrl ? (
         <BuyerMotionFrame
           variant="detail"
+          onClose={() => setMapOpen(false)}
           closing={mapClosing}
           sheetProps={mapSheetProps}
           split
