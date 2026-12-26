@@ -1,3 +1,4 @@
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 import { FeedFilterIconButton } from './BuyerFeedFilter.jsx'
 import { SearchHint, useTypingPlaceholder } from './useTypingPlaceholder.jsx'
 
@@ -24,6 +25,18 @@ export default function SearchBar({
 }) {
   const hint = useTypingPlaceholder(phrases)
   const insideAction = Boolean(onGo || action)
+  const searching = Boolean(String(value || '').trim())
+
+  useDeviceBackHandler({
+    active: searching,
+    onBack: () => {
+      if (onClear) {
+        onClear()
+        return
+      }
+      onChange?.({ target: { value: '' } })
+    },
+  })
 
   const field = (
     <div className="relative min-w-0 flex-1">

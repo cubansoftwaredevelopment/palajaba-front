@@ -573,8 +573,8 @@ export default function MensajeroPanel() {
                   const onRoute = item.status === 'in_progress'
                   const done = item.status === 'completed'
                   const tone = done ? 'bg-brand-carmelita' : onRoute ? 'bg-brand-green' : 'bg-brand-yellow'
-                  const statusText = done ? 'text-brand-carmelita' : onRoute ? 'text-brand-green' : 'text-yellow-600'
-                  const statusLabel = done ? 'Terminado' : onRoute ? 'En ruta' : 'Pendiente'
+                  const statusText = onRoute ? 'text-brand-green' : 'text-yellow-600'
+                  const statusLabel = onRoute ? 'En ruta' : 'Pendiente'
                   const vehicle = onRoute ? (profile.vehicles || []).find((entry) => entry.id === item.vehicle_id) : null
                   const orders = (item.orders || []).filter((order) => order.assignment_status !== 'cancelled')
                   return (
@@ -584,7 +584,9 @@ export default function MensajeroPanel() {
                         <span className="min-w-0 flex-1 py-3.5 pl-3">
                           <span className="flex justify-between gap-3">
                             <strong className="min-w-0 truncate text-brand-green">{orders.length} pedidos</strong>
-                            <span className={`shrink-0 text-xs font-bold ${statusText}`}>{statusLabel}</span>
+                            {done ? null : (
+                              <span className={`shrink-0 text-xs font-bold ${statusText}`}>{statusLabel}</span>
+                            )}
                           </span>
                           <p className="mt-1 text-xs text-brand-carmelita/60">{formatOrderDateTime(done ? (item.closed_at || item.created_at) : item.created_at)}</p>
                           {vehicle ? (

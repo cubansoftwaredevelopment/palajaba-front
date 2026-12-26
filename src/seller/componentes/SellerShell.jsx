@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import AppVersionBadge from '../../appReleases/componentes/AppVersionBadge.jsx'
 import ConfigMenu from '../../shared/componentes/ConfigMenu.jsx'
 import SectionRefreshMascot from '../../shared/componentes/SectionRefreshMascot.jsx'
 import Logo, { TIGHT_HEADER_LOGO, TIGHT_SIDEBAR_LOGO } from '../../shared/componentes/Logo.jsx'
@@ -101,9 +100,6 @@ export default function SellerShell({
             <div className={sellerSidebarLogoWrap}>
               <div className="flex flex-col items-center">
                 <Logo tight priority className={TIGHT_SIDEBAR_LOGO} />
-                <span className="mt-px">
-                  <AppVersionBadge />
-                </span>
               </div>
             </div>
             <SellerSidebarNav items={navItems} activeId={activeId} onSelect={onSelectNav} pendingOrderCount={pendingOrderCount} notificationCount={notificationCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} covered={navCovered} />
@@ -116,9 +112,6 @@ export default function SellerShell({
             <div className={`${sellerHeaderInner} relative`}>
               <div className={`flex shrink-0 flex-col items-center ${showBottomNav && !framed ? 'lg:hidden' : ''}`}>
                 <Logo tight priority className={TIGHT_HEADER_LOGO} />
-                <span className="mt-px">
-                  <AppVersionBadge />
-                </span>
               </div>
               {subscriptionExpired ? (
                 <div className="pointer-events-none absolute inset-x-0 flex justify-center">

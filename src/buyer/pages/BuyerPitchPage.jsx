@@ -19,7 +19,7 @@ const BEATS = [
 ]
 
 function PitchBrand() {
-  return <span className="font-script text-[1.45em] leading-none text-brand-carmelita">Palajaba</span>
+  return <span className="font-script text-[1.45em] leading-none text-brand-carmelita">Pa' La Jaba</span>
 }
 
 function PitchQvaPay() {
@@ -31,7 +31,7 @@ const FEATURES = [
     src: '/images/pitch/catalogo.webp',
     phrase: (
       <>
-        Con <PitchBrand /> puedes crear tu <PitchStrong>catálogo</PitchStrong>
+        Con <PitchBrand /> dejas de enviar las mismas fotos todos los días
       </>
     ),
   },
@@ -39,7 +39,7 @@ const FEATURES = [
     src: '/images/pitch/gestores.webp',
     phrase: (
       <>
-        Con <PitchBrand /> puedes tener <PitchStrong>gestores</PitchStrong> que vendan por ti
+        Ten gestores que venden por ti y siempre con el catálogo al día
       </>
     ),
   },
@@ -47,7 +47,7 @@ const FEATURES = [
     src: '/images/pitch/envios.webp',
     phrase: (
       <>
-        Con <PitchBrand /> puedes hacer <PitchStrong>envíos</PitchStrong> en tiempo real
+        Tu cliente ve en vivo por dónde va tu mensajero.
       </>
     ),
   },

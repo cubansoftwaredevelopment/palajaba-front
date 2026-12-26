@@ -16,7 +16,8 @@ import {
   sellerModalFooter,
   sellerModalTitle,
 } from '../../seller/componentes/sellerStyles.js'
-import { catalogCurrencyOptions, catalogFilterCount, EMPTY_CATALOG_FILTERS } from '../utils/catalogSearch.js'
+import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
+import { catalogCurrencyOptions, catalogFilterCount, catalogSearchActive, EMPTY_CATALOG_FILTERS } from '../utils/catalogSearch.js'
 import SellerCatalogProductItem from './SellerCatalogProductItem.jsx'
 
 function CatalogFilterModal({ summary, filters, onClose: requestClose, onApply }) {
@@ -215,6 +216,15 @@ export default function SellerCatalogSearch({
 }) {
   const [open, setOpen] = useState(false)
   const activeCount = catalogFilterCount(filters)
+  const searching = catalogSearchActive(query, filters)
+
+  useDeviceBackHandler({
+    active: searching,
+    onBack: () => {
+      onQueryChange('')
+      onFiltersChange(EMPTY_CATALOG_FILTERS)
+    },
+  })
 
   return (
     <div className="flex flex-col gap-3">

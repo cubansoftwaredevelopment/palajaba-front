@@ -10,6 +10,7 @@ import LoadingState from "../../shared/componentes/LoadingState.jsx";
 import { fetchMarketplaceBusinesses, fetchMarketplaceSearch } from "../api.js";
 import { resolveBuyerProductStorePath } from "../utils/buyerProductCardView.js";
 import { resolveMediaUrl } from "../../shared/utils/media.js";
+import { useDeviceBackHandler } from "../../shared/componentes/useDeviceBackToHome.js";
 import { useBuyerDisplayCurrency } from "../context/context.js";
 import { useBuyerJaba } from "../context/context.js";
 import { SearchHint, useTypingPlaceholder } from "./useTypingPlaceholder.jsx";
@@ -296,6 +297,11 @@ export default function BuyerHeaderSearch({
       }, 80);
     }, MOTION_MS);
   }
+
+  useDeviceBackHandler({
+    active: open,
+    onBack: close,
+  });
 
   const place = origin
     ? shown
