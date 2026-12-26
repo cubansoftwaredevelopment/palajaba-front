@@ -21,6 +21,7 @@ export default function SellerSelect({
   const triggerRef = useRef(null)
   const [open, setOpen] = useState(false)
   const [panelStyle, setPanelStyle] = useState(null)
+  const [openUp, setOpenUp] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
 
   const selectedIndex = options.findIndex((option) => option.value === value)
@@ -36,13 +37,14 @@ export default function SellerSelect({
       if (!trigger) return
       const rect = trigger.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
-      const openUp = spaceBelow < 200 && rect.top > spaceBelow
+      const nextOpenUp = spaceBelow < 200 && rect.top > spaceBelow
+      setOpenUp(nextOpenUp)
       setPanelStyle({
         position: 'fixed',
         left: rect.left,
         width: iconOnly ? Math.max(rect.width, 176) : rect.width,
         zIndex: dropdownZIndex,
-        ...(openUp
+        ...(nextOpenUp
           ? { bottom: window.innerHeight - rect.top + 4 }
           : { top: rect.bottom + 4 }),
       })
@@ -148,7 +150,7 @@ export default function SellerSelect({
               height="16"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className={`shrink-0 text-brand-carmelita/70 transition-transform ${open ? 'rotate-180' : ''}`}
+              className={`shrink-0 text-brand-carmelita/70 transition-transform duration-200 ease-out motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
               aria-hidden
             >
               <path
@@ -161,38 +163,55 @@ export default function SellerSelect({
         )}
       </button>
 
-      {open && panelStyle
+      {panelStyle
         ? createPortal(
-        <ul
-          ref={panelRef}
-          id={listId}
-          role="listbox"
-          aria-label={ariaLabel}
-          style={panelStyle}
-          className="max-h-52 overflow-y-auto rounded-xl border border-brand-green/15 bg-brand-white py-1 shadow-[0_12px_32px_rgba(89,128,44,0.18)]"
-        >
-          {options.map((option, index) => {
-            const active = index === activeIndex
-            const isSelected = option.value === value
-            return (
-              <li key={option.value || 'empty'} role="presentation">
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => choose(option)}
-                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-brand-green touch-manipulation ${
-                    active || isSelected ? 'bg-brand-green/10' : 'active:bg-brand-yellow/15'
-                  } ${isSelected ? 'font-semibold' : ''}`}
-                >
-                  {option.icon}
-                  {option.label}
-                </button>
-              </li>
-            )
-          })}
-        </ul>,
+        <AnimatePresence>
+          {open ? (
+            <motion.ul
+              ref={panelRef}
+              id={listId}
+              role="listbox"
+              aria-label={ariaLabel}
+              style={{
+                ...panelStyle,
+                transformOrigin: openUp ? 'bottom center' : 'top center',
+              }}
+              initial={reduced ? false : { opacity: 0, y: openUp ? 8 : -8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: openUp ? 6 : -6, scale: 0.98 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="max-h-52 overflow-y-auto rounded-xl border border-brand-green/15 bg-brand-white py-1 shadow-[0_12px_32px_rgba(89,128,44,0.18)]"
+            >
+              {options.map((option, index) => {
+                const active = index === activeIndex
+                const isSelected = option.value === value
+                return (
+                  <motion.li
+                    key={option.value || 'empty'}
+                    role="presentation"
+                    initial={reduced ? false : { opacity: 0, y: openUp ? 4 : -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={reduced ? { duration: 0 } : { duration: 0.16, delay: Math.min(index, 5) * 0.03, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => choose(option)}
+                      className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-brand-green touch-manipulation ${
+                        active || isSelected ? 'bg-brand-green/10' : 'active:bg-brand-yellow/15'
+                      } ${isSelected ? 'font-semibold' : ''}`}
+                    >
+                      {option.icon}
+                      {option.label}
+                    </button>
+                  </motion.li>
+                )
+              })}
+            </motion.ul>
+          ) : null}
+        </AnimatePresence>,
         document.body,
       )
         : null}

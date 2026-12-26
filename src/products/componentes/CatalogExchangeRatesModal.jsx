@@ -153,7 +153,6 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
         <div className="flex items-start justify-between gap-3 border-b border-brand-green/8 px-5 py-4">
           <div className="min-w-0">
             <h2 id="catalog-rates-title" className={sellerModalTitle}>Tasas</h2>
-            <p className={`mt-1 ${sellerHint}`}>Cada moneda puede usar la tasa de elTOQUE, una tasa manual o un margen por encima o por debajo. QvaPay usa la misma tasa que el dólar.</p>
           </div>
           <button type="button" onClick={onClose} className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-brand-carmelita ${sellerFocusRing}`} aria-label="Cerrar tasas">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
