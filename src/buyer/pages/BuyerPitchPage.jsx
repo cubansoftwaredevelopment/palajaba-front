@@ -93,22 +93,26 @@ function FeatureSlide({ src, phrase, pillsVisible, active }) {
   const sectionRef = useRef(null)
   const imgRef = useRef(null)
   const phraseRef = useRef(null)
+  const stageRef = useRef(null)
 
   useLayoutEffect(() => {
     const section = sectionRef.current
     const img = imgRef.current
     const phraseEl = phraseRef.current
-    if (!section || !img || !phraseEl) return undefined
+    const stage = stageRef.current
+    if (!section || !img || !phraseEl || !stage) return undefined
 
     const place = () => {
       const pills = document.querySelector('[aria-label="Diapositivas"]')
       if (!pills) return
-      const imgBox = img.getBoundingClientRect()
-      const pillBox = pills.getBoundingClientRect()
       const sectionBox = section.getBoundingClientRect()
-      const mid = (imgBox.bottom + pillBox.top) / 2
-      const top = mid - sectionBox.top - phraseEl.getBoundingClientRect().height / 2
-      phraseEl.style.top = `${top}px`
+      const phraseHeight = phraseEl.getBoundingClientRect().height
+      const phraseCenter = window.innerHeight * 0.2
+      phraseEl.style.top = `${phraseCenter - sectionBox.top - phraseHeight / 2}px`
+      const phraseBox = phraseEl.getBoundingClientRect()
+      const pillBox = pills.getBoundingClientRect()
+      stage.style.top = `${phraseBox.bottom - sectionBox.top}px`
+      stage.style.bottom = `${sectionBox.bottom - pillBox.top}px`
     }
 
     place()
@@ -119,6 +123,7 @@ function FeatureSlide({ src, phrase, pillsVisible, active }) {
     observer.observe(section)
     observer.observe(img)
     observer.observe(phraseEl)
+    observer.observe(stage)
     const pills = document.querySelector('[aria-label="Diapositivas"]')
     if (pills) observer.observe(pills)
     const scroller = section.parentElement
@@ -138,9 +143,18 @@ function FeatureSlide({ src, phrase, pillsVisible, active }) {
   return (
     <section
       ref={sectionRef}
-      className="relative flex h-full w-full shrink-0 snap-start snap-always flex-col items-center bg-brand-white px-5 pt-[max(0.85rem,var(--safe-top))] text-center"
+      className="relative flex h-full w-full shrink-0 snap-start snap-always flex-col items-center bg-brand-white px-5 text-center"
     >
-      <div className="flex min-h-0 w-full flex-1 items-center justify-center pb-[calc(var(--buyer-nav-space)+8.5rem)]">
+      <p
+        ref={phraseRef}
+        className="absolute inset-x-5 z-10 mx-auto max-w-md text-lg leading-relaxed text-black sm:text-xl"
+      >
+        {phrase}
+      </p>
+      <div
+        ref={stageRef}
+        className="absolute inset-x-5 flex items-center justify-center"
+      >
         <img
           ref={imgRef}
           src={src}
@@ -148,12 +162,6 @@ function FeatureSlide({ src, phrase, pillsVisible, active }) {
           className="mx-auto max-h-full w-full max-w-sm object-contain"
         />
       </div>
-      <p
-        ref={phraseRef}
-        className="absolute inset-x-5 mx-auto max-w-md text-lg leading-relaxed text-black sm:text-xl"
-      >
-        {phrase}
-      </p>
     </section>
   )
 }
