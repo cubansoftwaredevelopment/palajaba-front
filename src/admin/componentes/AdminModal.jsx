@@ -4,6 +4,8 @@ import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHo
 import { adminFocusRing } from './adminStyles.js'
 import { readAdminTheme } from './adminTheme.js'
 
+let openAdminModals = 0
+
 export default function AdminModal({
   title,
   subtitle,
@@ -12,6 +14,8 @@ export default function AdminModal({
   centered,
   panelClassName = 'max-w-md',
   presenceClass = null,
+  overlayClassName = 'z-50',
+  closeOnEscape = true,
 }) {
   const owned = useDismissibleModal(onClose)
   const close = useCallback(() => {
@@ -23,19 +27,21 @@ export default function AdminModal({
   useDeviceBackHandler({ active: true, onBack: close })
   useEffect(() => {
     function onKeyDown(e) {
-      if (e.key === 'Escape') close()
+      if (e.key === 'Escape' && closeOnEscape) close()
     }
     document.addEventListener('keydown', onKeyDown)
+    openAdminModals += 1
     document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = ''
+      openAdminModals = Math.max(0, openAdminModals - 1)
+      if (openAdminModals === 0) document.body.style.overflow = ''
     }
-  }, [close])
+  }, [close, closeOnEscape])
 
   return (
     <div
-      className={`admin-theme fixed inset-0 z-50 flex items-end justify-center bg-[color-mix(in_srgb,var(--admin-canvas)_75%,transparent)] p-4 backdrop-blur-sm sm:items-center ${motionClass}`}
+      className={`admin-theme fixed inset-0 ${overlayClassName} flex items-end justify-center bg-[color-mix(in_srgb,var(--admin-canvas)_75%,transparent)] p-4 backdrop-blur-sm sm:items-center ${motionClass}`}
       data-theme={readAdminTheme()}
       role="dialog"
       aria-modal="true"

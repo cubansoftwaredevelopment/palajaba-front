@@ -33,6 +33,7 @@ export const NOTIFICATION_AUDIENCE_OPTIONS = [
   { id: 'standard_quarterly', label: 'Básico · Trimestral' },
   { id: 'standard_yearly', label: 'Básico · Anual' },
   { id: 'customers', label: 'Clientes' },
+  { id: 'pending_confirmation', label: 'Usuarios pendientes de confirmación' },
 ]
 
 export const NOTIFICATION_AUDIENCE_LABELS = {
@@ -42,6 +43,7 @@ export const NOTIFICATION_AUDIENCE_LABELS = {
   standard: 'Plan Básico (cualquier periodo)',
   mixed: 'Selección múltiple',
   single: 'Negocios específicos',
+  pending_confirmation: 'Usuarios pendientes de confirmación',
 }
 
 export function notificationAudienceDetails(item) {
@@ -60,12 +62,13 @@ export function notificationAudienceDetails(item) {
   if (!stores.length && item?.target_store_name) {
     stores.push(String(item.target_store_name).trim())
   }
-  return { plans, stores: stores.filter(Boolean) }
+  const pending = [...(item?.target_pending_names ?? [])].map((name) => String(name).trim()).filter(Boolean)
+  return { plans, stores: stores.filter(Boolean), pending }
 }
 
 export function notificationAudienceDisplay(item) {
-  const { plans, stores } = notificationAudienceDetails(item)
-  const parts = [...plans, ...stores]
+  const { plans, stores, pending } = notificationAudienceDetails(item)
+  const parts = [...plans, ...stores, ...(pending ?? [])]
   if (parts.length) return parts.join(' · ')
   if (item?.audience === 'single' && item?.recipient_count > 1) {
     return `${item.recipient_count} negocios`

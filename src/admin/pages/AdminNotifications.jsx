@@ -8,13 +8,18 @@ import { notificationAudienceDetails, notificationAudienceDisplay } from '../uti
 function recipientCountLabel(item) {
   const count = Number(item?.recipient_count) || 0
   const audiences = (item?.audiences ?? []).filter(Boolean)
-  const sellerAudiences = audiences.filter((id) => id !== 'customers')
+  const sellerAudiences = audiences.filter((id) => id !== 'customers' && id !== 'pending_confirmation')
   const includesCustomers = audiences.includes('customers')
+  const includesPending = audiences.includes('pending_confirmation')
   const hasStores = (item?.target_store_names ?? []).length > 0 || Boolean(item?.target_store_name)
-  if (includesCustomers && !sellerAudiences.length && !hasStores) {
+  const hasPendingNames = (item?.target_pending_names ?? []).length > 0
+  if (includesPending && !includesCustomers && !sellerAudiences.length && !hasStores) {
+    return `${count} pendiente${count === 1 ? '' : 's'}`
+  }
+  if (includesCustomers && !includesPending && !sellerAudiences.length && !hasStores) {
     return `${count} cliente${count === 1 ? '' : 's'}`
   }
-  if (includesCustomers) {
+  if (includesCustomers || includesPending || hasPendingNames) {
     return `${count} destinatario${count === 1 ? '' : 's'}`
   }
   return `${count} vendedor${count === 1 ? '' : 'es'}`
@@ -132,8 +137,8 @@ export default function AdminNotifications({ embedded = false }) {
     <div className={embedded ? '' : 'mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 lg:px-8'}>
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className={`text-sm leading-relaxed ${adminSubtle}`}>
-          Envía avisos a vendedores, por plan o negocio, a todos los clientes o a clientes concretos.
-          Cada aviso llega a su panel. El SMS se envía después, desde cada fila.
+          Envía avisos a vendedores, por plan o negocio, a clientes y a usuarios pendientes de confirmación.
+          Cada aviso llega a su panel cuando ya tienen cuenta. El SMS se envía después, desde cada fila.
         </p>
         <AdminButton type="button" className="sm:w-auto" onClick={() => setShowModal(true)}>
           Nueva notificación
@@ -162,7 +167,7 @@ export default function AdminNotifications({ embedded = false }) {
       {!loading && items.length > 0 && (
         <ul className="flex flex-col gap-3">
           {items.map((item) => {
-            const { plans, stores } = notificationAudienceDetails(item)
+            const { plans, stores, pending = [] } = notificationAudienceDetails(item)
             return (
             <li key={item.batch_id} className={adminCard}>
               <div className="flex items-start justify-between gap-3">
@@ -174,7 +179,7 @@ export default function AdminNotifications({ embedded = false }) {
                   {recipientCountLabel(item)}
                 </span>
               </div>
-              {plans.length || stores.length ? (
+              {plans.length || stores.length || pending.length ? (
                 <div className="mt-3 flex flex-col gap-2">
                   {plans.length ? (
                     <div className="flex flex-wrap gap-1.5">
@@ -194,6 +199,18 @@ export default function AdminNotifications({ embedded = false }) {
                         <span
                           key={name}
                           className="rounded-md border border-zinc-700/90 bg-zinc-950/50 px-2 py-1 text-[0.7rem] font-medium text-zinc-200"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {pending.length ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {pending.map((name) => (
+                        <span
+                          key={name}
+                          className="rounded-md border border-brand-yellow/30 bg-brand-yellow/10 px-2 py-1 text-[0.7rem] font-medium text-brand-yellow"
                         >
                           {name}
                         </span>

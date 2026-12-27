@@ -14,6 +14,7 @@ import PaymentModal from '../componentes/PaymentModal.jsx'
 import RegistrationActionsMenu from '../componentes/RegistrationActionsMenu.jsx'
 import SubscriptionModal from '../../subscriptions/componentes/SubscriptionModal.jsx'
 import AdminCustomers from '../componentes/AdminCustomers.jsx'
+import AdminPendingConfirmations from '../componentes/AdminPendingConfirmations.jsx'
 import {
   adminAlertError,
   adminBadgeApproved,
@@ -330,9 +331,19 @@ export default function AdminDashboard() {
           >
             Clientes
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'pending'}
+            className={adminChoice(section === 'pending')}
+            onClick={() => setSection('pending')}
+          >
+            Pendientes de confirmación
+          </button>
         </div>
 
         {section === 'customers' ? <AdminCustomers /> : null}
+        {section === 'pending' ? <AdminPendingConfirmations /> : null}
 
         {section === 'businesses' ? (
         <>

@@ -2,17 +2,29 @@ import { useEffect, useMemo, useState } from 'react'
 import AdminButton from './AdminButton.jsx'
 import AdminModal from './AdminModal.jsx'
 import AdminMultiSelect from './AdminMultiSelect.jsx'
+import AdminRecipientPickerModal from './AdminRecipientPickerModal.jsx'
 import { useDismissibleModal } from '../../buyer/componentes/useOrderModalPresence.js'
-import { adminAlertError, adminInput, adminLabel, adminMuted, adminSubtle } from './adminStyles.js'
+import { adminInput, adminLabel, adminMuted } from './adminStyles.js'
 import { NOTIFICATION_AUDIENCE_LABELS, NOTIFICATION_AUDIENCE_OPTIONS } from '../utils/admin.js'
-import { buildAdminNotificationPayload, matchesCustomerQuery, matchesStoreQuery } from '../utils/adminNotificationStores.js'
-import { fetchAdminCustomers, fetchRegistrations } from '../../auth/api.js'
+import {
+  buildAdminNotificationPayload,
+  matchesCustomerQuery,
+  matchesPendingQuery,
+  matchesStoreQuery,
+} from '../utils/adminNotificationStores.js'
+import { fetchAdminCustomers, fetchAdminPendingConfirmations, fetchRegistrations } from '../../auth/api.js'
 import { getAdminToken } from '../utils/adminAuth.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 
-function toggleValue(list, value) {
-  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
+function extraAudienceIds(list) {
+  return list.filter((id) => id === 'customers' || id === 'pending_confirmation')
+}
+
+function selectionLabel(count, singular, plural, empty) {
+  if (count === 1) return `1 ${singular} seleccionado`
+  if (count > 1) return `${count} ${plural} seleccionados`
+  return empty
 }
 
 export default function SendNotificationModal({ onClose: requestClose, onSubmit }) {
@@ -23,34 +35,32 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
   const [stores, setStores] = useState([])
   const [storesLoading, setStoresLoading] = useState(false)
   const [storesError, setStoresError] = useState('')
-  const [storeQuery, setStoreQuery] = useState('')
   const [selectedSellerIds, setSelectedSellerIds] = useState([])
   const [customers, setCustomers] = useState([])
   const [customersLoading, setCustomersLoading] = useState(false)
   const [customersError, setCustomersError] = useState('')
-  const [customerQuery, setCustomerQuery] = useState('')
   const [selectedCustomerIds, setSelectedCustomerIds] = useState([])
+  const [pendingUsers, setPendingUsers] = useState([])
+  const [pendingLoading, setPendingLoading] = useState(false)
+  const [pendingError, setPendingError] = useState('')
+  const [selectedPendingIds, setSelectedPendingIds] = useState([])
+  const [picker, setPicker] = useState(null)
   const [loading, setLoading] = useState(false)
   const { showError, toastNode } = useFormErrorToast({ variant: 'admin', layerClassName: '!z-[260]' })
-
-  const filteredStores = useMemo(
-    () => stores.filter((store) => matchesStoreQuery(store, storeQuery)).slice(0, 40),
-    [storeQuery, stores],
-  )
 
   const selectedStores = useMemo(
     () => stores.filter((store) => selectedSellerIds.includes(store.id)),
     [selectedSellerIds, stores],
   )
 
-  const filteredCustomers = useMemo(
-    () => customers.filter((customer) => matchesCustomerQuery(customer, customerQuery)).slice(0, 40),
-    [customerQuery, customers],
-  )
-
   const selectedCustomers = useMemo(
     () => customers.filter((customer) => selectedCustomerIds.includes(customer.id)),
     [customers, selectedCustomerIds],
+  )
+
+  const selectedPending = useMemo(
+    () => pendingUsers.filter((user) => selectedPendingIds.includes(user.id)),
+    [pendingUsers, selectedPendingIds],
   )
 
   const audienceSummary = useMemo(() => {
@@ -67,8 +77,14 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
         : selectedCustomers.length > 1
           ? `${selectedCustomers.length} clientes`
           : ''
-    return [...groupLabels, storeLabel, customerLabel].filter(Boolean).join(' · ') || 'elige destinatarios'
-  }, [audiences, selectedCustomers, selectedStores])
+    const pendingLabel =
+      selectedPending.length === 1
+        ? selectedPending[0].display_name
+        : selectedPending.length > 1
+          ? `${selectedPending.length} pendientes`
+          : ''
+    return [...groupLabels, storeLabel, customerLabel, pendingLabel].filter(Boolean).join(' · ') || 'elige destinatarios'
+  }, [audiences, selectedCustomers, selectedPending, selectedStores])
 
   useEffect(() => {
     let cancelled = false
@@ -129,21 +145,48 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
     }
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    async function loadPending() {
+      setPendingError('')
+      setPendingLoading(true)
+      try {
+        const data = await fetchAdminPendingConfirmations(getAdminToken())
+        if (cancelled) return
+        const list = Array.isArray(data) ? data : []
+        list.sort((a, b) => String(a.display_name || '').localeCompare(String(b.display_name || ''), 'es'))
+        setPendingUsers(list)
+      } catch (err) {
+        if (!cancelled) {
+          setPendingUsers([])
+          setPendingError(getUserFacingMessage(err, 'No pudimos cargar los usuarios pendientes.'))
+        }
+      } finally {
+        if (!cancelled) setPendingLoading(false)
+      }
+    }
+
+    loadPending()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   function handleAudiencesChange(next) {
+    const extras = extraAudienceIds(next)
     const hadAll = audiences.includes('all')
     const hasAll = next.includes('all')
-    const hasCustomers = next.includes('customers')
     if (hasAll && !hadAll) {
-      setAudiences(hasCustomers ? ['all', 'customers'] : ['all'])
+      setAudiences(['all', ...extras])
       return
     }
     if (hasAll && hadAll) {
-      const plans = next.filter((id) => id !== 'all' && id !== 'customers')
+      const plans = next.filter((id) => id !== 'all' && id !== 'customers' && id !== 'pending_confirmation')
       if (plans.length) {
-        setAudiences(hasCustomers ? [...plans, 'customers'] : plans)
+        setAudiences([...plans, ...extras])
         return
       }
-      setAudiences(hasCustomers ? ['all', 'customers'] : ['all'])
+      setAudiences(['all', ...extras])
       return
     }
     setAudiences(next.filter((id) => id !== 'all'))
@@ -160,8 +203,13 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
       return
     }
 
-    if (!audiences.length && !selectedSellerIds.length && !selectedCustomerIds.length) {
-      showError('Elige al menos un grupo, un negocio o un cliente.')
+    if (
+      !audiences.length
+      && !selectedSellerIds.length
+      && !selectedCustomerIds.length
+      && !selectedPendingIds.length
+    ) {
+      showError('Elige al menos un grupo, un negocio, un cliente o un usuario pendiente.')
       return
     }
 
@@ -174,6 +222,7 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
           audiences,
           sellerIds: selectedSellerIds,
           customerIds: audiences.includes('customers') ? [] : selectedCustomerIds,
+          pendingIds: audiences.includes('pending_confirmation') ? [] : selectedPendingIds,
         }),
       )
       onClose()
@@ -191,6 +240,7 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
       subtitle={`Destinatarios: ${audienceSummary}`}
       onClose={onClose}
       presenceClass={motionClass}
+      closeOnEscape={!picker}
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
@@ -209,157 +259,61 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
             }))}
           />
           <p className={`mt-2 text-xs ${adminMuted}`}>
-            Puedes marcar varios. Un plan mensual y anual juntos cubren a todos los vendedores de ese plan. Clientes envía el aviso a todas las cuentas de cliente.
+            Puedes marcar varios. Un plan mensual y anual juntos cubren a todos los vendedores de ese plan. Clientes envía el aviso a todas las cuentas de cliente. Pendientes de confirmación cubre a quienes empezaron el alta y no la terminaron.
           </p>
         </div>
 
         <div>
-          <label htmlFor="notification-store-search" className={adminLabel}>
-            Negocios específicos
-          </label>
-          <input
-            id="notification-store-search"
-            type="search"
-            value={storeQuery}
-            onChange={(event) => setStoreQuery(event.target.value)}
-            className={adminInput}
-            placeholder="Nombre, teléfono o transferencia…"
-            autoComplete="off"
-          />
-
-          {storesLoading ? (
-            <p className={`mt-2 text-xs ${adminMuted}`}>Cargando negocios…</p>
-          ) : null}
-
-          {storesError ? (
-            <p className={`mt-2 ${adminAlertError}`} role="alert">
-              {storesError}
+          <p className={adminLabel}>Negocios específicos</p>
+          <AdminButton type="button" variant="secondary" onClick={() => setPicker('stores')}>
+            {selectionLabel(selectedStores.length, 'negocio', 'negocios', 'Elegir negocios')}
+          </AdminButton>
+          {selectedStores.length ? (
+            <p className={`mt-2 text-xs ${adminMuted}`}>
+              {selectedStores.map((store) => store.store_name).join(' · ')}
             </p>
-          ) : null}
-
-          {!storesLoading && !storesError ? (
-            <ul className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-zinc-800/90 bg-zinc-950/40">
-              {filteredStores.length === 0 ? (
-                <li className={`px-3 py-4 text-center text-xs ${adminSubtle}`}>
-                  No hay negocios que coincidan.
-                </li>
-              ) : (
-                filteredStores.map((store) => {
-                  const active = selectedSellerIds.includes(store.id)
-                  return (
-                    <li key={store.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedSellerIds((current) => toggleValue(current, store.id))}
-                        className={`flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors ${
-                          active
-                            ? 'bg-brand-green/15 text-zinc-50'
-                            : 'text-zinc-300 hover:bg-zinc-900/80'
-                        }`}
-                      >
-                        <span
-                          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                            active ? 'border-brand-green bg-brand-green text-brand-white' : 'border-zinc-500'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {active ? (
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                              <path d="M5 12l5 5L20 7" />
-                            </svg>
-                          ) : null}
-                        </span>
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="text-sm font-medium">{store.store_name}</span>
-                          <span className={`text-[0.65rem] ${adminMuted}`}>
-                            {store.status === 'expired' ? 'Vencida · ' : ''}
-                            {store.phone || 'Sin teléfono'}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })
-              )}
-            </ul>
           ) : null}
         </div>
 
         <div>
-          <label htmlFor="notification-customer-search" className={adminLabel}>
-            Clientes específicos
-          </label>
-          <input
-            id="notification-customer-search"
-            type="search"
-            value={customerQuery}
-            onChange={(event) => setCustomerQuery(event.target.value)}
-            className={adminInput}
-            placeholder="Nombre, teléfono o correo…"
-            autoComplete="off"
+          <p className={adminLabel}>Clientes específicos</p>
+          <AdminButton
+            type="button"
+            variant="secondary"
             disabled={audiences.includes('customers')}
-          />
+            onClick={() => setPicker('customers')}
+          >
+            {selectionLabel(selectedCustomers.length, 'cliente', 'clientes', 'Elegir clientes')}
+          </AdminButton>
           {audiences.includes('customers') ? (
             <p className={`mt-2 text-xs ${adminMuted}`}>
               Ya envías el aviso a todos los clientes. Quita ese grupo para elegir algunos.
             </p>
-          ) : null}
-
-          {customersLoading ? (
-            <p className={`mt-2 text-xs ${adminMuted}`}>Cargando clientes…</p>
-          ) : null}
-
-          {customersError ? (
-            <p className={`mt-2 ${adminAlertError}`} role="alert">
-              {customersError}
+          ) : selectedCustomers.length ? (
+            <p className={`mt-2 text-xs ${adminMuted}`}>
+              {selectedCustomers.map((customer) => customer.full_name || 'Cliente').join(' · ')}
             </p>
           ) : null}
+        </div>
 
-          {!customersLoading && !customersError && !audiences.includes('customers') ? (
-            <ul className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-zinc-800/90 bg-zinc-950/40">
-              {filteredCustomers.length === 0 ? (
-                <li className={`px-3 py-4 text-center text-xs ${adminSubtle}`}>
-                  No hay clientes que coincidan.
-                </li>
-              ) : (
-                filteredCustomers.map((customer) => {
-                  const active = selectedCustomerIds.includes(customer.id)
-                  return (
-                    <li key={customer.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedCustomerIds((current) => toggleValue(current, customer.id))}
-                        className={`flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors ${
-                          active
-                            ? 'bg-brand-green/15 text-zinc-50'
-                            : 'text-zinc-300 hover:bg-zinc-900/80'
-                        }`}
-                      >
-                        <span
-                          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                            active ? 'border-brand-green bg-brand-green text-brand-white' : 'border-zinc-500'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {active ? (
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                              <path d="M5 12l5 5L20 7" />
-                            </svg>
-                          ) : null}
-                        </span>
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="text-sm font-medium">{customer.full_name || 'Cliente'}</span>
-                          <span className={`text-[0.65rem] ${adminMuted}`}>
-                            {customer.phone || 'Sin teléfono'}
-                            {customer.email ? ` · ${customer.email}` : ''}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })
-              )}
-            </ul>
+        <div>
+          <p className={adminLabel}>Usuarios pendientes de confirmación</p>
+          <AdminButton
+            type="button"
+            variant="secondary"
+            disabled={audiences.includes('pending_confirmation')}
+            onClick={() => setPicker('pending')}
+          >
+            {selectionLabel(selectedPending.length, 'usuario', 'usuarios', 'Elegir usuarios pendientes')}
+          </AdminButton>
+          {audiences.includes('pending_confirmation') ? (
+            <p className={`mt-2 text-xs ${adminMuted}`}>
+              Ya envías el aviso a todos los pendientes de confirmación. Quita ese grupo para elegir algunos.
+            </p>
+          ) : selectedPending.length ? (
+            <p className={`mt-2 text-xs ${adminMuted}`}>
+              {selectedPending.map((user) => user.display_name).join(' · ')}
+            </p>
           ) : null}
         </div>
 
@@ -395,7 +349,7 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
         </div>
 
         <div className="flex flex-col gap-2 pt-1">
-          <AdminButton type="submit" disabled={loading || storesLoading || customersLoading}>
+          <AdminButton type="submit" disabled={loading || storesLoading || customersLoading || pendingLoading}>
             {loading ? 'Enviando…' : 'Enviar aviso'}
           </AdminButton>
           <AdminButton type="button" variant="ghost" onClick={onClose} disabled={loading}>
@@ -404,6 +358,72 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
         </div>
       </form>
     </AdminModal>
+    {picker === 'stores' ? (
+      <AdminRecipientPickerModal
+        title="Negocios específicos"
+        subtitle="Busca y marca los negocios que recibirán el aviso."
+        searchPlaceholder="Nombre, teléfono o transferencia…"
+        emptyLabel="No hay negocios que coincidan."
+        loadingLabel="Cargando negocios…"
+        items={stores}
+        selectedIds={selectedSellerIds}
+        loading={storesLoading}
+        error={storesError}
+        getId={(store) => store.id}
+        getTitle={(store) => store.store_name}
+        getMeta={(store) => `${store.status === 'expired' ? 'Vencida · ' : ''}${store.phone || 'Sin teléfono'}`}
+        matchesQuery={matchesStoreQuery}
+        onConfirm={(ids) => {
+          setSelectedSellerIds(ids)
+          setPicker(null)
+        }}
+        onClose={() => setPicker(null)}
+      />
+    ) : null}
+    {picker === 'customers' ? (
+      <AdminRecipientPickerModal
+        title="Clientes específicos"
+        subtitle="Busca y marca los clientes que recibirán el aviso."
+        searchPlaceholder="Nombre, teléfono o correo…"
+        emptyLabel="No hay clientes que coincidan."
+        loadingLabel="Cargando clientes…"
+        items={customers}
+        selectedIds={selectedCustomerIds}
+        loading={customersLoading}
+        error={customersError}
+        getId={(customer) => customer.id}
+        getTitle={(customer) => customer.full_name || 'Cliente'}
+        getMeta={(customer) => `${customer.phone || 'Sin teléfono'}${customer.email ? ` · ${customer.email}` : ''}`}
+        matchesQuery={matchesCustomerQuery}
+        onConfirm={(ids) => {
+          setSelectedCustomerIds(ids)
+          setPicker(null)
+        }}
+        onClose={() => setPicker(null)}
+      />
+    ) : null}
+    {picker === 'pending' ? (
+      <AdminRecipientPickerModal
+        title="Usuarios pendientes de confirmación"
+        subtitle="Busca y marca a quienes empezaron el alta y no la terminaron."
+        searchPlaceholder="Nombre, teléfono o correo…"
+        emptyLabel="No hay usuarios pendientes que coincidan."
+        loadingLabel="Cargando usuarios pendientes…"
+        items={pendingUsers}
+        selectedIds={selectedPendingIds}
+        loading={pendingLoading}
+        error={pendingError}
+        getId={(user) => user.id}
+        getTitle={(user) => user.display_name}
+        getMeta={(user) => `${user.kind === 'seller' ? 'Negocio' : 'Cliente'} · ${user.phone || 'Sin teléfono'}${user.email ? ` · ${user.email}` : ''}`}
+        matchesQuery={matchesPendingQuery}
+        onConfirm={(ids) => {
+          setSelectedPendingIds(ids)
+          setPicker(null)
+        }}
+        onClose={() => setPicker(null)}
+      />
+    ) : null}
     {toastNode}
     </>
   )
