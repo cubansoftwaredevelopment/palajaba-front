@@ -189,57 +189,6 @@ export function markSellerSystemNotificationsRead(token) {
   });
 }
 
-export function fetchSellerStatsSummary(token, { year, month } = {}) {
-  const params = new URLSearchParams();
-  if (year != null) params.set("year", String(year));
-  if (month != null) params.set("month", String(month));
-  const query = params.toString() ? `?${params.toString()}` : "";
-
-  return request(`/api/auth/me/stats/summary${query}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-}
-
-export function fetchSellerRevenueChart(
-  token,
-  { granularity, year, month } = {},
-) {
-  const params = new URLSearchParams({ granularity });
-  if (year != null) params.set("year", String(year));
-  if (month != null) params.set("month", String(month));
-
-  return request(`/api/auth/me/stats/revenue?${params}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-}
-
-export function fetchSellerProductsSoldChart(
-  token,
-  { granularity, year, month } = {},
-) {
-  const params = new URLSearchParams({ granularity });
-  if (year != null) params.set("year", String(year));
-  if (month != null) params.set("month", String(month));
-
-  return request(`/api/auth/me/stats/products-sold?${params}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-}
-
-export function fetchSellerTopProducts(token) {
-  return request("/api/auth/me/stats/top-products", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-}
-
 export function fetchSellerOrders(token, { offset = 0, limit = 25 } = {}) {
   const params = new URLSearchParams({ offset: String(offset), limit: String(limit) })
   return request(`/api/auth/me/orders?${params}`, {

@@ -7,7 +7,6 @@ const SECTION_NAME = {
   orders: 'pedidos',
   notifications: 'avisos',
   customers: 'clientes',
-  general: 'estadisticas',
   gestores: 'gestores',
   mensajeros: 'mensajeros',
   banners: 'banners',
@@ -143,24 +142,6 @@ export function seedSellerSections(sections) {
       productOptions: customers.productOptions ?? customers.product_options ?? [],
       currencyOptions: customers.currencyOptions ?? customers.currency_options ?? [],
     }, sections.clientes.query || null)
-  }
-
-  const stats = sections.estadisticas?.data
-  if (stats) {
-    const wrapped = stats.stats
-      ? stats
-      : { stats, revenueChart: null, productsSoldChart: null, topProducts: null }
-    commitSection(
-      'seller',
-      'general',
-      wrapped,
-      sections.estadisticas.query || {
-        selectedYear: wrapped.stats?.year ?? null,
-        selectedMonth: wrapped.stats?.month ?? null,
-        revenueGranularity: 'daily',
-        productsSoldGranularity: 'daily',
-      },
-    )
   }
 
   if (sections.gestores?.data) commitSection('seller', 'gestores', sections.gestores.data)
