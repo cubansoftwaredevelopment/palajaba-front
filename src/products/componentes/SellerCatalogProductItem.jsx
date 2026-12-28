@@ -3,20 +3,59 @@ import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { productDiscountPercent, productSaleAmount } from '../context/context.js'
 import { formatPrice } from '../../shared/utils/money.js'
 import { sellerCatalogProductRow, sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
+import { pausePullToRefresh, resumePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
 import CatalogDotMenu from './CatalogDotMenu.jsx'
+
+function DragHandleIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="9" cy="7" r="1.3" />
+      <circle cx="15" cy="7" r="1.3" />
+      <circle cx="9" cy="12" r="1.3" />
+      <circle cx="15" cy="12" r="1.3" />
+      <circle cx="9" cy="17" r="1.3" />
+      <circle cx="15" cy="17" r="1.3" />
+    </svg>
+  )
+}
 
 export default function SellerCatalogProductItem({
   product,
   selected = false,
+  dragging = false,
+  arriving = false,
+  canDrag = false,
   onToggleSelect,
   onView,
   onEdit,
   onDelete,
+  onDragHandlePointerDown,
 }) {
   const imageSrc = resolveMediaUrl(product.image_url)
 
   return (
-    <div className={sellerCatalogProductRow}>
+    <div
+      className={`${sellerCatalogProductRow} ${dragging ? 'opacity-50' : ''} ${
+        arriving ? 'motion-safe:animate-catalog-product-arrive -mx-2 rounded-xl px-2' : ''
+      }`}
+    >
+      {canDrag ? (
+        <button
+          type="button"
+          aria-label={`Arrastrar ${product.name} a otra categoría`}
+          onPointerDown={(event) => onDragHandlePointerDown?.(event, product)}
+          onTouchStart={(event) => {
+            event.stopPropagation()
+            pausePullToRefresh()
+          }}
+          onTouchEnd={() => resumePullToRefresh()}
+          onTouchCancel={() => resumePullToRefresh()}
+          className="flex h-9 w-7 shrink-0 items-center justify-center text-brand-green/70 cursor-grab touch-none active:cursor-grabbing"
+        >
+          <DragHandleIcon />
+        </button>
+      ) : null}
+
       <label className="flex h-9 w-9 shrink-0 items-center justify-center">
         <Checkbox
           checked={selected}

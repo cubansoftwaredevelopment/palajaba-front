@@ -1,28 +1,47 @@
-import { useCallback, useState } from 'react'
-import AdminToastStack from '../../admin/componentes/AdminToastStack.jsx'
-import SellerNotificationToast from '../../seller/componentes/SellerNotificationToast.jsx'
+import { useCallback, useRef } from 'react'
+import { dismissAppToast, showAdminToast, showNoticeToast } from '../utils/appToast.jsx'
 
 export function useFormErrorToast({
-  layerClassName = '',
   variant = 'seller',
 } = {}) {
-  const [toast, setToast] = useState(null)
+  const toastIdRef = useRef(null)
 
   const showToast = useCallback((message, tone, nextTitle) => {
-    if (!message) {
-      setToast(null)
+    if (toastIdRef.current) {
+      dismissAppToast(toastIdRef.current)
+      toastIdRef.current = null
+    }
+    if (!message) return
+
+    const text = String(message)
+    const id = `${Date.now()}`
+    toastIdRef.current = id
+    const onDone = (doneId) => {
+      if (toastIdRef.current === String(doneId)) toastIdRef.current = null
+    }
+
+    if (variant === 'admin') {
+      showAdminToast({
+        id,
+        type: tone,
+        tone,
+        message: text,
+        title: text,
+      }, { id, onDone })
       return
     }
-    const text = String(message)
-    setToast({
-      id: `${Date.now()}`,
+
+    showNoticeToast({
+      id,
       tone,
-      type: tone,
       title: text,
       content: nextTitle && nextTitle !== text ? nextTitle : '',
-      message: text,
+    }, {
+      id,
+      placement: 'top',
+      onDone,
     })
-  }, [])
+  }, [variant])
 
   const showError = useCallback((message, nextTitle) => {
     showToast(message, 'error', nextTitle)
@@ -36,20 +55,5 @@ export function useFormErrorToast({
     showToast(message, 'success', nextTitle)
   }, [showToast])
 
-  const dismiss = useCallback((id) => {
-    setToast((current) => (current?.id === id ? null : current))
-  }, [])
-
-  const toastNode = variant === 'admin' ? (
-    <AdminToastStack toasts={toast ? [toast] : []} onDismiss={dismiss} className={layerClassName} />
-  ) : (
-    <SellerNotificationToast
-      toast={toast}
-      placement="top"
-      className={`!z-[260] ${layerClassName}`}
-      onDone={dismiss}
-    />
-  )
-
-  return { showError, showWarning, showSuccess, toastNode }
+  return { showError, showWarning, showSuccess, toastNode: null }
 }

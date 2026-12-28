@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSellerPanel } from '../../seller/componentes/sellerPanel.js'
 
@@ -30,7 +30,8 @@ import {
   sellerSectionGap,
 } from '../../seller/componentes/sellerStyles.js'
 import { sellerHasProductDiscounts } from '../../subscriptions/utils/constants.js'
-import { createCatalogProduct, fetchSellerCatalog, updateCatalogProduct, warmCatalogProductLookups } from '../api.js'
+import { createCatalogProduct, fetchSellerCatalog, moveCatalogProduct, updateCatalogProduct, warmCatalogProductLookups } from '../api.js'
+import { sortCategoryAlphabetically } from '../utils/catalogProductSort.js'
 import { SELLER_PRODUCTS_REFRESH_EVENT } from '../../seller/utils/sellerProductsRefresh.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
 import { runSectionRefresh } from '../../session/sectionStore'
@@ -65,8 +66,10 @@ export default function SellerCatalog() {
   const [showReorderCategories, setShowReorderCategories] = useState(false)
   const [categoryToOrganize, setCategoryToOrganize] = useState(null)
   const [errorToast, setErrorToast] = useState(null)
+  const [openCategoryIds, setOpenCategoryIds] = useState([])
   const [catalogQuery, setCatalogQuery] = useState('')
   const [catalogFilters, setCatalogFilters] = useState(EMPTY_CATALOG_FILTERS)
+  const catalogWriteSeqRef = useRef(0)
   const catalogSearching = catalogSearchActive(catalogQuery, catalogFilters)
   const catalogResults = useMemo(
     () => (catalogSearching ? filterLocalCatalog(summary, catalogQuery, catalogFilters) : []),
@@ -84,6 +87,7 @@ export default function SellerCatalog() {
   }
 
   const loadCatalog = useCallback(async ({ silent = false } = {}) => {
+    const writeSeq = catalogWriteSeqRef.current
     if (!silent) {
       setError('')
       setLoading(true)
@@ -91,9 +95,11 @@ export default function SellerCatalog() {
     try {
       const token = getSellerToken()
       const data = await fetchSellerCatalog(token)
+      if (writeSeq !== catalogWriteSeqRef.current) return
       setSummary(data)
       commit(data)
     } catch (err) {
+      if (writeSeq !== catalogWriteSeqRef.current) return
       setError(getUserFacingMessage(err, 'No pudimos cargar tu catálogo. Inténtalo de nuevo.'))
     } finally {
       if (!silent) setLoading(false)
@@ -120,12 +126,15 @@ export default function SellerCatalog() {
     const onWriteSynced = (event) => {
       if (String(event.detail?.path || '').startsWith('/api/auth/me/catalog')) void loadCatalog({ silent: true })
     }
-    window.addEventListener(SELLER_PRODUCTS_REFRESH_EVENT, loadCatalog)
-    window.addEventListener('pala-jaba:offline-id-remapped', loadCatalog)
+    const refreshCatalogSilently = () => {
+      void loadCatalog({ silent: true })
+    }
+    window.addEventListener(SELLER_PRODUCTS_REFRESH_EVENT, refreshCatalogSilently)
+    window.addEventListener('pala-jaba:offline-id-remapped', refreshCatalogSilently)
     window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     return () => {
-      window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, loadCatalog)
-      window.removeEventListener('pala-jaba:offline-id-remapped', loadCatalog)
+      window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, refreshCatalogSilently)
+      window.removeEventListener('pala-jaba:offline-id-remapped', refreshCatalogSilently)
       window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     }
   }, [loadCatalog])
@@ -258,6 +267,80 @@ export default function SellerCatalog() {
     setSuccessMessage('Orden de productos actualizado.')
   }
 
+  function toggleCategoryOpen(categoryId) {
+    setOpenCategoryIds((current) => (
+      current.includes(categoryId)
+        ? current.filter((id) => id !== categoryId)
+        : [...current, categoryId]
+    ))
+  }
+
+  function keepCategoriesOpen(categoryIds) {
+    setOpenCategoryIds((current) => [...new Set([...current, ...categoryIds.filter(Boolean)])])
+  }
+
+  function moveProductInSummary(current, product, fromCategoryId, toCategoryId) {
+    if (!current?.categories) return current
+    let moving = null
+    const withoutProduct = current.categories.map((category) => {
+      const products = category.products || []
+      const found = products.find((item) => item.id === product.id)
+      if (found) moving = { ...found, ...product, category_id: toCategoryId }
+      const nextProducts = products.filter((item) => item.id !== product.id)
+      return { ...category, products: nextProducts, product_count: nextProducts.length }
+    })
+    if (!moving) return current
+    return {
+      ...current,
+      categories: withoutProduct.map((category) => {
+        if (category.id === toCategoryId) {
+          const products = [...(category.products || []), moving]
+          return sortCategoryAlphabetically({ ...category, products, product_count: products.length })
+        }
+        if (category.id === fromCategoryId) return sortCategoryAlphabetically(category)
+        return category
+      }),
+    }
+  }
+
+  async function handleMoveProduct(product, fromCategoryId, toCategoryId) {
+    if (!product?.id || !toCategoryId || fromCategoryId === toCategoryId) return
+    const targetCategory = (summary?.categories || []).find((category) => category.id === toCategoryId)
+    setError('')
+    keepCategoriesOpen([fromCategoryId, toCategoryId])
+    catalogWriteSeqRef.current += 1
+    const optimistic = moveProductInSummary(summary, product, fromCategoryId, toCategoryId)
+    if (optimistic) {
+      setSummary(optimistic)
+      commit(optimistic)
+    }
+    try {
+      const result = await moveCatalogProduct(getSellerToken(), product, toCategoryId)
+      catalogWriteSeqRef.current += 1
+      if (result?.catalog) {
+        setSummary(result.catalog)
+        commit(result.catalog)
+      } else {
+        await loadCatalog({ silent: true })
+      }
+      keepCategoriesOpen([fromCategoryId, toCategoryId])
+      if (selectedCategoryId === fromCategoryId) {
+        setSelectedProductIds((current) => current.filter((id) => id !== product.id))
+      }
+      setSuccessMessage('')
+      setErrorToast({
+        id: `${Date.now()}`,
+        title: targetCategory
+          ? `Producto «${product.name}» movido a «${targetCategory.name}».`
+          : `Producto «${product.name}» movido de categoría.`,
+      })
+    } catch (err) {
+      catalogWriteSeqRef.current += 1
+      await loadCatalog({ silent: true })
+      showProductError(getUserFacingMessage(err, 'No se pudo mover el producto.'), 'No se pudo mover el producto')
+    }
+  }
+
   const hasLocalCategories = (summary?.categories?.length ?? 0) > 0
   const canReorderCategories = !readOnly && (summary?.categories?.length ?? 0) >= 2
   const canShareCatalog = Boolean(profile?.store_name)
@@ -341,9 +424,23 @@ export default function SellerCatalog() {
                 onDeleteProduct={readOnly ? undefined : setProductToDelete}
                 onDeleteCategory={readOnly ? undefined : setCategoryToDelete}
                 onOrganizeProducts={readOnly ? undefined : setCategoryToOrganize}
+                onMoveProduct={readOnly ? undefined : handleMoveProduct}
+                openCategoryIds={openCategoryIds}
+                onToggleCategoryOpen={toggleCategoryOpen}
+                onKeepCategoriesOpen={keepCategoriesOpen}
               />
             )}
           </>
+        )}
+
+        {productToView && (
+          <CatalogProductDetailModal
+            product={productToView.product}
+            categoryName={productToView.categoryName}
+            onClose={() => setProductToView(null)}
+            onEdit={readOnly ? undefined : setProductToEdit}
+            onDelete={readOnly ? undefined : setProductToDelete}
+          />
         )}
 
         {showCreateCategory && (

@@ -168,8 +168,6 @@ export default function SellerLayout() {
     const count = Number(catalogSnapshot?.data?.total_products)
     return Number.isFinite(count) ? count : null
   })
-  const [productGateOpen, setProductGateOpen] = useState(false)
-  const productGateDismissedRef = useRef(false)
   const catalogHoldRef = useRef(null)
   const wasLockedRef = useRef(false)
   const [orderSearch, setOrderSearch] = useState(null)
@@ -193,8 +191,6 @@ export default function SellerLayout() {
   const holdCatalog = useCallback(() => {
     if (catalogHoldRef.current === 'wait') return true
     if (catalogHoldRef.current !== 'lock') return false
-    productGateDismissedRef.current = false
-    setProductGateOpen(true)
     setScreen(null)
     setCatalogPreview(false)
     setPlanCustomize(false)
@@ -469,11 +465,8 @@ export default function SellerLayout() {
       setPlanCustomize(false)
       setActiveId('catalogo')
       setSettledId('catalogo')
-      if (!productGateDismissedRef.current) setProductGateOpen(true)
       return
     }
-    productGateDismissedRef.current = false
-    setProductGateOpen(false)
     if (!wasLockedRef.current) return
     wasLockedRef.current = false
     const frame = requestAnimationFrame(() => scrollToPane('catalogo'))
@@ -488,8 +481,6 @@ export default function SellerLayout() {
     setPlanCustomize(false)
     setProfileHasSubsection(false)
     if (catalogHoldRef.current === 'lock') {
-      productGateDismissedRef.current = false
-      setProductGateOpen(true)
       setActiveId('catalogo')
       setSettledId('catalogo')
       return
@@ -541,8 +532,6 @@ export default function SellerLayout() {
   if (routeStamp && appliedRoute !== routeStamp) {
     setAppliedRoute(routeStamp)
     if (catalogHoldRef.current === 'lock') {
-      productGateDismissedRef.current = false
-      setProductGateOpen(true)
       setActiveId('catalogo')
       setSettledId('catalogo')
     } else if (catalogHoldRef.current !== 'wait' && routeState.sellerCatalogPreview) {
@@ -621,17 +610,6 @@ export default function SellerLayout() {
       return
     }
     scrollToPane(id)
-  }
-
-  function goToCatalog() {
-    productGateDismissedRef.current = true
-    setProductGateOpen(false)
-    setScreen(null)
-    setCatalogPreview(false)
-    setPlanCustomize(false)
-    setConfigOpen(false)
-    setActiveId('catalogo')
-    setSettledId('catalogo')
   }
 
   const shell = (
@@ -768,8 +746,8 @@ export default function SellerLayout() {
           />
         )}
 
-        {productGateOpen && needsProducts ? (
-          <MinimumProductsModal productCount={productCount} onGoToCatalog={goToCatalog} />
+        {needsProducts ? (
+          <MinimumProductsModal productCount={productCount} profile={profile} />
         ) : null}
       </SellerReadOnlyContext.Provider>
     </SellerPanelContext.Provider>

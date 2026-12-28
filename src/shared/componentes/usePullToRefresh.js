@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 
 const PULL_DISTANCE = 70
+let pullToRefreshPaused = false
+
+export function pausePullToRefresh() {
+  pullToRefreshPaused = true
+}
+
+export function resumePullToRefresh() {
+  pullToRefreshPaused = false
+}
 
 export function usePullToRefresh(onRefresh) {
   const start = useRef(null)
@@ -12,6 +21,10 @@ export function usePullToRefresh(onRefresh) {
 
   const handlers = {
     onTouchStart(event) {
+      if (pullToRefreshPaused) {
+        start.current = null
+        return
+      }
       const el = event.currentTarget
       if (!el || el.scrollTop > 0) {
         start.current = null
@@ -21,6 +34,10 @@ export function usePullToRefresh(onRefresh) {
       start.current = { x: touch.clientX, y: touch.clientY, dx: 0, dy: 0 }
     },
     onTouchMove(event) {
+      if (pullToRefreshPaused) {
+        start.current = null
+        return
+      }
       const gesture = start.current
       if (!gesture) return
       const touch = event.touches[0]
@@ -31,11 +48,14 @@ export function usePullToRefresh(onRefresh) {
     onTouchEnd() {
       const gesture = start.current
       start.current = null
-      if (!gesture || gesture.dy < PULL_DISTANCE) return
+      if (pullToRefreshPaused || !gesture || gesture.dy < PULL_DISTANCE) return
       const run = onRefreshRef.current
       if (!run) return
       setStatus('Actualizando…')
       Promise.resolve(run()).finally(() => setStatus(''))
+    },
+    onTouchCancel() {
+      start.current = null
     },
   }
 

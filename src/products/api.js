@@ -5,6 +5,7 @@ import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { getSellerProfile, getSellerToken, updateSellerProfileCache } from '../seller/utils/sellerAuth.js'
 import { searchManualOrderProductList, searchManualOrderProductsInCatalog } from '../seller/utils/sellerManualOrder.js'
+import { sortCategoryAlphabetically } from './utils/catalogProductSort.js'
 
 const SELLER_CATALOG_PATH = '/api/auth/me/catalog'
 const sellerCatalogWarmPromises = new Map()
@@ -426,6 +427,85 @@ export async function createCatalogProduct(token, formData) {
   return product
 }
 
+function catalogProductFormData(product, categoryId = product?.category_id) {
+  const formData = new FormData()
+  formData.append('name', product?.name || '')
+  formData.append('description', product?.description || '')
+  formData.append('base_price', String(product?.base_price ?? ''))
+  formData.append('base_currency', product?.base_currency || 'CUP')
+  formData.append('accepted_currencies', JSON.stringify(product?.accepted_currencies || []))
+  formData.append('category_id', categoryId || '')
+  formData.append('global_category_id', product?.global_category_id || 'otros')
+  formData.append('offers_delivery', String(Boolean(product?.offers_delivery)))
+  formData.append('sales_areas', JSON.stringify(product?.sales_areas || []))
+  formData.append('view_only', String(Boolean(product?.view_only)))
+  formData.append('is_available', String(product?.is_available !== false))
+  formData.append('discount_percent', product?.discount_percent ? String(product.discount_percent) : '')
+  if (product?.stock_quantity != null && product.stock_quantity !== '') {
+    formData.append('stock_quantity', String(product.stock_quantity))
+  }
+  formData.append('stock_unit', product?.stock_unit || 'U')
+  if (product?.unit_amount != null && product.unit_amount !== '') {
+    formData.append('unit_amount', String(product.unit_amount))
+  }
+  return formData
+}
+
+function moveProductInCatalog(catalog, productId, targetCategoryId, patch = {}) {
+  let moving = null
+  let fromCategoryId = ''
+  const categories = (catalog.categories || []).map((category) => {
+    const products = category.products || []
+    const found = products.find((item) => item.id === productId)
+    if (found) {
+      moving = { ...found, ...patch, id: productId, category_id: targetCategoryId }
+      fromCategoryId = category.id
+    }
+    const nextProducts = products.filter((item) => item.id !== productId)
+    return {
+      ...category,
+      products: nextProducts,
+      product_count: nextProducts.length,
+    }
+  })
+  if (!moving) return catalog
+  return {
+    ...catalog,
+    categories: categories.map((category) => {
+      if (category.id === targetCategoryId) {
+        const products = [...(category.products || []), moving]
+        return sortCategoryAlphabetically({ ...category, products, product_count: products.length })
+      }
+      if (category.id === fromCategoryId) return sortCategoryAlphabetically(category)
+      return category
+    }),
+  }
+}
+
+function applyProductPatchToCatalog(catalog, productId, patch) {
+  let fromCategoryId = ''
+  for (const category of catalog.categories || []) {
+    if ((category.products || []).some((item) => item.id === productId)) {
+      fromCategoryId = category.id
+      break
+    }
+  }
+  const targetCategoryId = patch.category_id || fromCategoryId
+  if (!fromCategoryId) return catalog
+  if (targetCategoryId === fromCategoryId) {
+    return {
+      ...catalog,
+      categories: catalog.categories.map((category) => ({
+        ...category,
+        products: (category.products || []).map((item) => (
+          item.id === productId ? { ...item, ...patch, id: productId } : item
+        )),
+      })),
+    }
+  }
+  return moveProductInCatalog(catalog, productId, targetCategoryId, patch)
+}
+
 export async function updateCatalogProduct(token, productId, formData) {
   const localPreview = await frontalPreview(formData)
   const result = await request(`/api/auth/me/catalog/products/${productId}`, {
@@ -438,12 +518,52 @@ export async function updateCatalogProduct(token, productId, formData) {
   if (!result?.queuedOffline) return result
   const patch = formValues(formData, localPreview)
   let product = { id: productId, ...patch, queuedOffline: true }
-  await changeCachedCatalog((catalog) => ({ ...catalog, categories: catalog.categories.map((category) => ({ ...category, products: (category.products || []).map((item) => {
-    if (item.id !== productId) return item
-    product = { ...item, ...patch, image_url: localPreview || item.image_url, images: localPreview ? patch.images : item.images, id: productId, queuedOffline: true }
-    return product
-  }) })) }))
+  await changeCachedCatalog((catalog) => {
+    let current = null
+    for (const category of catalog.categories || []) {
+      current = (category.products || []).find((item) => item.id === productId) || current
+    }
+    product = {
+      ...(current || {}),
+      ...patch,
+      image_url: localPreview || current?.image_url || '',
+      images: localPreview ? patch.images : (current?.images || []),
+      id: productId,
+      queuedOffline: true,
+    }
+    return applyProductPatchToCatalog(catalog, productId, product)
+  })
   return product
+}
+
+export async function moveCatalogProduct(token, product, targetCategoryId) {
+  const movedPreview = {
+    ...product,
+    id: product.id,
+    category_id: targetCategoryId,
+  }
+  await changeCachedCatalog((current) => (
+    moveProductInCatalog(current, product.id, targetCategoryId, movedPreview)
+  ))
+  const formData = catalogProductFormData(product, targetCategoryId)
+  const result = await request(`/api/auth/me/catalog/products/${product.id}`, {
+    method: 'PATCH',
+    headers: authHeaders(token),
+    body: formData,
+    queueOffline: true,
+  })
+  const moved = {
+    ...product,
+    ...(result && !result.queuedOffline ? result : {}),
+    id: product.id,
+    category_id: targetCategoryId,
+    ...(result?.queuedOffline ? { queuedOffline: true } : {}),
+  }
+  const catalog = await changeCachedCatalog((current) => (
+    moveProductInCatalog(current, product.id, targetCategoryId, moved)
+  ))
+  if (result?.queuedOffline) return { product: moved, catalog, queuedOffline: true }
+  return { product: moved, catalog }
 }
 
 export function deleteCatalogProduct(token, productId) {

@@ -7,6 +7,7 @@ import { fetchCatalogCurrencies, fetchCategories } from '../api.js'
 import ProductSalesZonesField from './ProductSalesZonesField.jsx'
 import { areaKey, productServiceAreas, selectedProductSalesAreas } from '../../shared/utils/businessArea.js'
 import { IMAGE_UPLOAD_HINT, prepareUploadImage } from '../../shared/utils/imageUpload.js'
+import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 
@@ -160,9 +161,22 @@ export default function CreateCatalogProductModal({
 
   onPersist,
 
+  locked = false,
+
+  embedded = false,
+
+  title = '',
+
+  submitLabel = '',
+
+  onBack = null,
+
+  continueWithoutChanges = false,
+
 }) {
   const navigate = useNavigate()
-  const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
+  const { dismiss: onClose, closing, sheetProps } = useSellerSheet(locked ? () => {} : requestClose)
+  const [saving, setSaving] = useState(false)
 
   const isEditing = Boolean(product)
 
@@ -253,23 +267,23 @@ export default function CreateCatalogProductModal({
 
     function onKeyDown(e) {
 
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && !locked) onClose()
 
     }
 
     document.addEventListener('keydown', onKeyDown)
 
-    document.body.style.overflow = 'hidden'
+    if (!embedded) document.body.style.overflow = 'hidden'
 
     return () => {
 
       document.removeEventListener('keydown', onKeyDown)
 
-      document.body.style.overflow = ''
+      if (!embedded) document.body.style.overflow = ''
 
     }
 
-  }, [onClose])
+  }, [embedded, locked, onClose])
 
 
 
@@ -525,7 +539,6 @@ export default function CreateCatalogProductModal({
 
   function removePhoto(key) {
     setPhotos((current) => {
-      if (current.length <= 1) return current
       const target = current.find((photo) => photo.key === key)
       if (target?.file && target.preview?.startsWith('blob:')) URL.revokeObjectURL(target.preview)
       return withSingleFrontal(current.filter((photo) => photo.key !== key))
@@ -534,13 +547,28 @@ export default function CreateCatalogProductModal({
 
 
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
 
     event.preventDefault()
 
     showError('')
 
-
+    if (isEditing && !hasChanges) {
+      if (!continueWithoutChanges) return
+      setSaving(true)
+      try {
+        await onPersist({
+          isEditing,
+          productId: product?.id,
+          unchanged: true,
+        })
+      } catch (err) {
+        showError(getUserFacingMessage(err, 'No se pudo guardar el producto.'))
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
 
     const trimmedName = name.trim()
 
@@ -703,39 +731,31 @@ export default function CreateCatalogProductModal({
 
 
 
-    onPersist({
-      isEditing,
-      productId: product?.id,
-      formData,
-    })
+    setSaving(true)
+    try {
+      await onPersist({
+        isEditing,
+        productId: product?.id,
+        formData,
+      })
+    } catch (err) {
+      showError(getUserFacingMessage(err, 'No se pudo guardar el producto.'))
+    } finally {
+      setSaving(false)
+    }
 
   }
 
 
 
-  return (
+  const formTitle = title || (isEditing ? 'Editar producto' : 'Nuevo producto')
+  const formSubmitLabel = saving
+    ? 'Guardando…'
+    : (isEditing && continueWithoutChanges && !hasChanges
+      ? 'Seguir'
+      : (submitLabel || (isEditing ? 'Guardar cambios' : 'Crear producto')))
 
-    <SellerModalPortal>
-
-      <SellerMotionSheet
-        onClose={onClose}
-        closing={closing}
-        sheetProps={sheetProps}
-        labelledBy="catalog-product-form-title"
-      >
-
-          <div className="shrink-0 border-b border-brand-green/8 px-5 py-4">
-
-            <h2 id="catalog-product-form-title" className={sellerModalTitle}>
-
-              {isEditing ? 'Editar producto' : 'Nuevo producto'}
-
-            </h2>
-
-          </div>
-
-
-
+  const form = (
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
 
             <div className={sellerModalBody}>
@@ -776,29 +796,25 @@ export default function CreateCatalogProductModal({
 
                     />
 
-                    {photos.length > 1 ? (
+                    <button
 
-                      <button
+                      type="button"
 
-                        type="button"
+                      onClick={() => removePhoto(photo.key)}
 
-                        onClick={() => removePhoto(photo.key)}
+                      className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-brand-white/95 text-brand-carmelita touch-manipulation"
 
-                        className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-brand-white/95 text-brand-carmelita touch-manipulation"
+                      aria-label="Eliminar foto"
 
-                        aria-label="Quitar foto"
+                    >
 
-                      >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
 
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                        <path d="M18 6 6 18M6 6l12 12" />
 
-                          <path d="M18 6 6 18M6 6l12 12" />
+                      </svg>
 
-                        </svg>
-
-                      </button>
-
-                    ) : null}
+                    </button>
 
                     <button
 
@@ -1280,38 +1296,84 @@ export default function CreateCatalogProductModal({
 
 
 
-          <div className={`${sellerModalFooter} grid grid-cols-2 gap-2`}>
+          <div className={`${sellerModalFooter} ${onBack || !locked ? 'grid grid-cols-2 gap-2' : ''}`}>
 
+            {onBack ? (
+            <button type="button" onClick={onBack} className={sellerBtnSecondary}>
+
+              Atrás
+
+            </button>
+            ) : locked ? null : (
             <button type="button" onClick={onClose} className={sellerBtnSecondary}>
 
               Cancelar
 
             </button>
+            )}
 
             <button
 
               type="submit"
 
-              disabled={isEditing && !hasChanges}
+              disabled={saving || (isEditing && !hasChanges && !continueWithoutChanges)}
 
               className={sellerBtnPrimary}
 
             >
 
-              {isEditing ? 'Guardar cambios' : 'Crear producto'}
+              {formSubmitLabel}
 
             </button>
 
           </div>
 
         </form>
-      </SellerMotionSheet>
+  )
+
+  const toast = (
       <SellerNotificationToast
         toast={errorToast}
         placement="top"
         className="!z-[260]"
         onDone={(id) => setErrorToast((current) => (current?.id === id ? null : current))}
       />
+  )
+
+  if (embedded) {
+    return (
+      <>
+        {form}
+        {toast}
+      </>
+    )
+  }
+
+  return (
+
+    <SellerModalPortal>
+
+      <SellerMotionSheet
+        onClose={onClose}
+        closing={closing}
+        sheetProps={sheetProps}
+        labelledBy="catalog-product-form-title"
+        dismissOnBackdrop={!locked}
+      >
+
+          <div className="shrink-0 border-b border-brand-green/8 px-5 py-4">
+
+            <h2 id="catalog-product-form-title" className={sellerModalTitle}>
+
+              {formTitle}
+
+            </h2>
+
+          </div>
+
+          {form}
+      </SellerMotionSheet>
+      {toast}
     </SellerModalPortal>
 
   )
