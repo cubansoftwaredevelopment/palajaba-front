@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { addBuyerMapPin, addHtmlMarker, getCurrentMapPosition, watchMapPosition } from '../utils/sellerMap.js'
@@ -39,6 +39,172 @@ const controlClass = mapControlButtonClass
 const FOLLOW_OFFSET_M = 8
 
 const mapFade = { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
+
+function routeTrailCoords(points) {
+  const line = points.filter((point) => point.lat != null && point.lng != null).map((point) => [point.lat, point.lng])
+  const trail = line.length > 1 ? line.slice(0, -1) : []
+  const step = Math.max(1, Math.ceil(trail.length / 80))
+  return { line, trailCoords: trail.filter((_, index) => index % step === 0).map(([lat, lng]) => [lng, lat]) }
+}
+
+function addRoutePins(map, { destination, pins, courier, onCourierClickRef }) {
+  const next = []
+  if (destination?.lat != null && destination?.lng != null) {
+    next.push(addHtmlMarker(map, {
+      lat: destination.lat, lng: destination.lng, className: 'route-map-pin',
+      html: addressPinHtml(destination.label, destination.customer_photo_url), title: destination.label || 'Entrega',
+    }))
+  }
+  for (const pin of pins) {
+    if (pin?.lat == null || pin?.lng == null) continue
+    next.push(addHtmlMarker(map, {
+      lat: pin.lat, lng: pin.lng, className: 'route-map-pin', html: addressPinHtml(pin.label), title: pin.label || 'Entrega',
+    }))
+  }
+  if (courier?.lat != null && courier?.lng != null) {
+    const marker = addHtmlMarker(map, {
+      lat: courier.lat, lng: courier.lng, className: 'route-map-pin',
+      html: courierPinHtml(courier.profilePhoto, courier.vehiclePhoto), title: courier.name || 'Mensajero',
+    })
+    marker.getElement().addEventListener('click', () => onCourierClickRef.current?.())
+    next.push(marker)
+  }
+  return next
+}
+
+function routeBounds(line, destination, pins, courier, userFix) {
+  const bounds = [...line]
+  if (destination?.lat != null && destination?.lng != null) bounds.push([destination.lat, destination.lng])
+  for (const pin of pins) {
+    if (pin?.lat != null && pin?.lng != null) bounds.push([pin.lat, pin.lng])
+  }
+  if (courier?.lat != null && courier?.lng != null) bounds.push([courier.lat, courier.lng])
+  if (userFix) bounds.push([userFix.lat, userFix.lng])
+  return bounds
+}
+
+function fitRouteIfNeeded(map, bounds, { followingRef, flyLockRef, skipFitRef, liveFollow }) {
+  if (followingRef.current || flyLockRef.current) return
+  if (skipFitRef.current) {
+    skipFitRef.current = false
+    return
+  }
+  if (!liveFollow && bounds.length > 1) fitMapPositions(map, bounds, { padding: 28 })
+  else if (!liveFollow && bounds.length === 1) map.jumpTo({ center: [bounds[0][1], bounds[0][0]], zoom: 15 })
+}
+
+function startMapFollow(ctx) {
+  const epoch = ctx.mapEpoch.current
+  const generation = ctx.followGen.current
+  ctx.followingRef.current = true
+  const state = { first: true, active: true }
+  const keep = () => state.active && epoch === ctx.mapEpoch.current && generation === ctx.followGen.current && ctx.followingRef.current
+  const known = ctx.liveFollow ? ctx.hereRef.current?.lat != null : ctx.userFixRef.current?.lat != null
+  if (!known) ctx.setLocating(true)
+  const fail = (error) => {
+    if (!keep()) return
+    ctx.stopFollowingRef.current()
+    ctx.setLocating(false)
+    ctx.setLocateError(error?.message || 'No se pudo obtener tu ubicación.')
+  }
+  const note = (error) => {
+    if (keep()) ctx.setLocateError(error?.message || 'No se pudo obtener tu ubicación.')
+  }
+  if (ctx.liveFollow) {
+    void followLivePoint(ctx, keep, fail, note, epoch)
+    return () => {
+      state.active = false
+    }
+  }
+  return followWatchedPoint(ctx, keep, fail, note, epoch, state)
+}
+
+async function followLivePoint(ctx, keep, fail, note, epoch) {
+  try {
+    const source = ctx.hereRef.current
+    const point = source?.lat != null && source?.lng != null
+      ? { lat: Number(source.lat), lng: Number(source.lng) }
+      : await getCurrentMapPosition()
+    if (!keep()) return
+    ctx.setLocating(false)
+    ctx.beginFlight(ctx.mapApi, point, epoch)
+    Promise.resolve(ctx.onLocateRef.current?.(point)).catch(note)
+  } catch (error) {
+    fail(error)
+  }
+}
+
+function followWatchedPoint(ctx, keep, fail, note, epoch, state) {
+  const stop = watchMapPosition((point) => {
+    if (!keep()) return
+    ctx.userFixRef.current = point
+    if (state.first) {
+      state.first = false
+      ctx.setLocating(false)
+      ctx.skipFitRef.current = true
+      ctx.setLocated(point)
+      ctx.beginFlight(ctx.mapApi, point, epoch)
+      Promise.resolve(ctx.onLocateRef.current?.(point)).catch(note)
+      return
+    }
+    ctx.userMarkerRef.current?.setLngLat([point.lng, point.lat])
+    ctx.panToUser(ctx.mapApi, point.lat, point.lng)
+  }, (error) => {
+    if (!keep() || !state.first) return
+    state.first = false
+    fail(error)
+  })
+  ctx.followStopRef.current = stop
+  return () => {
+    state.active = false
+    if (ctx.followStopRef.current === stop) ctx.followStopRef.current = () => {}
+    stop()
+  }
+}
+
+function attachRouteMap(map, node, ctx) {
+  ctx.mapInstance.current = map
+  ctx.setMapApi(map)
+  const onUserDrag = (event) => {
+    if (!event?.originalEvent) return
+    ctx.stopFollowingRef.current()
+  }
+  map.on('dragstart', onUserDrag)
+  const observer = new ResizeObserver(() => map.resize())
+  observer.observe(node)
+  return () => {
+    observer.disconnect()
+    ctx.mapEpoch.current += 1
+    ctx.liveMarker.current = null
+    ctx.userMarkerRef.current = null
+    ctx.centeredLive.current = false
+    ctx.setMapApi(null)
+    map.remove()
+    ctx.mapInstance.current = null
+    ctx.layers.current = []
+  }
+}
+
+function paintRouteLayers(map, ctx) {
+  ctx.layers.current.forEach((layer) => layer.remove())
+  const { line, trailCoords } = routeTrailCoords(ctx.points)
+  const cancelTrail = setRouteTrail(map, trailCoords)
+  const next = addRoutePins(map, ctx)
+  const userFix = !ctx.liveFollow ? (ctx.userFixRef.current || (ctx.here?.lat != null && ctx.here?.lng != null ? { lat: ctx.here.lat, lng: ctx.here.lng } : null)) : null
+  if (userFix) {
+    const marker = addBuyerMapPin(map, userFix.lat, userFix.lng)
+    ctx.userMarkerRef.current = marker
+    next.push(marker)
+  }
+  ctx.layers.current = next
+  fitRouteIfNeeded(map, routeBounds(line, ctx.destination, ctx.pins, ctx.courier, userFix), ctx)
+  const timer = window.setTimeout(() => map.resize(), 60)
+  return () => {
+    cancelTrail()
+    ctx.userMarkerRef.current = null
+    window.clearTimeout(timer)
+  }
+}
 
 function AppLocationMapView({
   destination = null,
@@ -82,12 +248,8 @@ function AppLocationMapView({
   const [followTick, setFollowTick] = useState(0)
   const [locateError, setLocateError] = useState('')
   const [graphics, setGraphics] = useState(true)
-  onCourierClickRef.current = onCourierClick
-  onLocateRef.current = onLocate
-  reducedRef.current = reduced
   const here = liveFollow ? (current || located) : (located || current)
   const hereRef = useRef(here)
-  hereRef.current = here
 
   function stopFollowing() {
     followGen.current += 1
@@ -100,7 +262,14 @@ function AppLocationMapView({
     if (was) setFollowing(false)
   }
   const stopFollowingRef = useRef(stopFollowing)
-  stopFollowingRef.current = stopFollowing
+
+  useLayoutEffect(() => {
+    onCourierClickRef.current = onCourierClick
+    onLocateRef.current = onLocate
+    reducedRef.current = reduced
+    hereRef.current = here
+    stopFollowingRef.current = stopFollowing
+  })
 
   function panToUser(map, lat, lng) {
     if (!map || !followingRef.current || flyLockRef.current) return
@@ -139,26 +308,9 @@ function AppLocationMapView({
         return
       }
       setGraphics(true)
-      mapInstance.current = map
-      setMapApi(map)
-      const onUserDrag = (event) => {
-        if (!event?.originalEvent) return
-        stopFollowingRef.current()
-      }
-      map.on('dragstart', onUserDrag)
-      const observer = new ResizeObserver(() => map.resize())
-      observer.observe(node)
-      detach = () => {
-        observer.disconnect()
-        mapEpoch.current += 1
-        liveMarker.current = null
-        userMarkerRef.current = null
-        centeredLive.current = false
-        setMapApi(null)
-        map.remove()
-        mapInstance.current = null
-        layers.current = []
-      }
+      detach = attachRouteMap(map, node, {
+        mapInstance, setMapApi, stopFollowingRef, mapEpoch, liveMarker, userMarkerRef, centeredLive, layers,
+      })
     })
     return () => {
       cancelOpen()
@@ -169,68 +321,10 @@ function AppLocationMapView({
   useEffect(() => {
     const map = mapInstance.current
     if (!map) return undefined
-    layers.current.forEach((layer) => layer.remove())
-    const next = []
-    const line = points.filter((point) => point.lat != null && point.lng != null).map((point) => [point.lat, point.lng])
-    const trail = line.length > 1 ? line.slice(0, -1) : []
-    const step = Math.max(1, Math.ceil(trail.length / 80))
-    const trailCoords = trail.filter((_, index) => index % step === 0).map(([lat, lng]) => [lng, lat])
-    const cancelTrail = setRouteTrail(map, trailCoords)
-    if (destination?.lat != null && destination?.lng != null) {
-      next.push(addHtmlMarker(map, {
-        lat: destination.lat,
-        lng: destination.lng,
-        className: 'route-map-pin',
-        html: addressPinHtml(destination.label, destination.customer_photo_url),
-        title: destination.label || 'Entrega',
-      }))
-    }
-    for (const pin of pins) {
-      if (pin?.lat == null || pin?.lng == null) continue
-      next.push(addHtmlMarker(map, {
-        lat: pin.lat,
-        lng: pin.lng,
-        className: 'route-map-pin',
-        html: addressPinHtml(pin.label),
-        title: pin.label || 'Entrega',
-      }))
-    }
-    if (courier?.lat != null && courier?.lng != null) {
-      const marker = addHtmlMarker(map, {
-        lat: courier.lat,
-        lng: courier.lng,
-        className: 'route-map-pin',
-        html: courierPinHtml(courier.profilePhoto, courier.vehiclePhoto),
-        title: courier.name || 'Mensajero',
-      })
-      marker.getElement().addEventListener('click', () => onCourierClickRef.current?.())
-      next.push(marker)
-    }
-    const userFix = !liveFollow ? (userFixRef.current || (here?.lat != null && here?.lng != null ? { lat: here.lat, lng: here.lng } : null)) : null
-    if (userFix) {
-      const marker = addBuyerMapPin(map, userFix.lat, userFix.lng)
-      userMarkerRef.current = marker
-      next.push(marker)
-    }
-    layers.current = next
-    const bounds = [...line]
-    if (destination?.lat != null && destination?.lng != null) bounds.push([destination.lat, destination.lng])
-    for (const pin of pins) {
-      if (pin?.lat != null && pin?.lng != null) bounds.push([pin.lat, pin.lng])
-    }
-    if (courier?.lat != null && courier?.lng != null) bounds.push([courier.lat, courier.lng])
-    if (userFix) bounds.push([userFix.lat, userFix.lng])
-    if (!followingRef.current && !flyLockRef.current) {
-      if (skipFitRef.current) skipFitRef.current = false
-      else if (!liveFollow && bounds.length > 1) fitMapPositions(map, bounds, { padding: 28 })
-      else if (!liveFollow && bounds.length === 1) map.jumpTo({ center: [bounds[0][1], bounds[0][0]], zoom: 15 })
-    }
-    const timer = window.setTimeout(() => map.resize(), 60)
-    return () => {
-      cancelTrail()
-      userMarkerRef.current = null
-      window.clearTimeout(timer)
-    }
+    return paintRouteLayers(map, {
+      destination, points, pins, courier, here, liveFollow,
+      layers, userFixRef, userMarkerRef, onCourierClickRef, followingRef, flyLockRef, skipFitRef,
+    })
   }, [routeKey, expanded, liveFollow])
 
   useEffect(() => {
@@ -301,74 +395,11 @@ function AppLocationMapView({
 
   useEffect(() => {
     if (!following || !mapApi) return undefined
-    const epoch = mapEpoch.current
-    const generation = followGen.current
-    followingRef.current = true
-    let first = true
-    let active = true
-    const keep = () => active && epoch === mapEpoch.current && generation === followGen.current && followingRef.current
-    const known = liveFollow
-      ? hereRef.current?.lat != null
-      : userFixRef.current?.lat != null
-    if (!known) setLocating(true)
-
-    const fail = (error) => {
-      if (!keep()) return
-      stopFollowingRef.current()
-      setLocating(false)
-      setLocateError(error?.message || 'No se pudo obtener tu ubicación.')
-    }
-    const note = (error) => {
-      if (!keep()) return
-      setLocateError(error?.message || 'No se pudo obtener tu ubicación.')
-    }
-
-    if (liveFollow) {
-      const run = async () => {
-        try {
-          const source = hereRef.current
-          const point = source?.lat != null && source?.lng != null
-            ? { lat: Number(source.lat), lng: Number(source.lng) }
-            : await getCurrentMapPosition()
-          if (!keep()) return
-          setLocating(false)
-          beginFlight(mapApi, point, epoch)
-          Promise.resolve(onLocateRef.current?.(point)).catch(note)
-        } catch (error) {
-          fail(error)
-        }
-      }
-      run()
-      return () => {
-        active = false
-      }
-    }
-
-    const stop = watchMapPosition((point) => {
-      if (!keep()) return
-      userFixRef.current = point
-      if (first) {
-        first = false
-        setLocating(false)
-        skipFitRef.current = true
-        setLocated(point)
-        beginFlight(mapApi, point, epoch)
-        Promise.resolve(onLocateRef.current?.(point)).catch(note)
-        return
-      }
-      userMarkerRef.current?.setLngLat([point.lng, point.lat])
-      panToUser(mapApi, point.lat, point.lng)
-    }, (error) => {
-      if (!keep() || !first) return
-      first = false
-      fail(error)
+    return startMapFollow({
+      liveFollow, mapApi, mapEpoch, followGen, followingRef, hereRef, userFixRef, userMarkerRef,
+      skipFitRef, followStopRef, stopFollowingRef, onLocateRef, beginFlight, panToUser,
+      setLocating, setLocateError, setLocated,
     })
-    followStopRef.current = stop
-    return () => {
-      active = false
-      if (followStopRef.current === stop) followStopRef.current = () => {}
-      stop()
-    }
   }, [following, followTick, mapApi, liveFollow])
 
   const cover = expanded || leaving

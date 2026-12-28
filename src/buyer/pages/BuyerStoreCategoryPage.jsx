@@ -34,6 +34,130 @@ import { usePublicStoreLocation } from './usePublicStoreLocation'
 
 const PAGE_SIZE = 20
 
+function hintedStoreCategory(hintedCategory, categorySlug) {
+  if (!hintedCategory?.categoryId) return null
+  return {
+    id: hintedCategory.categoryId,
+    name: hintedCategory.categoryName || decodeURIComponent(categorySlug || ''),
+  }
+}
+
+function catalogCategorySections(data) {
+  return (data?.sections ?? []).map((section) => ({
+    id: section.category_id,
+    name: section.category_name,
+  }))
+}
+
+function storeCategoryCatalogError(err) {
+  return resolveUserFacingError(err, {
+    contextTitle: 'No se pudo abrir la categoría',
+    fallbackMessage: 'No pudimos cargar esta categoría. Inténtalo de nuevo.',
+  })
+}
+
+function resetStoreCategoryResolve(hinted, setters) {
+  setters.setResolving(true)
+  setters.setCategory(hinted)
+  setters.setProducts([])
+  setters.setHasMore(false)
+  setters.setLoadError(null)
+  setters.setCatalog(null)
+}
+
+function applyResolvedStoreCategory(data, hinted, categorySlug, setters) {
+  setters.setCatalog(data)
+  setters.setCategory(hinted || resolveMarketplaceCategory(catalogCategorySections(data), categorySlug))
+}
+
+function failResolvedStoreCategory(err, hinted, setters) {
+  if (hinted) {
+    setters.setCategory(hinted)
+    return
+  }
+  setters.setCategory(null)
+  setters.setLoadError(storeCategoryCatalogError(err))
+}
+
+function storeCategoryProductsError(err) {
+  return resolveUserFacingError(err, {
+    contextTitle: 'No se pudo cargar la categoría',
+    fallbackMessage: 'No pudimos mostrar los productos de esta categoría. Inténtalo de nuevo.',
+  })
+}
+
+function beginCategoryProductLoad({ append, loadingMoreRef, setLoadingMore, setLoading, setLoadError }) {
+  if (append) {
+    if (loadingMoreRef.current) return false
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    return true
+  }
+  setLoading(true)
+  setLoadError(null)
+  return true
+}
+
+function finishCategoryProductLoad({ append, loadingMoreRef, setLoadingMore, setLoading }) {
+  if (append) {
+    loadingMoreRef.current = false
+    setLoadingMore(false)
+    return
+  }
+  setLoading(false)
+}
+
+function mergeCategoryProducts(current, products, append) {
+  if (!append) return products ?? []
+  const seen = new Set(current.map((item) => item.id))
+  return [...current, ...(products ?? []).filter((item) => !seen.has(item.id))]
+}
+
+async function fetchStoreCategoryProductsPage({
+  isGestorCatalog, storeSlug, gestorUsername, categoryId, location, additionalMunicipalityIds, feedCurrencies, offset,
+}) {
+  if (isGestorCatalog) {
+    return fetchMarketplaceGestorStoreCategoryProducts({
+      storeSlug,
+      gestorUsername,
+      localCategoryId: categoryId,
+      provinceId: location.province.id,
+      municipalityId: location.municipality.id,
+      additionalMunicipalityIds,
+      currency: feedCurrencies,
+      limit: PAGE_SIZE,
+      offset,
+    })
+  }
+  return fetchMarketplaceStoreCategoryProducts({
+    storeSlug,
+    localCategoryId: categoryId,
+    provinceId: location.province.id,
+    municipalityId: location.municipality.id,
+    additionalMunicipalityIds,
+    currency: feedCurrencies,
+    limit: PAGE_SIZE,
+    offset,
+  })
+}
+
+function fetchStoreCategoryCatalog({
+  isGestorCatalog, storeSlug, gestorUsername, location, additionalMunicipalityIds, feedCurrencies,
+}) {
+  const loadCatalog = isGestorCatalog
+    ? fetchMarketplaceGestorStoreCatalog
+    : fetchMarketplaceStoreCatalog
+  return loadCatalog({
+    storeSlug,
+    gestorUsername,
+    provinceId: location.province.id,
+    municipalityId: location.municipality.id,
+    additionalMunicipalityIds,
+    currency: feedCurrencies,
+    limitPerCategory: 1,
+  })
+}
+
 export default function BuyerStoreCategoryPage({
   categorySlug: categorySlugProp,
   gestorUsername = null,
@@ -100,55 +224,19 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
 
   useEffect(() => {
     let cancelled = false
-    const hinted = hintedCategory?.categoryId
-      ? {
-          id: hintedCategory.categoryId,
-          name: hintedCategory.categoryName || decodeURIComponent(categorySlug || ''),
-        }
-      : null
+    const hinted = hintedStoreCategory(hintedCategory, categorySlug)
 
-    setResolving(true)
-    setCategory(hinted)
-    setProducts([])
-    setHasMore(false)
-    setLoadError(null)
-    setCatalog(null)
+    const setters = { setResolving, setCategory, setProducts, setHasMore, setLoadError, setCatalog }
+    resetStoreCategoryResolve(hinted, setters)
 
-    const loadCatalog = isGestorCatalog
-      ? fetchMarketplaceGestorStoreCatalog
-      : fetchMarketplaceStoreCatalog
-
-    loadCatalog({
-      storeSlug,
-      gestorUsername,
-      provinceId: location.province.id,
-      municipalityId: location.municipality.id,
-      additionalMunicipalityIds,
-      currency: feedCurrencies,
-      limitPerCategory: 1,
+    fetchStoreCategoryCatalog({
+      isGestorCatalog, storeSlug, gestorUsername, location, additionalMunicipalityIds, feedCurrencies,
     })
       .then((data) => {
-        if (cancelled) return
-        setCatalog(data)
-        const sections = (data?.sections ?? []).map((section) => ({
-          id: section.category_id,
-          name: section.category_name,
-        }))
-        setCategory(hinted || resolveMarketplaceCategory(sections, categorySlug))
+        if (!cancelled) applyResolvedStoreCategory(data, hinted, categorySlug, setters)
       })
       .catch((err) => {
-        if (cancelled) return
-        if (hinted) {
-          setCategory(hinted)
-          return
-        }
-        setCategory(null)
-        setLoadError(
-          resolveUserFacingError(err, {
-            contextTitle: 'No se pudo abrir la categoría',
-            fallbackMessage: 'No pudimos cargar esta categoría. Inténtalo de nuevo.',
-          }),
-        )
+        if (!cancelled) failResolvedStoreCategory(err, hinted, setters)
       })
       .finally(() => {
         if (!cancelled) setResolving(false)
@@ -173,60 +261,19 @@ function BuyerStoreCategoryPageContent({ location, categorySlug, gestorUsername 
   const loadProducts = useCallback(
     async ({ offset = 0, append = false } = {}) => {
       if (!category?.id) return
-      if (append) {
-        if (loadingMoreRef.current) return
-        loadingMoreRef.current = true
-        setLoadingMore(true)
-      } else {
-        setLoading(true)
-        setLoadError(null)
-      }
+      if (!beginCategoryProductLoad({ append, loadingMoreRef, setLoadingMore, setLoading, setLoadError })) return
 
       try {
-        const data = isGestorCatalog
-          ? await fetchMarketplaceGestorStoreCategoryProducts({
-              storeSlug,
-              gestorUsername,
-              localCategoryId: category.id,
-              provinceId: location.province.id,
-              municipalityId: location.municipality.id,
-              additionalMunicipalityIds,
-              currency: feedCurrencies,
-              limit: PAGE_SIZE,
-              offset,
-            })
-          : await fetchMarketplaceStoreCategoryProducts({
-              storeSlug,
-              localCategoryId: category.id,
-              provinceId: location.province.id,
-              municipalityId: location.municipality.id,
-              additionalMunicipalityIds,
-              currency: feedCurrencies,
-              limit: PAGE_SIZE,
-              offset,
-            })
-        setProducts((current) => {
-          if (!append) return data.products ?? []
-          const seen = new Set(current.map((item) => item.id))
-          return [...current, ...(data.products ?? []).filter((item) => !seen.has(item.id))]
+        const data = await fetchStoreCategoryProductsPage({
+          isGestorCatalog, storeSlug, gestorUsername, categoryId: category.id,
+          location, additionalMunicipalityIds, feedCurrencies, offset,
         })
+        setProducts((current) => mergeCategoryProducts(current, data.products, append))
         setHasMore(Boolean(data.has_more))
       } catch (err) {
-        if (!append) {
-          setLoadError(
-            resolveUserFacingError(err, {
-              contextTitle: 'No se pudo cargar la categoría',
-              fallbackMessage: 'No pudimos mostrar los productos de esta categoría. Inténtalo de nuevo.',
-            }),
-          )
-        }
+        if (!append) setLoadError(storeCategoryProductsError(err))
       } finally {
-        if (append) {
-          loadingMoreRef.current = false
-          setLoadingMore(false)
-        } else {
-          setLoading(false)
-        }
+        finishCategoryProductLoad({ append, loadingMoreRef, setLoadingMore, setLoading })
       }
     },
     [

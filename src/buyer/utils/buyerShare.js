@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core'
+import { isInNativeApp } from '../../appReleases/utils/releases.js'
 import { Share } from '@capacitor/share'
 import { BRAND_NAME } from '../../shared/utils/branding.js'
 import { storeGestorPublicPath, storePublicPath } from '../../seller/utils/storeSlug.js'
@@ -162,7 +162,7 @@ export function buildSellerCheckoutShareMessage({ storeName, items, location }) 
 
 export function canUseSystemShare() {
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') return true
-  return Capacitor.isNativePlatform()
+  return isInNativeApp()
 }
 
 function messageWithoutSharedUrl(text, url) {
@@ -186,7 +186,7 @@ export async function shareWithSystem({ title, text, url }) {
     text: message || undefined,
     url: link || undefined,
   }
-  if (Capacitor.isNativePlatform()) {
+  if (isInNativeApp()) {
     await Share.share({ ...payload, dialogTitle: title })
     return
   }

@@ -26,6 +26,30 @@ import {
 } from '../context/context.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
+function navigateAfterRegisterOtp({ kind, result, challengeId, location, navigate }) {
+  if (kind === 'paid') {
+    navigate('/registro/pago', {
+      replace: true,
+      state: {
+        kind,
+        planTier: location.state?.planTier,
+        billing: location.state?.billing,
+        challengeId,
+      },
+    })
+    return
+  }
+  if (result.access_token) {
+    setSellerSession(result.access_token, { id: result.id })
+    navigate('/tienda', { replace: true })
+    return
+  }
+  navigate('/registro/exito', {
+    replace: true,
+    state: { kind: result.kind || kind, message: result.message },
+  })
+}
+
 function CodeField({ id, label, hint, value, onChange }) {
   return (
     <div>
@@ -103,27 +127,7 @@ export default function RegisterOtp() {
         phone_code: phoneCode,
       })
       clearRegisterDraft()
-      if (kind === 'paid') {
-        navigate('/registro/pago', {
-          replace: true,
-          state: {
-            kind,
-            planTier: location.state?.planTier,
-            billing: location.state?.billing,
-            challengeId,
-          },
-        })
-        return
-      }
-      if (result.access_token) {
-        setSellerSession(result.access_token, { id: result.id })
-        navigate('/tienda', { replace: true })
-        return
-      }
-      navigate('/registro/exito', {
-        replace: true,
-        state: { kind: result.kind || kind, message: result.message },
-      })
+      navigateAfterRegisterOtp({ kind, result, challengeId, location, navigate })
     } catch (err) {
       showError(
         getUserFacingMessage(

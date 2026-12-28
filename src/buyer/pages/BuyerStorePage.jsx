@@ -38,6 +38,51 @@ import { resolveUserFacingError } from "../../shared/utils/userFacingError.js";
 import { usePublicStoreLocation } from "./usePublicStoreLocation";
 import { readMatchingSnapshot, useSectionSnapshot } from "../../session/useSectionSnapshot";
 
+async function fetchStoreCatalogData({
+  isGestorCatalog, storeSlug, gestorUsername, location, additionalMunicipalityIds, feedCurrencies,
+}) {
+  if (isGestorCatalog) {
+    return fetchMarketplaceGestorStoreCatalog({
+      storeSlug,
+      gestorUsername,
+      provinceId: location.province.id,
+      municipalityId: location.municipality.id,
+      additionalMunicipalityIds,
+      currency: feedCurrencies,
+      limitPerCategory: PAGE_SIZE,
+    });
+  }
+  return fetchMarketplaceStoreCatalog({
+    storeSlug,
+    provinceId: location.province.id,
+    municipalityId: location.municipality.id,
+    additionalMunicipalityIds,
+    currency: feedCurrencies,
+    limitPerCategory: PAGE_SIZE,
+  });
+}
+
+function rememberStoreCheckoutPhones(data, isGestorCatalog) {
+  if (isGestorCatalog || !data?.store?.id) return;
+  const phones = Array.isArray(data.checkout_phones)
+    ? data.checkout_phones
+    : Array.isArray(data.store?.checkout_phones)
+      ? data.store.checkout_phones
+      : [];
+  if (phones.length) setStoreCheckoutPhones(data.store.id, phones);
+}
+
+function storeCatalogLoadError(err, isGestorCatalog) {
+  return resolveUserFacingError(err, {
+    contextTitle: isGestorCatalog
+      ? "No se pudo abrir el catálogo del gestor"
+      : "No se pudo abrir la tienda",
+    fallbackMessage: isGestorCatalog
+      ? "No pudimos cargar este catálogo. Inténtalo de nuevo."
+      : "No pudimos cargar esta tienda. Inténtalo de nuevo.",
+  });
+}
+
 const PAGE_SIZE = 24;
 
 function emptyCatalogMessage(currencies, isGestorCatalog) {
@@ -135,51 +180,18 @@ function BuyerStorePageContent({ embedded = false, location, gestorUsername = nu
     setLoadError(null);
 
     try {
-      const data = isGestorCatalog
-        ? await fetchMarketplaceGestorStoreCatalog({
-            storeSlug,
-            gestorUsername,
-            provinceId: location.province.id,
-            municipalityId: location.municipality.id,
-            additionalMunicipalityIds,
-            currency: feedCurrencies,
-            limitPerCategory: PAGE_SIZE,
-          })
-        : await fetchMarketplaceStoreCatalog({
-            storeSlug,
-            provinceId: location.province.id,
-            municipalityId: location.municipality.id,
-            additionalMunicipalityIds,
-            currency: feedCurrencies,
-            limitPerCategory: PAGE_SIZE,
-          });
+      const data = await fetchStoreCatalogData({
+        isGestorCatalog, storeSlug, gestorUsername, location, additionalMunicipalityIds, feedCurrencies,
+      });
       setCatalog(data);
       commit(data, placeQuery);
-      if (!isGestorCatalog && data?.store?.id) {
-        const phones = Array.isArray(data.checkout_phones)
-          ? data.checkout_phones
-          : Array.isArray(data.store?.checkout_phones)
-            ? data.store.checkout_phones
-            : [];
-        if (phones.length) {
-          setStoreCheckoutPhones(data.store.id, phones);
-        }
-      }
+      rememberStoreCheckoutPhones(data, isGestorCatalog);
       recordStoreProfileView(storeSlug, {
         provinceId: location.province.id,
         municipalityId: location.municipality.id,
       });
     } catch (err) {
-      setLoadError(
-        resolveUserFacingError(err, {
-          contextTitle: isGestorCatalog
-            ? "No se pudo abrir el catálogo del gestor"
-            : "No se pudo abrir la tienda",
-          fallbackMessage: isGestorCatalog
-            ? "No pudimos cargar este catálogo. Inténtalo de nuevo."
-            : "No pudimos cargar esta tienda. Inténtalo de nuevo.",
-        }),
-      );
+      setLoadError(storeCatalogLoadError(err, isGestorCatalog));
       setCatalog(null);
     } finally {
       setLoading(false);

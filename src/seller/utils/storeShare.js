@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core'
+import { isInNativeApp } from '../../appReleases/utils/releases.js'
 import { BRAND_NAME } from '../../shared/utils/branding.js'
 import { storeNameToSlug, storePublicPath } from './storeSlug.js'
 
@@ -18,7 +18,7 @@ export function getPublicSiteOrigin() {
       return raw.replace(/\/+$/, '')
     }
   }
-  if (typeof window !== 'undefined' && !Capacitor.isNativePlatform() && /^https?:$/.test(window.location?.protocol)) {
+  if (typeof window !== 'undefined' && !isInNativeApp() && /^https?:$/.test(window.location?.protocol)) {
     return window.location.origin
   }
   return CANONICAL_SITE_ORIGIN

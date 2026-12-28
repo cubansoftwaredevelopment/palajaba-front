@@ -1,26 +1,12 @@
 import { request } from '../api/client.js'
-import { getSellerProfile, getSellerToken, updateSellerProfileCache } from '../seller/utils/sellerAuth.js'
+import { getSellerProfile, getSellerToken } from '../seller/utils/sellerAuth.js'
+import { patchSellerProfileCache } from '../seller/utils/sellerLocalCache.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
 import { filterStoreCustomerDirectory } from './localCustomerSearch.js'
 
 function authHeaders(token) {
   return { Authorization: `Bearer ${token}` }
-}
-
-async function saveSellerProfileOffline(token, patch) {
-  const current = getSellerProfile() || {}
-  const next = { ...current, ...patch }
-  updateSellerProfileCache(next)
-  await rememberRead('/api/auth/me', next, accountCacheScopeFromToken(token || getSellerToken()))
-  const accountId = accountIdFromToken(token || getSellerToken())
-  const record = await readAccount('seller', accountId)
-  if (accountId) {
-    const sections = { ...(record?.sections || {}) }
-    sections.perfil = { ...(sections.perfil || {}), data: { ...(sections.perfil?.data || {}), ...next } }
-    await writeAccount('seller', accountId, sections)
-  }
-  return next
 }
 
 function fileDataUrl(file) {
@@ -338,7 +324,7 @@ export async function updateSellerProfile(token, payload) {
 
   const optimistic = { ...(getSellerProfile() || {}), ...payload }
   if (payload.clear_business_location) optimistic.business_location = null
-  await saveSellerProfileOffline(token, optimistic)
+  await patchSellerProfileCache(token, optimistic)
   return { ...optimistic, queuedOffline: true }
 }
 
@@ -487,7 +473,7 @@ export function updateSellerStoreName(token, storeName) {
     queueOffline: true,
   }).then(async (result) => {
     if (!result?.queuedOffline) return result
-    return { ...(await saveSellerProfileOffline(token, { store_name: storeName })), queuedOffline: true }
+    return { ...(await patchSellerProfileCache(token, { store_name: storeName })), queuedOffline: true }
   })
 }
 
@@ -501,7 +487,7 @@ export function updateSellerStorePage(token, page, content) {
     if (!result?.queuedOffline) return result
     const profile = getSellerProfile() || {}
     const storePages = { ...(profile.store_pages || {}), [page]: content }
-    return { ...(await saveSellerProfileOffline(token, { store_pages: storePages })), queuedOffline: true }
+    return { ...(await patchSellerProfileCache(token, { store_pages: storePages })), queuedOffline: true }
   })
 }
 
@@ -531,11 +517,7 @@ export async function uploadSellerProfilePhoto(token, file) {
     queueMeta: { localId: localUrl, resolveWith: 'profile_photo_url' },
   })
   if (!result?.queuedOffline) return result
-  return { ...(await saveSellerProfileOffline(token, { profile_photo_url: localUrl })), queuedOffline: true }
-}
-
-export function fetchDiscountCodesAvailability() {
-  return request('/api/platform/discount-codes/availability')
+  return { ...(await patchSellerProfileCache(token, { profile_photo_url: localUrl })), queuedOffline: true }
 }
 
 export function validateDiscountCode({ code, planTier, billingPeriod }) {

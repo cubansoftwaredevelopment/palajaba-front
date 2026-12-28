@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { isInNativeApp } from './releases.js'
 import { recordAppReleaseDownload } from '../api.js'
 import {
   absoluteDownloadUrl,
@@ -65,7 +66,7 @@ export function failAppDownloadJob(message) {
 
 export function startAppDownloadJob(release) {
   if (running || !release?.id) return
-  if (!Capacitor.isNativePlatform()) {
+  if (!isInNativeApp()) {
     failAppDownloadJob('La descarga en segundo plano está disponible en la app de Android.')
     return
   }
@@ -189,6 +190,42 @@ async function enqueueSystemDownload(url, filename, token, version) {
   }
 }
 
+async function finishSystemDownload(downloadId, location, token, releaseId) {
+  emit({ ...state, phase: 'downloading', percent: 100, message: 'Preparando la instalación' })
+  const installed = await openSystemDownload(downloadId)
+  const readyLocation = installed.location || location
+  emit({
+    phase: 'done',
+    percent: 100,
+    path: '',
+    downloadId,
+    location: readyLocation,
+    opened: Boolean(installed.opened),
+    needsPermission: Boolean(installed.needsPermission),
+    message: describeInstall(installed, 'La app está lista para instalar'),
+  })
+  if (token) {
+    void recordAppReleaseDownload(token, releaseId).catch(() => {
+      /* el archivo ya está guardado */
+    })
+  }
+}
+
+function emitSystemDownloadProgress(progress, location, downloadId) {
+  const total = Number(progress?.total) || 0
+  const bytes = Number(progress?.bytes) || 0
+  const percent = total > 0 ? Math.min(99, Math.round((bytes / total) * 100)) : state.percent
+  const waiting = progress?.status === 'paused' || progress?.status === 'pending'
+  emit({
+    ...state,
+    phase: 'downloading',
+    percent,
+    location,
+    downloadId,
+    message: waiting ? 'La descarga sigue en segundo plano' : 'Descargando la app en segundo plano',
+  })
+}
+
 async function watchSystemDownload(queued, token, releaseId) {
   const { AppInstaller } = await import('palajaba-app-installer')
   const location = queued.location || 'Descargas/PaLaJaba'
@@ -206,41 +243,13 @@ async function watchSystemDownload(queued, token, releaseId) {
   while (true) {
     const progress = await AppInstaller.progress({ id: downloadId })
     if (progress?.status === 'successful') {
-      emit({ ...state, phase: 'downloading', percent: 100, message: 'Preparando la instalación' })
-      const installed = await openSystemDownload(downloadId)
-      const readyLocation = installed.location || location
-      emit({
-        phase: 'done',
-        percent: 100,
-        path: '',
-        downloadId,
-        location: readyLocation,
-        opened: Boolean(installed.opened),
-        needsPermission: Boolean(installed.needsPermission),
-        message: describeInstall(installed, 'La app está lista para instalar'),
-      })
-      if (token) {
-        void recordAppReleaseDownload(token, releaseId).catch(() => {
-          /* el archivo ya está guardado */
-        })
-      }
+      await finishSystemDownload(downloadId, location, token, releaseId)
       return
     }
     if (progress?.status === 'failed') {
       throw new Error(progress.message || 'No pudimos descargar la app.')
     }
-    const total = Number(progress?.total) || 0
-    const bytes = Number(progress?.bytes) || 0
-    const percent = total > 0 ? Math.min(99, Math.round((bytes / total) * 100)) : state.percent
-    const waiting = progress?.status === 'paused' || progress?.status === 'pending'
-    emit({
-      ...state,
-      phase: 'downloading',
-      percent,
-      location,
-      downloadId,
-      message: waiting ? 'La descarga sigue en segundo plano' : 'Descargando la app en segundo plano',
-    })
+    emitSystemDownloadProgress(progress, location, downloadId)
     await wait(800)
   }
 }
@@ -278,89 +287,106 @@ async function prepareDownloadNotices() {
   }
 }
 
-async function runAppDownload(release) {
-  let progressHandle = null
+async function downloadApkWithFilesystem(href, filename, token, setProgressHandle) {
+  const relativePath = `PaLaJaba/${filename}`
+  const { Directory, Filesystem } = await import('@capacitor/filesystem')
   try {
-    const local = await findMatchingLocalApk(release?.version)
-    if (local?.found) {
-      await finishWithLocalApk(local)
-      return
-    }
-    const href = absoluteDownloadUrl(releaseFileHref(release), window.location.origin)
-    if (!href) throw new Error('No hay un archivo para descargar.')
-    const token = sessionTokenForAppDownload()
-    const filename = apkFileName(release)
-    await prepareDownloadNotices()
-    const queued = await enqueueSystemDownload(href, filename, token, release?.version)
-    if (queued?.id) {
-      await watchSystemDownload(queued, token, release.id)
-      return
-    }
-    const relativePath = `PaLaJaba/${filename}`
-    const { Directory, Filesystem } = await import('@capacitor/filesystem')
-    try {
-      await Filesystem.mkdir({
-        path: 'PaLaJaba',
-        directory: Directory.External,
-        recursive: true,
-      })
-    } catch {
-      /* la carpeta ya existe */
-    }
-    progressHandle = await Filesystem.addListener('progress', (event) => {
-      const total = Number(event?.contentLength) || 0
-      const bytes = Number(event?.bytes) || 0
-      const percent = total > 0 ? Math.min(99, Math.round((bytes / total) * 100)) : state.percent
-      emit({
-        ...state,
-        phase: 'downloading',
-        percent,
-        message: 'Descargando la app',
-      })
-    })
-    const saved = await Filesystem.downloadFile({
-      url: href,
-      path: relativePath,
+    await Filesystem.mkdir({
+      path: 'PaLaJaba',
       directory: Directory.External,
       recursive: true,
-      progress: true,
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
-    try {
-      await progressHandle?.remove()
-    } catch {
-      /* el aviso de progreso ya no hace falta */
-    }
-    progressHandle = null
-    const filePath = saved?.path || ''
+  } catch {
+    /* la carpeta ya existe */
+  }
+  setProgressHandle(await Filesystem.addListener('progress', (event) => {
+    const total = Number(event?.contentLength) || 0
+    const bytes = Number(event?.bytes) || 0
+    const percent = total > 0 ? Math.min(99, Math.round((bytes / total) * 100)) : state.percent
     emit({
       ...state,
       phase: 'downloading',
-      percent: 100,
-      path: filePath,
-      message: 'Preparando la instalación',
+      percent,
+      message: 'Descargando la app',
     })
-    const installed = await openDownloadedApk(filePath)
-    const location = installed.location || readableStoredPath(filePath)
-    emit({
-      phase: 'done',
-      percent: 100,
-      path: filePath,
-      location,
-      opened: Boolean(installed.opened),
-      needsPermission: Boolean(installed.needsPermission),
-      message: describeInstall(installed, 'La app está lista para instalar'),
+  }))
+  return Filesystem.downloadFile({
+    url: href,
+    path: relativePath,
+    directory: Directory.External,
+    recursive: true,
+    progress: true,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+}
+
+async function finishFilesystemDownload(filePath, token, releaseId) {
+  emit({
+    ...state,
+    phase: 'downloading',
+    percent: 100,
+    path: filePath,
+    message: 'Preparando la instalación',
+  })
+  const installed = await openDownloadedApk(filePath)
+  const location = installed.location || readableStoredPath(filePath)
+  emit({
+    phase: 'done',
+    percent: 100,
+    path: filePath,
+    location,
+    opened: Boolean(installed.opened),
+    needsPermission: Boolean(installed.needsPermission),
+    message: describeInstall(installed, 'La app está lista para instalar'),
+  })
+  await notifyReady({
+    location,
+    opened: installed.opened,
+    needsPermission: installed.needsPermission,
+  })
+  if (token) {
+    void recordAppReleaseDownload(token, releaseId).catch(() => {
+      /* el archivo ya está guardado */
     })
-    await notifyReady({
-      location,
-      opened: installed.opened,
-      needsPermission: installed.needsPermission,
-    })
-    if (token) {
-      void recordAppReleaseDownload(token, release.id).catch(() => {
-        /* el archivo ya está guardado */
-      })
-    }
+  }
+}
+
+async function clearDownloadProgress(progressHandle) {
+  try {
+    await progressHandle?.remove()
+  } catch {
+    /* el aviso de progreso ya no hace falta */
+  }
+}
+
+async function downloadReleaseApk(release, progress) {
+  const local = await findMatchingLocalApk(release?.version)
+  if (local?.found) {
+    await finishWithLocalApk(local)
+    return
+  }
+  const href = absoluteDownloadUrl(releaseFileHref(release), window.location.origin)
+  if (!href) throw new Error('No hay un archivo para descargar.')
+  const token = sessionTokenForAppDownload()
+  const filename = apkFileName(release)
+  await prepareDownloadNotices()
+  const queued = await enqueueSystemDownload(href, filename, token, release?.version)
+  if (queued?.id) {
+    await watchSystemDownload(queued, token, release.id)
+    return
+  }
+  const saved = await downloadApkWithFilesystem(href, filename, token, (handle) => {
+    progress.handle = handle
+  })
+  await clearDownloadProgress(progress.handle)
+  progress.handle = null
+  await finishFilesystemDownload(saved?.path || '', token, release.id)
+}
+
+async function runAppDownload(release) {
+  const progress = { handle: null }
+  try {
+    await downloadReleaseApk(release, progress)
   } catch (error) {
     const message = readableDownloadError(error)
     emit({
@@ -371,11 +397,7 @@ async function runAppDownload(release) {
     await notifyFailure(message)
   } finally {
     running = false
-    try {
-      await progressHandle?.remove()
-    } catch {
-      /* el listener ya se cerró */
-    }
+    await clearDownloadProgress(progress.handle)
   }
 }
 

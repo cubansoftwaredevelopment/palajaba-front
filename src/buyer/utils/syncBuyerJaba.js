@@ -37,29 +37,7 @@ function jabaItemFromApiProduct(product, quantity, previousItem = null) {
   return next
 }
 
-export async function syncJabaWithBackend(location, { signal } = {}) {
-  const generation = ++syncGeneration
-  const current = getJabaItems()
-  if (!current.length) {
-    return { items: [], removed: [] }
-  }
-
-  const response = await syncBuyerJaba({
-    items: current.map((item) => ({
-      product_id: item.id,
-      name: item.name ?? 'Producto',
-    })),
-    provinceId: location?.province?.id ?? null,
-    municipalityId: location?.municipality?.id ?? null,
-    additionalMunicipalityIds: location?.province?.id
-      ? getAdditionalMunicipalities(location.province.id)
-      : [],
-  })
-
-  if (signal?.aborted || generation !== syncGeneration) {
-    return { items: getJabaItems(), removed: [] }
-  }
-
+function applySyncedJabaItems(current, response) {
   const previousById = new Map(current.map((item) => [item.id, item]))
   const removed = (response.removed ?? []).filter((item) => ZONE_REMOVAL_REASONS.has(item.reason))
   const removedIds = new Set(removed.map((item) => item.product_id))
@@ -71,6 +49,37 @@ export async function syncJabaWithBackend(location, { signal } = {}) {
     if (!product) return [item]
     return [jabaItemFromApiProduct(product, item.quantity ?? 1, previousById.get(item.id))]
   })
+  return { removed, synced }
+}
+
+function jabaSyncPayload(current, location) {
+  return {
+    items: current.map((item) => ({
+      product_id: item.id,
+      name: item.name ?? 'Producto',
+    })),
+    provinceId: location?.province?.id ?? null,
+    municipalityId: location?.municipality?.id ?? null,
+    additionalMunicipalityIds: location?.province?.id
+      ? getAdditionalMunicipalities(location.province.id)
+      : [],
+  }
+}
+
+export async function syncJabaWithBackend(location, { signal } = {}) {
+  const generation = ++syncGeneration
+  const current = getJabaItems()
+  if (!current.length) {
+    return { items: [], removed: [] }
+  }
+
+  const response = await syncBuyerJaba(jabaSyncPayload(current, location))
+
+  if (signal?.aborted || generation !== syncGeneration) {
+    return { items: getJabaItems(), removed: [] }
+  }
+
+  const { synced, removed } = applySyncedJabaItems(current, response)
 
   if (generation !== syncGeneration || signal?.aborted) {
     return { items: getJabaItems(), removed: [] }

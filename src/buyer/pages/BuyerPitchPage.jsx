@@ -98,6 +98,46 @@ function Cover() {
   )
 }
 
+function placeFeatureSlide(section, img, phraseEl, stage) {
+  const pills = document.querySelector('[aria-label="Diapositivas"]')
+  if (!pills) return
+  const sectionBox = section.getBoundingClientRect()
+  const phraseHeight = phraseEl.getBoundingClientRect().height
+  const phraseCenter = window.innerHeight * 0.2
+  phraseEl.style.top = `${phraseCenter - sectionBox.top - phraseHeight / 2}px`
+  const phraseBox = phraseEl.getBoundingClientRect()
+  const pillBox = pills.getBoundingClientRect()
+  stage.style.top = `${phraseBox.bottom - sectionBox.top}px`
+  stage.style.bottom = `${sectionBox.bottom - pillBox.top}px`
+}
+
+function bindFeatureSlideLayout(section, img, phraseEl, stage) {
+  const place = () => placeFeatureSlide(section, img, phraseEl, stage)
+  place()
+  const frame = window.requestAnimationFrame(place)
+  const later = window.setTimeout(place, 80)
+  document.fonts?.ready.then(place)
+  const observer = new ResizeObserver(place)
+  observer.observe(section)
+  observer.observe(img)
+  observer.observe(phraseEl)
+  observer.observe(stage)
+  const pills = document.querySelector('[aria-label="Diapositivas"]')
+  if (pills) observer.observe(pills)
+  const scroller = section.parentElement
+  window.addEventListener('resize', place)
+  scroller?.addEventListener('scroll', place, { passive: true })
+  img.addEventListener('load', place)
+  return () => {
+    window.cancelAnimationFrame(frame)
+    window.clearTimeout(later)
+    observer.disconnect()
+    window.removeEventListener('resize', place)
+    scroller?.removeEventListener('scroll', place)
+    img.removeEventListener('load', place)
+  }
+}
+
 function FeatureSlide({ src, phrase, pillsVisible, active }) {
   const sectionRef = useRef(null)
   const imgRef = useRef(null)
@@ -110,43 +150,7 @@ function FeatureSlide({ src, phrase, pillsVisible, active }) {
     const phraseEl = phraseRef.current
     const stage = stageRef.current
     if (!section || !img || !phraseEl || !stage) return undefined
-
-    const place = () => {
-      const pills = document.querySelector('[aria-label="Diapositivas"]')
-      if (!pills) return
-      const sectionBox = section.getBoundingClientRect()
-      const phraseHeight = phraseEl.getBoundingClientRect().height
-      const phraseCenter = window.innerHeight * 0.2
-      phraseEl.style.top = `${phraseCenter - sectionBox.top - phraseHeight / 2}px`
-      const phraseBox = phraseEl.getBoundingClientRect()
-      const pillBox = pills.getBoundingClientRect()
-      stage.style.top = `${phraseBox.bottom - sectionBox.top}px`
-      stage.style.bottom = `${sectionBox.bottom - pillBox.top}px`
-    }
-
-    place()
-    const frame = window.requestAnimationFrame(place)
-    const later = window.setTimeout(place, 80)
-    document.fonts?.ready.then(place)
-    const observer = new ResizeObserver(place)
-    observer.observe(section)
-    observer.observe(img)
-    observer.observe(phraseEl)
-    observer.observe(stage)
-    const pills = document.querySelector('[aria-label="Diapositivas"]')
-    if (pills) observer.observe(pills)
-    const scroller = section.parentElement
-    window.addEventListener('resize', place)
-    scroller?.addEventListener('scroll', place, { passive: true })
-    img.addEventListener('load', place)
-    return () => {
-      window.cancelAnimationFrame(frame)
-      window.clearTimeout(later)
-      observer.disconnect()
-      window.removeEventListener('resize', place)
-      scroller?.removeEventListener('scroll', place)
-      img.removeEventListener('load', place)
-    }
+    return bindFeatureSlideLayout(section, img, phraseEl, stage)
   }, [src, phrase, pillsVisible, active])
 
   return (

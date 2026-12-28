@@ -43,6 +43,34 @@ function placeZone(intent) {
   return true
 }
 
+function applySharedFollowup(showNotice, openPanel) {
+  const followup = consumeSharedJabaFollowup()
+  if (followup.notice) showNotice(followup.notice, 'warning')
+  if (followup.open) openPanel()
+}
+
+function resolveSharedJabaZone({ intent, cart, applyIntent, setConfirmIntent, isCancelled, fail }) {
+  syncBuyerJaba({
+    items: cart.map((item) => ({
+      product_id: item.id,
+      name: item.name || 'Producto',
+    })),
+    provinceId: intent.provinceId,
+    municipalityId: intent.municipalityId,
+    additionalMunicipalityIds: intent.additionalMunicipalityIds,
+  })
+    .then((response) => {
+      if (isCancelled()) return
+      const blocked = (response?.removed ?? []).some((item) => ZONE_REMOVAL_REASONS.has(item.reason))
+      if (blocked) setConfirmIntent(intent)
+      else applyIntent(intent, { emptyCart: false, zoneChanges: true }).catch(fail)
+    })
+    .catch(() => {
+      if (isCancelled()) return
+      applyIntent(intent, { emptyCart: false, zoneChanges: true }).catch(fail)
+    })
+}
+
 export default function SharedJabaEntry() {
   const { importSharedProducts, showNotice, openPanel } = useBuyerJaba()
   const [confirmIntent, setConfirmIntent] = useState(null)
@@ -84,17 +112,14 @@ export default function SharedJabaEntry() {
   useEffect(() => {
     const intent = peekSharedJabaIntent()
     if (!intent) {
-      const followup = consumeSharedJabaFollowup()
-      if (followup.notice) showNotice(followup.notice, 'warning')
-      if (followup.open) openPanel()
+      applySharedFollowup(showNotice, openPanel)
       return undefined
     }
 
     let cancelled = false
     const cart = getJabaItems()
     const zoneChanges = !sharedJabaZoneMatches(intent)
-
-    function fail() {
+    const fail = () => {
       if (!cancelled) showNotice('No se pudo abrir lo que te compartieron.', 'warning')
     }
 
@@ -106,25 +131,14 @@ export default function SharedJabaEntry() {
       }
     }
 
-    syncBuyerJaba({
-      items: cart.map((item) => ({
-        product_id: item.id,
-        name: item.name || 'Producto',
-      })),
-      provinceId: intent.provinceId,
-      municipalityId: intent.municipalityId,
-      additionalMunicipalityIds: intent.additionalMunicipalityIds,
+    resolveSharedJabaZone({
+      intent,
+      cart,
+      applyIntent,
+      setConfirmIntent,
+      isCancelled: () => cancelled,
+      fail,
     })
-      .then((response) => {
-        if (cancelled) return
-        const blocked = (response?.removed ?? []).some((item) => ZONE_REMOVAL_REASONS.has(item.reason))
-        if (blocked) setConfirmIntent(intent)
-        else applyIntent(intent, { emptyCart: false, zoneChanges }).catch(fail)
-      })
-      .catch(() => {
-        if (cancelled) return
-        applyIntent(intent, { emptyCart: false, zoneChanges }).catch(fail)
-      })
 
     return () => {
       cancelled = true

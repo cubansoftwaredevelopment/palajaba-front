@@ -23,10 +23,6 @@ export function fetchSellerStatsKpis(token, window) {
   return get('/kpis', token, window)
 }
 
-export function fetchSellerSiteConversion(token, window) {
-  return get('/conversion/site', token, window)
-}
-
 export function fetchSellerProductConversion(token, window) {
   return get('/conversion/products', token, window)
 }

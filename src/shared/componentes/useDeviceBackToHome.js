@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { App } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { isInNativeApp } from '../../appReleases/utils/releases.js'
 
 const OVERLAY_HISTORY_KEY = 'palajabaOverlayBack'
 const backTargets = new Map()
@@ -10,7 +10,7 @@ let backTargetOrder = 0
 let ignorePopCount = 0
 
 function isNativeApp() {
-  return Capacitor.isNativePlatform()
+  return isInNativeApp()
 }
 
 function getCurrentBackTarget() {

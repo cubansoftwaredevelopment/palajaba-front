@@ -1,5 +1,5 @@
-import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
+import { isInNativeApp } from '../../appReleases/utils/releases.js'
 
 export const BACKGROUND_UPLOAD_EVENT = 'pala-jaba-background-upload'
 
@@ -12,7 +12,7 @@ function apiOrigin() {
 }
 
 export function canBackgroundUpload() {
-  return Capacitor.isNativePlatform() && Boolean(apiOrigin())
+  return isInNativeApp() && Boolean(apiOrigin())
 }
 
 function readPending() {
@@ -29,7 +29,7 @@ function writePending(pending) {
 }
 
 function rememberResult(detail) {
-  let list = []
+  let list
   try {
     list = JSON.parse(localStorage.getItem(RESULT_KEY) || '[]')
   } catch {
@@ -41,7 +41,7 @@ function rememberResult(detail) {
 }
 
 export function forgetUploadResult(id) {
-  let list = []
+  let list
   try {
     list = JSON.parse(localStorage.getItem(RESULT_KEY) || '[]')
   } catch {
@@ -52,7 +52,7 @@ export function forgetUploadResult(id) {
 }
 
 export function consumeUploadResults(kind) {
-  let list = []
+  let list
   try {
     list = JSON.parse(localStorage.getItem(RESULT_KEY) || '[]')
   } catch {
@@ -138,6 +138,28 @@ export function ensureBackgroundUploads() {
     })
 }
 
+async function persistUploadFiles(files) {
+  const stored = []
+  for (const entry of files) {
+    const saved = await persistFile(entry.file)
+    stored.push({
+      filePath: saved.uri,
+      path: saved.path,
+      fieldName: entry.fieldName,
+      mimeType: entry.file.type || 'image/jpeg',
+    })
+  }
+  return stored
+}
+
+function uploadParametersFromFields(fields) {
+  const parameters = {}
+  for (const [key, value] of Object.entries(fields)) {
+    if (value != null) parameters[key] = String(value)
+  }
+  return parameters
+}
+
 export async function startBackgroundFormUpload({
   token,
   path,
@@ -149,27 +171,14 @@ export async function startBackgroundFormUpload({
   if (!canBackgroundUpload() || !files?.length) return false
   ensureBackgroundUploads()
   const { Uploader } = await import('@capgo/capacitor-uploader')
-  const stored = []
-  for (const entry of files) {
-    const saved = await persistFile(entry.file)
-    stored.push({
-      filePath: saved.uri,
-      path: saved.path,
-      fieldName: entry.fieldName,
-      mimeType: entry.file.type || 'image/jpeg',
-    })
-  }
-  const parameters = {}
-  for (const [key, value] of Object.entries(fields)) {
-    if (value != null) parameters[key] = String(value)
-  }
+  const stored = await persistUploadFiles(files)
   const { id } = await Uploader.startUpload({
     serverUrl: `${apiOrigin()}${path}`,
     method: 'POST',
     uploadType: 'multipart',
     files: stored.map(({ filePath, fieldName, mimeType }) => ({ filePath, fieldName, mimeType })),
     fileField: stored[0].fieldName,
-    parameters,
+    parameters: uploadParametersFromFields(fields),
     headers: { Authorization: `Bearer ${token}` },
     notificationTitle,
     maxRetries: 2,

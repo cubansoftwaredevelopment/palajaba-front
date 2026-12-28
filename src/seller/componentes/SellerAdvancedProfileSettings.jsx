@@ -48,6 +48,36 @@ function isValidEmail(value) {
   return email.includes('@') && email.split('@')[1]?.includes('.')
 }
 
+async function sendSellerPhoneOtp({
+  phoneDigits,
+  onUpdated,
+  setPhoneSaved,
+  setPhoneChallengeId,
+  setPhoneEndsAt,
+}) {
+  const token = getSellerToken()
+  const result = await startSellerPhoneOtp(token, phoneDigits)
+  if (result.otp_bypassed) {
+    const updated = await confirmSellerContactOtp(token, result.challenge_id, '000000')
+    updateSellerProfileCache(updated)
+    await onUpdated?.()
+    setPhoneSaved(true)
+    return
+  }
+  setPhoneChallengeId(result.challenge_id)
+  setPhoneEndsAt(expiryMs(result.expires_at))
+}
+
+function applyPhoneSendError(err, phoneDigits, setSmsCooldownEndsAt, showError) {
+  const until = applySmsFailFromError(err, phoneDigits)
+  if (until) {
+    setSmsCooldownEndsAt(until)
+    showError(smsFailUserMessage(until - Date.now()))
+    return
+  }
+  showError(getUserFacingMessage(err, 'No pudimos enviar el código al teléfono.'))
+}
+
 function CollapsibleSection({ title, open, onToggle, first = false, last = false, children }) {
   const shellRadius = `${first ? 'rounded-t-2xl' : ''} ${last ? 'rounded-b-2xl' : ''}`
   const headerRadius = `${first ? 'rounded-t-2xl' : ''} ${!open && last ? 'rounded-b-2xl' : ''}`
@@ -217,25 +247,15 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
 
     setPhoneLoading(true)
     try {
-      const token = getSellerToken()
-      const result = await startSellerPhoneOtp(token, phoneDigits)
-      if (result.otp_bypassed) {
-        const updated = await confirmSellerContactOtp(token, result.challenge_id, '000000')
-        updateSellerProfileCache(updated)
-        await onUpdated?.()
-        setPhoneSaved(true)
-        return
-      }
-      setPhoneChallengeId(result.challenge_id)
-      setPhoneEndsAt(expiryMs(result.expires_at))
+      await sendSellerPhoneOtp({
+        phoneDigits,
+        onUpdated,
+        setPhoneSaved,
+        setPhoneChallengeId,
+        setPhoneEndsAt,
+      })
     } catch (err) {
-      const until = applySmsFailFromError(err, phoneDigits)
-      if (until) {
-        setSmsCooldownEndsAt(until)
-        showError(smsFailUserMessage(until - Date.now()))
-      } else {
-        showError(getUserFacingMessage(err, 'No pudimos enviar el código al teléfono.'))
-      }
+      applyPhoneSendError(err, phoneDigits, setSmsCooldownEndsAt, showError)
     } finally {
       setPhoneLoading(false)
     }

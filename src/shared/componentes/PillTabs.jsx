@@ -13,6 +13,71 @@ function badgeClass(option, selected) {
   return selected ? 'bg-brand-white/20 text-brand-white' : 'bg-brand-green/10 text-brand-green'
 }
 
+function pillSwipeStart(event) {
+  if (!window.matchMedia(SWIPE_MEDIA).matches || event.touches.length !== 1) return null
+  const touch = event.touches[0]
+  return { x: touch.clientX, y: touch.clientY, t: event.timeStamp, locked: null }
+}
+
+function pillSwipeMove(event, drag) {
+  if (!drag || event.touches.length !== 1) return
+  const touch = event.touches[0]
+  const dx = touch.clientX - drag.x
+  const dy = touch.clientY - drag.y
+  if (!drag.locked) {
+    if (Math.abs(dx) < SWIPE_LOCK && Math.abs(dy) < SWIPE_LOCK) return
+    drag.locked = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+  }
+  if (drag.locked === 'x') event.preventDefault()
+}
+
+function pillSwipeEnd(event, drag, { optionsRef, valueRef, onChangeRef, suppressClick }) {
+  if (!drag || drag.locked !== 'x') return
+  const touch = event.changedTouches?.[0]
+  if (!touch) return
+  const dx = touch.clientX - drag.x
+  const dy = touch.clientY - drag.y
+  if (Math.abs(dx) <= Math.abs(dy)) return
+  const velocity = Math.abs(dx) / Math.max(event.timeStamp - drag.t, 1)
+  if (Math.abs(dx) < SWIPE_DISTANCE && velocity < SWIPE_FLICK) return
+  const list = optionsRef.current
+  const currentIndex = Math.max(0, list.findIndex((option) => option.id === valueRef.current))
+  const nextIndex = dx < 0 ? currentIndex + 1 : currentIndex - 1
+  const next = list[nextIndex]
+  if (!next) return
+  suppressClick.current = true
+  onChangeRef.current(next.id)
+  window.setTimeout(() => { suppressClick.current = false }, 400)
+}
+
+function bindPillTabSwipe(node, refs) {
+  let drag = null
+  function onStart(event) {
+    drag = pillSwipeStart(event)
+  }
+  function onMove(event) {
+    pillSwipeMove(event, drag)
+  }
+  function onEnd(event) {
+    const current = drag
+    drag = null
+    pillSwipeEnd(event, current, refs)
+  }
+  function onCancel() {
+    drag = null
+  }
+  node.addEventListener('touchstart', onStart, { passive: true })
+  node.addEventListener('touchmove', onMove, { passive: false })
+  node.addEventListener('touchend', onEnd)
+  node.addEventListener('touchcancel', onCancel)
+  return () => {
+    node.removeEventListener('touchstart', onStart)
+    node.removeEventListener('touchmove', onMove)
+    node.removeEventListener('touchend', onEnd)
+    node.removeEventListener('touchcancel', onCancel)
+  }
+}
+
 export default function PillTabs({
   options,
   value,
@@ -40,61 +105,7 @@ export default function PillTabs({
 
   useEffect(() => {
     if (!node) return undefined
-    let drag = null
-
-    function onStart(event) {
-      if (!window.matchMedia(SWIPE_MEDIA).matches || event.touches.length !== 1) return
-      const touch = event.touches[0]
-      drag = { x: touch.clientX, y: touch.clientY, t: event.timeStamp, locked: null }
-    }
-
-    function onMove(event) {
-      if (!drag || event.touches.length !== 1) return
-      const touch = event.touches[0]
-      const dx = touch.clientX - drag.x
-      const dy = touch.clientY - drag.y
-      if (!drag.locked) {
-        if (Math.abs(dx) < SWIPE_LOCK && Math.abs(dy) < SWIPE_LOCK) return
-        drag.locked = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
-      }
-      if (drag.locked === 'x') event.preventDefault()
-    }
-
-    function onEnd(event) {
-      const current = drag
-      drag = null
-      if (!current || current.locked !== 'x') return
-      const touch = event.changedTouches?.[0]
-      if (!touch) return
-      const dx = touch.clientX - current.x
-      const dy = touch.clientY - current.y
-      if (Math.abs(dx) <= Math.abs(dy)) return
-      const velocity = Math.abs(dx) / Math.max(event.timeStamp - current.t, 1)
-      if (Math.abs(dx) < SWIPE_DISTANCE && velocity < SWIPE_FLICK) return
-      const list = optionsRef.current
-      const currentIndex = Math.max(0, list.findIndex((option) => option.id === valueRef.current))
-      const nextIndex = dx < 0 ? currentIndex + 1 : currentIndex - 1
-      const next = list[nextIndex]
-      if (!next) return
-      suppressClick.current = true
-      onChangeRef.current(next.id)
-      window.setTimeout(() => { suppressClick.current = false }, 400)
-    }
-
-    function onCancel() {
-      drag = null
-    }
-
-    node.addEventListener('touchstart', onStart, { passive: true })
-    node.addEventListener('touchmove', onMove, { passive: false })
-    node.addEventListener('touchend', onEnd)
-    node.addEventListener('touchcancel', onCancel)
-    return () => {
-      node.removeEventListener('touchstart', onStart)
-      node.removeEventListener('touchmove', onMove)
-      node.removeEventListener('touchend', onEnd)
-      node.removeEventListener('touchcancel', onCancel)
-    }
+    return bindPillTabSwipe(node, { optionsRef, valueRef, onChangeRef, suppressClick })
   }, [node])
 
   return (

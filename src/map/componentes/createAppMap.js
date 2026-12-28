@@ -37,8 +37,7 @@ function mapPixelRatio() {
 }
 
 /** Una sola forma de abrir el mapa: teselas, centro y gestos. */
-export function createAppMap(node, options = {}) {
-  if (!node) return null
+function appMapConfig(node, options = {}) {
   const {
     center = SELLER_MAP_DEFAULT_CENTER,
     zoom = SELLER_MAP_DEFAULT_ZOOM,
@@ -52,27 +51,33 @@ export function createAppMap(node, options = {}) {
     pitch = MAP_PITCH_3D,
     bearing = 0,
   } = options
-  const config = {
-    container: node,
-    style: MAP_STYLE,
-    center: toLngLat(center),
-    zoom,
-    pitch,
-    bearing,
-    maxPitch: MAP_PITCH_MAX,
-    attributionControl: false,
-    interactive,
-    scrollZoom: scrollWheelZoom,
-    doubleClickZoom,
-    dragPan: dragging,
-    touchZoomRotate: touchZoom,
-    boxZoom,
-    keyboard,
-    dragRotate: interactive,
-    touchPitch: interactive,
-    pitchWithRotate: interactive,
-    pixelRatio: mapPixelRatio(),
+  return {
+    scrollWheelZoom,
+    config: {
+      container: node,
+      style: MAP_STYLE,
+      center: toLngLat(center),
+      zoom,
+      pitch,
+      bearing,
+      maxPitch: MAP_PITCH_MAX,
+      attributionControl: false,
+      interactive,
+      scrollZoom: scrollWheelZoom,
+      doubleClickZoom,
+      dragPan: dragging,
+      touchZoomRotate: touchZoom,
+      boxZoom,
+      keyboard,
+      dragRotate: interactive,
+      touchPitch: interactive,
+      pitchWithRotate: interactive,
+      pixelRatio: mapPixelRatio(),
+    },
   }
+}
+
+function createMapWithFallback(config) {
   const attempts = [
     config,
     {
@@ -85,16 +90,22 @@ export function createAppMap(node, options = {}) {
       },
     },
   ]
-  let map = null
   for (const attempt of attempts) {
     try {
-      map = new Map(attempt)
+      const map = new Map(attempt)
       fillMissingStyleImages(map)
-      break
+      return map
     } catch {
-      map = null
+      // Retry with a simpler canvas if the first graphics context fails.
     }
   }
+  return null
+}
+
+export function createAppMap(node, options = {}) {
+  if (!node) return null
+  const { config, scrollWheelZoom } = appMapConfig(node, options)
+  const map = createMapWithFallback(config)
   if (!map) return null
   try {
     if (scrollWheelZoom) map.scrollZoom.setWheelZoomRate(1 / 90)
@@ -140,6 +151,85 @@ export function easeMapCamera(map, camera, reduced = false) {
 const locateFlights = new WeakMap()
 
 /** Aleja la cámara y después la acerca hasta el punto. */
+function locateLiftZoom(map, lng, lat, zoom) {
+  const startZoom = map.getZoom()
+  const meters = map.getCenter().distanceTo([lng, lat])
+  const lift = meters < 120 ? 2.2 : meters < 1500 ? 3.4 : 4.8
+  return Math.max(8, Math.min(startZoom, zoom) - lift)
+}
+
+function bindLocateFlight(map, flight) {
+  const cancel = () => {
+    if (flight.stopped) return
+    flight.stopped = true
+    map.off('dragstart', flight.onGesture)
+    map.off('zoomstart', flight.onGesture)
+    map.off('rotatestart', flight.onGesture)
+    map.off('pitchstart', flight.onGesture)
+    map.off('moveend', flight.onMoveEnd)
+    map.off('remove', cancel)
+    if (locateFlights.get(map) === cancel) locateFlights.delete(map)
+    flight.finishFlight()
+  }
+  flight.cancel = cancel
+  flight.onGesture = (event) => {
+    if (!event?.originalEvent) return
+    map.stop()
+    cancel()
+  }
+  locateFlights.set(map, cancel)
+  map.on('dragstart', flight.onGesture)
+  map.on('zoomstart', flight.onGesture)
+  map.on('rotatestart', flight.onGesture)
+  map.on('pitchstart', flight.onGesture)
+  map.on('remove', cancel)
+  return cancel
+}
+
+function approachLocateTarget(map, flight) {
+  flight.phase = 'approach'
+  map.easeTo({
+    center: [flight.lng, flight.lat],
+    zoom: flight.zoom,
+    bearing: flight.bearing,
+    pitch: flight.pitch,
+    duration: 1300,
+    easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2),
+    essential: true,
+  })
+}
+
+function onLocateMoveEnd(map, flight) {
+  if (flight.stopped) return
+  map.off('moveend', flight.onMoveEnd)
+  if (flight.phase === 'lift') {
+    approachLocateTarget(map, flight)
+    if (map.isMoving()) map.on('moveend', flight.onMoveEnd)
+    else flight.cancel()
+    return
+  }
+  flight.cancel()
+}
+
+function startLocateFlight(map, flight, liftZoom) {
+  flight.onMoveEnd = () => onLocateMoveEnd(map, flight)
+  bindLocateFlight(map, flight)
+  const done = new Promise((resolve) => {
+    flight.finishFlight = resolve
+  })
+  map.easeTo({
+    zoom: liftZoom,
+    bearing: flight.bearing,
+    pitch: flight.pitch,
+    duration: 750,
+    easing: (t) => 1 - (1 - t) ** 3,
+    essential: true,
+  })
+  if (map.isMoving()) map.on('moveend', flight.onMoveEnd)
+  else flight.onMoveEnd()
+  return done
+}
+
 export function flyMapToLocation(map, { lng, lat, zoom = 16 } = {}) {
   if (!map || !Number.isFinite(lat) || !Number.isFinite(lng)) return Promise.resolve()
   locateFlights.get(map)?.()
@@ -152,75 +242,9 @@ export function flyMapToLocation(map, { lng, lat, zoom = 16 } = {}) {
     return Promise.resolve()
   }
 
-  const startZoom = map.getZoom()
-  const meters = map.getCenter().distanceTo([lng, lat])
-  const lift = meters < 120 ? 2.2 : meters < 1500 ? 3.4 : 4.8
-  const liftZoom = Math.max(8, Math.min(startZoom, zoom) - lift)
-  let phase = 'lift'
-  let stopped = false
-  let finishFlight = () => {}
-
-  const cancel = () => {
-    if (stopped) return
-    stopped = true
-    map.off('dragstart', onGesture)
-    map.off('zoomstart', onGesture)
-    map.off('rotatestart', onGesture)
-    map.off('pitchstart', onGesture)
-    map.off('moveend', onMoveEnd)
-    map.off('remove', cancel)
-    if (locateFlights.get(map) === cancel) locateFlights.delete(map)
-    finishFlight()
-  }
-
-  const onGesture = (event) => {
-    if (!event?.originalEvent) return
-    map.stop()
-    cancel()
-  }
-
-  const listen = () => map.on('moveend', onMoveEnd)
-  const onMoveEnd = () => {
-    if (stopped) return
-    map.off('moveend', onMoveEnd)
-    if (phase === 'lift') {
-      phase = 'approach'
-      map.easeTo({
-        center: [lng, lat],
-        zoom,
-        bearing,
-        pitch,
-        duration: 1300,
-        easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2),
-        essential: true,
-      })
-      if (map.isMoving()) listen()
-      else cancel()
-      return
-    }
-    cancel()
-  }
-
-  locateFlights.set(map, cancel)
-  map.on('dragstart', onGesture)
-  map.on('zoomstart', onGesture)
-  map.on('rotatestart', onGesture)
-  map.on('pitchstart', onGesture)
-  map.on('remove', cancel)
-  const done = new Promise((resolve) => {
-    finishFlight = resolve
-  })
-  map.easeTo({
-    zoom: liftZoom,
-    bearing,
-    pitch,
-    duration: 750,
-    easing: (t) => 1 - (1 - t) ** 3,
-    essential: true,
-  })
-  if (map.isMoving()) listen()
-  else onMoveEnd()
-  return done
+  return startLocateFlight(map, {
+    lng, lat, zoom, bearing, pitch, phase: 'lift', stopped: false, finishFlight: () => {},
+  }, locateLiftZoom(map, lng, lat, zoom))
 }
 
 export function fitMapPositions(map, positions, { padding = 28, maxZoom, zoom } = {}) {

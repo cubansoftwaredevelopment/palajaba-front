@@ -47,6 +47,39 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
 import { buildLocalCatalogPreview } from '../utils/localCatalogPreview.js'
 
+async function readLocalPreviewCatalog(profile, storeSlug) {
+  const localCatalog = await ensureSellerCatalogCached(getSellerToken())
+  const data = buildLocalCatalogPreview(localCatalog, getSellerProfile() || profile, storeSlug)
+  if (!data) throw new Error('No hay un catálogo guardado para mostrar sin conexión.')
+  return data
+}
+
+function canUseLocalPreviewCopy(requestError) {
+  return isNetworkOffline()
+    || requestError?.code === OFFLINE_CACHE_MISS_CODE
+    || requestError?.code === NETWORK_ERROR_CODE
+    || requestError?.status >= 500
+}
+
+async function fetchPreviewCatalog({ storeSlug, previewLocation, feedCurrencies, profile }) {
+  if (isNetworkOffline()) return readLocalPreviewCatalog(profile, storeSlug)
+  try {
+    return await fetchMarketplaceStoreCatalog({
+      storeSlug,
+      provinceId: previewLocation.provinceId,
+      municipalityId: previewLocation.municipalityId,
+      currency: feedCurrencies,
+      limitPerCategory: PAGE_SIZE,
+    })
+  } catch (requestError) {
+    if (!canUseLocalPreviewCopy(requestError)) throw requestError
+    const localCatalog = await ensureSellerCatalogCached(getSellerToken())
+    const data = buildLocalCatalogPreview(localCatalog, getSellerProfile() || profile, storeSlug)
+    if (!data) throw requestError
+    return data
+  }
+}
+
 const PAGE_SIZE = 24
 
 function CatalogPreviewThemeButton({ onClick }) {
@@ -153,31 +186,7 @@ function SellerCatalogPreviewContent() {
     }
 
     try {
-      let data
-      if (isNetworkOffline()) {
-        const localCatalog = await ensureSellerCatalogCached(getSellerToken())
-        data = buildLocalCatalogPreview(localCatalog, getSellerProfile() || profile, storeSlug)
-        if (!data) throw new Error('No hay un catálogo guardado para mostrar sin conexión.')
-      } else {
-        try {
-          data = await fetchMarketplaceStoreCatalog({
-            storeSlug,
-            provinceId: previewLocation.provinceId,
-            municipalityId: previewLocation.municipalityId,
-            currency: feedCurrencies,
-            limitPerCategory: PAGE_SIZE,
-          })
-        } catch (requestError) {
-          const canUseLocalCopy = isNetworkOffline()
-            || requestError?.code === OFFLINE_CACHE_MISS_CODE
-            || requestError?.code === NETWORK_ERROR_CODE
-            || requestError?.status >= 500
-          if (!canUseLocalCopy) throw requestError
-          const localCatalog = await ensureSellerCatalogCached(getSellerToken())
-          data = buildLocalCatalogPreview(localCatalog, getSellerProfile() || profile, storeSlug)
-          if (!data) throw requestError
-        }
-      }
+      const data = await fetchPreviewCatalog({ storeSlug, previewLocation, feedCurrencies, profile })
       setCatalog(data)
       commit(data)
       setCatalogTheme(

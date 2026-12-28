@@ -61,6 +61,28 @@ function noticeOnLocalDay(value, from, to) {
   return true
 }
 
+async function loadCustomerFavorites(customer) {
+  const buyerLocation = getBuyerLocation()
+  const ids = customer.favorite_product_ids ?? []
+  const savedById = new Map((customer.favorites ?? []).map((product) => [product.id, product]))
+  if (!(buyerLocation?.province?.id && buyerLocation?.municipality?.id && ids.length)) {
+    return ids.map((id) => ({ ...(savedById.get(id) ?? { id, name: 'Oferta guardada' }), unavailable_in_municipality: true }))
+  }
+  const results = await Promise.allSettled(ids.map((productId) => fetchMarketplaceProduct({
+    productId,
+    provinceId: buyerLocation.province.id,
+    municipalityId: buyerLocation.municipality.id,
+  })))
+  return results.map((result, index) => {
+    if (result.status !== 'fulfilled') {
+      return { ...(savedById.get(ids[index]) ?? { id: ids[index], name: 'Oferta guardada' }), unavailable_in_municipality: buyerLocation.municipality.name }
+    }
+    return result.value.pickup_required
+      ? { ...result.value, warning_municipality: buyerLocation.municipality.name }
+      : result.value
+  })
+}
+
 async function fetchCustomerNoticesForDates(token, from, to) {
   const collected = []
   let before = ''
@@ -83,6 +105,50 @@ async function fetchCustomerNoticesForDates(token, from, to) {
     if (!before) break
   }
   return collected
+}
+
+function beginNoticeLoad({ append, silent, setLoadingMoreNotices, setNotificationsLoading, setNotificationsError }) {
+  if (append) setLoadingMoreNotices(true)
+  else if (!silent) {
+    setNotificationsLoading(true)
+    setNotificationsError('')
+  }
+}
+
+async function applyNoticePage({
+  token, append, before, noticeDateFrom, noticeDateTo, requestId, noticesRequestRef,
+  setPaymentNotifications, setNoticesHasMore, setNoticesRangeTotal, setNoticesUnreadTotal,
+}) {
+  if ((noticeDateFrom || noticeDateTo) && !append) {
+    const [items, unreadPage] = await Promise.all([
+      fetchCustomerNoticesForDates(token, noticeDateFrom, noticeDateTo),
+      fetchCustomerPaymentNotifications(token, { paged: true, unread: true, limit: 1 }).catch(() => null),
+    ])
+    if (requestId !== noticesRequestRef.current) return
+    setPaymentNotifications(items)
+    setNoticesHasMore(false)
+    setNoticesRangeTotal(items.length)
+    if (unreadPage && !Array.isArray(unreadPage)) setNoticesUnreadTotal(Number(unreadPage.unread_total) || 0)
+    return
+  }
+  const page = await fetchCustomerPaymentNotifications(token, {
+    paged: true, unread: true, before: append ? before : '', limit: CUSTOMER_NOTICE_PAGE,
+  })
+  const items = Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : [])
+  if (!append && requestId !== noticesRequestRef.current) return
+  setPaymentNotifications((current) => (append ? [...current, ...items] : items))
+  setNoticesHasMore(Boolean(page?.has_more))
+  if (!append && page && !Array.isArray(page)) {
+    setNoticesRangeTotal(Number(page.total) || 0)
+    setNoticesUnreadTotal(Number(page.unread_total) || 0)
+  }
+}
+
+function failNoticeLoad({ cause, append, silent, requestId, noticesRequestRef, setNotificationsError, setPaymentNotifications, setNoticesHasMore }) {
+  if (append || silent || requestId !== noticesRequestRef.current) return
+  setNotificationsError(getUserFacingMessage(cause, 'No pudimos cargar tus avisos.'))
+  setPaymentNotifications([])
+  setNoticesHasMore(false)
 }
 
 const CustomerAccountContext = createContext(null)
@@ -132,47 +198,14 @@ export function CustomerAccountProvider({ children }) {
   const noticesRequestRef = useRef(0)
   const loadPaymentNotifications = useCallback(async ({ append = false, before = '', silent = false } = {}) => {
     const requestId = append ? noticesRequestRef.current : ++noticesRequestRef.current
-    if (append) setLoadingMoreNotices(true)
-    else if (!silent) {
-      setNotificationsLoading(true)
-      setNotificationsError('')
-    }
+    beginNoticeLoad({ append, silent, setLoadingMoreNotices, setNotificationsLoading, setNotificationsError })
     try {
-      const datesChosen = Boolean(noticeDateFrom || noticeDateTo)
-      if (datesChosen && !append) {
-        const [items, unreadPage] = await Promise.all([
-          fetchCustomerNoticesForDates(token, noticeDateFrom, noticeDateTo),
-          fetchCustomerPaymentNotifications(token, { paged: true, unread: true, limit: 1 }).catch(() => null),
-        ])
-        if (requestId !== noticesRequestRef.current) return
-        setPaymentNotifications(items)
-        setNoticesHasMore(false)
-        setNoticesRangeTotal(items.length)
-        if (unreadPage && !Array.isArray(unreadPage)) {
-          setNoticesUnreadTotal(Number(unreadPage.unread_total) || 0)
-        }
-        return
-      }
-      const page = await fetchCustomerPaymentNotifications(token, {
-        paged: true,
-        unread: true,
-        before: append ? before : '',
-        limit: CUSTOMER_NOTICE_PAGE,
+      await applyNoticePage({
+        token, append, before, noticeDateFrom, noticeDateTo, requestId, noticesRequestRef,
+        setPaymentNotifications, setNoticesHasMore, setNoticesRangeTotal, setNoticesUnreadTotal,
       })
-      const items = Array.isArray(page) ? page : (Array.isArray(page?.items) ? page.items : [])
-      if (!append && requestId !== noticesRequestRef.current) return
-      setPaymentNotifications((current) => (append ? [...current, ...items] : items))
-      setNoticesHasMore(Boolean(page?.has_more))
-      if (!append && page && !Array.isArray(page)) {
-        setNoticesRangeTotal(Number(page.total) || 0)
-        setNoticesUnreadTotal(Number(page.unread_total) || 0)
-      }
     } catch (cause) {
-      if (!append && !silent && requestId === noticesRequestRef.current) {
-        setNotificationsError(getUserFacingMessage(cause, 'No pudimos cargar tus avisos.'))
-        setPaymentNotifications([])
-        setNoticesHasMore(false)
-      }
+      failNoticeLoad({ cause, append, silent, requestId, noticesRequestRef, setNotificationsError, setPaymentNotifications, setNoticesHasMore })
     } finally {
       if (append || requestId === noticesRequestRef.current) {
         setNotificationsLoading(false)
@@ -183,9 +216,13 @@ export function CustomerAccountProvider({ children }) {
 
   useEffect(() => {
     if (!token) return undefined
+    if (cachedAccount?.paymentNotifications && !noticeDateFrom && !noticeDateTo) {
+      setNotificationsLoading(false)
+      return undefined
+    }
     void loadPaymentNotifications()
     return undefined
-  }, [loadPaymentNotifications, token])
+  }, [cachedAccount?.paymentNotifications, loadPaymentNotifications, noticeDateFrom, noticeDateTo, token])
 
   const applyCustomerOrders = useCallback((page, { append = false } = {}) => {
     const items = Array.isArray(page?.items) ? page.items : []
@@ -220,23 +257,7 @@ export function CustomerAccountProvider({ children }) {
       setProfile(customer)
       updateCustomerProfile(customer)
       applyCustomerOrders(customerOrders)
-      void loadPaymentNotifications()
-      const buyerLocation = getBuyerLocation()
-      const ids = customer.favorite_product_ids ?? []
-      const savedById = new Map((customer.favorites ?? []).map((product) => [product.id, product]))
-      if (buyerLocation?.province?.id && buyerLocation?.municipality?.id && ids.length) {
-        const results = await Promise.allSettled(ids.map((productId) => fetchMarketplaceProduct({ productId, provinceId: buyerLocation.province.id, municipalityId: buyerLocation.municipality.id })))
-        setFavoriteProducts(results.map((result, index) => {
-          if (result.status !== 'fulfilled') {
-            return { ...(savedById.get(ids[index]) ?? { id: ids[index], name: 'Oferta guardada' }), unavailable_in_municipality: buyerLocation.municipality.name }
-          }
-          return result.value.pickup_required
-            ? { ...result.value, warning_municipality: buyerLocation.municipality.name }
-            : result.value
-        }))
-      } else {
-        setFavoriteProducts(ids.map((id) => ({ ...(savedById.get(id) ?? { id, name: 'Oferta guardada' }), unavailable_in_municipality: true })))
-      }
+      setFavoriteProducts(await loadCustomerFavorites(customer))
     } catch (cause) {
       setError(getUserFacingMessage(cause, 'No pudimos cargar tu cuenta.'))
     } finally { setLoading(false) }
@@ -410,10 +431,6 @@ export function CustomerAccountProvider({ children }) {
     window.dispatchEvent(new Event(CUSTOMER_NOTICES_EVENT))
   }, [paymentNotifications])
 
-  useEffect(() => {
-    if (section !== 'avisos' || !token) return
-    void loadPaymentNotifications({ silent: true })
-  }, [section, token, loadPaymentNotifications])
 
   const hasOrderWarning = ordersAttention || orders.some(needsBuyerOrderAttention)
 

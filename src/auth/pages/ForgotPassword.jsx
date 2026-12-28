@@ -11,6 +11,33 @@ import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.js
 import { confirmPasswordResetOtp, startPasswordReset } from '../api.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
+async function continuePasswordResetStart(result, { method, phoneDigits, navigate }) {
+  if (result.otp_bypassed) {
+    const confirmed = await confirmPasswordResetOtp({
+      challenge_id: result.challenge_id,
+      email_code: '000000',
+      phone_code: '000000',
+    })
+    navigate('/recuperar/nueva', {
+      replace: true,
+      state: { challengeId: result.challenge_id, message: confirmed.message },
+    })
+    return
+  }
+  navigate('/recuperar/codigo', {
+    replace: true,
+    state: {
+      challengeId: result.challenge_id,
+      emailHint: result.email_hint,
+      phoneHint: result.phone_hint,
+      emailExpiresAt: result.email_expires_at,
+      phoneExpiresAt: result.phone_expires_at,
+      phone: method === 'phone' ? phoneDigits : '',
+      message: result.message,
+    },
+  })
+}
+
 const METHODS = [
   { id: 'phone', label: 'Teléfono' },
   { id: 'store_name', label: 'Tienda' },
@@ -36,30 +63,7 @@ export default function ForgotPassword() {
           ? { method: 'phone', phone: phoneDigits }
           : { method: 'store_name', store_name: storeName.trim() }
       const result = await startPasswordReset(payload)
-      if (result.otp_bypassed) {
-        const confirmed = await confirmPasswordResetOtp({
-          challenge_id: result.challenge_id,
-          email_code: '000000',
-          phone_code: '000000',
-        })
-        navigate('/recuperar/nueva', {
-          replace: true,
-          state: { challengeId: result.challenge_id, message: confirmed.message },
-        })
-        return
-      }
-      navigate('/recuperar/codigo', {
-        replace: true,
-        state: {
-          challengeId: result.challenge_id,
-          emailHint: result.email_hint,
-          phoneHint: result.phone_hint,
-          emailExpiresAt: result.email_expires_at,
-          phoneExpiresAt: result.phone_expires_at,
-          phone: method === 'phone' ? phoneDigits : '',
-          message: result.message,
-        },
-      })
+      await continuePasswordResetStart(result, { method, phoneDigits, navigate })
     } catch (err) {
       showError(
         getUserFacingMessage(

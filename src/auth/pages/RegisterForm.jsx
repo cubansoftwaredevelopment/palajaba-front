@@ -43,6 +43,90 @@ function isValidEmail(value) {
   return email.includes('@') && email.split('@')[1]?.includes('.')
 }
 
+function persistRegisterKind(kind) {
+  try {
+    sessionStorage.setItem('registerKind', kind)
+  } catch {
+    /* ignore */
+  }
+}
+
+function buildRegisterOtpPayload({
+  kind, storeName, email, phoneDigits, password, billing, planTier, location, discountCode,
+}) {
+  return {
+    kind,
+    store_name: storeName.trim(),
+    email: email.trim().toLowerCase(),
+    phone: phoneDigits,
+    password,
+    accepted_terms: true,
+    billing_period: billing,
+    plan_tier: planTier,
+    ...(kind === 'account' || kind === 'custom' ? { qvapay_purchase_id: location.state?.qvapayPurchaseId } : {}),
+    ...(discountCode ? { discount_code: discountCode } : {}),
+  }
+}
+
+function buildRegisterDraft({ kind, storeName, email, phoneDigits, password, confirmPassword, acceptedTerms, acceptedPrivacy }) {
+  return {
+    kind,
+    storeName: storeName.trim(),
+    email: email.trim().toLowerCase(),
+    phone: phoneDigits,
+    password,
+    confirmPassword,
+    acceptedTerms,
+    acceptedPrivacy,
+  }
+}
+
+async function finishBypassedRegisterOtp({ result, kind, planTier, billing, navigate }) {
+  clearRegisterDraft()
+  const confirmed = await confirmRegisterOtp({
+    challenge_id: result.challenge_id,
+    email_code: '000000',
+    phone_code: '000000',
+  })
+  if (confirmed.access_token) {
+    setSellerSession(confirmed.access_token, { id: confirmed.id })
+    navigate('/tienda', { replace: true })
+  } else if (kind === 'paid') {
+    navigate('/registro/pago', {
+      replace: true,
+      state: { kind, planTier, billing, challengeId: result.challenge_id },
+    })
+  } else {
+    navigate('/registro/exito', {
+      replace: true,
+      state: { kind: confirmed.kind || kind, message: confirmed.message },
+    })
+  }
+}
+
+function navigateToRegisterOtp({
+  navigate, kind, billing, planTier, location, discountCode, discountPercent, result, email, phoneDigits, draftToKeep,
+}) {
+  navigate('/registro/otp', {
+    state: {
+      kind,
+      billing,
+      planTier,
+      qvapayPurchaseId: location.state?.qvapayPurchaseId,
+      discountCode,
+      discountPercent,
+      challengeId: result.challenge_id,
+      email: email.trim().toLowerCase(),
+      phone: phoneDigits,
+      draft: draftToKeep,
+      message: result.codes_already_sent ? '' : result.message,
+      codesAlreadySent: Boolean(result.codes_already_sent),
+      emailExpiresAt: result.email_expires_at,
+      phoneExpiresAt: result.phone_expires_at,
+    },
+  })
+}
+
 function validateForm({ storeName, email, phone, password, confirmPassword, acceptedTerms, acceptedPrivacy }) {
   if (!storeName.trim()) return 'El nombre de la tienda es obligatorio.'
   if (!acceptedTerms) return 'Debes aceptar los términos y condiciones.'
@@ -109,10 +193,7 @@ export default function RegisterForm() {
 
   if ((kind === 'account' || kind === 'custom') && !hasSelectedAccountPlan) return null
 
-  async function handleSubmit(e) {
-    e.preventDefault()
-    showError('')
-
+  function registerSubmitBlocked() {
     const validationError = validateForm({
       storeName,
       email,
@@ -122,106 +203,52 @@ export default function RegisterForm() {
       acceptedTerms,
       acceptedPrivacy,
     })
-
     if (validationError) {
       showError(validationError)
-      return
+      return true
     }
-
     if (getSmsCooldownUntil(phoneDigits) > Date.now()) {
       const until = getSmsCooldownUntil(phoneDigits)
       setSmsCooldownEndsAt(until)
       showError(smsFailUserMessage(until - Date.now()))
+      return true
+    }
+    return false
+  }
+
+  async function sendRegisterOtp() {
+    persistRegisterKind(kind)
+    const result = await startRegisterOtp(buildRegisterOtpPayload({
+      kind, storeName, email, phoneDigits, password, billing, planTier, location, discountCode,
+    }))
+    const draftToKeep = buildRegisterDraft({
+      kind, storeName, email, phoneDigits, password, confirmPassword, acceptedTerms, acceptedPrivacy,
+    })
+    writeRegisterDraft(draftToKeep)
+    if (result.otp_bypassed) {
+      await finishBypassedRegisterOtp({ result, kind, planTier, billing, navigate })
       return
     }
+    navigateToRegisterOtp({
+      navigate, kind, billing, planTier, location, discountCode, discountPercent, result, email, phoneDigits, draftToKeep,
+    })
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    showError('')
+    if (registerSubmitBlocked()) return
 
     setLoading(true)
-
     try {
-      try {
-        sessionStorage.setItem('registerKind', kind)
-      } catch {
-        /* ignore */
-      }
-      const result = await startRegisterOtp({
-        kind,
-        store_name: storeName.trim(),
-        email: email.trim().toLowerCase(),
-        phone: phoneDigits,
-        password,
-        accepted_terms: true,
-        billing_period: billing,
-        plan_tier: planTier,
-        ...(kind === 'account' || kind === 'custom' ? { qvapay_purchase_id: location.state?.qvapayPurchaseId } : {}),
-        ...(discountCode ? { discount_code: discountCode } : {}),
-      })
-
-      const draftToKeep = {
-        kind,
-        storeName: storeName.trim(),
-        email: email.trim().toLowerCase(),
-        phone: phoneDigits,
-        password,
-        confirmPassword,
-        acceptedTerms,
-        acceptedPrivacy,
-      }
-      writeRegisterDraft(draftToKeep)
-
-      if (result.otp_bypassed) {
-        clearRegisterDraft()
-        const confirmed = await confirmRegisterOtp({
-          challenge_id: result.challenge_id,
-          email_code: '000000',
-          phone_code: '000000',
-        })
-        if (confirmed.access_token) {
-          setSellerSession(confirmed.access_token, { id: confirmed.id })
-          navigate('/tienda', { replace: true })
-        } else if (kind === 'paid') {
-          navigate('/registro/pago', {
-            replace: true,
-            state: { kind, planTier, billing, challengeId: result.challenge_id },
-          })
-        } else {
-          navigate('/registro/exito', {
-            replace: true,
-            state: { kind: confirmed.kind || kind, message: confirmed.message },
-          })
-        }
-        return
-      }
-
-      navigate('/registro/otp', {
-        state: {
-          kind,
-          billing,
-          planTier,
-          qvapayPurchaseId: location.state?.qvapayPurchaseId,
-          discountCode,
-          discountPercent,
-          challengeId: result.challenge_id,
-          email: email.trim().toLowerCase(),
-          phone: phoneDigits,
-          draft: draftToKeep,
-          message: result.codes_already_sent ? '' : result.message,
-          codesAlreadySent: Boolean(result.codes_already_sent),
-          emailExpiresAt: result.email_expires_at,
-          phoneExpiresAt: result.phone_expires_at,
-        },
-      })
+      await sendRegisterOtp()
     } catch (err) {
       const cooldownUntil = applySmsFailFromError(err, phoneDigits)
       if (cooldownUntil) {
         setSmsCooldownEndsAt(cooldownUntil)
         showError(smsFailUserMessage(cooldownUntil - Date.now()))
       } else {
-        showError(
-          getUserFacingMessage(
-            err,
-            'No pudimos enviar los códigos. Revisa tus datos e inténtalo de nuevo.',
-          ),
-        )
+        showError(getUserFacingMessage(err, 'No pudimos enviar los códigos. Revisa tus datos e inténtalo de nuevo.'))
       }
     } finally {
       setLoading(false)

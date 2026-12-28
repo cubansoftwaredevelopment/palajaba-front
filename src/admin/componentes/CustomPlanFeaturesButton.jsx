@@ -73,45 +73,49 @@ export function fixedPlanFeatureItem(item) {
   }
 }
 
-export function customPlanFeatureLines(item, pluginPrices) {
-  const selected = effectivePlanPlugins(item)
-  const unlimited = new Set(item?.unlimited_plugins || [])
+function customPlanFeatureCatalog(selected, unlimited) {
   const known = new Set(PLAN_PLUGINS.map((plugin) => plugin.id))
-  const catalog = [
+  return [
     ...PLAN_PLUGINS,
     ...Object.keys(selected)
       .filter((id) => id !== 'automatic_orders' && !known.has(id) && !unlimited.has(id) && Number(selected[id]) > 0)
       .map((id) => ({ id, label: id, quantity: true })),
   ]
-  return catalog
-    .map((plugin) => {
-      if (unlimited.has(plugin.id)) {
-        return {
-          id: plugin.id,
-          label: unlimitedPluginLabel(plugin.label, item?.plan_name),
-          usd: 0,
-          included: true,
-        }
-      }
-      const floor = Number(item?.fixed_counters?.[plugin.id] || 0)
-      const extra = Number(selected[plugin.id] || 0)
-      if (floor > 0) {
-        return {
-          id: plugin.id,
-          label: fixedCounterLabel(plugin.label, floor + extra, item?.plan_name),
-          usd: extra > 0 ? pluginPeriodUsd(pluginPrices, plugin.id, item?.billing_period, extra) : 0,
-          included: extra <= 0,
-        }
-      }
-      const count = extra
-      if (count <= 0) return null
-      return {
-        id: plugin.id,
-        label: plugin.quantity ? `${plugin.label} × ${count}` : plugin.label,
-        usd: pluginPeriodUsd(pluginPrices, plugin.id, item?.billing_period, count),
-        included: false,
-      }
-    })
+}
+
+function customPlanFeatureLine(plugin, { item, pluginPrices, selected, unlimited }) {
+  if (unlimited.has(plugin.id)) {
+    return {
+      id: plugin.id,
+      label: unlimitedPluginLabel(plugin.label, item?.plan_name),
+      usd: 0,
+      included: true,
+    }
+  }
+  const floor = Number(item?.fixed_counters?.[plugin.id] || 0)
+  const extra = Number(selected[plugin.id] || 0)
+  if (floor > 0) {
+    return {
+      id: plugin.id,
+      label: fixedCounterLabel(plugin.label, floor + extra, item?.plan_name),
+      usd: extra > 0 ? pluginPeriodUsd(pluginPrices, plugin.id, item?.billing_period, extra) : 0,
+      included: extra <= 0,
+    }
+  }
+  if (extra <= 0) return null
+  return {
+    id: plugin.id,
+    label: plugin.quantity ? `${plugin.label} × ${extra}` : plugin.label,
+    usd: pluginPeriodUsd(pluginPrices, plugin.id, item?.billing_period, extra),
+    included: false,
+  }
+}
+
+export function customPlanFeatureLines(item, pluginPrices) {
+  const selected = effectivePlanPlugins(item)
+  const unlimited = new Set(item?.unlimited_plugins || [])
+  return customPlanFeatureCatalog(selected, unlimited)
+    .map((plugin) => customPlanFeatureLine(plugin, { item, pluginPrices, selected, unlimited }))
     .filter(Boolean)
 }
 

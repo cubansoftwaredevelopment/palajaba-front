@@ -1,4 +1,5 @@
 import { clearRoleSections } from '../../session/sectionStore.js'
+import { readStoredJson, readStoredValue, removeStoredValue, writeStoredValue } from '../../shared/utils/storedValue.js'
 
 const TOKEN_KEY = 'pala_jaba_gestor_token'
 const GESTOR_KEY = 'pala_jaba_gestor_profile'
@@ -6,56 +7,17 @@ const CONTEXT_KEY = 'pala_jaba_gestor_context'
 const SETUP_KEY = 'pala_jaba_gestor_setup'
 export const GESTOR_PROFILE_CHANGE_EVENT = 'pala-jaba:gestor-profile-change'
 
-function readStoredValue(key) {
-  const fromLocal = localStorage.getItem(key)
-  if (fromLocal != null) return fromLocal
-
-  const fromSession = sessionStorage.getItem(key)
-  if (fromSession == null) return null
-
-  try {
-    localStorage.setItem(key, fromSession)
-    sessionStorage.removeItem(key)
-  } catch {
-    return fromSession
-  }
-
-  return fromSession
-}
-
-function writeStoredValue(key, value) {
-  localStorage.setItem(key, value)
-  sessionStorage.removeItem(key)
-}
-
-function removeStoredValue(key) {
-  localStorage.removeItem(key)
-  sessionStorage.removeItem(key)
-}
-
 export function getGestorToken() {
   return readStoredValue(TOKEN_KEY)
 }
 
 export function getGestorProfile() {
-  const raw = readStoredValue(GESTOR_KEY)
-  if (!raw) return null
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return null
-  }
+  return readStoredJson(GESTOR_KEY)
 }
 
 /** Contexto de tienda (slug / nombre) para rutas y UI. */
 export function getGestorContext() {
-  const raw = readStoredValue(CONTEXT_KEY)
-  if (!raw) return null
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return null
-  }
+  return readStoredJson(CONTEXT_KEY)
 }
 
 export function setGestorSession(token, gestor, context = null) {

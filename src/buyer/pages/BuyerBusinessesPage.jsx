@@ -27,6 +27,60 @@ import {
 import { useBuyerDisplayCurrency } from '../context/context.js'
 import { resolveUserFacingError } from '../../shared/utils/userFacingError.js'
 
+function mergeBusinessSearchResults(current, data, append) {
+  if (!append || !current) return data
+  return {
+    ...data,
+    businesses: mergeAppendedBusinesses(current.businesses, data.businesses),
+  }
+}
+
+function mergeAppendedBusinesses(current, nextBusinesses) {
+  const seen = new Set(current.map((item) => item.store.id))
+  return [...current, ...nextBusinesses.filter((item) => !seen.has(item.store.id))]
+}
+
+function beginPagedLoad({ append, loadingMoreRef, setLoadingMore, setLoading, setLoadError }) {
+  if (append) {
+    if (loadingMoreRef.current) return false
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    return true
+  }
+  setLoading(true)
+  setLoadError(null)
+  return true
+}
+
+function finishPagedLoad({ append, loadingMoreRef, setLoadingMore, setLoading }) {
+  if (append) {
+    loadingMoreRef.current = false
+    setLoadingMore(false)
+  } else {
+    setLoading(false)
+  }
+}
+
+function beginBusinessSearch({ append, setSearchLoadingMore, setSearchLoading, setSearchError }) {
+  if (append) {
+    setSearchLoadingMore(true)
+    return
+  }
+  setSearchLoading(true)
+  setSearchError(null)
+}
+
+function applyBusinessSearchError(err, append, setSearchResults, setSearchError) {
+  if (append) return
+  setSearchResults(null)
+  setSearchError(
+    resolveUserFacingError(err, {
+      contextTitle: 'No se pudo completar la búsqueda',
+      fallbackMessage: 'No pudimos buscar negocios en este momento. Inténtalo de nuevo.',
+    }),
+  )
+}
+
 const BUSINESS_SEARCH_HINTS = [
   'buscar negocios en tu municipio',
   'buscar por nombre de tienda',
@@ -89,14 +143,7 @@ function BuyerBusinessesPageContent() {
 
   const loadBusinesses = useCallback(
     async ({ offset = 0, append = false } = {}) => {
-      if (append) {
-        if (loadingMoreRef.current) return
-        loadingMoreRef.current = true
-        setLoadingMore(true)
-      } else {
-        setLoading(true)
-        setLoadError(null)
-      }
+      if (!beginPagedLoad({ append, loadingMoreRef, setLoadingMore, setLoading, setLoadError })) return
 
       try {
         const data = await fetchMarketplaceBusinesses({
@@ -110,12 +157,7 @@ function BuyerBusinessesPageContent() {
 
         setTotalBusinesses(data.total_businesses)
         setHasMore(data.has_more)
-        setBusinesses((current) => {
-          if (!append) return data.businesses
-          const seen = new Set(current.map((item) => item.store.id))
-          const nextItems = data.businesses.filter((item) => !seen.has(item.store.id))
-          return [...current, ...nextItems]
-        })
+        setBusinesses((current) => (append ? mergeAppendedBusinesses(current, data.businesses) : data.businesses))
       } catch (err) {
         if (!append) {
           setBusinesses([])
@@ -129,12 +171,7 @@ function BuyerBusinessesPageContent() {
           )
         }
       } finally {
-        if (append) {
-          loadingMoreRef.current = false
-          setLoadingMore(false)
-        } else {
-          setLoading(false)
-        }
+        finishPagedLoad({ append, loadingMoreRef, setLoadingMore, setLoading })
       }
     },
     [additionalMunicipalityIds, feedCurrencies, location.municipality.id, location.province.id],
@@ -199,12 +236,7 @@ function BuyerBusinessesPageContent() {
         return
       }
 
-      if (append) {
-        setSearchLoadingMore(true)
-      } else {
-        setSearchLoading(true)
-        setSearchError(null)
-      }
+      beginBusinessSearch({ append, setSearchLoadingMore, setSearchLoading, setSearchError })
 
       try {
         const data = await fetchMarketplaceBusinesses({
@@ -218,38 +250,15 @@ function BuyerBusinessesPageContent() {
           offset,
         })
 
-        setSearchResults((current) => {
-          if (!append || !current) return data
-          const seen = new Set(current.businesses.map((item) => item.store.id))
-          const nextBusinesses = data.businesses.filter((item) => !seen.has(item.store.id))
-          return {
-            ...data,
-            businesses: [...current.businesses, ...nextBusinesses],
-          }
-        })
+        setSearchResults((current) => mergeBusinessSearchResults(current, data, append))
       } catch (err) {
-        if (!append) {
-          setSearchResults(null)
-          setSearchError(
-            resolveUserFacingError(err, {
-              contextTitle: 'No se pudo completar la búsqueda',
-              fallbackMessage: 'No pudimos buscar negocios en este momento. Inténtalo de nuevo.',
-            }),
-          )
-        }
+        applyBusinessSearchError(err, append, setSearchResults, setSearchError)
       } finally {
         setSearchLoading(false)
         setSearchLoadingMore(false)
       }
     },
-    [
-      additionalMunicipalityIds,
-      feedCurrencies,
-      debouncedQuery,
-      location.municipality.id,
-      location.province.id,
-      searchCategoryId,
-    ],
+    [additionalMunicipalityIds, feedCurrencies, debouncedQuery, location.municipality.id, location.province.id, searchCategoryId],
   )
 
   useEffect(() => {

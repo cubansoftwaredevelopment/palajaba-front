@@ -87,6 +87,41 @@ function scheduledIso(value) {
   return date.toISOString()
 }
 
+function bannerUploadBlocked({ editing, file, deactivateAt, setFileError }) {
+  if (!editing && !file) {
+    setFileError('Selecciona una imagen para la portada.')
+    return true
+  }
+  if (deactivateAt && !scheduledIso(deactivateAt)) {
+    setFileError('La fecha de inactivación no es válida.')
+    return true
+  }
+  if (deactivateAt && new Date(deactivateAt).getTime() <= Date.now()) {
+    setFileError('La fecha de expiración debe ser mayor que la actual.')
+    return true
+  }
+  return false
+}
+
+async function saveEditedBanner({ token, editing, file, title, linkUrl, selectedProvinces, schedule }) {
+  let updated = await updateAdminBanner(token, editing.id, {
+    title,
+    link_url: linkUrl,
+    province_ids: selectedProvinces,
+    deactivate_at: schedule,
+  })
+  if (file) updated = await replaceAdminBannerImage(token, editing.id, file)
+  return updated
+}
+
+function applyCreatedBanner(created, { setItems, setSelectedId, setPreviewProvinceId, setToast }) {
+  setItems((current) => [created, ...current])
+  setSelectedId(created.id)
+  const zones = zonesForBanner(created)
+  if (zones[0]) setPreviewProvinceId(zones[0].id)
+  setToast('Portada agregada.')
+}
+
 function comprarPreviewSrc(provinceId, bannerId) {
   const province = getProvinceById(provinceId)
   const municipality = province?.municipalities.find((item) => item.isCapital) ?? province?.municipalities[0]
@@ -220,18 +255,7 @@ export default function AdminBanners() {
 
   async function handleUpload(event) {
     event.preventDefault()
-    if (!editing && !file) {
-      setFileError('Selecciona una imagen para la portada.')
-      return
-    }
-    if (deactivateAt && !scheduledIso(deactivateAt)) {
-      setFileError('La fecha de inactivación no es válida.')
-      return
-    }
-    if (deactivateAt && new Date(deactivateAt).getTime() <= Date.now()) {
-      setFileError('La fecha de expiración debe ser mayor que la actual.')
-      return
-    }
+    if (bannerUploadBlocked({ editing, file, deactivateAt, setFileError })) return
     setUploading(true)
     setError('')
     setSuccess('')
@@ -239,30 +263,17 @@ export default function AdminBanners() {
       const token = getAdminToken()
       const schedule = scheduledIso(deactivateAt)
       if (editing) {
-        let updated = await updateAdminBanner(token, editing.id, {
-          title,
-          link_url: linkUrl,
-          province_ids: selectedProvinces,
-          deactivate_at: schedule,
+        const updated = await saveEditedBanner({
+          token, editing, file, title, linkUrl, selectedProvinces, schedule,
         })
-        if (file) {
-          updated = await replaceAdminBannerImage(token, editing.id, file)
-        }
         setItems((current) => current.map((row) => (row.id === updated.id ? updated : row)))
         setSelectedId(updated.id)
         setSuccess('Portada actualizada.')
       } else {
-      const created = await createAdminBanner(token, file, {
-        title,
-        linkUrl,
-        provinceIds: selectedProvinces,
-          deactivateAt: schedule || '',
-      })
-      setItems((current) => [created, ...current])
-        setSelectedId(created.id)
-        const zones = zonesForBanner(created)
-        if (zones[0]) setPreviewProvinceId(zones[0].id)
-        setToast('Portada agregada.')
+        const created = await createAdminBanner(token, file, {
+          title, linkUrl, provinceIds: selectedProvinces, deactivateAt: schedule || '',
+        })
+        applyCreatedBanner(created, { setItems, setSelectedId, setPreviewProvinceId, setToast })
       }
       resetComposer()
       setEditing(null)

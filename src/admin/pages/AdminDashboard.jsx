@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminAppDownloadsCell, { formatAppDownloadsText } from '../componentes/AdminAppDownloadsCell.jsx'
 import {
@@ -37,7 +37,7 @@ import { formatPrice } from '../../shared/utils/money.js'
 import { usePlanPricing } from '../../subscriptions/utils/usePlanPricing.js'
 import { getUserFacingMessage, isSessionError } from '../../shared/utils/userFacingError.js'
 import { clearAdminToken, getAdminToken } from '../utils/adminAuth.js'
-import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
+import { accountIdFromToken, readAccount, writeAccount } from '../../syncManager/accountCache.js'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 
 const PAGE_SIZES = [10, 15, 20]
@@ -141,6 +141,7 @@ export default function AdminDashboard() {
   const [upgradeReview, setUpgradeReview] = useState(null)
   const [locationsModal, setLocationsModal] = useState(null)
   const [section, setSection] = useState('businesses')
+  const adminSectionsRef = useRef({})
 
   const loadRegistrations = useCallback(
     async (showFullLoader = true) => {
@@ -151,6 +152,17 @@ export default function AdminDashboard() {
         const token = getAdminToken()
         const data = await fetchRegistrations(token, 'all')
         setRegistrations(data)
+        const accountId = accountIdFromToken(token)
+        if (accountId) {
+          await writeAccount('admin', accountId, {
+            ...(adminSectionsRef.current || {}),
+            cuentas: { ...(adminSectionsRef.current?.cuentas || {}), data },
+          })
+          adminSectionsRef.current = {
+            ...(adminSectionsRef.current || {}),
+            cuentas: { ...(adminSectionsRef.current?.cuentas || {}), data },
+          }
+        }
       } catch (err) {
         if (isSessionError(err)) {
           clearAdminToken()
@@ -170,13 +182,14 @@ export default function AdminDashboard() {
     if (!token) return undefined
     let cancelled = false
     readAccount('admin', accountIdFromToken(token)).then((cached) => {
+      adminSectionsRef.current = cached?.sections || {}
       const rows = cached?.sections?.cuentas?.data
       if (!cancelled && Array.isArray(rows)) {
         setRegistrations(rows)
         setLoading(false)
       }
+      if (!cancelled) void loadRegistrations(false)
     })
-    void loadRegistrations(false)
     return () => { cancelled = true }
   }, [loadRegistrations])
 

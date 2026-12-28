@@ -109,14 +109,16 @@ export default function GestorPanel() {
     const token = getGestorToken()
     if (!token) return undefined
     let cancelled = false
-    readAccount('gestor', accountIdFromToken(token)).then((cached) => {
-      if (cancelled || !cached) return
-      const me = cached.sections?.perfil?.data
-      const products = cached.sections?.permitidos?.data
-      if (me) setGestor(me)
-      if (Array.isArray(products)) setDrafts(createGestorProductDrafts(products))
-      if (me || products) setLoading(false)
-    })
+    if (!cachedPanel) {
+      readAccount('gestor', accountIdFromToken(token)).then((cached) => {
+        if (cancelled || !cached) return
+        const me = cached.sections?.perfil?.data
+        const products = cached.sections?.permitidos?.data
+        if (me) setGestor(me)
+        if (Array.isArray(products)) setDrafts(createGestorProductDrafts(products))
+        if (me || products) setLoading(false)
+      })
+    }
     void loadPanel()
     return () => { cancelled = true }
   }, [loadPanel])

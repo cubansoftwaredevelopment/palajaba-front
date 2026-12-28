@@ -124,7 +124,7 @@ const EmptyOrdersIcon = (
 )
 
 export default function SellerOrders() {
-  const { profile, orderSearch, orderSearchStatus = '', orderSearchToken, clearOrderSearch } = useSellerPanel()
+  const { profile, orderSearch, orderSearchStatus = '', orderSearchToken, clearOrderSearch, sectionsReady } = useSellerPanel()
   const navigate = useNavigate()
   const canAssignCouriers = sellerHasMensajeros(profile)
   const readOnly = useSellerReadOnly()
@@ -169,6 +169,15 @@ export default function SellerOrders() {
   const [selectedOrderIds, setSelectedOrderIds] = useState([])
   const [assignOpen, setAssignOpen] = useState(false)
   const [assignNotice, setAssignNotice] = useState('')
+
+  useEffect(() => {
+    if (!cachedOrders?.items?.length || orders.length) return
+    setOrders(cachedOrders.items)
+    setOrdersHasMore(Boolean(cachedOrders.hasMore))
+    setOrderStatusCounts(cachedOrders.counts ?? { pending: 0, completed: 0 })
+    loadedOrdersCount.current = cachedOrders.loadedCount ?? cachedOrders.items.length
+    setLoading(false)
+  }, [cachedOrders, orders.length])
 
   useEffect(() => {
     let active = true
@@ -262,10 +271,10 @@ export default function SellerOrders() {
   }, [loadOrders])
 
   useEffect(() => {
-    if (skipInitialRef.current || isNetworkOffline()) return undefined
+    if (!sectionsReady || skipInitialRef.current || snapshot?.data || isNetworkOffline()) return undefined
     const timer = window.setTimeout(() => { void loadOrders() }, 0)
     return () => window.clearTimeout(timer)
-  }, [loadOrders, skipInitialRef])
+  }, [loadOrders, sectionsReady, skipInitialRef, snapshot])
 
   useEffect(() => {
     const remap = (event) => {

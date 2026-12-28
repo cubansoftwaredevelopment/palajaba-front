@@ -105,6 +105,60 @@ function readFrame(node) {
   };
 }
 
+function scheduleHeaderSuggestions(request, { cancelled, setSuggestions, setLoading }) {
+  return window.setTimeout(() => {
+    fetchHeaderSuggestions(request)
+      .then((next) => {
+        if (!cancelled()) setSuggestions(next);
+      })
+      .catch(() => {
+        if (!cancelled()) setSuggestions(EMPTY_SUGGESTIONS);
+      })
+      .finally(() => {
+        if (!cancelled()) setLoading(false);
+      });
+  }, DEBOUNCE_MS);
+}
+
+function fetchHeaderSuggestions({
+  text,
+  provinceId,
+  municipalityId,
+  additionalMunicipalityIds,
+  feedCurrencies,
+  feedSort,
+  storeSlug,
+  gestorUsername,
+}) {
+  const productRequest = fetchMarketplaceSearch({
+    provinceId,
+    municipalityId,
+    additionalMunicipalityIds,
+    currency: feedCurrencies,
+    sort: feedSort,
+    query: text,
+    limit: 8,
+    offset: 0,
+    storeSlug,
+    gestorUsername,
+  });
+  const storeRequest = storeSlug
+    ? Promise.resolve({ businesses: [] })
+    : fetchMarketplaceBusinesses({
+        provinceId,
+        municipalityId,
+        additionalMunicipalityIds,
+        currency: feedCurrencies,
+        query: text,
+        limit: 5,
+        offset: 0,
+      });
+  return Promise.all([productRequest, storeRequest]).then(([productsData, storesData]) => ({
+    products: productsData?.products ?? [],
+    stores: storesData?.businesses ?? [],
+  }));
+}
+
 function expandedFrame(anchor, origin) {
   const header = anchor?.closest("header");
   const row = header?.querySelector(":scope > div");
@@ -197,45 +251,10 @@ export default function BuyerHeaderSearch({
     }
     let cancelled = false;
     setLoading(true);
-    const timer = window.setTimeout(() => {
-      const productRequest = fetchMarketplaceSearch({
-        provinceId,
-        municipalityId,
-        additionalMunicipalityIds,
-        currency: feedCurrencies,
-        sort: feedSort,
-        query: text,
-        limit: 8,
-        offset: 0,
-        storeSlug,
-        gestorUsername,
-      });
-      const storeRequest = storeSlug
-        ? Promise.resolve({ businesses: [] })
-        : fetchMarketplaceBusinesses({
-            provinceId,
-            municipalityId,
-            additionalMunicipalityIds,
-            currency: feedCurrencies,
-            query: text,
-            limit: 5,
-            offset: 0,
-          });
-      Promise.all([productRequest, storeRequest])
-        .then(([productsData, storesData]) => {
-          if (cancelled) return;
-          setSuggestions({
-            products: productsData?.products ?? [],
-            stores: storesData?.businesses ?? [],
-          });
-        })
-        .catch(() => {
-          if (!cancelled) setSuggestions(EMPTY_SUGGESTIONS);
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    }, DEBOUNCE_MS);
+    const timer = scheduleHeaderSuggestions({
+      text, provinceId, municipalityId, additionalMunicipalityIds,
+      feedCurrencies, feedSort, storeSlug, gestorUsername,
+    }, { cancelled: () => cancelled, setSuggestions, setLoading });
     return () => {
       cancelled = true;
       window.clearTimeout(timer);

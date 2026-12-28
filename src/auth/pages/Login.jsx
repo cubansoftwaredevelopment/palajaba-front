@@ -24,6 +24,45 @@ const ACCOUNT_TYPES = [
   { id: 'customer', label: 'Cliente' },
 ]
 
+async function completeCustomerLogin(identifier, password, navigate) {
+  const data = await customerLogin(identifier.trim(), password)
+  setCustomerSession(data.access_token, data.customer)
+  requestAppReleasePromptOnLogin()
+  try {
+    const favoriteId = sessionStorage.getItem('pala_jaba_pending_favorite')
+    if (favoriteId) {
+      updateCustomerProfile(await addCustomerFavorite(data.access_token, favoriteId))
+      sessionStorage.removeItem('pala_jaba_pending_favorite')
+    }
+  } catch { /* account sign-in succeeds even if saving a favorite temporarily fails */ }
+  navigate(customerAccountPath(data.customer), { replace: true, state: { pane: 'marketplace' } })
+}
+
+async function completeStoreLogin(identifier, password, navigate) {
+  const normalizedIdentifier = identifier.trim()
+  const phoneDigits = normalizedIdentifier.replace(/\D/g, '')
+  const isPhone = /^[+\d()\s-]+$/.test(normalizedIdentifier) && [8, 10].includes(phoneDigits.length)
+  const payload = isPhone
+    ? { method: 'phone', phone: phoneDigits.slice(-8), password }
+    : { method: 'store_name', store_name: normalizedIdentifier, password }
+  const data = await sellerLogin(payload)
+  setSellerSession(data.access_token, data.seller)
+  requestAppReleasePromptOnLogin()
+  navigate('/tienda', { replace: true })
+}
+
+async function tryAdminLoginFallback(identifier, password, navigate) {
+  try {
+    const admin = await adminLogin(identifier.trim(), password)
+    setAdminToken(admin.access_token)
+    navigate('/admin/estadisticas', { replace: true })
+    return true
+  } catch {
+    // Las credenciales tampoco son de administrador.
+    return false
+  }
+}
+
 function guestCanOpen(path) {
   const pathname = path.split(/[?#]/)[0]
   if (pathname === '/cliente/registro' || pathname.startsWith('/cliente/registro/')) return true
@@ -51,40 +90,11 @@ export default function Login() {
     setLoading(true)
 
     try {
-      if (accountType === 'customer') {
-        const data = await customerLogin(identifier.trim(), password)
-        setCustomerSession(data.access_token, data.customer)
-        requestAppReleasePromptOnLogin()
-        try {
-          const favoriteId = sessionStorage.getItem('pala_jaba_pending_favorite')
-          if (favoriteId) {
-            updateCustomerProfile(await addCustomerFavorite(data.access_token, favoriteId))
-            sessionStorage.removeItem('pala_jaba_pending_favorite')
-          }
-        } catch { /* account sign-in succeeds even if saving a favorite temporarily fails */ }
-        navigate(customerAccountPath(data.customer), { replace: true, state: { pane: 'marketplace' } })
-      } else {
-        const normalizedIdentifier = identifier.trim()
-        const phoneDigits = normalizedIdentifier.replace(/\D/g, '')
-        const isPhone = /^[+\d()\s-]+$/.test(normalizedIdentifier) && [8, 10].includes(phoneDigits.length)
-        const payload = isPhone
-          ? { method: 'phone', phone: phoneDigits.slice(-8), password }
-          : { method: 'store_name', store_name: normalizedIdentifier, password }
-        const data = await sellerLogin(payload)
-        setSellerSession(data.access_token, data.seller)
-        requestAppReleasePromptOnLogin()
-        navigate('/tienda', { replace: true })
-      }
+      if (accountType === 'customer') await completeCustomerLogin(identifier, password, navigate)
+      else await completeStoreLogin(identifier, password, navigate)
     } catch (err) {
       if (accountType === 'store' && err instanceof ApiError && err.status === 401) {
-        try {
-          const admin = await adminLogin(identifier.trim(), password)
-          setAdminToken(admin.access_token)
-          navigate('/admin/estadisticas', { replace: true })
-          return
-        } catch {
-          // Las credenciales tampoco son de administrador.
-        }
+        if (await tryAdminLoginFallback(identifier, password, navigate)) return
       }
       showError(
         getUserFacingMessage(

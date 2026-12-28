@@ -10,21 +10,18 @@ export function formatChangePercent(changePercent) {
   })}%`
 }
 
-export function getTrendPresentation(comparison) {
-  if (!comparison?.comparison_available) {
-    return {
-      text: 'Sin datos previos',
-      textClass: 'text-brand-carmelita/70',
-      icon: null,
-      ariaLabel: 'Comparativa no disponible',
-      showPercent: false,
-    }
+function unavailableTrendPresentation() {
+  return {
+    text: 'Sin datos previos',
+    textClass: 'text-brand-carmelita/70',
+    icon: null,
+    ariaLabel: 'Comparativa no disponible',
+    showPercent: false,
   }
+}
 
-  const formatted = formatChangePercent(comparison.change_percent)
-  const label = comparison.comparison_label || 'vs periodo anterior'
-
-  if (comparison.direction === 'up') {
+function directionalTrendPresentation(direction, formatted, label) {
+  if (direction === 'up') {
     return {
       text: formatted,
       textClass: 'text-brand-green',
@@ -34,8 +31,7 @@ export function getTrendPresentation(comparison) {
       label,
     }
   }
-
-  if (comparison.direction === 'down') {
+  if (direction === 'down') {
     return {
       text: formatted,
       textClass: 'text-[#c0392b]',
@@ -45,7 +41,6 @@ export function getTrendPresentation(comparison) {
       label,
     }
   }
-
   return {
     text: formatted ?? '0,0%',
     textClass: 'text-brand-carmelita/80',
@@ -54,6 +49,13 @@ export function getTrendPresentation(comparison) {
     showPercent: true,
     label,
   }
+}
+
+export function getTrendPresentation(comparison) {
+  if (!comparison?.comparison_available) return unavailableTrendPresentation()
+  const formatted = formatChangePercent(comparison.change_percent)
+  const label = comparison.comparison_label || 'vs periodo anterior'
+  return directionalTrendPresentation(comparison.direction, formatted, label)
 }
 
 export function resolveComparisonForGranularity(chart, granularity) {

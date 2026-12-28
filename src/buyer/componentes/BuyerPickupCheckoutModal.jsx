@@ -25,6 +25,38 @@ import BuyerModalPortal from './BuyerModalPortal.jsx'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
 
+function pickupPaymentError(paymentMethod, shownCheckout, agreements) {
+  if (paymentMethod !== 'qvapay' && shownCheckout.whatsappOrdersEnabled === false) {
+    return 'Esta tienda solo acepta pagos por QvaPay.'
+  }
+  if (paymentMethod === 'qvapay' && !agreements.ready) {
+    return 'Acepta las condiciones de la tienda para pagar por QvaPay.'
+  }
+  return ''
+}
+
+function persistPickupDefaults(form) {
+  const defaults = getBuyerDeliveryDefaults()
+  saveBuyerDeliveryDefaults({
+    ...defaults,
+    recipient_name: form.recipient_name.trim(),
+    phone_primary: form.phone_primary,
+    phone_secondary: form.phone_secondary,
+  })
+}
+
+function pickupConfirmPayload(form, paymentMethod, agreements) {
+  return {
+    mode: 'pickup',
+    recipient_name: form.recipient_name.trim(),
+    phone_primary: form.phone_primary,
+    phone_secondary: form.phone_secondary,
+    payment_method: paymentMethod,
+    accepted_delivery_policy: agreements.delivery_policy,
+    accepted_terms: agreements.terms,
+  }
+}
+
 function WhatsAppIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -95,28 +127,11 @@ export default function BuyerPickupCheckoutModal({
       return
     }
 
-    const pickup = {
-      mode: 'pickup',
-      recipient_name: form.recipient_name.trim(),
-      phone_primary: form.phone_primary,
-      phone_secondary: form.phone_secondary,
-    }
+    persistPickupDefaults(form)
 
-    const defaults = getBuyerDeliveryDefaults()
-    saveBuyerDeliveryDefaults({
-      ...defaults,
-      recipient_name: form.recipient_name.trim(),
-      phone_primary: form.phone_primary,
-      phone_secondary: form.phone_secondary,
-    })
-
-    if (paymentMethod !== 'qvapay' && shownCheckout.whatsappOrdersEnabled === false) {
-      showError('Esta tienda solo acepta pagos por QvaPay.')
-      return
-    }
-
-    if (paymentMethod === 'qvapay' && !agreements.ready) {
-      showError('Acepta las condiciones de la tienda para pagar por QvaPay.')
+    const paymentError = pickupPaymentError(paymentMethod, shownCheckout, agreements)
+    if (paymentError) {
+      showError(paymentError)
       return
     }
 
@@ -124,12 +139,7 @@ export default function BuyerPickupCheckoutModal({
       onQvaPayRequired?.()
       return
     }
-    await onConfirm({
-      ...pickup,
-      payment_method: paymentMethod,
-      accepted_delivery_policy: agreements.delivery_policy,
-      accepted_terms: agreements.terms,
-    })
+    await onConfirm(pickupConfirmPayload(form, paymentMethod, agreements))
   }
 
   return (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
@@ -105,10 +105,6 @@ export default function CustomerNoticesPage({ active = true }) {
     if (notification) void handleMarkNotificationRead(notification)
   }, [handleMarkNotificationRead, paymentNotifications])
 
-  useEffect(() => {
-    if (!active) return
-    void loadPaymentNotifications({ silent: true })
-  }, [active, loadPaymentNotifications])
 
   return (
     <div className={`${sellerSectionGap} pt-14`}>

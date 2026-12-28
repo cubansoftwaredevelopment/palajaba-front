@@ -14,6 +14,41 @@ function businessAreaToLocation(area) {
   }
 }
 
+function applyStoreFallback(store, setters) {
+  const nextLocation = businessAreaToLocation(store.business_area)
+  if (!nextLocation) {
+    setters.setLocationError(true)
+    setters.setFallbackLocation(null)
+    return
+  }
+  setters.setFallbackLocation(nextLocation)
+}
+
+function resolveStoreFallbackLocation(storeSlug, setters) {
+  let cancelled = false
+  setters.setResolvingLocation(true)
+  setters.setLocationError(false)
+
+  fetchMarketplaceStore(storeSlug)
+    .then((store) => {
+      if (cancelled) return
+      applyStoreFallback(store, setters)
+    })
+    .catch(() => {
+      if (!cancelled) {
+        setters.setLocationError(true)
+        setters.setFallbackLocation(null)
+      }
+    })
+    .finally(() => {
+      if (!cancelled) setters.setResolvingLocation(false)
+    })
+
+  return () => {
+    cancelled = true
+  }
+}
+
 export function usePublicStoreLocation(storeSlug) {
   const sharedLocation = typeof window === 'undefined'
     ? null
@@ -26,35 +61,11 @@ export function usePublicStoreLocation(storeSlug) {
 
   useEffect(() => {
     if (buyerLocation) return undefined
-
-    let cancelled = false
-    setResolvingLocation(true)
-    setLocationError(false)
-
-    fetchMarketplaceStore(storeSlug)
-      .then((store) => {
-        if (cancelled) return
-        const nextLocation = businessAreaToLocation(store.business_area)
-        if (!nextLocation) {
-          setLocationError(true)
-          setFallbackLocation(null)
-          return
-        }
-        setFallbackLocation(nextLocation)
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLocationError(true)
-          setFallbackLocation(null)
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setResolvingLocation(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
+    return resolveStoreFallbackLocation(storeSlug, {
+      setFallbackLocation,
+      setResolvingLocation,
+      setLocationError,
+    })
   }, [buyerLocation, storeSlug])
 
   return {

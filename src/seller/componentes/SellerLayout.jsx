@@ -5,7 +5,7 @@ import { usePaneScroller } from '../../shared/componentes/usePaneScroller.js'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import SellerPageMotion from '../../motion/SellerPageMotion'
 import { SectionRefreshProvider } from '../../session/SectionRefresh'
-import { runSectionRefresh } from '../../session/sectionStore'
+import { readSection, runSectionRefresh } from '../../session/sectionStore'
 import { useSectionRefreshing, useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { useSectionRefresh } from '../../session/useSectionRefresh'
 import { usePullToRefresh } from '../../shared/componentes/usePullToRefresh.js'
@@ -78,6 +78,15 @@ const SCREEN_SECTION = {
   perfil: 'profile',
 }
 
+function panelOpenPane(id, catalogHoldRef, holdCatalog, scrollToPane) {
+  if (catalogHoldRef.current === 'wait') return
+  if (catalogHoldRef.current === 'lock' && id !== 'catalogo') {
+    holdCatalog()
+    return
+  }
+  scrollToPane(id)
+}
+
 const SCREEN_TITLE = {
   temas: 'Temas del catálogo',
   estadisticas: 'Estadísticas',
@@ -127,6 +136,38 @@ function SellerOffcanvas({ title, onBack, showBack = true, fill = false, refresh
   )
 }
 
+function applySellerLiveNotification(notification, { previousNotificationCountRef, setNotificationCount, setLiveToasts }) {
+  window.dispatchEvent(new CustomEvent(SELLER_LIVE_NOTIFICATION_EVENT, { detail: notification }))
+  if (!notification.read_at) {
+    setNotificationCount((count) => {
+      const next = count + 1
+      previousNotificationCountRef.current = next
+      return next
+    })
+  }
+  if (notification.kind === 'new_order' || notification.kind === 'qvapay_evidence_rejected') {
+    requestSellerOrdersRefresh()
+  }
+  setLiveToasts((current) => (
+    current.some((item) => item.id === notification.id)
+      ? current
+      : [sellerNoticeToast(notification), ...current]
+  ))
+}
+
+function applySellerLiveData(event, { previousNotificationCountRef, setNotificationCount, setPendingOrderCount }) {
+  if (Number.isFinite(Number(event.pending_order_count))) {
+    setPendingOrderCount(Number(event.pending_order_count))
+  }
+  if (Number.isFinite(Number(event.unread_count))) {
+    const next = Number(event.unread_count)
+    previousNotificationCountRef.current = next
+    setNotificationCount(next)
+  }
+  if (event.resources?.includes('orders')) requestSellerOrdersRefresh()
+  if (event.resources?.includes('products')) requestSellerProductsRefresh()
+}
+
 function sellerNoticeToast(notification) {
   const fromAdmin = Boolean(notification.from_admin)
   return {
@@ -145,7 +186,8 @@ export default function SellerLayout() {
   const location = useLocation()
   const reducedMotion = useReducedMotion()
   const { snapshot: shellSnapshot, commit: commitShell } = useSectionSnapshot('seller', 'shell')
-  const { snapshot: catalogSnapshot } = useSectionSnapshot('seller', 'catalog')
+  const { snapshot: catalogSnapshot, commit: commitCatalog } = useSectionSnapshot('seller', 'catalog')
+  const [sectionsReady, setSectionsReady] = useState(() => Boolean(catalogSnapshot))
   const rememberedProfile = shellSnapshot?.data?.profile ?? getSellerProfile()
   const [profile, setProfile] = useState(rememberedProfile)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
@@ -283,14 +325,8 @@ export default function SellerLayout() {
   const panelValue = useMemo(() => ({
     profile,
     refreshProfile,
-    openPane: (id) => {
-      if (catalogHoldRef.current === 'wait') return
-      if (catalogHoldRef.current === 'lock' && id !== 'catalogo') {
-        holdCatalog()
-        return
-      }
-      scrollToPane(id)
-    },
+    sectionsReady,
+    openPane: (id) => panelOpenPane(id, catalogHoldRef, holdCatalog, scrollToPane),
     openOrders,
     openScreen,
     closeScreen,
@@ -307,6 +343,7 @@ export default function SellerLayout() {
   }), [
     profile,
     refreshProfile,
+    sectionsReady,
     scrollToPane,
     openOrders,
     openScreen,
@@ -370,15 +407,23 @@ export default function SellerLayout() {
         const pending = Number(cached.sections.pedidos?.data?.pending_count)
         if (Number.isFinite(pending)) setPendingOrderCount(pending)
       }
+      if (!cancelled) setSectionsReady(true)
       try {
         await refreshProfile()
       } catch {
         // The shell remains navigable while the profile request is unavailable.
       }
+      if (cancelled || readSection('seller', 'catalog')?.data) return
+      try {
+        const catalog = await fetchSellerCatalog(token)
+        if (!cancelled) commitCatalog(catalog)
+      } catch {
+        if (!cancelled) setProductCount((current) => (current == null ? 0 : current))
+      }
     }
     void loadShell()
     return () => { cancelled = true }
-  }, [refreshProfile])
+  }, [commitCatalog, refreshProfile])
 
   useEffect(() => {
     if (!profile) return
@@ -394,35 +439,19 @@ export default function SellerLayout() {
       void refreshUnreadCount()
     }
     const stopEvents = token
-      ? connectSellerEvents(token, (notification) => {
-          window.dispatchEvent(new CustomEvent(SELLER_LIVE_NOTIFICATION_EVENT, { detail: notification }))
-          if (!notification.read_at) {
-            setNotificationCount((count) => {
-              const next = count + 1
-              previousNotificationCountRef.current = next
-              return next
-            })
-          }
-          if (notification.kind === 'new_order' || notification.kind === 'qvapay_evidence_rejected') {
-            requestSellerOrdersRefresh()
-          }
-          setLiveToasts((current) => (
-            current.some((item) => item.id === notification.id)
-              ? current
-              : [sellerNoticeToast(notification), ...current]
-          ))
-        }, (event) => {
-          if (Number.isFinite(Number(event.pending_order_count))) {
-            setPendingOrderCount(Number(event.pending_order_count))
-          }
-          if (Number.isFinite(Number(event.unread_count))) {
-            const next = Number(event.unread_count)
-            previousNotificationCountRef.current = next
-            setNotificationCount(next)
-          }
-          if (event.resources?.includes('orders')) requestSellerOrdersRefresh()
-          if (event.resources?.includes('products')) requestSellerProductsRefresh()
-        })
+      ? connectSellerEvents(
+        token,
+        (notification) => applySellerLiveNotification(notification, {
+          previousNotificationCountRef,
+          setNotificationCount,
+          setLiveToasts,
+        }),
+        (event) => applySellerLiveData(event, {
+          previousNotificationCountRef,
+          setNotificationCount,
+          setPendingOrderCount,
+        }),
+      )
       : () => {}
 
     return () => {
@@ -437,25 +466,24 @@ export default function SellerLayout() {
 
   useEffect(() => {
     if (!profile?.profile_completed || onCompletePage) return undefined
+    const token = getSellerToken()
+    if (!token) return undefined
     let cancelled = false
-    async function loadCount() {
+    async function refreshCount() {
+      if (settledId === 'catalogo') return
       try {
-        const catalog = await fetchSellerCatalog(getSellerToken())
-        if (!cancelled) setProductCount(Number(catalog?.total_products) || 0)
+        const catalog = await fetchSellerCatalog(token)
+        if (!cancelled) commitCatalog(catalog)
       } catch {
         if (!cancelled) setProductCount((current) => (current == null ? 0 : current))
       }
     }
-    void loadCount()
-    function onRefresh() {
-      void loadCount()
-    }
-    window.addEventListener(SELLER_PRODUCTS_REFRESH_EVENT, onRefresh)
+    window.addEventListener(SELLER_PRODUCTS_REFRESH_EVENT, refreshCount)
     return () => {
       cancelled = true
-      window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, onRefresh)
+      window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, refreshCount)
     }
-  }, [onCompletePage, profile?.profile_completed])
+  }, [commitCatalog, onCompletePage, profile?.profile_completed, settledId])
 
   useEffect(() => {
     if (needsProducts) {

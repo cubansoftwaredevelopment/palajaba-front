@@ -15,11 +15,57 @@ import { mapControlButtonClass, mapControlLayout } from '../../map/componentes/m
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 
+function placeOrderMapMarker(map, lat, lng, refs) {
+  refs.selectedLocationRef.current = { lat, lng }
+  if (refs.markerRef.current) {
+    refs.markerRef.current.setLngLat([lng, lat])
+  } else {
+    const marker = addSellerMapPin(map, lat, lng, { draggable: true })
+    marker.on('dragend', () => {
+      refs.userMovedRef.current = true
+      const next = marker.getLngLat()
+      refs.selectedLocationRef.current = { lat: next.lat, lng: next.lng }
+      refs.onChangeRef.current({ lat: next.lat, lng: next.lng })
+    })
+    refs.markerRef.current = marker
+  }
+  bounceMapPin(refs.markerRef.current)
+  refs.onChangeRef.current({ lat, lng })
+}
+
+function attachOrderMap(map, refs) {
+  map.on('click', (event) => {
+    refs.userMovedRef.current = true
+    placeOrderMapMarker(map, event.lngLat.lat, event.lngLat.lng, refs)
+  })
+
+  refs.mapInstanceRef.current = map
+  refs.setMapApi(map)
+  if (refs.selectedLocationRef.current) {
+    const { lat, lng } = refs.selectedLocationRef.current
+    map.jumpTo({ center: [lng, lat], zoom: SELLER_MAP_LOCATION_ZOOM })
+    placeOrderMapMarker(map, lat, lng, refs)
+  }
+  const resizeId = window.setTimeout(() => map.resize(), 80)
+  const resizeLateId = window.setTimeout(() => map.resize(), 320)
+  const observer = new ResizeObserver(() => map.resize())
+  observer.observe(refs.mapRef.current)
+
+  return () => {
+    observer.disconnect()
+    window.clearTimeout(resizeId)
+    window.clearTimeout(resizeLateId)
+    refs.setMapApi(null)
+    map.remove()
+    refs.mapInstanceRef.current = null
+    refs.markerRef.current = null
+  }
+}
+
 function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heightClass = 'h-64' }) {
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
   const markerRef = useRef(null)
-  const placeMarkerRef = useRef(null)
   const selectedLocationRef = useRef(null)
   const userMovedRef = useRef(false)
   const onChangeRef = useRef(onChange)
@@ -47,57 +93,16 @@ function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heig
         return
       }
       setGraphics(true)
-      detach = attachMap(map)
+      detach = attachOrderMap(map, {
+        mapRef,
+        mapInstanceRef,
+        markerRef,
+        selectedLocationRef,
+        userMovedRef,
+        onChangeRef,
+        setMapApi,
+      })
     })
-
-    function attachMap(map) {
-    function placeMarker(lat, lng) {
-      selectedLocationRef.current = { lat, lng }
-      if (markerRef.current) {
-        markerRef.current.setLngLat([lng, lat])
-      } else {
-        const marker = addSellerMapPin(map, lat, lng, { draggable: true })
-        marker.on('dragend', () => {
-          userMovedRef.current = true
-          const next = marker.getLngLat()
-          selectedLocationRef.current = { lat: next.lat, lng: next.lng }
-          onChangeRef.current({ lat: next.lat, lng: next.lng })
-        })
-        markerRef.current = marker
-      }
-      bounceMapPin(markerRef.current)
-      onChangeRef.current({ lat, lng })
-    }
-
-    map.on('click', (event) => {
-      userMovedRef.current = true
-      placeMarker(event.lngLat.lat, event.lngLat.lng)
-    })
-
-    mapInstanceRef.current = map
-    setMapApi(map)
-    placeMarkerRef.current = placeMarker
-    if (selectedLocationRef.current) {
-      const { lat, lng } = selectedLocationRef.current
-      map.jumpTo({ center: [lng, lat], zoom: SELLER_MAP_LOCATION_ZOOM })
-      placeMarker(lat, lng)
-    }
-    const resizeId = window.setTimeout(() => map.resize(), 80)
-    const resizeLateId = window.setTimeout(() => map.resize(), 320)
-    const observer = new ResizeObserver(() => map.resize())
-    observer.observe(mapRef.current)
-
-    return () => {
-      observer.disconnect()
-      window.clearTimeout(resizeId)
-      window.clearTimeout(resizeLateId)
-      setMapApi(null)
-      map.remove()
-      mapInstanceRef.current = null
-      markerRef.current = null
-      placeMarkerRef.current = null
-    }
-    }
 
     return () => {
       cancelOpen()
@@ -112,20 +117,29 @@ function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heig
     if (!map || userMovedRef.current || lat == null || lng == null) return
 
     map.jumpTo({ center: [lng, lat], zoom: SELLER_MAP_LOCATION_ZOOM })
-    placeMarkerRef.current?.(lat, lng)
+    placeOrderMapMarker(map, lat, lng, {
+      markerRef,
+      selectedLocationRef,
+      userMovedRef,
+      onChangeRef,
+    })
   }, [initialCoords?.lat, initialCoords?.lng])
 
   async function useCurrentLocation() {
     const map = mapInstanceRef.current
-    const placeMarker = placeMarkerRef.current
-    if (!map || !placeMarker) return
+    if (!map) return
 
     setLocating(true)
     setLocateError('')
     try {
       const { lat, lng } = await getCurrentMapPosition()
       userMovedRef.current = true
-      placeMarker(lat, lng)
+      placeOrderMapMarker(map, lat, lng, {
+        markerRef,
+        selectedLocationRef,
+        userMovedRef,
+        onChangeRef,
+      })
       flyMapToLocation(map, { lat, lng, zoom: SELLER_MAP_LOCATION_ZOOM })
     } catch (error) {
       setLocateError(getUserFacingMessage(error, 'No se pudo obtener tu ubicación.'))

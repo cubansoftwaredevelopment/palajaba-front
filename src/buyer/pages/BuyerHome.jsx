@@ -55,6 +55,60 @@ import { readMatchingSnapshot, useSectionSnapshot } from "../../session/useSecti
 
 const FEED_PAGE_SIZE = 20;
 
+function beginFeedLoad({ append, loadingMoreRef, setLoadingMore, setLoading, setLoadError }) {
+  if (append) {
+    if (loadingMoreRef.current) return false;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    return true;
+  }
+  setLoading(true);
+  setLoadError(null);
+  return true;
+}
+
+function mergeMarketplaceFeed(current, data, append) {
+  if (!append || !current) return data;
+  const seen = new Set((current.products || []).map((product) => product.id));
+  return {
+    ...data,
+    products: [
+      ...(current.products || []),
+      ...(data.products || []).filter((product) => !seen.has(product.id)),
+    ],
+  };
+}
+
+function applyFeedPage({ data, append, preview, feedChip, commit, placeQuery, setFeed }) {
+  let nextFeed = data;
+  setFeed((current) => {
+    nextFeed = mergeMarketplaceFeed(current, data, append);
+    return nextFeed;
+  });
+  if (!preview && feedChip.kind !== "category") commit(nextFeed, placeQuery);
+  if (!append) markFrontendReady();
+}
+
+function applyFeedError({ err, append, setLoadError, setFeed }) {
+  if (append) return;
+  setLoadError(resolveUserFacingError(err, {
+    contextTitle: `No se pudo cargar el ${MARKETPLACE_LABEL.toLowerCase()}`,
+    fallbackMessage: "No pudimos mostrar los productos de tu zona. Inténtalo de nuevo.",
+  }));
+  setFeed(null);
+  markFrontendReady();
+}
+
+function finishFeedLoad({ deadline, append, loadingMoreRef, setLoadingMore, setLoading }) {
+  deadline?.cancel();
+  if (append) {
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    return;
+  }
+  setLoading(false);
+}
+
 function feedReadyDeadline(ms) {
   let timer = 0;
   const promise = new Promise((_, reject) => {
@@ -70,6 +124,36 @@ function feedReadyDeadline(ms) {
   };
 }
 const SEARCH_PAGE_SIZE = 20;
+
+function mergeSearchResults(current, data, append) {
+  if (!append || !current) return data;
+  const seen = new Set(current.products.map((item) => item.id));
+  const nextProducts = data.products.filter((item) => !seen.has(item.id));
+  return {
+    ...data,
+    products: [...current.products, ...nextProducts],
+  };
+}
+
+function beginCategorySearch({ append, setSearchLoadingMore, setSearchLoading, setSearchError }) {
+  if (append) {
+    setSearchLoadingMore(true);
+    return;
+  }
+  setSearchLoading(true);
+  setSearchError(null);
+}
+
+function applyCategorySearchError(err, append, setSearchResults, setSearchError) {
+  if (append) return;
+  setSearchResults(null);
+  setSearchError(
+    resolveUserFacingError(err, {
+      contextTitle: "No se pudo completar la búsqueda",
+      fallbackMessage: "No pudimos buscar productos en este momento. Inténtalo de nuevo.",
+    }),
+  );
+}
 
 function readPreviewLocation() {
   if (typeof window === "undefined") return null;
@@ -376,15 +460,7 @@ function BuyerHomeContent({ preview = null }) {
 
   const loadFeed = useCallback(
     async ({ offset = 0, append = false } = {}) => {
-      if (append) {
-        if (loadingMoreRef.current) return;
-        loadingMoreRef.current = true;
-        setLoadingMore(true);
-      } else {
-        setLoading(true);
-        setLoadError(null);
-      }
-
+      if (!beginFeedLoad({ append, loadingMoreRef, setLoadingMore, setLoading, setLoadError })) return;
       const deadline = append ? null : feedReadyDeadline(FRONTEND_READY_FALLBACK_MS);
       const feedPromise = fetchMarketplaceFeed({
         provinceId: location.province.id,
@@ -397,46 +473,13 @@ function BuyerHomeContent({ preview = null }) {
         globalCategoryId: feedChip.kind === "category" ? feedChip.id : undefined,
       });
       if (deadline) feedPromise.catch(() => {});
-
       try {
-        const data = deadline
-          ? await Promise.race([feedPromise, deadline.promise])
-          : await feedPromise;
-        let nextFeed = data;
-        setFeed((current) => {
-          if (!append || !current) return data;
-          const seen = new Set((current.products || []).map((product) => product.id));
-          nextFeed = {
-            ...data,
-            products: [
-              ...(current.products || []),
-              ...(data.products || []).filter((product) => !seen.has(product.id)),
-            ],
-          };
-          return nextFeed;
-        });
-        if (!preview && feedChip.kind !== "category") commit(nextFeed, placeQuery);
-        if (!append) markFrontendReady();
+        const data = deadline ? await Promise.race([feedPromise, deadline.promise]) : await feedPromise;
+        applyFeedPage({ data, append, preview, feedChip, commit, placeQuery, setFeed });
       } catch (err) {
-        if (!append) {
-          setLoadError(
-            resolveUserFacingError(err, {
-              contextTitle: `No se pudo cargar el ${MARKETPLACE_LABEL.toLowerCase()}`,
-              fallbackMessage:
-                "No pudimos mostrar los productos de tu zona. Inténtalo de nuevo.",
-            }),
-          );
-          setFeed(null);
-          markFrontendReady();
-        }
+        applyFeedError({ err, append, setLoadError, setFeed });
       } finally {
-        deadline?.cancel();
-        if (append) {
-          loadingMoreRef.current = false;
-          setLoadingMore(false);
-        } else {
-          setLoading(false);
-        }
+        finishFeedLoad({ deadline, append, loadingMoreRef, setLoadingMore, setLoading });
       }
     },
     [additionalMunicipalityIds, commit, feedChip.id, feedChip.kind, feedCurrencies, feedSort, location.municipality.id, location.province.id, preview],
@@ -477,12 +520,7 @@ function BuyerHomeContent({ preview = null }) {
         return;
       }
 
-      if (append) {
-        setSearchLoadingMore(true);
-      } else {
-        setSearchLoading(true);
-        setSearchError(null);
-      }
+      beginCategorySearch({ append, setSearchLoadingMore, setSearchLoading, setSearchError });
 
       try {
         const data = await fetchMarketplaceSearch({
@@ -497,41 +535,15 @@ function BuyerHomeContent({ preview = null }) {
           offset,
         });
 
-        setSearchResults((current) => {
-          if (!append || !current) return data;
-          const seen = new Set(current.products.map((item) => item.id));
-          const nextProducts = data.products.filter(
-            (item) => !seen.has(item.id),
-          );
-          return {
-            ...data,
-            products: [...current.products, ...nextProducts],
-          };
-        });
+        setSearchResults((current) => mergeSearchResults(current, data, append));
       } catch (err) {
-        if (!append) {
-          setSearchResults(null);
-          setSearchError(
-            resolveUserFacingError(err, {
-              contextTitle: "No se pudo completar la búsqueda",
-              fallbackMessage:
-                "No pudimos buscar productos en este momento. Inténtalo de nuevo.",
-            }),
-          );
-        }
+        applyCategorySearchError(err, append, setSearchResults, setSearchError);
       } finally {
         setSearchLoading(false);
         setSearchLoadingMore(false);
       }
     },
-    [
-      additionalMunicipalityIds,
-      feedCurrencies,
-      feedSort,
-      location.municipality.id,
-      location.province.id,
-      searchCategoryId,
-    ],
+    [additionalMunicipalityIds, feedCurrencies, feedSort, location.municipality.id, location.province.id, searchCategoryId],
   );
 
   const severalMunicipalities = municipalityIds.length > 1;

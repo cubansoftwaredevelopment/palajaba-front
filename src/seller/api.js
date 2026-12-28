@@ -1,23 +1,10 @@
 import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { ApiError, assertOnlineForUncachedRequest, getApiBase, parseApiErrorDetail, request } from '../api/client.js'
-import { getSellerProfile, getSellerToken, updateSellerProfileCache } from './utils/sellerAuth.js'
+import { getSellerProfile, getSellerToken } from './utils/sellerAuth.js'
+import { patchCachedSellerOrders, patchSellerProfileCache } from './utils/sellerLocalCache.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
 import { commitSection, readSection } from '../session/sectionStore.js'
-
-async function patchLocalSellerProfile(patch) {
-  const profile = { ...(getSellerProfile() || {}), ...patch }
-  updateSellerProfileCache(profile)
-  await rememberRead('/api/auth/me', profile, accountCacheScopeFromToken(getSellerToken()))
-  const accountId = accountIdFromToken(getSellerToken())
-  const record = await readAccount('seller', accountId)
-  if (accountId) {
-    record.sections = { ...(record?.sections || {}), perfil: { ...(record?.sections?.perfil || {}), data: { ...(record?.sections?.perfil?.data || {}), ...profile } } }
-    if (patch.store_banners) record.sections.banners = { ...(record.sections.banners || {}), data: patch.store_banners }
-    await writeAccount('seller', accountId, record.sections)
-  }
-  return profile
-}
 
 async function patchLocalGestores(token, change) {
   const accountId = accountIdFromToken(token)
@@ -64,30 +51,6 @@ async function cachedSellerGestorValue(token, path, key) {
   return snapshot[key]
 }
 
-async function patchLocalOrders(token, change) {
-  const paths = [
-    '/api/auth/me/orders?offset=0&limit=15',
-    '/api/auth/me/orders?offset=0&limit=25',
-  ]
-  const scope = accountCacheScopeFromToken(token || getSellerToken())
-  const pages = await Promise.all(paths.map((path) => cachedRead(path, scope)))
-  let updatedPage = null
-  for (let index = 0; index < pages.length; index += 1) {
-    if (!pages[index]?.items) continue
-    const nextPage = change(pages[index])
-    await rememberRead(paths[index], nextPage, scope)
-    if (index === 1 || !updatedPage) updatedPage = nextPage
-  }
-  const accountId = accountIdFromToken(token)
-  const record = await readAccount('seller', accountId)
-  const localPage = record?.sections?.pedidos?.data?.items ? record.sections.pedidos.data : updatedPage
-  if (accountId && localPage?.items) {
-    record.sections = { ...(record?.sections || {}), pedidos: { ...(record?.sections?.pedidos || {}), data: change(localPage) } }
-    await writeAccount('seller', accountId, record.sections)
-  }
-  return updatedPage
-}
-
 export function updateSellerStoreBanner(token, bannerId, isActive) {
   return request(`/api/auth/me/store-banners/${encodeURIComponent(bannerId)}`, {
     method: "PATCH",
@@ -99,7 +62,7 @@ export function updateSellerStoreBanner(token, bannerId, isActive) {
   }).then(async (result) => {
     if (!result?.queuedOffline) return result
     const profile = getSellerProfile() || {}
-    return patchLocalSellerProfile({ store_banners: (profile.store_banners || []).map((banner) => banner.id === bannerId ? { ...banner, is_active: isActive } : banner) }).then((updated) => ({ ...updated, queuedOffline: true }))
+    return patchSellerProfileCache(token, { store_banners: (profile.store_banners || []).map((banner) => banner.id === bannerId ? { ...banner, is_active: isActive } : banner) }).then((updated) => ({ ...updated, queuedOffline: true }))
   })
 }
 
@@ -113,7 +76,7 @@ export function deleteSellerStoreBanner(token, bannerId) {
   }).then(async (result) => {
     if (!result?.queuedOffline) return result
     const profile = getSellerProfile() || {}
-    const updated = await patchLocalSellerProfile({ store_banners: (profile.store_banners || []).filter((banner) => banner.id !== bannerId) })
+    const updated = await patchSellerProfileCache(token, { store_banners: (profile.store_banners || []).filter((banner) => banner.id !== bannerId) })
     return { ...updated, queuedOffline: true }
   })
 }
@@ -139,7 +102,7 @@ export async function uploadSellerStoreBanner(token, file) {
   });
   if (!result?.queuedOffline) return result
   const profile = getSellerProfile() || {}
-  const updated = await patchLocalSellerProfile({ store_banners: [...(profile.store_banners || []), { id: localId, image_url: previewUrl, is_active: true, queuedOffline: true }] })
+  const updated = await patchSellerProfileCache(token, { store_banners: [...(profile.store_banners || []), { id: localId, image_url: previewUrl, is_active: true, queuedOffline: true }] })
   return { ...updated, queuedOffline: true }
 }
 
@@ -221,7 +184,7 @@ export function createSellerManualOrder(token, payload) {
       delivery: payload.delivery || null, created_at: new Date().toISOString(), completed_at: new Date().toISOString(),
       offline_pending: true,
     }
-    await patchLocalOrders(token, (page) => ({ ...page, items: [order, ...page.items], total: (page.total || page.items.length) + 1 }))
+    await patchCachedSellerOrders(token, (page) => ({ ...page, items: [order, ...page.items], total: (page.total || page.items.length) + 1 }))
     return { ...result, localOrder: order }
   })
 }
@@ -237,7 +200,7 @@ export function updateSellerOrder(token, orderId, payload) {
   }).then(async (result) => {
     if (!result?.queuedOffline) return result
     let updated
-    await patchLocalOrders(token, (page) => ({ ...page, items: page.items.map((item) => {
+    await patchCachedSellerOrders(token, (page) => ({ ...page, items: page.items.map((item) => {
       if (item.id !== orderId) return item
       updated = { ...item, ...payload, updated_at: new Date().toISOString(), offline_pending: true }
       return updated
@@ -257,7 +220,7 @@ export function deleteSellerOrder(token, orderId) {
     if (!result?.queuedOffline) return result
     let pendingOrder = null
     const queuedAt = new Date().toISOString()
-    await patchLocalOrders(token, (page) => ({
+    await patchCachedSellerOrders(token, (page) => ({
       ...page,
       items: page.items.map((item) => {
         if (String(item.id) !== String(orderId)) return item
@@ -279,32 +242,9 @@ export async function downloadSellerOrderInvoice(
   orderId,
   type = "store",
 ) {
-  assertOnlineForUncachedRequest()
-  const response = await fetch(
-    `${getApiBase()}/api/auth/me/orders/${encodeURIComponent(orderId)}/invoice.pdf?type=${encodeURIComponent(type)}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  );
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    const parsed = parseApiErrorDetail(data.detail);
-    throw new ApiError(parsed.message, {
-      code: parsed.code,
-      data: parsed.data,
-    });
-  }
-
-  const blob = await response.blob();
-  const disposition = response.headers.get("Content-Disposition") ?? "";
-  const match = disposition.match(/filename="([^"]+)"/);
-  const filename =
-    match?.[1] ?? `pedido-${orderId.slice(-6).toUpperCase()}-${type}.pdf`;
-
-  await downloadBlob(blob, filename, "application/pdf");
+  const path = `/api/auth/me/orders/${encodeURIComponent(orderId)}/invoice.pdf?type=${encodeURIComponent(type)}`
+  const fallbackName = `pedido-${orderId.slice(-6).toUpperCase()}-${type}.pdf`
+  await downloadAuthorizedPdf(token, path, fallbackName)
 }
 
 async function downloadAuthorizedPdf(token, path, fallbackName) {

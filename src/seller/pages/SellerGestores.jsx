@@ -94,6 +94,73 @@ function writeSetupStep(profile, step) {
   }
 }
 
+function checkoutIdsFromResponse(checkoutPhones) {
+  return Array.isArray(checkoutPhones?.gestor_ids) ? checkoutPhones.gestor_ids.map(String) : []
+}
+
+function applyLoadedGestores(result, profile, setters) {
+  const { list, access, networkProducts, checkoutPhones } = result
+  const derived = deriveSelectionFromAccess(access, networkProducts)
+  const ids = checkoutIdsFromResponse(checkoutPhones)
+  const includeStore = checkoutPhones?.include_store_phone !== false
+  setters.setGestores(list)
+  setters.setProducts(networkProducts)
+  setters.setSavedAccess(access)
+  setters.setAccessMode(derived.mode)
+  setters.setSelectedIds(derived.selectedIds)
+  setters.setSavedCheckoutIds(ids)
+  setters.setCheckoutIds(ids)
+  setters.setSavedIncludeStorePhone(includeStore)
+  setters.setIncludeStorePhone(includeStore)
+  const nextSetup = list.length === 0 ? 'step1' : readSetupStep(profile, list.length)
+  setters.setFirstSetup((current) => (current === 'step2' ? 'step2' : nextSetup))
+  if (nextSetup === 'step2') {
+    setters.setSetupUsername((current) => current || list[0]?.username || '')
+  }
+  setters.commit({
+    list,
+    products: networkProducts,
+    access,
+    checkoutIds: ids,
+    includeStore,
+  })
+}
+
+function resetGestoresAfterLoadError(setters) {
+  setters.setGestores([])
+  setters.setProducts([])
+  setters.setSavedCheckoutIds([])
+  setters.setCheckoutIds([])
+  setters.setSavedIncludeStorePhone(true)
+  setters.setIncludeStorePhone(true)
+  setters.setError(getUserFacingMessage(setters.err, 'No pudimos cargar tus gestores. Inténtalo de nuevo.'))
+}
+
+function applyFinishedSetupAccess(updatedAccess, networkProducts, setters) {
+  setters.setSavedAccess(updatedAccess)
+  setters.setProducts(networkProducts)
+  const derived = deriveSelectionFromAccess(updatedAccess, networkProducts)
+  setters.setAccessMode(derived.mode)
+  setters.setSelectedIds(derived.selectedIds)
+}
+
+function applyFinishedSetupPhones(updatedPhones, setters) {
+  const ids = checkoutIdsFromResponse(updatedPhones)
+  const includeStore = updatedPhones?.include_store_phone !== false
+  setters.setSavedCheckoutIds(ids)
+  setters.setCheckoutIds(ids)
+  setters.setSavedIncludeStorePhone(includeStore)
+  setters.setIncludeStorePhone(includeStore)
+}
+
+function finishedSetupMessage(queuedOffline, setupUsername) {
+  if (queuedOffline) {
+    return 'La red y los teléfonos se guardaron en este dispositivo. Se enviarán cuando vuelva la conexión.'
+  }
+  if (setupUsername) return `Gestor «${setupUsername}» creado. La red y el teléfono ya están listos.`
+  return 'La red y el teléfono ya están listos.'
+}
+
 function SetupStepBar({ step }) {
   const items = [
     { id: 1, label: 'Gestor' },
@@ -192,6 +259,11 @@ export default function SellerGestores() {
   const loadAll = useCallback(async () => {
     setLoading((current) => current && !cached)
     setError('')
+    const setters = {
+      setGestores, setProducts, setSavedAccess, setAccessMode, setSelectedIds,
+      setSavedCheckoutIds, setCheckoutIds, setSavedIncludeStorePhone, setIncludeStorePhone,
+      setFirstSetup, setSetupUsername, setError, commit,
+    }
     try {
       const token = getSellerToken()
       const [list, access, networkProducts, checkoutPhones] = await Promise.all([
@@ -200,40 +272,9 @@ export default function SellerGestores() {
         fetchSellerGestorNetworkProducts(token),
         fetchSellerGestorCheckoutPhones(token),
       ])
-      setGestores(list)
-      setProducts(networkProducts)
-      setSavedAccess(access)
-      const derived = deriveSelectionFromAccess(access, networkProducts)
-      setAccessMode(derived.mode)
-      setSelectedIds(derived.selectedIds)
-      const ids = Array.isArray(checkoutPhones?.gestor_ids)
-        ? checkoutPhones.gestor_ids.map(String)
-        : []
-      const includeStore = checkoutPhones?.include_store_phone !== false
-      setSavedCheckoutIds(ids)
-      setCheckoutIds(ids)
-      setSavedIncludeStorePhone(includeStore)
-      setIncludeStorePhone(includeStore)
-      const nextSetup = list.length === 0 ? 'step1' : readSetupStep(profile, list.length)
-      setFirstSetup((current) => (current === 'step2' ? 'step2' : nextSetup))
-      if (nextSetup === 'step2') {
-        setSetupUsername((current) => current || list[0]?.username || '')
-      }
-      commit({
-        list,
-        products: networkProducts,
-        access,
-        checkoutIds: ids,
-        includeStore,
-      })
+      applyLoadedGestores({ list, access, networkProducts, checkoutPhones }, profile, setters)
     } catch (err) {
-      setGestores([])
-      setProducts([])
-      setSavedCheckoutIds([])
-      setCheckoutIds([])
-      setSavedIncludeStorePhone(true)
-      setIncludeStorePhone(true)
-      setError(getUserFacingMessage(err, 'No pudimos cargar tus gestores. Inténtalo de nuevo.'))
+      resetGestoresAfterLoadError({ ...setters, err })
     } finally {
       setLoading(false)
     }
@@ -481,32 +522,23 @@ export default function SellerGestores() {
       const token = getSellerToken()
       const accessPayload = buildCatalogAccessPayload(accessMode, selectedIds)
       const updatedAccess = await updateSellerGestorCatalogAccess(token, accessPayload)
-      setSavedAccess(updatedAccess)
       const networkProducts = updatedAccess?.queuedOffline
         ? products
         : await fetchSellerGestorNetworkProducts(token)
-      setProducts(networkProducts)
-      const derived = deriveSelectionFromAccess(updatedAccess, networkProducts)
-      setAccessMode(derived.mode)
-      setSelectedIds(derived.selectedIds)
+      applyFinishedSetupAccess(updatedAccess, networkProducts, {
+        setSavedAccess, setProducts, setAccessMode, setSelectedIds,
+      })
       const updatedPhones = await updateSellerGestorCheckoutPhones(
         token,
         buildCheckoutPhonesPayload(checkoutIds, includeStorePhone),
       )
-      const ids = Array.isArray(updatedPhones?.gestor_ids) ? updatedPhones.gestor_ids.map(String) : []
-      const includeStore = updatedPhones?.include_store_phone !== false
-      setSavedCheckoutIds(ids)
-      setCheckoutIds(ids)
-      setSavedIncludeStorePhone(includeStore)
-      setIncludeStorePhone(includeStore)
+      applyFinishedSetupPhones(updatedPhones, {
+        setSavedCheckoutIds, setCheckoutIds, setSavedIncludeStorePhone, setIncludeStorePhone,
+      })
       writeSetupStep(profile, 'done')
       setFirstSetup('done')
       const queuedOffline = updatedAccess?.queuedOffline || updatedPhones?.queuedOffline
-      setSuccessMessage(queuedOffline
-        ? 'La red y los teléfonos se guardaron en este dispositivo. Se enviarán cuando vuelva la conexión.'
-        : setupUsername
-          ? `Gestor «${setupUsername}» creado. La red y el teléfono ya están listos.`
-          : 'La red y el teléfono ya están listos.')
+      setSuccessMessage(finishedSetupMessage(queuedOffline, setupUsername))
     } catch (err) {
       setSetupError(getUserFacingMessage(err, 'No pudimos guardar la red. Inténtalo de nuevo.'))
     } finally {

@@ -89,6 +89,48 @@ function initialNotificationPermission() {
   return 'prompt'
 }
 
+async function refreshDevicePermissions(session) {
+  const [nextNotifications, nextLocation] = await Promise.all([
+    readNotificationPermission(),
+    readLocationPermission(),
+  ])
+  if (session.cancel) return
+  if (session.notificationsRef.current !== 'granted' && nextNotifications === 'granted') {
+    void session.onGrantedRef.current?.()
+  }
+  session.notificationsRef.current = nextNotifications
+  session.setNotifications(nextNotifications)
+  session.setLocation(nextLocation)
+}
+
+function watchDevicePermissionStatus(session, status, apply) {
+  const onChange = () => apply(status.state === 'granted' || status.state === 'denied' ? status.state : 'prompt')
+  status.addEventListener('change', onChange)
+  session.cleanups.push(() => status.removeEventListener('change', onChange))
+}
+
+function bindDevicePermissionWatch(refs) {
+  const session = { ...refs, cancel: false, cleanups: [] }
+  refreshDevicePermissions(session)
+  if (!isInNativeApp() && navigator.permissions?.query) {
+    navigator.permissions.query({ name: 'notifications' }).then((status) => {
+      if (!session.cancel) watchDevicePermissionStatus(session, status, session.setNotifications)
+    }).catch(() => {})
+    navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+      if (!session.cancel) watchDevicePermissionStatus(session, status, session.setLocation)
+    }).catch(() => {})
+  }
+  function onVisible() {
+    if (document.visibilityState === 'visible') refreshDevicePermissions(session)
+  }
+  document.addEventListener('visibilitychange', onVisible)
+  return () => {
+    session.cancel = true
+    session.cleanups.forEach((cleanup) => cleanup())
+    document.removeEventListener('visibilitychange', onVisible)
+  }
+}
+
 export default function DevicePermissions({ heading = true, onNotificationGranted }) {
   const [notifications, setNotifications] = useState(initialNotificationPermission)
   const [location, setLocation] = useState('prompt')
@@ -98,49 +140,9 @@ export default function DevicePermissions({ heading = true, onNotificationGrante
   const onGrantedRef = useRef(onNotificationGranted)
   onGrantedRef.current = onNotificationGranted
 
-  useEffect(() => {
-    let cancel = false
-    const cleanups = []
-
-    async function refresh() {
-      const [nextNotifications, nextLocation] = await Promise.all([
-        readNotificationPermission(),
-        readLocationPermission(),
-      ])
-      if (cancel) return
-      if (notificationsRef.current !== 'granted' && nextNotifications === 'granted') {
-        void onGrantedRef.current?.()
-      }
-      notificationsRef.current = nextNotifications
-      setNotifications(nextNotifications)
-      setLocation(nextLocation)
-    }
-
-    function watch(status, apply) {
-      const onChange = () => apply(status.state === 'granted' || status.state === 'denied' ? status.state : 'prompt')
-      status.addEventListener('change', onChange)
-      cleanups.push(() => status.removeEventListener('change', onChange))
-    }
-
-    refresh()
-    if (!isInNativeApp() && navigator.permissions?.query) {
-      navigator.permissions.query({ name: 'notifications' }).then((status) => {
-        if (!cancel) watch(status, setNotifications)
-      }).catch(() => {})
-      navigator.permissions.query({ name: 'geolocation' }).then((status) => {
-        if (!cancel) watch(status, setLocation)
-      }).catch(() => {})
-    }
-    function onVisible() {
-      if (document.visibilityState === 'visible') refresh()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      cancel = true
-      cleanups.forEach((cleanup) => cleanup())
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [])
+  useEffect(() => bindDevicePermissionWatch({
+    notificationsRef, onGrantedRef, setNotifications, setLocation,
+  }), [])
 
   function applyPermission(kind, next) {
     if (kind === 'notifications') {

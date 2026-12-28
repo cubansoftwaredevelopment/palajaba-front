@@ -70,17 +70,41 @@ async function decodeImage(file) {
   }
 }
 
+function scaledImageSize(width, height) {
+  const longest = Math.max(width, height)
+  if (longest <= MAX_EDGE) return { width, height }
+  const scale = MAX_EDGE / longest
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  }
+}
+
+async function renderWebpBlob(canvas, context, source, width, height, quality) {
+  canvas.width = width
+  canvas.height = height
+  context.drawImage(source, 0, 0, width, height)
+  return canvasToBlob(canvas, 'image/webp', quality)
+}
+
+async function compressWebpBlob(canvas, context, source, width, height) {
+  let blob = await renderWebpBlob(canvas, context, source, width, height, 0.82)
+  let quality = 0.82
+  while (blob && blob.size > MAX_IMAGE_BYTES && quality > 0.5) {
+    quality -= 0.12
+    blob = await renderWebpBlob(canvas, context, source, width, height, quality)
+  }
+  while (blob && blob.size > MAX_IMAGE_BYTES && Math.max(width, height) > 720) {
+    width = Math.max(1, Math.round(width * 0.75))
+    height = Math.max(1, Math.round(height * 0.75))
+    blob = await renderWebpBlob(canvas, context, source, width, height, 0.68)
+  }
+  return blob
+}
+
 async function convertToWebp(file) {
   const decoded = await decodeImage(file)
-  let width = decoded.width
-  let height = decoded.height
-  const longest = Math.max(width, height)
-  if (longest > MAX_EDGE) {
-    const scale = MAX_EDGE / longest
-    width = Math.max(1, Math.round(width * scale))
-    height = Math.max(1, Math.round(height * scale))
-  }
-
+  const size = scaledImageSize(decoded.width, decoded.height)
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')
   if (!context) {
@@ -88,26 +112,9 @@ async function convertToWebp(file) {
     throw new Error('No pudimos preparar la imagen.')
   }
 
-  async function render(nextWidth, nextHeight, quality) {
-    canvas.width = nextWidth
-    canvas.height = nextHeight
-    context.drawImage(decoded.source, 0, 0, nextWidth, nextHeight)
-    return canvasToBlob(canvas, 'image/webp', quality)
-  }
-
   let blob
   try {
-    blob = await render(width, height, 0.82)
-    let quality = 0.82
-    while (blob && blob.size > MAX_IMAGE_BYTES && quality > 0.5) {
-      quality -= 0.12
-      blob = await render(width, height, quality)
-    }
-    while (blob && blob.size > MAX_IMAGE_BYTES && Math.max(width, height) > 720) {
-      width = Math.max(1, Math.round(width * 0.75))
-      height = Math.max(1, Math.round(height * 0.75))
-      blob = await render(width, height, 0.68)
-    }
+    blob = await compressWebpBlob(canvas, context, decoded.source, size.width, size.height)
   } finally {
     decoded.close()
   }

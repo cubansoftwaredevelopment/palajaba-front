@@ -82,7 +82,14 @@ function BuyerCustomerNotices() {
     if (cached) apply(cached)
     else {
       readAccount('customer', accountIdFromToken(token))
-        .then((record) => apply(record?.sections?.avisos?.data || []))
+        .then((record) => {
+          const local = record?.sections?.avisos?.data
+          if (Array.isArray(local) && local.length) {
+            apply(local)
+            return
+          }
+          return ensureCustomerNotices(token).then(apply)
+        })
         .catch(() => apply([]))
     }
 

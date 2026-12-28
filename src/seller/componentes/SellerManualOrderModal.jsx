@@ -43,6 +43,34 @@ const PRODUCT_SEARCH_HINTS = [
   'buscar por categoría',
 ]
 
+function validateManualOrderDelivery({ withDelivery, delivery, deliveryCost, deliveryCurrency }) {
+  if (!withDelivery) return ''
+  if (!delivery.recipient_name.trim() || !delivery.address.trim() || !delivery.phone_primary.trim()) {
+    return 'Completa nombre, dirección y teléfono del domicilio.'
+  }
+  if (delivery.phone_primary.trim().length < 8) {
+    return 'Ingresa un teléfono de contacto con al menos 8 caracteres.'
+  }
+  const cost = Number(String(deliveryCost).trim().replace(',', '.'))
+  if (!deliveryCurrency || !PAYMENT_CURRENCIES.includes(deliveryCurrency)) {
+    return 'Elige la moneda del domicilio.'
+  }
+  if (!Number.isFinite(cost) || cost < 0) {
+    return 'Indica el costo del domicilio.'
+  }
+  return ''
+}
+
+function deliveryDraftPayload(delivery) {
+  return {
+    recipient_name: delivery.recipient_name.trim(),
+    address: delivery.address.trim(),
+    phone_primary: delivery.phone_primary.trim(),
+    phone_secondary: delivery.phone_secondary?.trim() || null,
+    notes: delivery.notes?.trim() || null,
+  }
+}
+
 function useAnimatedNumber(target, duration = 460) {
   const [display, setDisplay] = useState(target)
   const displayRef = useRef(target)
@@ -258,40 +286,27 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
       return
     }
 
-    if (withDelivery) {
-      if (!delivery.recipient_name.trim() || !delivery.address.trim() || !delivery.phone_primary.trim()) {
-        showError('Completa nombre, dirección y teléfono del domicilio.')
-        return
-      }
-      if (delivery.phone_primary.trim().length < 8) {
-        showError('Ingresa un teléfono de contacto con al menos 8 caracteres.')
-        return
-      }
-      const cost = Number(String(deliveryCost).trim().replace(',', '.'))
-      if (!deliveryCurrency || !PAYMENT_CURRENCIES.includes(deliveryCurrency)) {
-        showError('Elige la moneda del domicilio.')
-        return
-      }
-      if (!Number.isFinite(cost) || cost < 0) {
-        showError('Indica el costo del domicilio.')
-        return
-      }
+    const deliveryError = validateManualOrderDelivery({
+      withDelivery,
+      delivery,
+      deliveryCost,
+      deliveryCurrency,
+    })
+    if (deliveryError) {
+      showError(deliveryError)
+      return
     }
 
+    await createManualOrderFromDraft()
+  }
+
+  async function createManualOrderFromDraft() {
     const payload = buildManualOrderPayload({
       lineItems,
       soldAt: includeSaleDate ? formatDateForApi(saleDate) : null,
       deliveryPrice: withDelivery ? Number(String(deliveryCost).trim().replace(',', '.')) : null,
       deliveryCurrency: withDelivery ? deliveryCurrency : null,
-      delivery: withDelivery
-        ? {
-            recipient_name: delivery.recipient_name.trim(),
-            address: delivery.address.trim(),
-            phone_primary: delivery.phone_primary.trim(),
-            phone_secondary: delivery.phone_secondary?.trim() || null,
-            notes: delivery.notes?.trim() || null,
-          }
-        : null,
+      delivery: withDelivery ? deliveryDraftPayload(delivery) : null,
     })
 
     setSubmitting(true)

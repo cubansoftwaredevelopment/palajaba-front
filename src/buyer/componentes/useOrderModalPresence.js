@@ -72,6 +72,108 @@ function withDrag(base, dy) {
   return `${x} calc(${y} + ${dy}px)`
 }
 
+function swipePointerDown(event, { swipeForced, swipeMedia, dragRef }) {
+  if (swipeForced === false) return
+  if (swipeForced !== true && !swipeEnabled(swipeMedia)) return
+  if (event.pointerType === 'mouse' || event.button !== 0) return
+  const sheet = event.currentTarget
+  const target = event.target
+  if (!(target instanceof Element)) return
+  if (target.closest(SWIPE_IGNORE)) return
+  const scroller = findScroller(target, sheet)
+  if (scroller && scroller.scrollTop > 1) return
+  dragRef.current = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    lastY: event.clientY,
+    lastT: event.timeStamp,
+    velocity: 0,
+    active: false,
+    scroller,
+  }
+}
+
+function beginSwipeDrag(event, drag, { dragRef, activeRef, baseTranslateRef, setDragging }) {
+  const dx = event.clientX - drag.x
+  const dy = event.clientY - drag.y
+  if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return false
+  const blocked = drag.scroller && drag.scroller.scrollTop > 1
+  if (dy <= 0 || Math.abs(dx) > dy || blocked) {
+    dragRef.current = null
+    return false
+  }
+  drag.active = true
+  activeRef.current = true
+  baseTranslateRef.current = getComputedStyle(event.currentTarget).translate || 'none'
+  setDragging(true)
+  try {
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  } catch {
+    // El puntero puede soltarse antes de capturarlo.
+  }
+  return true
+}
+
+function swipePointerMove(event, refs) {
+  const drag = refs.dragRef.current
+  if (!drag || drag.id !== event.pointerId) return
+  if (!drag.active && !beginSwipeDrag(event, drag, refs)) return
+  const dy = event.clientY - drag.y
+  const dt = event.timeStamp - drag.lastT
+  if (dt > 0) drag.velocity = (event.clientY - drag.lastY) / dt
+  drag.lastY = event.clientY
+  drag.lastT = event.timeStamp
+  refs.setOffset(Math.max(0, dy))
+  event.preventDefault()
+}
+
+function swipePointerUp(event, refs) {
+  const drag = refs.dragRef.current
+  if (!drag || drag.id !== event.pointerId) return
+  refs.dragRef.current = null
+  refs.activeRef.current = false
+  if (!drag.active) return
+  refs.setDragging(false)
+  const dy = Math.max(0, event.clientY - drag.y)
+  if (dy >= SWIPE_DISTANCE || drag.velocity > SWIPE_FLICK) {
+    refs.onDismissRef.current?.()
+    return
+  }
+  refs.setSettling(true)
+  refs.setOffset(0)
+  window.clearTimeout(refs.settleTimer.current)
+  refs.settleTimer.current = window.setTimeout(() => refs.setSettling(false), 220)
+}
+
+function swipeSheetResult({ motion, pointer, offset, dragging, settling, baseTranslateRef }) {
+  if (motion) return { ...pointer, offset, dragging }
+  const translate = offset > 0 || settling ? withDrag(baseTranslateRef.current, offset) : undefined
+  const moving = offset > 0 || dragging || settling
+  return {
+    ...pointer,
+    style: {
+      translate,
+      transition: !moving ? undefined : dragging ? 'none' : 'translate 200ms ease',
+    },
+  }
+}
+
+function useSwipeSheetGuards(activeRef, settleTimer) {
+  const [node, setNode] = useState(null)
+  const ref = useCallback((element) => setNode(element), [])
+  useEffect(() => () => window.clearTimeout(settleTimer.current), [settleTimer])
+  useEffect(() => {
+    if (!node) return undefined
+    function blockScroll(event) {
+      if (activeRef.current) event.preventDefault()
+    }
+    node.addEventListener('touchmove', blockScroll, { passive: false })
+    return () => node.removeEventListener('touchmove', blockScroll)
+  }, [activeRef, node])
+  return ref
+}
+
 /** Arrastre hacia abajo para cerrar la hoja en móvil y tablet. */
 export function useSwipeDownSheet(onDismiss, options = {}) {
   const motion = options.motion === true
@@ -80,116 +182,33 @@ export function useSwipeDownSheet(onDismiss, options = {}) {
   const dragRef = useRef(null)
   const activeRef = useRef(false)
   const baseTranslateRef = useRef('none')
-  const [node, setNode] = useState(null)
-  const ref = useCallback((element) => setNode(element), [])
+  const settleTimer = useRef(0)
+  const ref = useSwipeSheetGuards(activeRef, settleTimer)
   const [offset, setOffset] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [settling, setSettling] = useState(false)
-  const settleTimer = useRef(0)
-
-  useEffect(() => () => window.clearTimeout(settleTimer.current), [])
-
-  useEffect(() => {
-    if (!node) return undefined
-    function blockScroll(event) {
-      if (activeRef.current) event.preventDefault()
-    }
-    node.addEventListener('touchmove', blockScroll, { passive: false })
-    return () => node.removeEventListener('touchmove', blockScroll)
-  }, [node])
-
   const swipeMedia = options.media || SWIPE_MEDIA
   const swipeForced = options.enabled
+  const refs = { dragRef, activeRef, baseTranslateRef, onDismissRef, settleTimer, setOffset, setDragging, setSettling }
 
   const onPointerDown = useCallback((event) => {
-    if (swipeForced === false) return
-    if (swipeForced !== true && !swipeEnabled(swipeMedia)) return
-    if (event.pointerType === 'mouse' || event.button !== 0) return
-    const sheet = event.currentTarget
-    const target = event.target
-    if (!(target instanceof Element)) return
-    if (target.closest(SWIPE_IGNORE)) return
-    const scroller = findScroller(target, sheet)
-    if (scroller && scroller.scrollTop > 1) return
-    dragRef.current = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      lastY: event.clientY,
-      lastT: event.timeStamp,
-      velocity: 0,
-      active: false,
-      scroller,
-    }
+    swipePointerDown(event, { swipeForced, swipeMedia, dragRef })
   }, [swipeForced, swipeMedia])
-
   const onPointerMove = useCallback((event) => {
-    const drag = dragRef.current
-    if (!drag || drag.id !== event.pointerId) return
-    const dx = event.clientX - drag.x
-    const dy = event.clientY - drag.y
-    if (!drag.active) {
-      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
-      const blocked = drag.scroller && drag.scroller.scrollTop > 1
-      if (dy <= 0 || Math.abs(dx) > dy || blocked) {
-        dragRef.current = null
-        return
-      }
-      drag.active = true
-      activeRef.current = true
-      baseTranslateRef.current = getComputedStyle(event.currentTarget).translate || 'none'
-      setDragging(true)
-      try {
-        event.currentTarget.setPointerCapture?.(event.pointerId)
-      } catch {
-        // El puntero puede soltarse antes de capturarlo.
-      }
-    }
-    const dt = event.timeStamp - drag.lastT
-    if (dt > 0) drag.velocity = (event.clientY - drag.lastY) / dt
-    drag.lastY = event.clientY
-    drag.lastT = event.timeStamp
-    setOffset(Math.max(0, dy))
-    event.preventDefault()
+    swipePointerMove(event, refs)
   }, [])
-
   const onPointerUp = useCallback((event) => {
-    const drag = dragRef.current
-    if (!drag || drag.id !== event.pointerId) return
-    dragRef.current = null
-    activeRef.current = false
-    if (!drag.active) return
-    setDragging(false)
-    const dy = Math.max(0, event.clientY - drag.y)
-    if (dy >= SWIPE_DISTANCE || drag.velocity > SWIPE_FLICK) {
-      onDismissRef.current?.()
-      return
-    }
-    setSettling(true)
-    setOffset(0)
-    window.clearTimeout(settleTimer.current)
-    settleTimer.current = window.setTimeout(() => setSettling(false), 220)
+    swipePointerUp(event, refs)
   }, [])
 
-  const translate = offset > 0 || settling ? withDrag(baseTranslateRef.current, offset) : undefined
-  const moving = offset > 0 || dragging || settling
-  const pointer = {
-    ref,
-    onPointerDown,
-    onPointerMove,
-    onPointerUp,
-    onPointerCancel: onPointerUp,
-  }
-
-  if (motion) return { ...pointer, offset, dragging }
-
-  return {
-    ...pointer,
-    style: {
-      translate,
-      transition: !moving ? undefined : dragging ? 'none' : 'translate 200ms ease',
-    },
-  }
+  return swipeSheetResult({
+    motion,
+    pointer: { ref, onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp },
+    offset,
+    dragging,
+    settling,
+    baseTranslateRef,
+  })
 }
 
 /** Mantiene el modal montado el tiempo de la salida antes de avisar al padre. */

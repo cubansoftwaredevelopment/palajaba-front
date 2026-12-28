@@ -6,7 +6,7 @@ import SellerSection from './SellerSection.jsx'
 import { sellerAlertError, sellerAlertSuccess, sellerBtnDanger, sellerBtnPrimary, sellerHint, sellerInput, sellerLabel } from './sellerStyles.js'
 
 export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
-  const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'profile-qvapay')
+  const { snapshot, commit } = useSectionSnapshot('seller', 'profile-qvapay')
   const cached = snapshot?.data
   const [username, setUsername] = useState(cached?.username ?? '')
   const [savedUsername, setSavedUsername] = useState(cached?.username ?? '')
@@ -18,7 +18,7 @@ export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (skipInitialRef.current && cached) return undefined
+    if (cached) return undefined
     let active = true
     fetchSellerQvaPayAccount(getSellerToken())
       .then((data) => {

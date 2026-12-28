@@ -107,9 +107,9 @@ export default function SellerCatalog() {
   }, [commit])
 
   useEffect(() => {
-    if (skipInitialRef.current) return
+    if (skipInitialRef.current || snapshot?.data) return
     loadCatalog()
-  }, [loadCatalog])
+  }, [loadCatalog, skipInitialRef, snapshot])
 
   useEffect(() => {
     const token = getSellerToken()

@@ -20,6 +20,31 @@ import {
 import { validateGestorUsername } from '../../seller/utils/sellerGestores.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
+function applyGestorLoginResult(data, { slug, storeName, navigate, showError }) {
+  if (data.requires_setup) {
+    const setup = data.requires_setup
+    setGestorSetup({
+      setup_token: setup.setup_token,
+      username: setup.username,
+      store_name: setup.store_name,
+      store_slug: slug,
+    })
+    navigate(gestorSetupPath(slug), { replace: true })
+    return
+  }
+
+  if (!data.access_token || !data.gestor) {
+    showError('No pudimos iniciar sesión. Inténtalo de nuevo.')
+    return
+  }
+
+  setGestorSession(data.access_token, data.gestor, {
+    store_slug: slug,
+    store_name: storeName || data.requires_setup?.store_name || slug,
+  })
+  navigate(gestorPanelPath(slug), { replace: true })
+}
+
 export default function GestorLogin() {
   const { storeSlug } = useParams()
   const navigate = useNavigate()
@@ -71,29 +96,7 @@ export default function GestorLogin() {
         username: validated.username,
         password: password.trim() || undefined,
       })
-
-      if (data.requires_setup) {
-        const setup = data.requires_setup
-        setGestorSetup({
-          setup_token: setup.setup_token,
-          username: setup.username,
-          store_name: setup.store_name,
-          store_slug: slug,
-        })
-        navigate(gestorSetupPath(slug), { replace: true })
-        return
-      }
-
-      if (!data.access_token || !data.gestor) {
-        showError('No pudimos iniciar sesión. Inténtalo de nuevo.')
-        return
-      }
-
-      setGestorSession(data.access_token, data.gestor, {
-        store_slug: slug,
-        store_name: storeName || data.requires_setup?.store_name || slug,
-      })
-      navigate(gestorPanelPath(slug), { replace: true })
+      applyGestorLoginResult(data, { slug, storeName, navigate, showError })
     } catch (err) {
       showError(
         getUserFacingMessage(err, 'No pudimos iniciar sesión. Revisa tus datos e inténtalo de nuevo.'),

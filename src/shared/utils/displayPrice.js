@@ -197,6 +197,21 @@ function withDiscount(price, product, originalAmount) {
   }
 }
 
+function displayPriceShape(amount, currency, { converted = false, conversionPending = false } = {}) {
+  return {
+    amount,
+    currency,
+    converted,
+    conversionPending,
+    label: formatPrice(amount, currency),
+  }
+}
+
+function presentDisplayPrice(price, product, originalAmount, includeFee) {
+  const discounted = withDiscount(price, product, originalAmount)
+  return includeFee ? applyServiceFee(discounted, product) : discounted
+}
+
 export function resolveDisplayPrice(product, displayCurrency, cupPerUnit = getCupPerUnit(), options = {}) {
   const listAmount = Number(product.base_price)
   const saleAmount = productSaleAmount(product)
@@ -204,64 +219,34 @@ export function resolveDisplayPrice(product, displayCurrency, cupPerUnit = getCu
   const requestedCurrency = String(displayCurrency || '').trim().toUpperCase()
   const discountPercent = productDiscountPercent(product)
   const includeFee = options.applyServiceFee !== false
-  const present = (price) => (includeFee ? applyServiceFee(price, product) : price)
+  const originalList = discountPercent ? listAmount : null
 
   if (!productAcceptsCurrency(product, requestedCurrency)) {
-    return present(withDiscount(
-      {
-        amount: saleAmount,
-        currency: baseCurrency,
-        converted: false,
-        conversionPending: false,
-        label: formatPrice(saleAmount, baseCurrency),
-      },
-      product,
-      discountPercent ? listAmount : null,
-    ))
+    return presentDisplayPrice(displayPriceShape(saleAmount, baseCurrency), product, originalList, includeFee)
   }
 
   if (requestedCurrency === String(baseCurrency || '').trim().toUpperCase() || samePaymentCurrency(requestedCurrency, baseCurrency)) {
-    return present(withDiscount(
-      {
-        amount: saleAmount,
-        currency: requestedCurrency,
-        converted: false,
-        conversionPending: false,
-        label: formatPrice(saleAmount, requestedCurrency),
-      },
-      product,
-      discountPercent ? listAmount : null,
-    ))
+    return presentDisplayPrice(displayPriceShape(saleAmount, requestedCurrency), product, originalList, includeFee)
   }
 
   const amount = convertBetweenCurrencies(saleAmount, baseCurrency, requestedCurrency, cupPerUnit)
   if (amount === null) {
-    return present(withDiscount(
-      {
-        amount: saleAmount,
-        currency: baseCurrency,
-        converted: false,
-        conversionPending: true,
-        label: formatPrice(saleAmount, baseCurrency),
-      },
+    return presentDisplayPrice(
+      displayPriceShape(saleAmount, baseCurrency, { conversionPending: true }),
       product,
-      discountPercent ? listAmount : null,
-    ))
+      originalList,
+      includeFee,
+    )
   }
 
   const originalAmount = discountPercent
     ? convertBetweenCurrencies(listAmount, baseCurrency, requestedCurrency, cupPerUnit)
     : null
 
-  return present(withDiscount(
-    {
-      amount,
-      currency: requestedCurrency,
-      converted: true,
-      conversionPending: false,
-      label: formatPrice(amount, requestedCurrency),
-    },
+  return presentDisplayPrice(
+    displayPriceShape(amount, requestedCurrency, { converted: true }),
     product,
     originalAmount,
-  ))
+    includeFee,
+  )
 }

@@ -1,7 +1,7 @@
-import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { isNativeAppShell } from '../../appReleases/utils/nativeApp.js'
+import { isInNativeApp } from '../../appReleases/utils/releases.js'
 
 function readBlobAsBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -21,7 +21,7 @@ function readBlobAsBase64(blob) {
 }
 
 function safeFileName(filename, { preserveExtension = false } = {}) {
-  const cleaned = String(filename || 'documento.pdf').replace(/[^\w.\-]+/g, '_')
+  const cleaned = String(filename || 'documento.pdf').replace(/[^\w.-]+/g, '_')
   if (preserveExtension || cleaned.toLowerCase().endsWith('.pdf')) return cleaned
   return `${cleaned}.pdf`
 }
@@ -69,7 +69,7 @@ export async function downloadBlob(blob, filename, mimeType = blob.type || 'appl
     return
   }
 
-  if (Capacitor.isNativePlatform()) {
+  if (isInNativeApp()) {
     await downloadBlobOnCapacitor(blob, filename, options)
     return
   }

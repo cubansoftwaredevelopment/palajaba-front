@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { PRODUCT_SORT_MODES } from '../context/context.js'
 import { reorderCatalogProducts, updateCatalogCategoryProductSort } from '../api.js'
-import { sortProductsForPreview } from '../utils/catalogProductSort.js'
+import { sortProductsForPreview } from '../context/context.js'
 import { getCupPerUnit, loadExchangeRates } from '../../shared/utils/exchangeRates.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'

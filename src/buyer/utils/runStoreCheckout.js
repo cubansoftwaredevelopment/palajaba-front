@@ -22,25 +22,7 @@ function resolveCheckoutErrorMessage(error) {
   return getUserFacingMessage(error, CHECKOUT_SAVE_FAILED_MESSAGE)
 }
 
-/**
- * Guarda el pedido en el backend y solo abre WhatsApp si el guardado fue exitoso.
- */
-export async function runStoreCheckout({
-  payload,
-  delivery = null,
-  displayCurrency,
-  cupPerUnit,
-  ratesReady,
-  areExchangeRatesAvailable,
-  needsExchangeRatesForDisplay,
-  submitStoreOrder,
-  openWhatsAppCheckout,
-  paymentMethod = 'contact',
-}) {
-  if (!payload?.items?.length || !payload.storePhone) {
-    return { ok: false, code: CHECKOUT_INVALID_PAYLOAD }
-  }
-
+function checkoutRatesBlocked(payload, displayCurrency, ratesReady, areExchangeRatesAvailable, needsExchangeRatesForDisplay) {
   const needsRates = payload.items.some((item) =>
     needsExchangeRatesForDisplay(item, displayCurrency),
   )
@@ -51,10 +33,14 @@ export async function runStoreCheckout({
       message: CHECKOUT_RATES_MESSAGE,
     }
   }
+  return null
+}
 
-  let order
+async function saveCheckoutOrder({
+  payload, delivery, displayCurrency, cupPerUnit, submitStoreOrder, paymentMethod,
+}) {
   try {
-    order = await submitStoreOrder({
+    const order = await submitStoreOrder({
       storeId: payload.storeId,
       items: payload.items,
       delivery: toApiDelivery(delivery),
@@ -66,15 +52,20 @@ export async function runStoreCheckout({
       acceptedDeliveryPolicy: Boolean(delivery?.accepted_delivery_policy),
       acceptedTerms: Boolean(delivery?.accepted_terms),
     })
+    return { order }
   } catch (error) {
     return {
-      ok: false,
-      code: CHECKOUT_ORDER_SAVE_FAILED,
-      message: resolveCheckoutErrorMessage(error),
-      error,
+      failure: {
+        ok: false,
+        code: CHECKOUT_ORDER_SAVE_FAILED,
+        message: resolveCheckoutErrorMessage(error),
+        error,
+      },
     }
   }
+}
 
+function finishCheckoutAfterSave({ order, payload, delivery, displayCurrency, cupPerUnit, openWhatsAppCheckout, paymentMethod }) {
   if (order?.queuedOffline) {
     return { ok: true, order, whatsappOpened: false, queuedOffline: true }
   }
@@ -101,17 +92,42 @@ export async function runStoreCheckout({
   })
 
   if (!whatsappOpened) {
-    return {
-      ok: true,
-      order,
-      whatsappOpened: false,
-      warning: CHECKOUT_WHATSAPP_FAILED_MESSAGE,
-    }
+    return { ok: true, order, whatsappOpened: false, warning: CHECKOUT_WHATSAPP_FAILED_MESSAGE }
   }
 
-  return {
-    ok: true,
-    order,
-    whatsappOpened: true,
+  return { ok: true, order, whatsappOpened: true }
+}
+
+/**
+ * Guarda el pedido en el backend y solo abre WhatsApp si el guardado fue exitoso.
+ */
+export async function runStoreCheckout({
+  payload,
+  delivery = null,
+  displayCurrency,
+  cupPerUnit,
+  ratesReady,
+  areExchangeRatesAvailable,
+  needsExchangeRatesForDisplay,
+  submitStoreOrder,
+  openWhatsAppCheckout,
+  paymentMethod = 'contact',
+}) {
+  if (!payload?.items?.length || !payload.storePhone) {
+    return { ok: false, code: CHECKOUT_INVALID_PAYLOAD }
   }
+
+  const blocked = checkoutRatesBlocked(
+    payload, displayCurrency, ratesReady, areExchangeRatesAvailable, needsExchangeRatesForDisplay,
+  )
+  if (blocked) return blocked
+
+  const saved = await saveCheckoutOrder({
+    payload, delivery, displayCurrency, cupPerUnit, submitStoreOrder, paymentMethod,
+  })
+  if (saved.failure) return saved.failure
+
+  return finishCheckoutAfterSave({
+    order: saved.order, payload, delivery, displayCurrency, cupPerUnit, openWhatsAppCheckout, paymentMethod,
+  })
 }

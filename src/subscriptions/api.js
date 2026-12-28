@@ -110,12 +110,6 @@ export function updateRegistrationSubscription(
   })
 }
 
-/** @deprecated Use updateRegistrationSubscription */
-export function updateSubscriptionEnd(token, id, _subscriptionEndsAt) {
-  void _subscriptionEndsAt
-  return updateRegistrationSubscription(token, id, {})
-}
-
 export function renewRegistration(
   token,
   id,

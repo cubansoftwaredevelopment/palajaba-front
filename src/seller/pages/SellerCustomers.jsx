@@ -38,6 +38,7 @@ import { monthPageShift } from '../../motion/presets'
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
 
 import { isCustomerPaidOrder } from '../../orders/utils/orderStatus.js'
+import { isNetworkOffline } from '../../syncManager/index.js'
 
 const statusLabel = { pending_confirmation: 'Pendiente', in_transit: 'En tránsito', completed: 'Confirmado', cancelled: 'Cancelado' }
 const NOTICE_PAGE = 10
@@ -69,6 +70,72 @@ const CUSTOMER_SEARCH_HINTS = [
 
 function orderIdentifier(order) {
   return String(order?.id ?? '').slice(-6).toUpperCase()
+}
+
+function orderMatchesCustomerFilters(order, { dateFrom, dateTo, locationFilter, currencyFilter, selectedProducts }) {
+  const createdDate = String(order.created_at || '').slice(0, 10)
+  if (dateFrom && (!createdDate || createdDate < dateFrom)) return false
+  if (dateTo && (!createdDate || createdDate > dateTo)) return false
+  const zone = order.buyer_zone || {}
+  const location = `${zone.province_id || zone.province_name || ''}|${zone.municipality_id || zone.municipality_name || ''}`
+  if (locationFilter && location !== locationFilter) return false
+  if (currencyFilter && currencyFilter !== order.payment_currency && !(order.subtotals || []).some((item) => item.currency === currencyFilter)) return false
+  if (selectedProducts.size && !(order.products || []).some((product) => selectedProducts.has(String(product).toLocaleLowerCase('es')))) return false
+  return true
+}
+
+function customerMatchesSearch(customer, matchingOrders, query) {
+  if (!query) return true
+  const searchable = [
+    customer.full_name,
+    customer.name,
+    customer.email,
+    customer.phone,
+    ...matchingOrders.flatMap((order) => [orderIdentifier(order), ...(order.products || [])]),
+  ].filter(Boolean).join(' ').toLocaleLowerCase('es')
+  return searchable.includes(query)
+}
+
+function customerWithLatestOrder(customer, matchingOrders) {
+  const latestOrder = matchingOrders.reduce((latest, order) => {
+    const currentTime = new Date(order.created_at || 0).getTime()
+    const latestTime = new Date(latest?.created_at || 0).getTime()
+    return currentTime > latestTime ? order : latest
+  }, null)
+  return { ...customer, last_order_at: latestOrder?.created_at ?? customer.last_order_at }
+}
+
+function filterVisibleCustomers(customers, filters) {
+  const query = filters.search.trim().toLocaleLowerCase('es')
+  const selectedProducts = new Set(filters.productFilters.map((product) => String(product).toLocaleLowerCase('es')))
+  const dateFrom = filters.dateFilterEnabled ? isoDate(filters.dateRange?.from) : ''
+  const dateTo = filters.dateFilterEnabled ? isoDate(filters.dateRange?.to) : ''
+  const orderFilters = { dateFrom, dateTo, locationFilter: filters.locationFilter, currencyFilter: filters.currencyFilter, selectedProducts }
+
+  return customers.map((customer) => {
+    const matchingOrders = (customer.orders || []).filter((order) => orderMatchesCustomerFilters(order, orderFilters))
+    if (!matchingOrders.length) return null
+    if (!customerMatchesSearch(customer, matchingOrders, query)) return null
+    return customerWithLatestOrder(customer, matchingOrders)
+  }).filter(Boolean).sort((left, right) => {
+    const difference = new Date(left.last_order_at || 0).getTime() - new Date(right.last_order_at || 0).getTime()
+    return (Number.isFinite(difference) ? difference : 0) * (filters.sortOrder === 'asc' ? 1 : -1)
+  })
+}
+
+function applyStoreCustomersPage(data, setters) {
+  setters.setCustomers(data.items)
+  setters.setCustomersHasMore(data.has_more)
+  setters.setLocationOptions(data.location_options ?? [])
+  setters.setProductOptions(data.product_options ?? [])
+  setters.setCurrencyOptions(data.currency_options ?? [])
+  setters.rememberCustomers({
+    customers: data.items,
+    customersHasMore: data.has_more,
+    locationOptions: data.location_options ?? [],
+    productOptions: data.product_options ?? [],
+    currencyOptions: data.currency_options ?? [],
+  })
 }
 
 function dateLabel(value) {
@@ -252,7 +319,7 @@ function CustomerNoticeModal({ onClose, onSent, smsCredits = 0, onBuySms }) {
     }
   }
 
-  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+  const offline = isNetworkOffline()
   const canSend = title.trim().length >= 2 && content.trim().length >= 2 && (allCustomers || selected.length > 0) && (!sendSms || smsCredits > 0 || offline)
 
   return (
@@ -380,7 +447,7 @@ function CustomerNoticeModal({ onClose, onSent, smsCredits = 0, onBuySms }) {
 
 export default function SellerCustomers() {
   const navigate = useNavigate()
-  const { profile, openOrders } = useSellerPanel()
+  const { profile, openOrders, sectionsReady } = useSellerPanel()
   const readOnly = useSellerReadOnly()
   const reducedMotion = useReducedMotion()
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'customers')
@@ -416,6 +483,15 @@ export default function SellerCustomers() {
   const [customers, setCustomers] = useState(cached?.customers ?? [])
   const [selectedCustomer, setSelectedCustomer] = useState(null)
   const [loading, setLoading] = useState(!cached)
+  useEffect(() => {
+    if (!cached?.customers?.length || customers.length) return
+    setCustomers(cached.customers)
+    setCustomersHasMore(Boolean(cached.customersHasMore))
+    setLocationOptions(cached.locationOptions ?? [])
+    setProductOptions(cached.productOptions ?? [])
+    setCurrencyOptions(cached.currencyOptions ?? [])
+    setLoading(false)
+  }, [cached, customers.length])
   const [error, setError] = useState('')
   const [search, setSearch] = useState(savedQuery.search ?? '')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -479,7 +555,8 @@ export default function SellerCustomers() {
   })
 
   useEffect(() => {
-    if (skipInitialRef.current) return undefined
+    if (!sectionsReady) return undefined
+    if (refreshKey === 0 && (skipInitialRef.current || snapshot?.data?.customers)) return undefined
     let cancelled = false
     const markRefresh = refreshKey > 0 || Boolean(savedRef.current.customers?.length)
     let started = false
@@ -493,17 +570,13 @@ export default function SellerCustomers() {
           limit: 20,
         })
         if (cancelled) return
-        setCustomers(data.items)
-        setCustomersHasMore(data.has_more)
-        setLocationOptions(data.location_options ?? [])
-        setProductOptions(data.product_options ?? [])
-        setCurrencyOptions(data.currency_options ?? [])
-        rememberCustomers({
-          customers: data.items,
-          customersHasMore: data.has_more,
-          locationOptions: data.location_options ?? [],
-          productOptions: data.product_options ?? [],
-          currencyOptions: data.currency_options ?? [],
+        applyStoreCustomersPage(data, {
+          setCustomers,
+          setCustomersHasMore,
+          setLocationOptions,
+          setProductOptions,
+          setCurrencyOptions,
+          rememberCustomers,
         })
       } catch (cause) {
         if (!cancelled) setError(getUserFacingMessage(cause, 'No se pudo cargar la lista de clientes.'))
@@ -517,7 +590,7 @@ export default function SellerCustomers() {
       window.clearTimeout(timer)
       if (markRefresh && !started) endSectionRefresh('seller', 'customers')
     }
-  }, [refreshKey])
+  }, [refreshKey, sectionsReady, skipInitialRef, snapshot])
 
   useEffect(() => {
     const refresh = () => setRefreshKey((current) => current + 1)
@@ -653,48 +726,12 @@ export default function SellerCustomers() {
 
   const tabShift = monthPageShift(tabDirection, reducedMotion || !tabMotion)
   const customersEmpty = !customers.length
-  const visibleCustomers = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase('es')
-    const selectedProducts = new Set(productFilters.map((product) => String(product).toLocaleLowerCase('es')))
-    const dateFrom = dateFilterEnabled ? isoDate(dateRange?.from) : ''
-    const dateTo = dateFilterEnabled ? isoDate(dateRange?.to) : ''
-
-    return customers.map((customer) => {
-      const matchingOrders = (customer.orders || []).filter((order) => {
-        const createdDate = String(order.created_at || '').slice(0, 10)
-        if (dateFrom && (!createdDate || createdDate < dateFrom)) return false
-        if (dateTo && (!createdDate || createdDate > dateTo)) return false
-        const zone = order.buyer_zone || {}
-        const location = `${zone.province_id || zone.province_name || ''}|${zone.municipality_id || zone.municipality_name || ''}`
-        if (locationFilter && location !== locationFilter) return false
-        if (currencyFilter && currencyFilter !== order.payment_currency && !(order.subtotals || []).some((item) => item.currency === currencyFilter)) return false
-        if (selectedProducts.size && !(order.products || []).some((product) => selectedProducts.has(String(product).toLocaleLowerCase('es')))) return false
-        return true
-      })
-
-      if (!matchingOrders.length) return null
-      if (query) {
-        const searchable = [
-          customer.full_name,
-          customer.name,
-          customer.email,
-          customer.phone,
-          ...matchingOrders.flatMap((order) => [orderIdentifier(order), ...(order.products || [])]),
-        ].filter(Boolean).join(' ').toLocaleLowerCase('es')
-        if (!searchable.includes(query)) return null
-      }
-
-      const latestOrder = matchingOrders.reduce((latest, order) => {
-        const currentTime = new Date(order.created_at || 0).getTime()
-        const latestTime = new Date(latest?.created_at || 0).getTime()
-        return currentTime > latestTime ? order : latest
-      }, null)
-      return { ...customer, last_order_at: latestOrder?.created_at ?? customer.last_order_at }
-    }).filter(Boolean).sort((left, right) => {
-      const difference = new Date(left.last_order_at || 0).getTime() - new Date(right.last_order_at || 0).getTime()
-      return (Number.isFinite(difference) ? difference : 0) * (sortOrder === 'asc' ? 1 : -1)
-    })
-  }, [customers, search, locationFilter, currencyFilter, productFilters, dateRange, dateFilterEnabled, sortOrder])
+  const visibleCustomers = useMemo(
+    () => filterVisibleCustomers(customers, {
+      search, locationFilter, currencyFilter, productFilters, dateRange, dateFilterEnabled, sortOrder,
+    }),
+    [customers, search, locationFilter, currencyFilter, productFilters, dateRange, dateFilterEnabled, sortOrder],
+  )
 
   const showCustomerSearch = sectionTab === 'customers' && !loading && !customersEmpty
 

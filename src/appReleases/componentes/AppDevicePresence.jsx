@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Capacitor } from '@capacitor/core'
+import { isInNativeApp } from '../utils/releases.js'
 import { useLiveLocation } from '../../live/context/LiveLocationContext.jsx'
 import { recordAppDevicePresence } from '../api.js'
 import { getGestorToken } from '../../gestor/utils/gestorAuth.js'
@@ -29,11 +30,80 @@ function sessionKind() {
 }
 
 function devicePlatform() {
-  if (Capacitor.isNativePlatform()) {
+  if (isInNativeApp()) {
     const platform = Capacitor.getPlatform()
     if (platform === 'android' || platform === 'ios') return platform
   }
   return 'web'
+}
+
+async function beatDevicePresence(session) {
+  if (session.stopped || document.visibilityState === 'hidden') return
+  const current = session.coordsRef.current
+  const body = {
+    device_id: getAppDeviceId(),
+    platform: session.platform,
+    session_kind: sessionKind(),
+  }
+  if (typeof current?.lat === 'number' && typeof current?.lng === 'number') {
+    body.lat = current.lat
+    body.lng = current.lng
+  }
+  try {
+    await recordAppDevicePresence(body)
+  } catch {
+    // El censo no debe interrumpir el uso de la app.
+  }
+}
+
+function stopDevicePresence(session) {
+  window.clearInterval(session.timer)
+  session.timer = 0
+}
+
+function startDevicePresence(session) {
+  stopDevicePresence(session)
+  beatDevicePresence(session)
+  session.timer = window.setInterval(() => { beatDevicePresence(session) }, INTERVAL_MS)
+}
+
+function bindNativePresence(session) {
+  if (!isInNativeApp()) return
+  import('@capacitor/app').then(({ App }) => {
+    if (session.stopped) return
+    App.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) stopDevicePresence(session)
+      else startDevicePresence(session)
+    }).then((handle) => {
+      session.removeAppListener = () => handle.remove()
+    })
+  })
+}
+
+function startDevicePresenceLoop(coordsRef) {
+  const session = {
+    coordsRef,
+    platform: devicePlatform(),
+    stopped: false,
+    timer: 0,
+    removeAppListener: () => {},
+  }
+
+  function onVisibility() {
+    if (document.visibilityState === 'hidden') stopDevicePresence(session)
+    else startDevicePresence(session)
+  }
+
+  startDevicePresence(session)
+  document.addEventListener('visibilitychange', onVisibility)
+  bindNativePresence(session)
+
+  return () => {
+    session.stopped = true
+    stopDevicePresence(session)
+    document.removeEventListener('visibilitychange', onVisibility)
+    session.removeAppListener()
+  }
 }
 
 export default function AppDevicePresence() {
@@ -43,67 +113,7 @@ export default function AppDevicePresence() {
 
   useEffect(() => {
     if (window.parent !== window) return undefined
-    const platform = devicePlatform()
-
-    let stopped = false
-    let timer = 0
-    let removeAppListener = () => {}
-
-    async function beat() {
-      if (stopped || document.visibilityState === 'hidden') return
-      const current = coordsRef.current
-      const body = {
-        device_id: getAppDeviceId(),
-        platform,
-        session_kind: sessionKind(),
-      }
-      if (typeof current?.lat === 'number' && typeof current?.lng === 'number') {
-        body.lat = current.lat
-        body.lng = current.lng
-      }
-      try {
-        await recordAppDevicePresence(body)
-      } catch {
-        // El censo no debe interrumpir el uso de la app.
-      }
-    }
-
-    function stop() {
-      window.clearInterval(timer)
-      timer = 0
-    }
-
-    function start() {
-      stop()
-      beat()
-      timer = window.setInterval(beat, INTERVAL_MS)
-    }
-
-    function onVisibility() {
-      if (document.visibilityState === 'hidden') stop()
-      else start()
-    }
-
-    start()
-    document.addEventListener('visibilitychange', onVisibility)
-    if (Capacitor.isNativePlatform()) {
-      import('@capacitor/app').then(({ App }) => {
-        if (stopped) return
-        App.addListener('appStateChange', ({ isActive }) => {
-          if (!isActive) stop()
-          else start()
-        }).then((handle) => {
-          removeAppListener = () => handle.remove()
-        })
-      })
-    }
-
-    return () => {
-      stopped = true
-      stop()
-      document.removeEventListener('visibilitychange', onVisibility)
-      removeAppListener()
-    }
+    return startDevicePresenceLoop(coordsRef)
   }, [])
 
   return null

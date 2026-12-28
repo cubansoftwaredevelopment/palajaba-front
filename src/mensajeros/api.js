@@ -4,6 +4,7 @@ import { downloadBlob } from '../shared/utils/downloadFile.js'
 import { getCustomerToken } from '../customer/utils/customerAuth.js'
 import { getMensajeroProfile, getMensajeroToken, updateMensajeroProfile } from './utils/session.js'
 import { getSellerToken } from '../seller/utils/sellerAuth.js'
+import { patchCachedSellerOrders } from '../seller/utils/sellerLocalCache.js'
 import { accountCacheScopeFromToken, accountIdFromToken, readAccount, writeAccount } from '../syncManager/accountCache.js'
 import { cachedRead, isNetworkOffline, rememberRead } from '../syncManager/index.js'
 import { filterSellerMensajeros } from './utils/localMessengerSearch.js'
@@ -38,25 +39,10 @@ async function saveLocalSellerMensajeros(token, items) {
 }
 
 async function patchLocalSellerOrders(token, patchOrder) {
-  const paths = ['/api/auth/me/orders?offset=0&limit=15', '/api/auth/me/orders?offset=0&limit=25']
-  const scope = accountCacheScopeFromToken(token || getSellerToken())
-  const pages = await Promise.all(paths.map((path) => cachedRead(path, scope)))
-  const accountId = accountIdFromToken(token || getSellerToken())
-  const record = await readAccount('seller', accountId)
-  const localPage = record?.sections?.pedidos?.data?.items ? record.sections.pedidos.data : pages.find((page) => page?.items)
-  if (!localPage?.items) return
-  const updated = { ...localPage, items: localPage.items.map(patchOrder) }
-  await Promise.all(paths.map((path, index) => {
-    const page = pages[index]
-    const limit = Number(new URLSearchParams(path.split('?')[1]).get('limit'))
-    const merged = { ...(page || updated), items: updated.items.slice(0, limit), total: updated.total ?? page?.total }
-    return rememberRead(path, merged, scope)
+  await patchCachedSellerOrders(token, (page) => ({
+    ...page,
+    items: (page.items || []).map(patchOrder),
   }))
-  if (accountId) {
-    const sections = { ...(record?.sections || {}) }
-    sections.pedidos = { ...(sections.pedidos || {}), data: updated }
-    await writeAccount('seller', accountId, sections)
-  }
 }
 
 export async function fetchSellerMensajeros(token, { search = '', vehicleType = '' } = {}) {
@@ -490,6 +476,3 @@ export function saveCustomerOrderLocation(orderId, point) {
   })
 }
 
-export function sellerToken() {
-  return getSellerToken()
-}

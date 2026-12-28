@@ -32,6 +32,138 @@ import {
 } from './buyerStyles.js'
 
 const DESCRIPTION_PREVIEW_LENGTH = 100
+const DETAIL_SHEET_MIN_TOP = 76
+const DETAIL_SHEET_CORNER_COVER = 36
+
+function createDetailSheetLayout(stage, sheet, scroller, setSheetDocked) {
+  function restTop() {
+    return Math.max(DETAIL_SHEET_MIN_TOP + 1, stage.clientHeight * 0.5 - DETAIL_SHEET_CORNER_COVER)
+  }
+
+  function footerEl() {
+    return [...sheet.children].find((node) => node !== scroller)
+  }
+
+  function covered() {
+    const footer = footerEl()
+    const last = scroller.lastElementChild
+    if (!footer || !last) return 0
+    return last.getBoundingClientRect().bottom - (footer.getBoundingClientRect().top - 10)
+  }
+
+  function currentTop() {
+    const top = parseFloat(sheet.style.top)
+    return Number.isFinite(top) ? top : restTop()
+  }
+
+  function place(top) {
+    const next = Math.min(restTop(), Math.max(DETAIL_SHEET_MIN_TOP, top))
+    sheet.style.top = `${next}px`
+    stage.style.setProperty('--detail-sheet-top', `${next}px`)
+    const docked = next <= DETAIL_SHEET_MIN_TOP + 1
+    setSheetDocked((current) => (current === docked ? current : docked))
+  }
+
+  return { restTop, covered, currentTop, place }
+}
+
+function consumeDetailSheetDelta(layout, scroller, deltaY) {
+  if (!deltaY) return 'inner'
+  if (deltaY > 0) {
+    const hidden = layout.covered()
+    if (hidden <= 0.5) return 'inner'
+    const room = layout.currentTop() - DETAIL_SHEET_MIN_TOP
+    const lift = Math.min(deltaY, hidden, Math.max(0, room))
+    if (lift > 0) {
+      layout.place(layout.currentTop() - lift)
+      const still = layout.covered()
+      if (still > 0.5 && layout.currentTop() <= DETAIL_SHEET_MIN_TOP + 1) {
+        scroller.scrollTop += Math.min(deltaY - lift, still)
+      }
+      return 'sheet'
+    }
+    return 'inner'
+  }
+  if (scroller.scrollTop > 0) return 'inner'
+  const room = layout.restTop() - layout.currentTop()
+  if (room <= 0.5) return 'inner'
+  layout.place(layout.currentTop() + Math.min(-deltaY, room))
+  return 'sheet'
+}
+
+function onDetailPhotoRow(event) {
+  return Boolean(event.target.closest?.('[data-photo-row]'))
+}
+
+function createDetailSheetTouchState() {
+  return { startX: 0, startY: 0, lastY: 0, touching: false, gesture: '' }
+}
+
+function onDetailSheetWheel(event, scroller, layout) {
+  if (onDetailPhotoRow(event) && Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+  const mode = consumeDetailSheetDelta(layout, scroller, event.deltaY)
+  if (mode === 'sheet' || !scroller.contains(event.target)) event.preventDefault()
+}
+
+function onDetailSheetTouchStart(event, touch) {
+  if (event.touches.length !== 1) return
+  touch.touching = true
+  touch.gesture = ''
+  touch.startX = event.touches[0].clientX
+  touch.startY = event.touches[0].clientY
+  touch.lastY = touch.startY
+}
+
+function onDetailSheetTouchMove(event, touch, scroller, layout) {
+  if (!touch.touching || event.touches.length !== 1) return
+  const x = event.touches[0].clientX
+  const y = event.touches[0].clientY
+  if (touch.gesture !== 'y') {
+    const dx = Math.abs(x - touch.startX)
+    const dy = Math.abs(y - touch.startY)
+    if (!touch.gesture && dx < 10 && dy < 10) return
+    if (touch.gesture !== 'x' && onDetailPhotoRow(event) && dx > dy) touch.gesture = 'x'
+  }
+  if (touch.gesture === 'x') return
+  touch.gesture = 'y'
+  const delta = touch.lastY - y
+  touch.lastY = y
+  const mode = consumeDetailSheetDelta(layout, scroller, delta)
+  if (mode === 'sheet') {
+    event.preventDefault()
+    return
+  }
+  if (!scroller.contains(event.target)) {
+    scroller.scrollTop += delta
+    event.preventDefault()
+  }
+}
+
+function attachDetailSheetGestures(stage, scroller, layout) {
+  const touch = createDetailSheetTouchState()
+  const onWheel = (event) => onDetailSheetWheel(event, scroller, layout)
+  const onTouchStart = (event) => onDetailSheetTouchStart(event, touch)
+  const onTouchMove = (event) => onDetailSheetTouchMove(event, touch, scroller, layout)
+  const onTouchEnd = () => {
+    touch.touching = false
+    touch.gesture = ''
+  }
+  stage.addEventListener('wheel', onWheel, { passive: false })
+  stage.addEventListener('touchstart', onTouchStart, { passive: true })
+  stage.addEventListener('touchmove', onTouchMove, { passive: false })
+  stage.addEventListener('touchend', onTouchEnd)
+  stage.addEventListener('touchcancel', onTouchEnd)
+  const onResize = () => layout.place(layout.currentTop())
+  window.addEventListener('resize', onResize)
+  return () => {
+    stage.removeEventListener('wheel', onWheel)
+    stage.removeEventListener('touchstart', onTouchStart)
+    stage.removeEventListener('touchmove', onTouchMove)
+    stage.removeEventListener('touchend', onTouchEnd)
+    stage.removeEventListener('touchcancel', onTouchEnd)
+    window.removeEventListener('resize', onResize)
+  }
+}
 
 function QuantityTick({ quantity }) {
   const reduced = useReducedMotion()
@@ -143,134 +275,9 @@ export default function BuyerProductDetailModal({
     const sheet = sheetRef.current
     const scroller = scrollerRef.current
     if (!stage || !sheet || !scroller) return undefined
-
-    const minTop = 76
-    const cornerCover = 36
-
-    function restTop() {
-      return Math.max(minTop + 1, stage.clientHeight * 0.5 - cornerCover)
-    }
-
-    function footerEl() {
-      return [...sheet.children].find((node) => node !== scroller)
-    }
-
-    function covered() {
-      const footer = footerEl()
-      const last = scroller.lastElementChild
-      if (!footer || !last) return 0
-      return last.getBoundingClientRect().bottom - (footer.getBoundingClientRect().top - 10)
-    }
-
-    function currentTop() {
-      const top = parseFloat(sheet.style.top)
-      return Number.isFinite(top) ? top : restTop()
-    }
-
-    function place(top) {
-      const next = Math.min(restTop(), Math.max(minTop, top))
-      sheet.style.top = `${next}px`
-      stage.style.setProperty('--detail-sheet-top', `${next}px`)
-      const docked = next <= minTop + 1
-      setSheetDocked((current) => (current === docked ? current : docked))
-    }
-
-    place(restTop())
-
-    function consume(deltaY) {
-      if (!deltaY) return 'inner'
-      if (deltaY > 0) {
-        const hidden = covered()
-        if (hidden <= 0.5) return 'inner'
-        const room = currentTop() - minTop
-        const lift = Math.min(deltaY, hidden, Math.max(0, room))
-        if (lift > 0) {
-          place(currentTop() - lift)
-          const still = covered()
-          if (still > 0.5 && currentTop() <= minTop + 1) {
-            scroller.scrollTop += Math.min(deltaY - lift, still)
-          }
-          return 'sheet'
-        }
-        return 'inner'
-      }
-      if (scroller.scrollTop > 0) return 'inner'
-      const room = restTop() - currentTop()
-      if (room <= 0.5) return 'inner'
-      place(currentTop() + Math.min(-deltaY, room))
-      return 'sheet'
-    }
-
-    function onPhotoRow(event) {
-      return Boolean(event.target.closest?.('[data-photo-row]'))
-    }
-
-    function onWheel(event) {
-      if (onPhotoRow(event) && Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
-      const mode = consume(event.deltaY)
-      if (mode === 'sheet' || !scroller.contains(event.target)) event.preventDefault()
-    }
-
-    let startX = 0
-    let startY = 0
-    let lastY = 0
-    let touching = false
-    let gesture = ''
-
-    function onTouchStart(event) {
-      if (event.touches.length !== 1) return
-      touching = true
-      gesture = ''
-      startX = event.touches[0].clientX
-      startY = event.touches[0].clientY
-      lastY = startY
-    }
-
-    function onTouchMove(event) {
-      if (!touching || event.touches.length !== 1) return
-      const x = event.touches[0].clientX
-      const y = event.touches[0].clientY
-      if (gesture !== 'y') {
-        const dx = Math.abs(x - startX)
-        const dy = Math.abs(y - startY)
-        if (!gesture && dx < 10 && dy < 10) return
-        if (gesture !== 'x' && onPhotoRow(event) && dx > dy) gesture = 'x'
-      }
-      if (gesture === 'x') return
-      gesture = 'y'
-      const delta = lastY - y
-      lastY = y
-      const mode = consume(delta)
-      if (mode === 'sheet') {
-        event.preventDefault()
-        return
-      }
-      if (!scroller.contains(event.target)) {
-        scroller.scrollTop += delta
-        event.preventDefault()
-      }
-    }
-
-    function onTouchEnd() {
-      touching = false
-      gesture = ''
-    }
-
-    stage.addEventListener('wheel', onWheel, { passive: false })
-    stage.addEventListener('touchstart', onTouchStart, { passive: true })
-    stage.addEventListener('touchmove', onTouchMove, { passive: false })
-    stage.addEventListener('touchend', onTouchEnd)
-    stage.addEventListener('touchcancel', onTouchEnd)
-    const onResize = () => place(currentTop())
-    window.addEventListener('resize', onResize)
-    return () => {
-      stage.removeEventListener('wheel', onWheel)
-      stage.removeEventListener('touchstart', onTouchStart)
-      stage.removeEventListener('touchmove', onTouchMove)
-      stage.removeEventListener('touchend', onTouchEnd)
-      stage.removeEventListener('touchcancel', onTouchEnd)
-      window.removeEventListener('resize', onResize)
-    }
+    const layout = createDetailSheetLayout(stage, sheet, scroller, setSheetDocked)
+    layout.place(layout.restTop())
+    return attachDetailSheetGestures(stage, scroller, layout)
   }, [])
 
   function openStore() {

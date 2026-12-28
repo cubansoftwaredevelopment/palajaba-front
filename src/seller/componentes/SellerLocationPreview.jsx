@@ -7,6 +7,101 @@ import { mapControlButtonClass, mapControlLayout } from '../../map/componentes/m
 
 const ORBIT_MS = 15000
 
+function previewOnScreen(mapRef) {
+  const node = mapRef.current
+  if (!node || document.hidden) return false
+  const rect = node.getBoundingClientRect()
+  if (rect.width < 8 || rect.height < 8) return false
+  const visibleHeight = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
+  const visibleWidth = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0)
+  return visibleHeight / rect.height >= 0.2 && visibleWidth / rect.width >= 0.2
+}
+
+function attachPreviewMap(map, ctx) {
+  const storeMarker = addSellerMapPin(map, ctx.location.lat, ctx.location.lng)
+  bounceMapPin(storeMarker)
+  ctx.mapInstanceRef.current = map
+  ctx.setMapApi(map)
+  const orbit = createPreviewOrbit(map, ctx)
+  const timer = setTimeout(() => map.resize(), ctx.canExplore ? 150 : 80)
+  const lateTimer = setTimeout(() => {
+    map.resize()
+    orbit.syncOrbit()
+  }, 320)
+  const observer = new ResizeObserver(() => {
+    map.resize()
+    orbit.syncOrbit()
+  })
+  observer.observe(ctx.mapRef.current)
+  return () => {
+    observer.disconnect()
+    orbit.stop()
+    clearTimeout(timer)
+    clearTimeout(lateTimer)
+    ctx.viewerMarkerRef.current = null
+    ctx.locateTokenRef.current = 0
+    ctx.setMapApi(null)
+    map.remove()
+    ctx.mapInstanceRef.current = null
+  }
+}
+
+function bindPreviewOrbit(map, ctx, pin, syncOrbit) {
+  map.jumpTo({ center: pin, pitch: 30, bearing: 0 })
+  const intersection = new IntersectionObserver(() => syncOrbit(), { threshold: [0, 0.2] })
+  intersection.observe(ctx.mapRef.current)
+  document.addEventListener('visibilitychange', syncOrbit)
+  window.addEventListener('scroll', syncOrbit, true)
+  window.addEventListener('resize', syncOrbit)
+  syncOrbit()
+  return intersection
+}
+
+function createPreviewOrbit(map, ctx) {
+  const state = { frameId: 0, lastTick: 0, bearing: 0 }
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const pin = [ctx.location.lng, ctx.location.lat]
+  const tick = (now) => stepPreviewOrbit(map, ctx, pin, state, now, tick)
+  const syncOrbit = () => syncPreviewOrbit(ctx, reducedMotion, state, tick)
+  const intersection = ctx.orbit && !reducedMotion ? bindPreviewOrbit(map, ctx, pin, syncOrbit) : null
+  if (ctx.orbit) map.jumpTo({ center: pin, pitch: 30, bearing: 0 })
+  return {
+    syncOrbit,
+    stop() {
+      intersection?.disconnect()
+      document.removeEventListener('visibilitychange', syncOrbit)
+      window.removeEventListener('scroll', syncOrbit, true)
+      window.removeEventListener('resize', syncOrbit)
+      if (state.frameId) cancelAnimationFrame(state.frameId)
+    },
+  }
+}
+
+function stepPreviewOrbit(map, ctx, pin, state, now, tick) {
+  state.frameId = 0
+  if (!previewOnScreen(ctx.mapRef)) {
+    state.lastTick = 0
+    return
+  }
+  if (state.lastTick) state.bearing = (state.bearing + ((now - state.lastTick) / ORBIT_MS) * 360) % 360
+  state.lastTick = now
+  map.jumpTo({ center: pin, pitch: 30, bearing: state.bearing })
+  state.frameId = requestAnimationFrame(tick)
+}
+
+function syncPreviewOrbit(ctx, reducedMotion, state, tick) {
+  if (!ctx.orbit || reducedMotion) return
+  if (previewOnScreen(ctx.mapRef)) {
+    if (!state.frameId) state.frameId = requestAnimationFrame(tick)
+    return
+  }
+  state.lastTick = 0
+  if (state.frameId) {
+    cancelAnimationFrame(state.frameId)
+    state.frameId = 0
+  }
+}
+
 function SellerLocationPreviewView({
   location,
   interactive = false,
@@ -55,101 +150,10 @@ function SellerLocationPreviewView({
         return
       }
       setGraphics(true)
-      detach = attachMap(map)
+      detach = attachPreviewMap(map, {
+        location, orbit, canExplore, mapRef, mapInstanceRef, viewerMarkerRef, locateTokenRef, setMapApi,
+      })
     })
-
-    function attachMap(map) {
-    const storeMarker = addSellerMapPin(map, location.lat, location.lng)
-    bounceMapPin(storeMarker)
-
-    const fitMap = () => {
-      map.resize()
-    }
-
-    mapInstanceRef.current = map
-    setMapApi(map)
-
-    let frameId = 0
-    let lastTick = 0
-    let bearing = 0
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const pin = [location.lng, location.lat]
-
-    const onScreen = () => {
-      const node = mapRef.current
-      if (!node || document.hidden) return false
-      const rect = node.getBoundingClientRect()
-      if (rect.width < 8 || rect.height < 8) return false
-      const visibleHeight = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
-      const visibleWidth = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0)
-      return visibleHeight / rect.height >= 0.2 && visibleWidth / rect.width >= 0.2
-    }
-
-    const tick = (now) => {
-      frameId = 0
-      if (!onScreen()) {
-        lastTick = 0
-        return
-      }
-      if (lastTick) bearing = (bearing + ((now - lastTick) / ORBIT_MS) * 360) % 360
-      lastTick = now
-      map.jumpTo({ center: pin, pitch: 30, bearing })
-      frameId = requestAnimationFrame(tick)
-    }
-
-    const syncOrbit = () => {
-      if (!orbit || reducedMotion) return
-      if (onScreen()) {
-        if (!frameId) frameId = requestAnimationFrame(tick)
-        return
-      }
-      lastTick = 0
-      if (frameId) {
-        cancelAnimationFrame(frameId)
-        frameId = 0
-      }
-    }
-
-    const timer = setTimeout(fitMap, canExplore ? 150 : 80)
-    const lateTimer = setTimeout(() => {
-      fitMap()
-      syncOrbit()
-    }, 320)
-    const observer = new ResizeObserver(() => {
-      fitMap()
-      syncOrbit()
-    })
-    observer.observe(mapRef.current)
-
-    let intersection
-    if (orbit) {
-      map.jumpTo({ center: pin, pitch: 30, bearing: 0 })
-      if (!reducedMotion) {
-        intersection = new IntersectionObserver(() => syncOrbit(), { threshold: [0, 0.2] })
-        intersection.observe(mapRef.current)
-        document.addEventListener('visibilitychange', syncOrbit)
-        window.addEventListener('scroll', syncOrbit, true)
-        window.addEventListener('resize', syncOrbit)
-        syncOrbit()
-      }
-    }
-
-    return () => {
-      observer.disconnect()
-      intersection?.disconnect()
-      document.removeEventListener('visibilitychange', syncOrbit)
-      window.removeEventListener('scroll', syncOrbit, true)
-      window.removeEventListener('resize', syncOrbit)
-      if (frameId) cancelAnimationFrame(frameId)
-      clearTimeout(timer)
-      clearTimeout(lateTimer)
-      viewerMarkerRef.current = null
-      locateTokenRef.current = 0
-      setMapApi(null)
-      map.remove()
-      mapInstanceRef.current = null
-    }
-    }
 
     return () => {
       cancelOpen()

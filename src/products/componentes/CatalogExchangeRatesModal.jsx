@@ -98,7 +98,7 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
     }))
   }
 
-  async function save() {
+  function buildRatesPayload() {
     const payload = {}
     for (const { code, label } of RATE_FIELDS) {
       const item = choices[code]
@@ -111,29 +111,35 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
       if (item.source === 'manual') {
         if (!Number.isFinite(amount) || amount <= 0) {
           setError(`Escribe la tasa de ${label} en CUP.`)
-          return
+          return null
         }
         payload[code] = { source: 'manual', amount }
         continue
       }
       if (!Number.isFinite(amount) || amount < 0.01) {
         setError(`Escribe un margen de al menos 0.01 para el ${label.toLowerCase()}.`)
-        return
+        return null
       }
       if (!Number.isFinite(platform) || platform <= 0) {
         setError(`No hay tasa de elTOQUE para el ${label.toLowerCase()}.`)
-        return
+        return null
       }
       if (amount > platform) {
         setError(`El margen del ${label.toLowerCase()} no puede ser mayor que la tasa de elTOQUE.`)
-        return
+        return null
       }
       if (item.source === 'below' && platform - amount <= 0) {
         setError(`El margen del ${label.toLowerCase()} debe dejar una tasa mayor que cero.`)
-        return
+        return null
       }
       payload[code] = { source: item.source, amount }
     }
+    return payload
+  }
+
+  async function save() {
+    const payload = buildRatesPayload()
+    if (!payload) return
     setSaving(true)
     setError('')
     try {

@@ -1,4 +1,5 @@
 import { clearRoleSections } from '../../session/sectionStore.js'
+import { readStoredJson, readStoredValue, removeStoredValue, writeStoredValue } from '../../shared/utils/storedValue.js'
 
 const TOKEN_KEY = 'pala_jaba_seller_token'
 const SELLER_KEY = 'pala_jaba_seller_profile'
@@ -6,33 +7,6 @@ export const SELLER_AUTH_CHANGE_EVENT = 'pala-jaba:seller-auth-change'
 
 function notifySellerAuthChange() {
   window.dispatchEvent(new Event(SELLER_AUTH_CHANGE_EVENT))
-}
-
-function readStoredValue(key) {
-  const fromLocal = localStorage.getItem(key)
-  if (fromLocal != null) return fromLocal
-
-  const fromSession = sessionStorage.getItem(key)
-  if (fromSession == null) return null
-
-  try {
-    localStorage.setItem(key, fromSession)
-    sessionStorage.removeItem(key)
-  } catch {
-    return fromSession
-  }
-
-  return fromSession
-}
-
-function writeStoredValue(key, value) {
-  localStorage.setItem(key, value)
-  sessionStorage.removeItem(key)
-}
-
-function removeStoredValue(key) {
-  localStorage.removeItem(key)
-  sessionStorage.removeItem(key)
 }
 
 export function getSellerToken() {
@@ -59,13 +33,7 @@ export function isSellerProfileComplete(seller) {
 }
 
 export function getSellerProfile() {
-  const raw = readStoredValue(SELLER_KEY)
-  if (!raw) return null
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return null
-  }
+  return readStoredJson(SELLER_KEY)
 }
 
 export function clearSellerSession() {

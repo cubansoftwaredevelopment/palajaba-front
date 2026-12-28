@@ -12,36 +12,24 @@ import {
   syncAppInstalledVersion,
 } from '../api.js'
 import {
-  shouldShowDownloadPrompt as shouldShowDownloadPromptFor,
+  shouldShowDownloadPrompt,
   shouldShowUpdatePrompt,
 } from './prompt.js'
 import { getAppDeviceId } from '../componentes/AppDevicePresence.jsx'
 import { getCustomerToken } from '../../customer/utils/customerAuth.js'
-import { isNativeAppShell } from './nativeApp.js'
+import { isInNativeApp } from './nativeApp.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
 import { APP_DOWNLOAD_URL } from './constants.js'
 
+export { isInNativeApp }
 export { shouldShowUpdatePrompt }
-
-export function isInNativeApp() {
-  try {
-    if (Capacitor.isNativePlatform()) return true
-  } catch {
-    /* Capacitor no disponible */
-  }
-  return isNativeAppShell()
-}
-
-export function shouldShowDownloadPrompt(inNativeApp = isInNativeApp()) {
-  return shouldShowDownloadPromptFor(inNativeApp)
-}
 
 export function openAppDownloadChoice(navigate, openDialog) {
   if (isInNativeApp() && getNativePlatformKey() === 'android') {
     void import('./appDownloadJob.js').then(({ beginInstalledAppDownload }) => beginInstalledAppDownload())
     return
   }
-  if (isInNativeApp() || !shouldShowDownloadPrompt()) navigate('/aplicacion')
+  if (isInNativeApp() || !shouldShowDownloadPrompt(isInNativeApp())) navigate('/aplicacion')
   else openDialog()
 }
 
@@ -147,7 +135,7 @@ export function noteAppReleaseDownload(release) {
 
 export async function startAppReleaseDownload(release) {
   if (!release?.id) return
-  if (isInNativeApp() && getNativePlatformKey() === 'android' && Capacitor.isNativePlatform()) {
+  if (isInNativeApp() && getNativePlatformKey() === 'android') {
     const { startAppDownloadJob } = await import('./appDownloadJob.js')
     startAppDownloadJob(release)
     return

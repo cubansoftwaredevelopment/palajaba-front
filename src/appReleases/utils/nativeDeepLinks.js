@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { App } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { isInNativeApp } from './releases.js'
 
 /** Hostname canónico de VITE_SITE_URL (SITE_URL del front). */
 export function getSiteUrlHostname() {
@@ -33,54 +33,56 @@ export function deepLinkPathFromUrl(urlString, siteHostname = getSiteUrlHostname
 /**
  * Escucha App Links / Universal Links y navega a cualquier ruta del SITE_URL.
  */
+function openNativeDeepLink(urlString, siteHostname, navigate) {
+  const path = deepLinkPathFromUrl(urlString, siteHostname)
+  if (!path) return
+  navigate(path, { replace: true })
+}
+
+function bindNativeDeepLinks(navigate) {
+  if (!isInNativeApp()) return undefined
+
+  const siteHostname = getSiteUrlHostname()
+  if (!siteHostname) return undefined
+
+  let cancelled = false
+  let removeListener = () => {}
+
+  App.getLaunchUrl()
+    .then((result) => {
+      if (cancelled || !result?.url) return
+      openNativeDeepLink(result.url, siteHostname, navigate)
+    })
+    .catch(() => {
+      /* sin launch URL */
+    })
+
+  App.addListener('appUrlOpen', (event) => {
+    if (event?.url) openNativeDeepLink(event.url, siteHostname, navigate)
+  })
+    .then((handle) => {
+      removeListener = () => {
+        try {
+          handle.remove()
+        } catch {
+          /* ignore */
+        }
+      }
+    })
+    .catch(() => {
+      /* plugin no disponible */
+    })
+
+  return () => {
+    cancelled = true
+    removeListener()
+  }
+}
+
 export function NativeDeepLinkBridge() {
   const navigate = useNavigate()
 
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return undefined
-
-    const siteHostname = getSiteUrlHostname()
-    if (!siteHostname) return undefined
-
-    function openDeepLink(urlString) {
-      const path = deepLinkPathFromUrl(urlString, siteHostname)
-      if (!path) return
-      navigate(path, { replace: true })
-    }
-
-    let cancelled = false
-    let removeListener = () => {}
-
-    App.getLaunchUrl()
-      .then((result) => {
-        if (cancelled || !result?.url) return
-        openDeepLink(result.url)
-      })
-      .catch(() => {
-        /* sin launch URL */
-      })
-
-    App.addListener('appUrlOpen', (event) => {
-      if (event?.url) openDeepLink(event.url)
-    })
-      .then((handle) => {
-        removeListener = () => {
-          try {
-            handle.remove()
-          } catch {
-            /* ignore */
-          }
-        }
-      })
-      .catch(() => {
-        /* plugin no disponible */
-      })
-
-    return () => {
-      cancelled = true
-      removeListener()
-    }
-  }, [navigate])
+  useEffect(() => bindNativeDeepLinks(navigate), [navigate])
 
   return null
 }

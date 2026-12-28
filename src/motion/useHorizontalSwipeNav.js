@@ -137,6 +137,65 @@ function sectionStep(pathname, direction) {
   return items[next].path
 }
 
+function shouldSkipHorizontalSwipe(event) {
+  const target = event.target
+  return !swipeEnabled()
+    || !(target instanceof Element)
+    || ignoredTarget(target)
+    || Boolean(target.closest('[data-pill-tabs]'))
+    || Boolean(horizontalScroller(target))
+    || blockingModalOpen()
+}
+
+function navigateHorizontalSwipe(direction, pathname, navigate, maxIdx) {
+  const items = sectionsFor(pathname)
+  const index = items ? locateSection(pathname, items) : -1
+  const onSection = index >= 0 && atSectionRoot(pathname, items[index])
+  if (onSection) {
+    const step = sectionStep(pathname, direction)
+    if (!step) return false
+    navigate(step)
+    return true
+  }
+  const idx = window.history.state?.idx ?? 0
+  if (direction < 0 && idx > 0) {
+    navigate(-1)
+    return true
+  }
+  if (direction > 0 && idx < maxIdx) {
+    navigate(1)
+    return true
+  }
+  const step = sectionStep(pathname, direction)
+  if (!step) return false
+  navigate(step)
+  return true
+}
+
+function suppressClickAfterSwipe() {
+  const stopClick = (clickEvent) => {
+    clickEvent.preventDefault()
+    clickEvent.stopPropagation()
+    document.removeEventListener('click', stopClick, true)
+  }
+  document.addEventListener('click', stopClick, true)
+  window.setTimeout(() => document.removeEventListener('click', stopClick, true), 400)
+}
+
+function handleHorizontalSwipeDrag(state, skipRef, pathRef, navigateRef, maxIdxRef) {
+  const { first, last, tap, event, movement: [mx, my], velocity: [vx], axis, cancel } = state
+  if (first) {
+    skipRef.current = shouldSkipHorizontalSwipe(event)
+    if (skipRef.current) cancel()
+    return
+  }
+  if (skipRef.current || !last || tap || axis === 'y' || blockingModalOpen()) return
+  if (Math.abs(mx) <= Math.abs(my)) return
+  if (Math.abs(mx) < SWIPE_DISTANCE && vx < SWIPE_FLICK) return
+  const moved = navigateHorizontalSwipe(mx > 0 ? -1 : 1, pathRef.current, navigateRef.current, maxIdxRef.current)
+  if (moved) suppressClickAfterSwipe()
+}
+
 /** Desplazamiento horizontal: entre secciones, o por el historial si la pantalla no es una sección. */
 export function useHorizontalSwipeNav() {
   const navigate = useNavigate()
@@ -156,55 +215,8 @@ export function useHorizontalSwipeNav() {
 
   const skipRef = useRef(false)
 
-  useDrag(({ first, last, tap, event, movement: [mx, my], velocity: [vx], axis, cancel }) => {
-    if (first) {
-      const target = event.target
-      skipRef.current = !swipeEnabled()
-        || !(target instanceof Element)
-        || ignoredTarget(target)
-        || Boolean(target.closest('[data-pill-tabs]'))
-        || Boolean(horizontalScroller(target))
-        || blockingModalOpen()
-      if (skipRef.current) cancel()
-      return
-    }
-    if (skipRef.current || !last || tap || axis === 'y' || blockingModalOpen()) return
-    if (Math.abs(mx) <= Math.abs(my)) return
-    if (Math.abs(mx) < SWIPE_DISTANCE && vx < SWIPE_FLICK) return
-    const direction = mx > 0 ? -1 : 1
-    const pathname = pathRef.current
-    const items = sectionsFor(pathname)
-    const index = items ? locateSection(pathname, items) : -1
-    const onSection = index >= 0 && atSectionRoot(pathname, items[index])
-    let moved = false
-    if (onSection) {
-      const step = sectionStep(pathname, direction)
-      if (!step) return
-      navigateRef.current(step)
-      moved = true
-    } else {
-      const idx = window.history.state?.idx ?? 0
-      if (direction < 0 && idx > 0) {
-        navigateRef.current(-1)
-        moved = true
-      } else if (direction > 0 && idx < maxIdxRef.current) {
-        navigateRef.current(1)
-        moved = true
-      } else {
-        const step = sectionStep(pathname, direction)
-        if (!step) return
-        navigateRef.current(step)
-        moved = true
-      }
-    }
-    if (!moved) return
-    const stopClick = (clickEvent) => {
-      clickEvent.preventDefault()
-      clickEvent.stopPropagation()
-      document.removeEventListener('click', stopClick, true)
-    }
-    document.addEventListener('click', stopClick, true)
-    window.setTimeout(() => document.removeEventListener('click', stopClick, true), 400)
+  useDrag((state) => {
+    handleHorizontalSwipeDrag(state, skipRef, pathRef, navigateRef, maxIdxRef)
   }, {
     target: window,
     axis: 'lock',

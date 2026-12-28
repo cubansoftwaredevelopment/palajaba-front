@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core'
 import { isNativeAppShell } from '../../appReleases/utils/nativeApp.js'
 import { getNativePlatformKey, isInNativeApp } from '../../appReleases/utils/releases.js'
 
@@ -102,33 +101,35 @@ function safariSiteName() {
   return host || 'palajaba.com'
 }
 
-function safariGuide(kind) {
-  if (!isIosBrowser()) {
-    return {
-      title: `${permissionName(kind)} en Safari`,
-      steps: [
-        'Abre el menú Safari, en la barra de arriba.',
-        'Toca Ajustes.',
-        'Toca Sitios web.',
-        `Toca ${permissionName(kind)}.`,
-        'En la lista, elige Permitir.',
-      ],
-    }
+function safariDesktopGuide(kind) {
+  return {
+    title: `${permissionName(kind)} en Safari`,
+    steps: [
+      'Abre el menú Safari, en la barra de arriba.',
+      'Toca Ajustes.',
+      'Toca Sitios web.',
+      `Toca ${permissionName(kind)}.`,
+      'En la lista, elige Permitir.',
+    ],
   }
-  if (kind === 'notifications') {
-    return {
-      title: 'Avisos en Safari',
-      steps: [
-        'Toca el botón Compartir: el cuadrado con la flecha hacia arriba.',
-        'Toca Añadir a pantalla de inicio.',
-        'Toca Añadir.',
-        'Abre la app Ajustes.',
-        'Toca Notificaciones.',
-        'Toca Pa\' La Jaba.',
-        'Activa Permitir notificaciones.',
-      ],
-    }
+}
+
+function safariIosNotificationGuide() {
+  return {
+    title: 'Avisos en Safari',
+    steps: [
+      'Toca el botón Compartir: el cuadrado con la flecha hacia arriba.',
+      'Toca Añadir a pantalla de inicio.',
+      'Toca Añadir.',
+      'Abre la app Ajustes.',
+      'Toca Notificaciones.',
+      'Toca Pa\' La Jaba.',
+      'Activa Permitir notificaciones.',
+    ],
   }
+}
+
+function safariIosLocationGuide() {
   const site = safariSiteName()
   return {
     title: 'Ubicación en Safari',
@@ -145,6 +146,12 @@ function safariGuide(kind) {
       'Elige Permitir.',
     ],
   }
+}
+
+function safariGuide(kind) {
+  if (!isIosBrowser()) return safariDesktopGuide(kind)
+  if (kind === 'notifications') return safariIosNotificationGuide()
+  return safariIosLocationGuide()
 }
 
 function chromeGuide(kind) {
@@ -184,46 +191,52 @@ function nativePhoneGuide(kind) {
   }
 }
 
+function firefoxGuide(kind) {
+  return {
+    title: `${permissionName(kind)} en Firefox`,
+    steps: [
+      'Toca los 3 puntitos, arriba a la derecha.',
+      'Toca Ajustes.',
+      'Toca Permisos de sitios.',
+      `Toca ${permissionName(kind)}.`,
+      enableStep(kind),
+    ],
+  }
+}
+
+function samsungGuide(kind) {
+  return {
+    title: `${permissionName(kind)} en Samsung`,
+    steps: [
+      'Toca las 3 rayitas, abajo a la derecha.',
+      'Toca Configuración.',
+      'Toca Sitios y descargas.',
+      'Toca Permisos del sitio.',
+      `Toca ${permissionName(kind)}.`,
+      enableStep(kind),
+    ],
+  }
+}
+
+function edgeGuide(kind) {
+  return {
+    title: `${permissionName(kind)} en Edge`,
+    steps: [
+      'Toca los 3 puntitos, arriba a la derecha.',
+      'Toca Información del sitio.',
+      'Toca Permisos.',
+      enableStep(kind),
+    ],
+  }
+}
+
 export function permissionSettingsGuide(kind) {
   const ua = navigator.userAgent || ''
   if (isInNativeApp()) return nativePhoneGuide(kind)
   if (isIosBrowser() || isSafariBrowser()) return safariGuide(kind)
-  if (/Firefox|FxiOS/i.test(ua)) {
-    return {
-      title: `${permissionName(kind)} en Firefox`,
-      steps: [
-        'Toca los 3 puntitos, arriba a la derecha.',
-        'Toca Ajustes.',
-        'Toca Permisos de sitios.',
-        `Toca ${permissionName(kind)}.`,
-        enableStep(kind),
-      ],
-    }
-  }
-  if (/SamsungBrowser/i.test(ua)) {
-    return {
-      title: `${permissionName(kind)} en Samsung`,
-      steps: [
-        'Toca las 3 rayitas, abajo a la derecha.',
-        'Toca Configuración.',
-        'Toca Sitios y descargas.',
-        'Toca Permisos del sitio.',
-        `Toca ${permissionName(kind)}.`,
-        enableStep(kind),
-      ],
-    }
-  }
-  if (/Edg|EdgiOS/i.test(ua)) {
-    return {
-      title: `${permissionName(kind)} en Edge`,
-      steps: [
-        'Toca los 3 puntitos, arriba a la derecha.',
-        'Toca Información del sitio.',
-        'Toca Permisos.',
-        enableStep(kind),
-      ],
-    }
-  }
+  if (/Firefox|FxiOS/i.test(ua)) return firefoxGuide(kind)
+  if (/SamsungBrowser/i.test(ua)) return samsungGuide(kind)
+  if (/Edg|EdgiOS/i.test(ua)) return edgeGuide(kind)
   return chromeGuide(kind)
 }
 
@@ -256,7 +269,7 @@ function openBrowserSiteSettings() {
 }
 
 async function openPhoneAppSettings(kind) {
-  if (Capacitor.isNativePlatform()) {
+  if (isInNativeApp()) {
     try {
       const { NativeSettings, AndroidSettings, IOSSettings } = await import('capacitor-native-settings')
       const optionAndroid = kind === 'notifications'

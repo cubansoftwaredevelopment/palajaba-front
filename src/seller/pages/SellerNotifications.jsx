@@ -20,13 +20,13 @@ import { getSellerToken } from '../utils/sellerAuth.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useRegisterSectionRefresh } from '../../session/useSectionRefresh'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
-
-const NOTIFICATION_PAGE = 10
 import {
   OPEN_SELLER_NOTIFICATIONS_EVENT,
   SELLER_LIVE_NOTIFICATION_EVENT,
   SELLER_NOTIFICATIONS_CHANGED_EVENT,
 } from '../../live/utils'
+
+const NOTIFICATION_PAGE = 10
 
 const NOTIFICATION_KIND_EXPIRING = 'subscription_expiring'
 const NOTIFICATION_KIND_NEW_ORDER = 'new_order'
@@ -41,6 +41,22 @@ function orderCodeFromNotification(notification) {
 
 function notifyChanged() {
   window.dispatchEvent(new CustomEvent(SELLER_NOTIFICATIONS_CHANGED_EVENT))
+}
+
+function applyDatedSellerNotifications(items, { setNotifications, setHasMore, setNoticeLimit, commit, dateFrom, dateTo }) {
+  setNotifications(items)
+  setHasMore(false)
+  setNoticeLimit(NOTIFICATION_PAGE)
+  commit({ items, hasMore: false, total: items.length }, { dateFrom, dateTo })
+}
+
+function applyPagedSellerNotifications(page, { append, notificationsRef, setNotifications, setHasMore, commit, dateFrom, dateTo }) {
+  const items = Array.isArray(page?.items) ? page.items : []
+  const next = append ? [...notificationsRef.current, ...items] : items
+  setNotifications(next)
+  setHasMore(Boolean(page?.has_more))
+  const total = Number(page?.total) || next.length
+  commit({ items: next, hasMore: Boolean(page?.has_more), total }, { dateFrom, dateTo })
 }
 
 function noticeOnLocalDay(value, from, to) {
@@ -170,9 +186,9 @@ function NotificationCard({ notification, onMarkRead, storeName = '', onOpenOrde
 }
 
 export default function SellerNotifications({ active = true }) {
-  const { profile, openOrders } = useSellerPanel()
+  const { profile, openOrders, sectionsReady } = useSellerPanel()
   const storeName = profile?.store_name || ''
-  const { snapshot, commit } = useSectionSnapshot('seller', 'notifications')
+  const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'notifications')
   const cachedNotes = snapshot?.data
   const [notifications, setNotifications] = useState(cachedNotes?.items ?? [])
   const [hasMore, setHasMore] = useState(Boolean(cachedNotes?.hasMore))
@@ -186,6 +202,13 @@ export default function SellerNotifications({ active = true }) {
   useEffect(() => {
     notificationsRef.current = notifications
   }, [notifications])
+
+  useEffect(() => {
+    if (!cachedNotes?.items || notificationsRef.current.length) return
+    setNotifications(cachedNotes.items)
+    setHasMore(Boolean(cachedNotes.hasMore))
+    setLoading(false)
+  }, [cachedNotes])
 
   const datesActive = Boolean(dateFrom || dateTo)
   const shownNotifications = dateFrom && dateTo ? notifications.slice(0, noticeLimit) : notifications
@@ -202,10 +225,9 @@ export default function SellerNotifications({ active = true }) {
       if (datesChosen) {
         const items = await fetchNoticesForDates(token, dateFrom, dateTo)
         if (requestId !== noticesRequestRef.current) return
-        setNotifications(items)
-        setHasMore(false)
-        setNoticeLimit(NOTIFICATION_PAGE)
-        commit({ items, hasMore: false, total: items.length }, { dateFrom, dateTo })
+        applyDatedSellerNotifications(items, {
+          setNotifications, setHasMore, setNoticeLimit, commit, dateFrom, dateTo,
+        })
         return
       }
       const page = await fetchSellerNotifications(token, {
@@ -215,12 +237,9 @@ export default function SellerNotifications({ active = true }) {
         paged: true,
       })
       if (requestId !== noticesRequestRef.current) return
-      const items = Array.isArray(page?.items) ? page.items : []
-      const next = append ? [...notificationsRef.current, ...items] : items
-      setNotifications(next)
-      setHasMore(Boolean(page?.has_more))
-      const total = Number(page?.total) || next.length
-      commit({ items: next, hasMore: Boolean(page?.has_more), total }, { dateFrom, dateTo })
+      applyPagedSellerNotifications(page, {
+        append, notificationsRef, setNotifications, setHasMore, commit, dateFrom, dateTo,
+      })
     } catch {
       if (requestId === noticesRequestRef.current && !silent && !append) {
         setNotifications([])
@@ -234,14 +253,21 @@ export default function SellerNotifications({ active = true }) {
     }
   }, [dateFrom, dateTo, commit])
 
+  const noticesBootRef = useRef(true)
   useEffect(() => {
+    if (!sectionsReady) return
+    if (noticesBootRef.current) {
+      noticesBootRef.current = false
+      if (skipInitialRef.current || cachedNotes) return
+    }
     void loadNotifications({ silent: Boolean(cachedNotes) })
-  }, [loadNotifications])
+  }, [loadNotifications, sectionsReady])
 
   useEffect(() => {
-    if (!active) return
+    if (!active || !sectionsReady) return
+    if (notificationsRef.current.length > 0) return
     void loadNotifications({ silent: true })
-  }, [active, loadNotifications])
+  }, [active, loadNotifications, sectionsReady])
 
   useRegisterSectionRefresh(() => runSectionRefresh('seller', 'notifications', () => loadNotifications({ silent: true })))
 

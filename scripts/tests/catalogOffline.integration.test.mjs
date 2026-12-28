@@ -91,18 +91,6 @@ test('la gráfica financiera se muestra en tienda y se retira de Rutas del mensa
   assert.doesNotMatch(courierPanel, /MensajeroDeliveryChart|delivery_chart/)
 })
 
-test('las filas de productos y tiendas usan dos tarjetas y no reservan flechas en móvil', () => {
-  const styles = source('buyer/componentes/buyerStyles.js')
-  const products = source('buyer/componentes/BuyerCategoryProductRow.jsx')
-  const stores = source('buyer/componentes/BuyerCategoryStoreRow.jsx')
-
-  assert.match(styles, /buyerTwoUpRowItem[\s\S]*?w-\[calc\(50%_-_0\.375rem\)\]/)
-  assert.match(products, /className=\{buyerTwoUpRowItem\}/)
-  assert.match(stores, /className=\{buyerTwoUpRowItem\}/)
-  assert.match(products, /lg:pr-12/)
-  assert.match(stores, /lg:pr-12/)
-})
-
 test('el modal del QR anima el cambio de pantalla y alinea sus acciones en dos columnas', () => {
   const modal = source('products/componentes/ShareCatalogModal.jsx')
 

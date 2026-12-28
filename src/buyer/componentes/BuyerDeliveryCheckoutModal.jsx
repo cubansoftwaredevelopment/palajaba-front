@@ -165,52 +165,31 @@ export default function BuyerDeliveryCheckoutModal({
     setStep(3)
   }
 
-  async function handleSubmit(event, paymentMethod = 'contact') {
-    event.preventDefault()
-    if (step === 1) {
-      goNextFromContact()
-      return
-    }
-    if (step === 2) {
-      goNextFromAddress(false)
+  async function confirmPickupCheckout(paymentMethod) {
+    const validationError = validateDeliveryContact(form)
+    if (validationError) {
+      showError(validationError)
       return
     }
 
-    if (paymentMethod !== 'qvapay' && shownCheckout.whatsappOrdersEnabled === false) {
-      showError('Esta tienda solo acepta pagos por QvaPay.')
+    if (paymentMethod === 'qvapay' && !(await customerHasQvaPayUsername())) {
+      onQvaPayRequired?.()
       return
     }
+    saveBuyerDeliveryDefaults(form)
+    await onConfirm({
+      mode: 'pickup',
+      recipient_name: form.recipient_name.trim(),
+      phone_primary: form.phone_primary,
+      phone_secondary: form.phone_secondary,
+      notes: form.notes.trim(),
+      payment_method: paymentMethod,
+      accepted_delivery_policy: agreements.delivery_policy,
+      accepted_terms: agreements.terms,
+    })
+  }
 
-    if (paymentMethod === 'qvapay' && !agreements.ready) {
-      showError('Acepta las condiciones de la tienda para pagar por QvaPay.')
-      return
-    }
-
-    if (pickup) {
-      const validationError = validateDeliveryContact(form)
-      if (validationError) {
-        showError(validationError)
-        return
-      }
-
-      if (paymentMethod === 'qvapay' && !(await customerHasQvaPayUsername())) {
-        onQvaPayRequired?.()
-        return
-      }
-      saveBuyerDeliveryDefaults(form)
-      await onConfirm({
-        mode: 'pickup',
-        recipient_name: form.recipient_name.trim(),
-        phone_primary: form.phone_primary,
-        phone_secondary: form.phone_secondary,
-        notes: form.notes.trim(),
-        payment_method: paymentMethod,
-        accepted_delivery_policy: agreements.delivery_policy,
-        accepted_terms: agreements.terms,
-      })
-      return
-    }
-
+  async function confirmDeliveryCheckout(paymentMethod) {
     const validationError = validateDeliveryForm(form)
     if (validationError) {
       showError(validationError)
@@ -240,6 +219,35 @@ export default function BuyerDeliveryCheckoutModal({
       accepted_delivery_policy: agreements.delivery_policy,
       accepted_terms: agreements.terms,
     })
+  }
+
+  async function handleSubmit(event, paymentMethod = 'contact') {
+    event.preventDefault()
+    if (step === 1) {
+      goNextFromContact()
+      return
+    }
+    if (step === 2) {
+      goNextFromAddress(false)
+      return
+    }
+
+    if (paymentMethod !== 'qvapay' && shownCheckout.whatsappOrdersEnabled === false) {
+      showError('Esta tienda solo acepta pagos por QvaPay.')
+      return
+    }
+
+    if (paymentMethod === 'qvapay' && !agreements.ready) {
+      showError('Acepta las condiciones de la tienda para pagar por QvaPay.')
+      return
+    }
+
+    if (pickup) {
+      await confirmPickupCheckout(paymentMethod)
+      return
+    }
+
+    await confirmDeliveryCheckout(paymentMethod)
   }
 
   const zoneHint =

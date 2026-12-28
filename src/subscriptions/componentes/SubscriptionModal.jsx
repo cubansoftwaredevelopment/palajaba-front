@@ -36,6 +36,63 @@ import { maxGestoresForPlan } from '../../gestor/utils/gestorPlanLimits.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { getAdminToken } from '../../admin/utils/adminAuth.js'
 
+function validateSubscriptionSubmit({
+  needsGestorPick, keepGestorIds, gestorLimit, planTier, isEdit, endsAt, paymentAmount, showError,
+}) {
+  if (needsGestorPick && keepGestorIds.length > gestorLimit) {
+    showError(`Elige como máximo ${gestorLimit} gestores para el plan ${PLAN_TIER_LABELS[planTier]}.`)
+    return null
+  }
+
+  if (!isEdit && !endsAt) {
+    showError('Selecciona la fecha de fin de suscripción.')
+    return null
+  }
+
+  const endDate = isEdit ? null : formatDateForApi(endsAt)
+  if (!isEdit && !endDate) {
+    showError('La fecha seleccionada no es válida.')
+    return null
+  }
+
+  const amountCup = isEdit ? null : parseCupInput(paymentAmount, { allowZero: true })
+  if (!isEdit && amountCup == null) {
+    showError('Indica el monto pagado en CUP (usa 0 si es gratuito).')
+    return null
+  }
+
+  return { endDate, amountCup }
+}
+
+async function saveSubscriptionChange({
+  isRenew, isEdit, registration, endDate, amountCup, planTier, billingPeriod, keepGestorIds, needsGestorPick,
+}) {
+  const token = getAdminToken()
+  if (isRenew) {
+    return renewRegistration(token, registration.id, {
+      subscriptionEndsAt: endDate,
+      paymentAmountCup: amountCup,
+      planTier,
+      billingPeriod,
+      keepGestorIds: needsGestorPick ? keepGestorIds : [],
+    })
+  }
+  if (isEdit) {
+    const replaceBody = buildReplaceSubscriptionBody({
+      planTier,
+      billingPeriod,
+      keepGestorIds,
+      needsPick: needsGestorPick,
+    })
+    return updateRegistrationSubscription(token, registration.id, {
+      planTier: replaceBody.plan_tier,
+      billingPeriod: replaceBody.billing_period,
+      keepGestorIds: replaceBody.keep_gestor_ids,
+    })
+  }
+  return approveRegistration(token, registration.id, endDate, amountCup)
+}
+
 function PlanFields({ planTier, billingPeriod, onPlanTierChange, onBillingPeriodChange }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -246,59 +303,26 @@ export default function SubscriptionModal({ registration, mode, onClose: request
   async function handleSubmit(e) {
     e.preventDefault()
 
-    if (needsGestorPick && keepGestorIds.length > gestorLimit) {
-      showError(`Elige como máximo ${gestorLimit} gestores para el plan ${PLAN_TIER_LABELS[planTier]}.`)
-      return
-    }
-
-    if (!isEdit && !endsAt) {
-      showError('Selecciona la fecha de fin de suscripción.')
-      return
-    }
-
-    const endDate = isEdit ? null : formatDateForApi(endsAt)
-    if (!isEdit && !endDate) {
-      showError('La fecha seleccionada no es válida.')
-      return
-    }
-
-    const amountCup = isEdit ? null : parseCupInput(paymentAmount, { allowZero: true })
-    if (!isEdit && amountCup == null) {
-      showError('Indica el monto pagado en CUP (usa 0 si es gratuito).')
-      return
-    }
+    const parsed = validateSubscriptionSubmit({
+      needsGestorPick, keepGestorIds, gestorLimit, planTier, isEdit, endsAt, paymentAmount, showError,
+    })
+    if (!parsed) return
 
     showError('')
     setLoading(true)
 
     try {
-      const token = getAdminToken()
-      let updated
-
-      if (isRenew) {
-        updated = await renewRegistration(token, registration.id, {
-          subscriptionEndsAt: endDate,
-          paymentAmountCup: amountCup,
-          planTier,
-          billingPeriod,
-          keepGestorIds: needsGestorPick ? keepGestorIds : [],
-        })
-      } else if (isEdit) {
-        const replaceBody = buildReplaceSubscriptionBody({
-          planTier,
-          billingPeriod,
-          keepGestorIds,
-          needsPick: needsGestorPick,
-        })
-        updated = await updateRegistrationSubscription(token, registration.id, {
-          planTier: replaceBody.plan_tier,
-          billingPeriod: replaceBody.billing_period,
-          keepGestorIds: replaceBody.keep_gestor_ids,
-        })
-      } else {
-        updated = await approveRegistration(token, registration.id, endDate, amountCup)
-      }
-
+      const updated = await saveSubscriptionChange({
+        isRenew,
+        isEdit,
+        registration,
+        endDate: parsed.endDate,
+        amountCup: parsed.amountCup,
+        planTier,
+        billingPeriod,
+        keepGestorIds,
+        needsGestorPick,
+      })
       onSuccess(updated)
       onClose()
     } catch (err) {

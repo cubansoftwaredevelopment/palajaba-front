@@ -9,6 +9,49 @@ function normalizeQuery(value) {
   return value.trim().toLowerCase()
 }
 
+function onboardingDropdownStyle(rect, filteredCount, dropdownZIndex) {
+  const maxHeight = Math.min(288, Math.floor(window.innerHeight * 0.45))
+  const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 12)
+  const spaceAbove = Math.max(0, rect.top - 12)
+  const estimatedHeight = filteredCount === 0 ? 64 : Math.min(maxHeight, filteredCount * 48 + 12)
+  const opensAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow
+  return {
+    position: 'fixed',
+    top: opensAbove ? undefined : rect.bottom + 6,
+    bottom: opensAbove ? window.innerHeight - rect.top + 6 : undefined,
+    left: rect.left,
+    width: rect.width,
+    maxHeight: Math.max(48, Math.min(maxHeight, opensAbove ? spaceAbove : spaceBelow)),
+    zIndex: dropdownZIndex,
+  }
+}
+
+function bindCategoryDropdownPosition({ inputRef, onboarding, filteredCount, dropdownZIndex, setDropdownStyle }) {
+  const updatePosition = () => {
+    const input = inputRef.current
+    if (!input) return
+    const rect = input.getBoundingClientRect()
+    if (onboarding) {
+      setDropdownStyle(onboardingDropdownStyle(rect, filteredCount, dropdownZIndex))
+      return
+    }
+    setDropdownStyle({
+      position: 'fixed',
+      top: rect.bottom + 4,
+      left: rect.left,
+      width: rect.width,
+      zIndex: dropdownZIndex,
+    })
+  }
+  updatePosition()
+  window.addEventListener('resize', updatePosition)
+  window.addEventListener('scroll', updatePosition, true)
+  return () => {
+    window.removeEventListener('resize', updatePosition)
+    window.removeEventListener('scroll', updatePosition, true)
+  }
+}
+
 export default function CategoryAutocomplete({
   id,
   categories = [],
@@ -65,49 +108,9 @@ export default function CategoryAutocomplete({
 
   useEffect(() => {
     if (!open) return undefined
-
-    function updatePosition() {
-      const input = inputRef.current
-      if (!input) return
-      const rect = input.getBoundingClientRect()
-      if (onboarding) {
-        const maxHeight = Math.min(288, Math.floor(window.innerHeight * 0.45))
-        const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 12)
-        const spaceAbove = Math.max(0, rect.top - 12)
-        const estimatedHeight = filteredCategories.length === 0
-          ? 64
-          : Math.min(maxHeight, filteredCategories.length * 48 + 12)
-        const opensAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow
-
-        setDropdownStyle({
-          position: 'fixed',
-          top: opensAbove ? undefined : rect.bottom + 6,
-          bottom: opensAbove ? window.innerHeight - rect.top + 6 : undefined,
-          left: rect.left,
-          width: rect.width,
-          maxHeight: Math.max(48, Math.min(maxHeight, opensAbove ? spaceAbove : spaceBelow)),
-          zIndex: dropdownZIndex,
-        })
-        return
-      }
-
-      setDropdownStyle({
-        position: 'fixed',
-        top: rect.bottom + 4,
-        left: rect.left,
-        width: rect.width,
-        zIndex: dropdownZIndex,
-      })
-    }
-
-    updatePosition()
-    window.addEventListener('resize', updatePosition)
-    window.addEventListener('scroll', updatePosition, true)
-
-    return () => {
-      window.removeEventListener('resize', updatePosition)
-      window.removeEventListener('scroll', updatePosition, true)
-    }
+    return bindCategoryDropdownPosition({
+      inputRef, onboarding, filteredCount: filteredCategories.length, dropdownZIndex, setDropdownStyle,
+    })
   }, [open, dropdownZIndex, onboarding, filteredCategories.length])
 
   useEffect(() => {

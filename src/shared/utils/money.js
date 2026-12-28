@@ -1,7 +1,3 @@
-export function formatCup(amount) {
-  return formatPrice(amount, 'CUP')
-}
-
 export function formatPrice(amount, currencyCode = 'CUP') {
   if (amount == null || Number.isNaN(Number(amount))) {
     return '—'

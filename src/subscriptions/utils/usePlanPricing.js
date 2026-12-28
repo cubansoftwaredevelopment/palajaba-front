@@ -12,6 +12,29 @@ import { defaultPluginPrices } from './planPlugins.js'
 import { fetchPlanPrices } from '../api.js'
 import { areExchangeRatesAvailable, getCupPerUnit, loadExchangeRates } from '../../shared/utils/exchangeRates.js'
 
+function applyPlanPricingPayload(pricesPayload, setters) {
+  setters.setCupPerUnit(getCupPerUnit())
+  setters.setReady(areExchangeRatesAvailable())
+  if (pricesPayload?.plan_prices) {
+    setters.setPlanPrices(normalizePlanPrices(pricesPayload.plan_prices))
+  }
+  const discount = Number(pricesPayload?.qvapay_plan_discount_percent)
+  setters.setQvapayPlanDiscountPercent(Number.isFinite(discount) ? discount : 0)
+  if (pricesPayload?.plugin_prices) {
+    setters.setPluginPrices({ ...defaultPluginPrices(), ...pricesPayload.plugin_prices })
+  }
+}
+
+function loadPlanPricing(setters, isMounted) {
+  Promise.all([
+    loadExchangeRates().catch(() => null),
+    fetchPlanPrices().catch(() => null),
+  ]).then(([, pricesPayload]) => {
+    if (!isMounted()) return
+    applyPlanPricingPayload(pricesPayload, setters)
+  })
+}
+
 export function usePlanPricing() {
   const [cupPerUnit, setCupPerUnit] = useState(() => getCupPerUnit())
   const [ready, setReady] = useState(() => areExchangeRatesAvailable())
@@ -21,24 +44,9 @@ export function usePlanPricing() {
 
   useEffect(() => {
     let mounted = true
-
-    Promise.all([
-      loadExchangeRates().catch(() => null),
-      fetchPlanPrices().catch(() => null),
-    ]).then(([, pricesPayload]) => {
-      if (!mounted) return
-      setCupPerUnit(getCupPerUnit())
-      setReady(areExchangeRatesAvailable())
-      if (pricesPayload?.plan_prices) {
-        setPlanPrices(normalizePlanPrices(pricesPayload.plan_prices))
-      }
-      const discount = Number(pricesPayload?.qvapay_plan_discount_percent)
-      setQvapayPlanDiscountPercent(Number.isFinite(discount) ? discount : 0)
-      if (pricesPayload?.plugin_prices) {
-        setPluginPrices({ ...defaultPluginPrices(), ...pricesPayload.plugin_prices })
-      }
-    })
-
+    loadPlanPricing({
+      setCupPerUnit, setReady, setPlanPrices, setQvapayPlanDiscountPercent, setPluginPrices,
+    }, () => mounted)
     return () => {
       mounted = false
     }

@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { Geolocation } from '@capacitor/geolocation'
+import { isInNativeApp } from '../appReleases/utils/releases.js'
 import { LIVE_EVENT_NOTIFICATION } from './constants'
 import {
   customerEventsUrl,
@@ -13,7 +14,7 @@ import { registerCustomerDevice, unregisterCustomerDevice } from '../buyer/api.j
 import { revokeMensajeroSession } from '../mensajeros/utils/session.js'
 
 export function isNativeApp() {
-  return Capacitor.isNativePlatform()
+  return isInNativeApp()
 }
 
 export function connectSellerEvents(accessToken, onNotification, onDataUpdate) {
@@ -57,45 +58,46 @@ export function connectSellerEvents(accessToken, onNotification, onDataUpdate) {
   }
 }
 
-export function connectCustomerEvents(accessToken, onNotification, onDataUpdate) {
-  let socket
-  let retryId
-  let stopped = false
-
-  function open() {
-    if (stopped) return
-    socket = new WebSocket(customerEventsUrl(accessToken))
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        if (data?.type === 'customer_notification' && data.notification) {
-          onNotification?.(data.notification)
-        } else if (data?.type === 'customer_data_update') {
-          onDataUpdate?.(data)
-        } else if (data?.type === 'app_release_update' && data.release) {
-          window.dispatchEvent(new CustomEvent(OPEN_APP_UPDATE_EVENT, {
-            detail: {
-              release: data.release,
-              platform: data.release.platform || '',
-              version: data.release.version || '',
-            },
-          }))
-        }
-      } catch {
-        /* mensaje ignorado */
-      }
+function handleCustomerEventMessage(event, onNotification, onDataUpdate) {
+  try {
+    const data = JSON.parse(event.data)
+    if (data?.type === 'customer_notification' && data.notification) {
+      onNotification?.(data.notification)
+    } else if (data?.type === 'customer_data_update') {
+      onDataUpdate?.(data)
+    } else if (data?.type === 'app_release_update' && data.release) {
+      window.dispatchEvent(new CustomEvent(OPEN_APP_UPDATE_EVENT, {
+        detail: {
+          release: data.release,
+          platform: data.release.platform || '',
+          version: data.release.version || '',
+        },
+      }))
     }
-    socket.onclose = () => {
-      if (!stopped) retryId = window.setTimeout(open, 3000)
-    }
-    socket.onerror = () => socket?.close()
+  } catch {
+    /* mensaje ignorado */
   }
+}
 
-  open()
+function openCustomerEventsSocket(session, accessToken, onNotification, onDataUpdate) {
+  if (session.stopped) return
+  session.socket = new WebSocket(customerEventsUrl(accessToken))
+  session.socket.onmessage = (event) => handleCustomerEventMessage(event, onNotification, onDataUpdate)
+  session.socket.onclose = () => {
+    if (!session.stopped) session.retryId = window.setTimeout(() => {
+      openCustomerEventsSocket(session, accessToken, onNotification, onDataUpdate)
+    }, 3000)
+  }
+  session.socket.onerror = () => session.socket?.close()
+}
+
+export function connectCustomerEvents(accessToken, onNotification, onDataUpdate) {
+  const session = { socket: null, retryId: 0, stopped: false }
+  openCustomerEventsSocket(session, accessToken, onNotification, onDataUpdate)
   return () => {
-    stopped = true
-    window.clearTimeout(retryId)
-    socket?.close()
+    session.stopped = true
+    window.clearTimeout(session.retryId)
+    session.socket?.close()
   }
 }
 
@@ -169,7 +171,7 @@ if (typeof window !== 'undefined') {
 }
 
 export async function consumeLaunchAppUpdateTap() {
-  if (!Capacitor.isNativePlatform()) return null
+  if (!isInNativeApp()) return null
   try {
     const { registerPlugin } = await import('@capacitor/core')
     const PendingRequests = registerPlugin('PendingRequests')
@@ -197,6 +199,35 @@ function readPushData(notification) {
   return data
 }
 
+function dispatchSellerPushNavigation(data) {
+  window.dispatchEvent(
+    new CustomEvent(OPEN_SELLER_NOTIFICATIONS_EVENT, {
+      detail: {
+        notificationId: data.notification_id || '',
+        kind: data.kind || '',
+      },
+    }),
+  )
+}
+
+function dispatchCustomerPushNavigation(data) {
+  window.dispatchEvent(
+    new CustomEvent(OPEN_CUSTOMER_AVISOS_EVENT, {
+      detail: {
+        notificationId: data.notification_id || '',
+        orderId: data.order_id || '',
+      },
+    }),
+  )
+}
+
+function dispatchMensajeroPanelPush(data) {
+  const alias = String(data.alias || '').trim()
+  if (alias && !window.location.pathname.startsWith(`/mensajero/${alias}`)) {
+    window.location.assign(`/mensajero/${alias}/panel`)
+  }
+}
+
 function dispatchPushNavigation(data, action = 'tap') {
   const screen = String(data.screen || '').trim()
   if (screen === 'app_update') {
@@ -209,37 +240,18 @@ function dispatchPushNavigation(data, action = 'tap') {
     return
   }
   if (screen === 'seller_notifications' || (!screen && pushRole === 'seller')) {
-    window.dispatchEvent(
-      new CustomEvent(OPEN_SELLER_NOTIFICATIONS_EVENT, {
-        detail: {
-          notificationId: data.notification_id || '',
-          kind: data.kind || '',
-        },
-      }),
-    )
+    dispatchSellerPushNavigation(data)
     return
   }
   if (screen === 'customer_avisos' || (!screen && pushRole === 'customer')) {
-    window.dispatchEvent(
-      new CustomEvent(OPEN_CUSTOMER_AVISOS_EVENT, {
-        detail: {
-          notificationId: data.notification_id || '',
-          orderId: data.order_id || '',
-        },
-      }),
-    )
+    dispatchCustomerPushNavigation(data)
     return
   }
   if (screen === 'mensajero_removed') {
     revokeMensajeroSession()
     return
   }
-  if (screen === 'mensajero_panel') {
-    const alias = String(data.alias || '').trim()
-    if (alias && !window.location.pathname.startsWith(`/mensajero/${alias}`)) {
-      window.location.assign(`/mensajero/${alias}/panel`)
-    }
-  }
+  if (screen === 'mensajero_panel') dispatchMensajeroPanelPush(data)
 }
 
 /** Debe coincidir con ANDROID_PUSH_CHANNEL_ID en palajaba-back/app/live/push.py */
@@ -377,104 +389,104 @@ function readPosition(position) {
   }
 }
 
-export async function watchForegroundLocation(onUpdate, onPermission) {
-  let stopped = false
-  let denied = false
-  let stopWatch = () => {}
-
-  function deny() {
-    denied = true
-    stopWatch()
-    stopWatch = () => {}
-    onPermission?.('denied')
+function startBrowserLocationWatch(onUpdate, deny, setStopWatch) {
+  if (!navigator.geolocation) {
+    deny()
+    return
   }
+  const watchId = navigator.geolocation.watchPosition(
+    (position) => onUpdate(readPosition(position)),
+    (error) => {
+      if (error?.code === 1) deny()
+    },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+  )
+  setStopWatch(() => navigator.geolocation.clearWatch(watchId))
+}
 
-  const nativePermission = isNativeApp() ? Geolocation.requestPermissions() : null
-
-  async function start() {
-    if (stopped || denied) return
-    stopWatch()
-    if (isNativeApp()) {
-      const permission = await nativePermission
-      if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') {
+async function startNativeLocationWatch(nativePermission, onUpdate, deny, setStopWatch) {
+  const permission = await nativePermission
+  if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') {
+    deny()
+    return
+  }
+  const watchId = await Geolocation.watchPosition(
+    { enableHighAccuracy: true },
+    (position, error) => {
+      if (error?.code === 1) {
         deny()
         return
       }
-      const watchId = await Geolocation.watchPosition(
-        { enableHighAccuracy: true },
-        (position, error) => {
-          if (error?.code === 1) {
-            deny()
-            return
-          }
-          if (position) onUpdate(readPosition(position))
-        },
-      )
-      stopWatch = () => {
-        Geolocation.clearWatch({ id: watchId })
-      }
+      if (position) onUpdate(readPosition(position))
+    },
+  )
+  setStopWatch(() => {
+    Geolocation.clearWatch({ id: watchId })
+  })
+}
+
+async function bindNativeAppState(session) {
+  if (!isNativeApp()) return () => {}
+  const { App } = await import('@capacitor/app')
+  const handle = await App.addListener('appStateChange', ({ isActive }) => {
+    if (!isActive) {
+      session.stopWatch()
+      session.setStopWatch(() => {})
       return
     }
+    session.start()
+  })
+  return () => handle.remove()
+}
 
-    if (!navigator.geolocation) {
-      deny()
-      return
-    }
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => onUpdate(readPosition(position)),
-      (error) => {
-        if (error?.code === 1) deny()
-      },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
-    )
-    stopWatch = () => navigator.geolocation.clearWatch(watchId)
-  }
+function denyForegroundLocation(session, onPermission) {
+  session.denied = true
+  session.stopWatch()
+  session.stopWatch = () => {}
+  onPermission?.('denied')
+}
 
-  function handleVisibility() {
-    if (document.visibilityState === 'hidden') {
-      stopWatch()
-      stopWatch = () => {}
-      return
-    }
-    start()
-  }
-
-  if (!isNativeApp()) {
-    if (!navigator.geolocation) {
-      deny()
-    } else {
-      const watchId = navigator.geolocation.watchPosition(
-        (position) => onUpdate(readPosition(position)),
-        (error) => {
-          if (error?.code === 1) deny()
-        },
-        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
-      )
-      stopWatch = () => navigator.geolocation.clearWatch(watchId)
-    }
-  }
-
-  let removeAppListener = () => {}
+async function startForegroundLocationWatch(session, onUpdate, deny, nativePermission) {
+  if (session.stopped || session.denied) return
+  session.stopWatch()
   if (isNativeApp()) {
-    const { App } = await import('@capacitor/app')
-    const handle = await App.addListener('appStateChange', ({ isActive }) => {
-      if (!isActive) {
-        stopWatch()
-        stopWatch = () => {}
-        return
-      }
-      start()
-    })
-    removeAppListener = () => handle.remove()
+    await startNativeLocationWatch(nativePermission, onUpdate, deny, session.setStopWatch)
+    return
   }
+  startBrowserLocationWatch(onUpdate, deny, session.setStopWatch)
+}
 
-  document.addEventListener('visibilitychange', handleVisibility)
-  if (isNativeApp()) await start()
+function handleForegroundLocationVisibility(session) {
+  if (document.visibilityState === 'hidden') {
+    session.stopWatch()
+    session.stopWatch = () => {}
+    return
+  }
+  session.start()
+}
+
+export async function watchForegroundLocation(onUpdate, onPermission) {
+  const session = {
+    stopped: false,
+    denied: false,
+    stopWatch: () => {},
+    setStopWatch(next) { session.stopWatch = next },
+  }
+  const deny = () => denyForegroundLocation(session, onPermission)
+  const nativePermission = isNativeApp() ? Geolocation.requestPermissions() : null
+  session.start = () => startForegroundLocationWatch(session, onUpdate, deny, nativePermission)
+  const onVisibilityChange = () => handleForegroundLocationVisibility(session)
+
+  if (!isNativeApp()) startBrowserLocationWatch(onUpdate, deny, session.setStopWatch)
+
+  const removeAppListener = await bindNativeAppState(session)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  if (isNativeApp()) await session.start()
 
   return () => {
-    stopped = true
-    stopWatch()
+    session.stopped = true
+    session.stopWatch()
     removeAppListener()
-    document.removeEventListener('visibilitychange', handleVisibility)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
   }
 }

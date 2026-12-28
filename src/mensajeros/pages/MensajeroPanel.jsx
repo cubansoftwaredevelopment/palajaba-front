@@ -173,17 +173,17 @@ export default function MensajeroPanel() {
     },
   })
 
-  const load = useCallback(async () => {
+  const accountRecordRef = useRef(null)
+  const load = useCallback(async ({ reuseRecord = false } = {}) => {
     summaryLoadedAtRef.current = Date.now()
     const accountId = accountIdFromToken(getMensajeroToken())
-    async function localSummary() {
-      if (!accountId) return null
-      const record = await readAccount('mensajero', accountId)
-      return record?.sections?.rutas?.data || null
-    }
+    const record = reuseRecord && accountRecordRef.current
+      ? accountRecordRef.current
+      : (accountId ? await readAccount('mensajero', accountId) : null)
+    accountRecordRef.current = record
+    const cached = record?.sections?.rutas?.data || null
     try {
       if (isNetworkOffline()) {
-        const cached = await localSummary()
         if (cached) {
           setData(cached)
           setError('')
@@ -195,9 +195,9 @@ export default function MensajeroPanel() {
       commit(summary)
       setError('')
       if (accountId) {
-        const record = await readAccount('mensajero', accountId)
         const sections = { ...(record?.sections || {}) }
         sections.rutas = { ...(sections.rutas || {}), data: summary }
+        accountRecordRef.current = { ...(record || {}), sections }
         await writeAccount('mensajero', accountId, sections)
       }
     } catch (err) {
@@ -205,7 +205,6 @@ export default function MensajeroPanel() {
         revokeMensajeroSession()
         return
       }
-      const cached = await localSummary()
       if (cached) {
         setData(cached)
         setError('')
@@ -247,28 +246,21 @@ export default function MensajeroPanel() {
     if (!token) return undefined
     let cancelled = false
     readAccount('mensajero', accountIdFromToken(token)).then((cached) => {
-      if (cancelled || !cached) return
-      if (cached.sections?.perfil?.data) setProfile(cached.sections.perfil.data)
-      if (cached.sections?.rutas?.data) setData(cached.sections.rutas.data)
-    })
-    void fetchMensajeroMe().then((nextProfile) => {
       if (cancelled) return
-      setProfile(nextProfile)
-      updateMensajeroProfile(nextProfile)
-    }).catch((err) => {
-      if (!cancelled && err?.status === 401) revokeMensajeroSession()
+      accountRecordRef.current = cached
+      if (cached?.sections?.perfil?.data) setProfile(cached.sections.perfil.data)
+      if (cached?.sections?.rutas?.data) setData(cached.sections.rutas.data)
+      void fetchMensajeroMe().then((nextProfile) => {
+        if (cancelled) return
+        setProfile(nextProfile)
+        updateMensajeroProfile(nextProfile)
+      }).catch((err) => {
+        if (!cancelled && err?.status === 401) revokeMensajeroSession()
+      })
+      void load({ reuseRecord: true })
     })
     return () => { cancelled = true }
-  }, [])
-
-  useEffect(() => {
-    void load()
   }, [load])
-
-  useEffect(() => {
-    if (pane !== 'avisos') return
-    void load()
-  }, [pane, load])
 
   useEffect(() => {
     function refreshWhenVisible() {

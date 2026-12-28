@@ -1,9 +1,9 @@
-import { Capacitor } from '@capacitor/core'
-import { getSellerToken } from '../seller/utils/sellerAuth.js'
+ximport { getSellerToken } from '../seller/utils/sellerAuth.js'
 import { request } from '../api/client.js'
+import { isInNativeApp } from '../appReleases/utils/releases.js'
 
 function isNativeApp() {
-  return Capacitor.isNativePlatform()
+  return isInNativeApp()
 }
 
 async function liveRequest(path, { method = 'GET', body } = {}) {

@@ -16,6 +16,29 @@ export function fetchAdminAppReleases(token, platform = null) {
   })
 }
 
+function reportAppReleaseUploadProgress(event, onProgress) {
+  if (!event.lengthComputable || typeof onProgress !== 'function') return
+  const percent = Math.max(0, Math.min(100, Math.round((event.loaded / event.total) * 100)))
+  onProgress(percent)
+}
+
+function settleAppReleaseUpload(xhr, onProgress, resolve, reject) {
+  const data = xhr.response && typeof xhr.response === 'object' ? xhr.response : {}
+  if (xhr.status >= 200 && xhr.status < 300) {
+    if (typeof onProgress === 'function') onProgress(100)
+    resolve(data)
+    return
+  }
+  const parsed = parseApiErrorDetail(data.detail)
+  reject(
+    new ApiError(parsed.message || 'No pudimos subir el build.', {
+      code: parsed.code,
+      data: parsed.data,
+      status: xhr.status,
+    }),
+  )
+}
+
 export function createAdminAppRelease(token, file, { platform, version, onProgress } = {}) {
   const formData = new FormData()
   formData.append('file', file)
@@ -27,38 +50,14 @@ export function createAdminAppRelease(token, file, { platform, version, onProgre
     xhr.open('POST', `${getApiBase()}/api/admin/app-releases`)
     xhr.setRequestHeader('Authorization', `Bearer ${token}`)
     xhr.responseType = 'json'
-
-    xhr.upload.onprogress = (event) => {
-      if (!event.lengthComputable || typeof onProgress !== 'function') return
-      const percent = Math.max(0, Math.min(100, Math.round((event.loaded / event.total) * 100)))
-      onProgress(percent)
-    }
-
-    xhr.onload = () => {
-      const data = xhr.response && typeof xhr.response === 'object' ? xhr.response : {}
-      if (xhr.status >= 200 && xhr.status < 300) {
-        if (typeof onProgress === 'function') onProgress(100)
-        resolve(data)
-        return
-      }
-      const parsed = parseApiErrorDetail(data.detail)
-      reject(
-        new ApiError(parsed.message || 'No pudimos subir el build.', {
-          code: parsed.code,
-          data: parsed.data,
-          status: xhr.status,
-        }),
-      )
-    }
-
+    xhr.upload.onprogress = (event) => reportAppReleaseUploadProgress(event, onProgress)
+    xhr.onload = () => settleAppReleaseUpload(xhr, onProgress, resolve, reject)
     xhr.onerror = () => {
       reject(new ApiError('No pudimos subir el build.', { status: 0 }))
     }
-
     xhr.onabort = () => {
       reject(new ApiError('Subida cancelada.', { status: 0, code: 'upload_aborted' }))
     }
-
     xhr.send(formData)
   })
 }

@@ -91,6 +91,98 @@ function stockedCategories(sections) {
     .map((section) => ({ id: section.category_id, name: section.category_name }))
 }
 
+function applyHomeStockedCategories({ home, key, persistentKey, cancelled, setCategories, setCategoriesLoading }) {
+  const stocked = stockedCategories(home.sections)
+  stockedCategoryCache.set(key, stocked)
+  void Promise.resolve().then(() => {
+    if (cancelled()) return
+    setCategories(stocked)
+    setCategoriesLoading(false)
+  })
+  void rememberRead(persistentKey, stocked)
+}
+
+function applyPersistedCategories(persisted, key, setCategories, setCategoriesLoading) {
+  if (Array.isArray(persisted)) {
+    stockedCategoryCache.set(key, persisted)
+    setCategories(persisted)
+    setCategoriesLoading(false)
+    return
+  }
+  setCategoriesLoading(true)
+}
+
+async function loadMarketplaceCategories({
+  key, persistentKey, provinceId, municipalityId, feedCurrencies, feedSort,
+  cancelled, setCategories, setCategoriesLoading,
+}) {
+  const persisted = stockedCategoryCache.get(key) || await cachedRead(persistentKey)
+  if (cancelled()) return
+  applyPersistedCategories(persisted, key, setCategories, setCategoriesLoading)
+  if (isNetworkOffline()) {
+    if (persisted === undefined) {
+      setCategories([])
+      setCategoriesLoading(false)
+    }
+    return
+  }
+  try {
+    const data = await fetchMarketplaceFeed({
+      provinceId, municipalityId,
+      additionalMunicipalityIds: getAdditionalMunicipalities(provinceId),
+      currency: feedCurrencies, sort: feedSort, limit: 1, offset: 0,
+    })
+    if (cancelled()) return
+    const stocked = stockedCategories(data?.sections)
+    stockedCategoryCache.set(key, stocked)
+    setCategories(stocked)
+    void rememberRead(persistentKey, stocked)
+  } catch {
+    if (!cancelled() && !persisted) setCategories([])
+  } finally {
+    if (!cancelled()) setCategoriesLoading(false)
+  }
+}
+
+function chooseCatalogCategory({
+  categoryId, categoryName, gestorUsername, storeSlug, route, navigate,
+}) {
+  const homePath = gestorUsername
+    ? storeGestorPublicPath(storeSlug, gestorUsername)
+    : storePublicPath(storeSlug)
+  if (!categoryId) {
+    if (route.pathname !== homePath) navigate(homePath)
+    return
+  }
+  const path = storeCategoryPath(
+    storeSlug,
+    { category_id: categoryId, category_name: categoryName },
+    gestorUsername,
+  )
+  if (route.pathname === path) return
+  navigate(path, {
+    state: { categoryId, categoryName, kind: 'category' },
+  })
+}
+
+function chooseMarketplaceCategory({ categoryId, categoryName, provinceId, route, navigate }) {
+  if (provinceId) setMarketplaceCategoryFilter(provinceId, '')
+
+  if (!categoryId) {
+    if (route.pathname !== '/comprar') navigate('/comprar')
+    return
+  }
+
+  const path = marketplaceCategoryPath({
+    category_id: categoryId,
+    category_name: categoryName,
+  })
+  if (route.pathname === path) return
+  navigate(path, {
+    state: { categoryId, categoryName },
+  })
+}
+
 const FEED_ACCOUNT_LINKS = [
   { id: 'pedidos', label: 'Pedido', pane: 'pedidos' },
   { id: 'favoritos', label: 'Guardados', pane: 'favoritos' },
@@ -310,55 +402,15 @@ function BuyerMarketplaceNavContent({
       currencyKey: `${feedCurrencies.join(',')}|${feedSort}`,
     })
     if (home?.sections) {
-      const stocked = stockedCategories(home.sections)
-      stockedCategoryCache.set(key, stocked)
-      void Promise.resolve().then(() => {
-        if (cancelled) return
-        setCategories(stocked)
-        setCategoriesLoading(false)
+      applyHomeStockedCategories({
+        home, key, persistentKey, cancelled: () => cancelled, setCategories, setCategoriesLoading,
       })
-      void rememberRead(persistentKey, stocked)
       return () => { cancelled = true }
     }
-    async function loadCategories() {
-      const persisted = stockedCategoryCache.get(key) || await cachedRead(persistentKey)
-      if (cancelled) return
-      if (Array.isArray(persisted)) {
-        stockedCategoryCache.set(key, persisted)
-        setCategories(persisted)
-        setCategoriesLoading(false)
-      } else {
-        setCategoriesLoading(true)
-      }
-      if (isNetworkOffline()) {
-        if (persisted === undefined) {
-          setCategories([])
-          setCategoriesLoading(false)
-        }
-        return
-      }
-      try {
-        const data = await fetchMarketplaceFeed({
-          provinceId,
-          municipalityId,
-          additionalMunicipalityIds: getAdditionalMunicipalities(provinceId),
-          currency: feedCurrencies,
-          sort: feedSort,
-          limit: 1,
-          offset: 0,
-        })
-        if (cancelled) return
-        const stocked = stockedCategories(data?.sections)
-        stockedCategoryCache.set(key, stocked)
-        setCategories(stocked)
-        void rememberRead(persistentKey, stocked)
-      } catch {
-        if (!cancelled && !persisted) setCategories([])
-      } finally {
-        if (!cancelled) setCategoriesLoading(false)
-      }
-    }
-    void loadCategories()
+    void loadMarketplaceCategories({
+      key, persistentKey, provinceId, municipalityId, feedCurrencies, feedSort,
+      cancelled: () => cancelled, setCategories, setCategoriesLoading,
+    })
     return () => {
       cancelled = true
     }
@@ -381,40 +433,13 @@ function BuyerMarketplaceNavContent({
     const categoryName = category?.name
 
     if (isCatalog) {
-      const homePath = gestorUsername
-        ? storeGestorPublicPath(storeSlug, gestorUsername)
-        : storePublicPath(storeSlug)
-      if (!categoryId) {
-        if (route.pathname !== homePath) navigate(homePath)
-        return
-      }
-      const path = storeCategoryPath(
-        storeSlug,
-        { category_id: categoryId, category_name: categoryName },
-        gestorUsername,
-      )
-      if (route.pathname === path) return
-      navigate(path, {
-        state: { categoryId, categoryName, kind: 'category' },
+      chooseCatalogCategory({
+        categoryId, categoryName, gestorUsername, storeSlug, route, navigate,
       })
       return
     }
 
-    if (provinceId) setMarketplaceCategoryFilter(provinceId, '')
-
-    if (!categoryId) {
-      if (route.pathname !== '/comprar') navigate('/comprar')
-      return
-    }
-
-    const path = marketplaceCategoryPath({
-      category_id: categoryId,
-      category_name: categoryName,
-    })
-    if (route.pathname === path) return
-    navigate(path, {
-      state: { categoryId, categoryName },
-    })
+    chooseMarketplaceCategory({ categoryId, categoryName, provinceId, route, navigate })
   }
 
   useEffect(() => () => window.clearTimeout(helpTimerRef.current), [])

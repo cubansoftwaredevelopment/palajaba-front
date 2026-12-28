@@ -148,60 +148,73 @@ export async function ensureSellerCatalogCached(token) {
   }
 }
 
-export async function searchSellerOrderedProducts(token, query = '') {
+function sellerOrderedProductsSearchPath(query = '') {
   const params = new URLSearchParams()
   const normalized = String(query ?? '').trim()
   if (normalized) params.set('q', normalized)
   const suffix = params.toString() ? `?${params}` : ''
-  const path = `/api/auth/me/catalog/products/search${suffix}`
+  return { normalized, path: `/api/auth/me/catalog/products/search${suffix}` }
+}
 
-  async function searchLocalCatalog() {
-    const scope = accountCacheScopeFromToken(token)
-    const catalog = await readCachedSellerCatalog(token)
-    if (catalog) return searchManualOrderProductsInCatalog(catalog, normalized)
+async function searchCachedOrderedProductPreview(token, path, normalized) {
+  const scope = accountCacheScopeFromToken(token)
+  const cachedPreview = await cachedRead(path, scope)
+  if (Array.isArray(cachedPreview?.products)) {
+    return searchManualOrderProductList(
+      cachedPreview.products,
+      normalized,
+      cachedPreview.has_ordered_products,
+    )
+  }
+  if (!normalized) return null
+  const defaultPreview = await cachedRead('/api/auth/me/catalog/products/search', scope)
+  if (!Array.isArray(defaultPreview?.products)) return null
+  return searchManualOrderProductList(
+    defaultPreview.products,
+    normalized,
+    defaultPreview.has_ordered_products,
+  )
+}
 
-    const cachedPreview = await cachedRead(path, scope)
-    if (Array.isArray(cachedPreview?.products)) {
-      return searchManualOrderProductList(
-        cachedPreview.products,
-        normalized,
-        cachedPreview.has_ordered_products,
-      )
-    }
-    if (normalized) {
-      const defaultPreview = await cachedRead('/api/auth/me/catalog/products/search', scope)
-      if (Array.isArray(defaultPreview?.products)) {
-        return searchManualOrderProductList(
-          defaultPreview.products,
-          normalized,
-          defaultPreview.has_ordered_products,
-        )
-      }
-    }
+async function searchLocalOrderedProducts(token, path, normalized) {
+  const catalog = await readCachedSellerCatalog(token)
+  if (catalog) return searchManualOrderProductsInCatalog(catalog, normalized)
+  return searchCachedOrderedProductPreview(token, path, normalized)
+}
+
+async function warmOrderedProductsFromCatalog(token, normalized) {
+  if (normalized) return null
+  try {
+    const catalog = await ensureSellerCatalogCached(token)
+    return searchManualOrderProductsInCatalog(catalog, normalized)
+  } catch {
+    // The search endpoint below remains available if warming the catalog fails.
     return null
   }
+}
+
+function shouldFallbackOrderedProductSearch(error) {
+  return isNetworkOffline()
+    || [OFFLINE_CACHE_MISS_CODE, NETWORK_ERROR_CODE].includes(error?.code)
+    || error?.status >= 500
+}
+
+export async function searchSellerOrderedProducts(token, query = '') {
+  const { normalized, path } = sellerOrderedProductsSearchPath(query)
 
   if (isNetworkOffline()) {
-    return searchLocalCatalog().then((local) => local || request(path, { headers: authHeaders(token) }))
+    return searchLocalOrderedProducts(token, path, normalized)
+      .then((local) => local || request(path, { headers: authHeaders(token) }))
   }
 
   // Warm the complete catalog when opening this flow so later searches work
   // offline, even if the seller has never opened catalog management.
-  if (!normalized) {
-    try {
-      const catalog = await ensureSellerCatalogCached(token)
-      const local = searchManualOrderProductsInCatalog(catalog, normalized)
-      if (local) return local
-    } catch {
-      // The search endpoint below remains available if warming the catalog fails.
-    }
-  }
+  const warmed = await warmOrderedProductsFromCatalog(token, normalized)
+  if (warmed) return warmed
 
   return request(path, { headers: authHeaders(token) }).catch(async (error) => {
-    if (isNetworkOffline()
-      || [OFFLINE_CACHE_MISS_CODE, NETWORK_ERROR_CODE].includes(error?.code)
-      || error?.status >= 500) {
-      const local = await searchLocalCatalog()
+    if (shouldFallbackOrderedProductSearch(error)) {
+      const local = await searchLocalOrderedProducts(token, path, normalized)
       if (local) return local
     }
     throw error
@@ -331,6 +344,46 @@ export function updateCatalogExchangeRates(token, payload) {
   })
 }
 
+async function persistCatalogThemeProfile(token, nextProfile, profile) {
+  const scope = accountCacheScopeFromToken(token)
+  updateSellerProfileCache(nextProfile)
+  await rememberRead('/api/auth/me', nextProfile, scope)
+
+  const accountId = accountIdFromToken(token)
+  if (!accountId) return
+  const record = await readAccount('seller', accountId)
+  const sections = { ...(record?.sections || {}) }
+  sections.perfil = {
+    ...(sections.perfil || {}),
+    data: { ...(sections.perfil?.data || profile), ...nextProfile },
+  }
+  await writeAccount('seller', accountId, sections)
+}
+
+async function applySavedCatalogTheme(token, catalogTheme, catalogPalette, result) {
+  const savedTheme = result?.catalog_theme || catalogTheme
+  const savedPalette = result?.catalog_palette || catalogPalette
+  const scope = accountCacheScopeFromToken(token)
+  const profile = getSellerProfile() || await cachedRead('/api/auth/me', scope) || {}
+  const nextProfile = {
+    ...profile,
+    catalog_theme: savedTheme,
+    catalog_palette: savedPalette,
+  }
+  await persistCatalogThemeProfile(token, nextProfile, profile)
+  await changeCachedCatalog((catalog) => ({
+    ...catalog,
+    catalog_theme: savedTheme,
+    catalog_palette: savedPalette || catalog.catalog_palette,
+  }))
+  return {
+    ...(result || {}),
+    catalog_theme: savedTheme,
+    catalog_palette: savedPalette,
+    ...(result?.queuedOffline ? { queuedOffline: true } : {}),
+  }
+}
+
 export function updateCatalogTheme(token, catalogTheme, catalogPalette) {
   return request('/api/auth/me/catalog/theme', {
     method: 'PATCH',
@@ -340,42 +393,7 @@ export function updateCatalogTheme(token, catalogTheme, catalogPalette) {
       ...(catalogPalette ? { catalog_palette: catalogPalette } : {}),
     }),
     queueOffline: true,
-  }).then(async (result) => {
-    const savedTheme = result?.catalog_theme || catalogTheme
-    const savedPalette = result?.catalog_palette || catalogPalette
-    const scope = accountCacheScopeFromToken(token)
-    const profile = getSellerProfile() || await cachedRead('/api/auth/me', scope) || {}
-    const nextProfile = {
-      ...profile,
-      catalog_theme: savedTheme,
-      catalog_palette: savedPalette,
-    }
-    updateSellerProfileCache(nextProfile)
-    await rememberRead('/api/auth/me', nextProfile, scope)
-
-    const accountId = accountIdFromToken(token)
-    if (accountId) {
-      const record = await readAccount('seller', accountId)
-      const sections = { ...(record?.sections || {}) }
-      sections.perfil = {
-        ...(sections.perfil || {}),
-        data: { ...(sections.perfil?.data || profile), ...nextProfile },
-      }
-      await writeAccount('seller', accountId, sections)
-    }
-
-    await changeCachedCatalog((catalog) => ({
-      ...catalog,
-      catalog_theme: savedTheme,
-      catalog_palette: savedPalette || catalog.catalog_palette,
-    }))
-    return {
-      ...(result || {}),
-      catalog_theme: savedTheme,
-      catalog_palette: savedPalette,
-      ...(result?.queuedOffline ? { queuedOffline: true } : {}),
-    }
-  })
+  }).then((result) => applySavedCatalogTheme(token, catalogTheme, catalogPalette, result))
 }
 
 export function fetchCatalogCurrencies(token) {

@@ -45,6 +45,73 @@ const EMPTY_BUNDLE = {
   topSold: null,
 }
 
+async function fetchSellerStatsBundle(token, windowQuery) {
+  const [
+    kpis,
+    conversion,
+    highViews,
+    zone,
+    traffic,
+    productViews,
+    orders,
+    revenue,
+    topSold,
+  ] = await Promise.all([
+    fetchSellerStatsKpis(token, windowQuery),
+    fetchSellerProductConversion(token, windowQuery),
+    fetchSellerHighViewsLowSales(token, windowQuery),
+    fetchSellerViewsByZone(token, windowQuery),
+    fetchSellerTraffic(token, windowQuery),
+    fetchSellerProductViews(token, windowQuery),
+    fetchSellerDeliveredOrders(token, windowQuery),
+    fetchSellerRevenue(token, windowQuery),
+    fetchSellerTopSold(token, windowQuery),
+  ])
+  return {
+    kpis,
+    conversion,
+    highViews,
+    zone,
+    traffic,
+    productViews,
+    orders,
+    revenue,
+    topSold,
+  }
+}
+
+async function loadSellerStatsBundle({
+  markRefresh,
+  snapshot,
+  windowQuery,
+  period,
+  range,
+  isCancelled,
+  setLoading,
+  setError,
+  setBundle,
+  commit,
+}) {
+  if (markRefresh) beginSectionRefresh('seller', 'stats')
+  else if (!snapshot?.data) setLoading(true)
+  setError('')
+  try {
+    const next = await fetchSellerStatsBundle(getSellerToken(), windowQuery)
+    if (!isCancelled()) {
+      setBundle(next)
+      commit(next, { period, range })
+    }
+  } catch (err) {
+    if (!isCancelled()) {
+      setBundle(EMPTY_BUNDLE)
+      setError(getUserFacingMessage(err, 'No pudimos cargar las estadísticas. Inténtalo de nuevo.'))
+    }
+  } finally {
+    if (!isCancelled()) setLoading(false)
+    if (markRefresh) endSectionRefresh('seller', 'stats')
+  }
+}
+
 export default function SellerStats() {
   const navigate = useNavigate()
   const { profile: seller } = useSellerPanel()
@@ -72,61 +139,18 @@ export default function SellerStats() {
 
     let cancelled = false
     const markRefresh = reloadTick > 0
-
-    async function load() {
-      if (markRefresh) beginSectionRefresh('seller', 'stats')
-      else if (!snapshot?.data) setLoading(true)
-      setError('')
-      try {
-        const token = getSellerToken()
-        const [
-          kpis,
-          conversion,
-          highViews,
-          zone,
-          traffic,
-          productViews,
-          orders,
-          revenue,
-          topSold,
-        ] = await Promise.all([
-          fetchSellerStatsKpis(token, windowQuery),
-          fetchSellerProductConversion(token, windowQuery),
-          fetchSellerHighViewsLowSales(token, windowQuery),
-          fetchSellerViewsByZone(token, windowQuery),
-          fetchSellerTraffic(token, windowQuery),
-          fetchSellerProductViews(token, windowQuery),
-          fetchSellerDeliveredOrders(token, windowQuery),
-          fetchSellerRevenue(token, windowQuery),
-          fetchSellerTopSold(token, windowQuery),
-        ])
-        if (!cancelled) {
-          const next = {
-            kpis,
-            conversion,
-            highViews,
-            zone,
-            traffic,
-            productViews,
-            orders,
-            revenue,
-            topSold,
-          }
-          setBundle(next)
-          commit(next, { period, range })
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setBundle(EMPTY_BUNDLE)
-          setError(getUserFacingMessage(err, 'No pudimos cargar las estadísticas. Inténtalo de nuevo.'))
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-        if (markRefresh) endSectionRefresh('seller', 'stats')
-      }
-    }
-
-    load()
+    loadSellerStatsBundle({
+      markRefresh,
+      snapshot,
+      windowQuery,
+      period,
+      range,
+      isCancelled: () => cancelled,
+      setLoading,
+      setError,
+      setBundle,
+      commit,
+    })
     return () => {
       cancelled = true
     }

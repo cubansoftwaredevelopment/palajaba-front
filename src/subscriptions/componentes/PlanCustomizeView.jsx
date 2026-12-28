@@ -18,6 +18,37 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+async function completePlanCustomizePay({
+  chosen, paymentMethod, checkout, billing, transferId, onPay, onContinue,
+  setCheckout, setBasket, setTransferId, setCheckingOut,
+}) {
+  const plugins = Object.fromEntries(chosen.map((line) => [line.id, line.count]))
+  if (paymentMethod === 'qvapay' && checkout?.payment_url && !isSubscriptionCheckoutPaid(checkout)) {
+    window.open(checkout.payment_url, '_blank', 'noopener,noreferrer')
+    return
+  }
+  if (paymentMethod === 'qvapay' && isSubscriptionCheckoutPaid(checkout)) {
+    onContinue?.(checkout, 'qvapay', billing)
+    return
+  }
+  const result = await onPay({
+    billing,
+    plugins,
+    paymentMethod,
+    transferId: transferId.trim(),
+    checkout,
+  })
+  setCheckout(result)
+  if (paymentMethod === 'cup') {
+    setBasket({})
+    setTransferId('')
+    setCheckingOut(false)
+    onContinue?.(result, 'cup', billing)
+    return
+  }
+  if (result?.payment_url) window.open(result.payment_url, '_blank', 'noopener,noreferrer')
+}
+
 function QuantityStepper({ plugin, onChange }) {
   const shownRef = useRef(plugin.shown)
   const [pulse, setPulse] = useState(0)
@@ -274,31 +305,10 @@ export default function PlanCustomizeView({
     setLoading(true)
     showError('')
     try {
-      const plugins = Object.fromEntries(chosen.map((line) => [line.id, line.count]))
-      if (paymentMethod === 'qvapay' && checkout?.payment_url && !isSubscriptionCheckoutPaid(checkout)) {
-        window.open(checkout.payment_url, '_blank', 'noopener,noreferrer')
-        return
-      }
-      if (paymentMethod === 'qvapay' && isSubscriptionCheckoutPaid(checkout)) {
-        onContinue?.(checkout, 'qvapay', billing)
-        return
-      }
-      const result = await onPay({
-        billing,
-        plugins,
-        paymentMethod,
-        transferId: transferId.trim(),
-        checkout,
+      await completePlanCustomizePay({
+        chosen, paymentMethod, checkout, billing, transferId, onPay, onContinue,
+        setCheckout, setBasket, setTransferId, setCheckingOut,
       })
-      setCheckout(result)
-      if (paymentMethod === 'cup') {
-        setBasket({})
-        setTransferId('')
-        setCheckingOut(false)
-        onContinue?.(result, 'cup', billing)
-        return
-      }
-      if (result?.payment_url) window.open(result.payment_url, '_blank', 'noopener,noreferrer')
     } catch (err) {
       showError(err?.message || 'No pudimos preparar el pago.')
     } finally {

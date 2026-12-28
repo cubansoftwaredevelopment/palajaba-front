@@ -17,6 +17,63 @@ import BuyerStoreProfileHeader from '../../buyer/componentes/BuyerStoreProfileHe
 
 const PREVIEW_MIN_WIDTH = 320
 
+function applyLocalStoreBanners(profile, applyProfile) {
+  const local = profile?.store_banners
+  if (!Array.isArray(local) || !local.length) return false
+  applyProfile({ ...profile, store_banners: local })
+  return true
+}
+
+function refreshStoreBannersFromProfile(applyProfile, showError, successNotice, setNotice, failMessage) {
+  const token = getSellerToken()
+  if (!token) return
+  fetchSellerProfile(token)
+    .then((updated) => {
+      applyProfile(updated)
+      if (successNotice) setNotice(successNotice)
+    })
+    .catch((err) => {
+      showError(getUserFacingMessage(err, failMessage))
+    })
+}
+
+function handleStoreBannerUploadResult(detail, { profile, applyProfile, setNotice, showError }) {
+  if (!detail || detail.kind !== 'store_banner') return
+  forgetUploadResult(detail.id)
+  if (!detail.ok) {
+    setNotice('')
+    showError(detail.error || 'No pudimos subir la portada.')
+    return
+  }
+  const token = getSellerToken()
+  if (!token) return
+  if (applyLocalStoreBanners(profile, applyProfile)) {
+    setNotice('La portada ya está en tu tienda.')
+    return
+  }
+  refreshStoreBannersFromProfile(
+    applyProfile,
+    showError,
+    'La portada ya está en tu tienda.',
+    setNotice,
+    'La portada se guardó, pero no pudimos refrescar la lista.',
+  )
+}
+
+function handleStoreBannerWriteSynced(event, { profile, applyProfile, showError }) {
+  if (!String(event.detail?.path || '').startsWith('/api/auth/me/store-banners')) return
+  const token = getSellerToken()
+  if (!token) return
+  const local = profile?.store_banners
+  if (Array.isArray(local)) {
+    applyProfile({ ...profile, store_banners: local })
+    return
+  }
+  fetchSellerProfile(token).then(applyProfile).catch((err) => {
+    showError(getUserFacingMessage(err, 'La portada se envió, pero no pudimos actualizar la lista.'))
+  })
+}
+
 export default function SellerStoreBanners({ profile, onUpdated, readOnly = false }) {
   const navigate = useNavigate()
   const fileInputRef = useRef(null)
@@ -36,36 +93,13 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
   }
 
   useEffect(() => {
-    function handleResult(detail) {
-      if (!detail || detail.kind !== 'store_banner') return
-      forgetUploadResult(detail.id)
-      if (!detail.ok) {
-        setNotice('')
-        showError(detail.error || 'No pudimos subir la portada.')
-        return
-      }
-      const token = getSellerToken()
-      if (!token) return
-      fetchSellerProfile(token)
-        .then((updated) => {
-          applyProfile(updated)
-          setNotice('La portada ya está en tu tienda.')
-        })
-        .catch((err) => {
-          showError(getUserFacingMessage(err, 'La portada se guardó, pero no pudimos refrescar la lista.'))
-        })
-    }
-    consumeUploadResults('store_banner').forEach(handleResult)
+    const ctx = { profile, applyProfile, setNotice, showError }
+    consumeUploadResults('store_banner').forEach((detail) => handleStoreBannerUploadResult(detail, ctx))
     function onUpload(event) {
-      handleResult(event.detail)
+      handleStoreBannerUploadResult(event.detail, ctx)
     }
     function onWriteSynced(event) {
-      if (!String(event.detail?.path || '').startsWith('/api/auth/me/store-banners')) return
-      const token = getSellerToken()
-      if (!token) return
-      fetchSellerProfile(token).then(applyProfile).catch((err) => {
-        showError(getUserFacingMessage(err, 'La portada se envió, pero no pudimos actualizar la lista.'))
-      })
+      handleStoreBannerWriteSynced(event, ctx)
     }
     window.addEventListener(BACKGROUND_UPLOAD_EVENT, onUpload)
     window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
@@ -73,7 +107,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
       window.removeEventListener(BACKGROUND_UPLOAD_EVENT, onUpload)
       window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     }
-  }, [])
+  }, [profile])
 
   async function handleFileChange(event) {
     const file = event.target.files?.[0]

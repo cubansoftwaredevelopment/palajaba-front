@@ -82,29 +82,34 @@ export default function MensajeroProfile({ profile, onChange }) {
     }
   }
 
+  function vehicleFormBlocked(cleanedPlate) {
+    if (!vehicleType) {
+      setError('Elige un tipo de vehículo.')
+      return true
+    }
+    if (vehicleRequiresPlate(vehicleType) && !cleanedPlate) {
+      setError('Escribe la chapa del vehículo.')
+      return true
+    }
+    if (photos.length < 1) {
+      setError('')
+      showError('Sube al menos una foto del vehículo.')
+      return true
+    }
+    if (photos.length > 5) {
+      setError('Puedes subir hasta 5 fotos del vehículo.')
+      return true
+    }
+    return false
+  }
+
   async function onVehicle(event) {
     event.preventDefault()
     if (saving) return
     setError('')
     setMessage('')
     const cleanedPlate = plate.trim()
-    if (!vehicleType) {
-      setError('Elige un tipo de vehículo.')
-      return
-    }
-    if (vehicleRequiresPlate(vehicleType) && !cleanedPlate) {
-      setError('Escribe la chapa del vehículo.')
-      return
-    }
-    if (photos.length < 1) {
-      setError('')
-      showError('Sube al menos una foto del vehículo.')
-      return
-    }
-    if (photos.length > 5) {
-      setError('Puedes subir hasta 5 fotos del vehículo.')
-      return
-    }
+    if (vehicleFormBlocked(cleanedPlate)) return
     const wasEditing = Boolean(editing)
     setSaving(true)
     try {

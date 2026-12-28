@@ -145,7 +145,7 @@ function CreateMensajeroModal({ messenger = null, onClose: requestClose, onCreat
 }
 
 export default function SellerMensajeros() {
-  const { profile } = useSellerPanel()
+  const { profile, sectionsReady } = useSellerPanel()
   const navigate = useNavigate()
   const enabled = sellerHasMensajeros(profile)
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'mensajeros')
@@ -168,10 +168,10 @@ export default function SellerMensajeros() {
   }, [search, vehicleType, commit])
 
   useEffect(() => {
-    if (!enabled || skipInitialRef.current) return undefined
+    if (!enabled || !sectionsReady || skipInitialRef.current || snapshot?.data) return undefined
     const timer = window.setTimeout(() => { load().catch((err) => setError(err.message)) }, 200)
     return () => window.clearTimeout(timer)
-  }, [enabled, load])
+  }, [enabled, load, sectionsReady, skipInitialRef, snapshot])
 
   useRegisterSectionRefresh(() => {
     if (!enabled) return undefined
@@ -181,7 +181,7 @@ export default function SellerMensajeros() {
   useEffect(() => {
     const onWriteSynced = (event) => {
       if (!String(event.detail?.path || '').startsWith('/api/auth/me/mensajeros')) return
-      fetchSellerMensajeros(getSellerToken()).then(() => load()).catch((err) => setError(err.message))
+      load().catch((err) => setError(err.message))
     }
     window.addEventListener('pala-jaba:queued-write-sent', onWriteSynced)
     return () => window.removeEventListener('pala-jaba:queued-write-sent', onWriteSynced)

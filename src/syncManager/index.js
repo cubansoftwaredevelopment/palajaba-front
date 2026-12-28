@@ -1,5 +1,6 @@
 import { Directory, Filesystem } from '@capacitor/filesystem'
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { registerPlugin } from '@capacitor/core'
+import { isInNativeApp } from '../appReleases/utils/nativeApp.js'
 import { Network } from '@capacitor/network'
 import { deleteOutbox, getRead, listOutbox, putOutbox, putRead, replaceReadReference } from './lib/store.js'
 import { accountCacheScopeFromToken, replaceAccountReference } from './accountCache.js'
@@ -23,7 +24,7 @@ let syncManagerStarted = false
 export function notifyNetworkStatus(online, { emitInitial = false, source = 'request' } = {}) {
   const next = Boolean(online)
   if (source === 'listener') networkListenerOnline = next
-  if (source === 'request' && !next && networkListenerOnline === true && Capacitor.isNativePlatform()) return
+  if (source === 'request' && !next && networkListenerOnline === true && isInNativeApp()) return
   const previous = networkOnline
   const shouldEmit = previous !== next && !(previous === null && next && !emitInitial)
   networkOnline = next
@@ -177,7 +178,7 @@ export async function enqueueSend({ id, path, method, headers, body, queueMeta }
     attempts: 0,
     retryAt: 0,
   })
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  if (isNetworkOffline()) {
     notifyNetworkStatus(false)
   }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(OUTBOX_PENDING_EVENT))
@@ -213,7 +214,7 @@ let legacyQueueCleanup
 let nativeQueueActive = null
 
 async function updateNativeQueueService() {
-  if (!Capacitor.isNativePlatform() || typeof window === 'undefined') return
+  if (!isInNativeApp() || typeof window === 'undefined') return
   let pending
   try { pending = (await listOutbox()).length > 0 } catch { return }
   if (nativeQueueActive === pending) return
@@ -250,6 +251,74 @@ function isReady(row, now) {
   return !heldIds.has(row.id) && !(row.retryAt && row.retryAt > now)
 }
 
+async function failQueuedClientError(row, response) {
+  const errorData = await response.json().catch(() => ({}))
+  await removeFiles(row.body)
+  await deleteOutbox(row.id)
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(QUEUED_WRITE_FAILED_EVENT, {
+      detail: { path: row.path, id: row.id, status: response.status, data: errorData },
+    }))
+  }
+  return 'failed'
+}
+
+async function cacheQueuedResponse(headers, data) {
+  if (!data) return
+  const authorization = headers.Authorization || headers.authorization || ''
+  const token = String(authorization).replace(/^Bearer\s+/i, '')
+  const scope = accountCacheScopeFromToken(token)
+  await cacheBaseCurrenciesFromPayload(data, scope)
+}
+
+function queuedResolvedItems(resolved, data) {
+  if (Array.isArray(resolved)) return resolved
+  if (Array.isArray(data?.vehicles)) return data.vehicles
+  if (Array.isArray(data?.store_banners)) return data.store_banners
+  return []
+}
+
+function queuedPreviewTarget(row, data, resolved, realId) {
+  const items = queuedResolvedItems(resolved, data)
+  const previewTargetId = row.queueMeta?.vehicleId ?? realId
+  return items.find((item) => String(item?.id) === String(previewTargetId))
+    || items.at(-1)
+    || (Array.isArray(data?.store_banners)
+      ? data.store_banners.find((item) => String(item?.id) === String(realId)) || data.store_banners.at(-1)
+      : null)
+    || data
+}
+
+async function remapQueuedLocals(row, data) {
+  if (!(row.queueMeta?.localId || row.queueMeta?.localPreview || row.queueMeta?.localPreviews?.length)) return
+  const resolved = row.queueMeta?.resolveWith ? data?.[row.queueMeta.resolveWith] : null
+  const realId = (Array.isArray(resolved) ? resolved.at(-1)?.id : resolved?.id ?? resolved) ?? data?.id ?? data?.category_id ?? data?.product_id
+  if (row.queueMeta?.localId && realId != null) await replaceQueuedLocalId(String(row.queueMeta.localId), String(realId), row.id)
+  const previewTarget = queuedPreviewTarget(row, data, resolved, realId)
+  if (row.queueMeta?.localPreview) {
+    const realPreview = previewTarget?.image_url || previewTarget?.profile_photo_url || previewTarget?.photo_url
+      || data?.profile_photo_url || data?.image_url || data?.url
+    if (realPreview) await replaceQueuedLocalId(row.queueMeta.localPreview, realPreview, row.id)
+  }
+  for (const preview of row.queueMeta?.localPreviews || []) {
+    const realPreview = previewTarget?.photo_urls?.[preview.index]
+      || (preview.index === 0 ? previewTarget?.photo_url : '')
+      || previewTarget?.image_url
+    if (preview?.url && realPreview) await replaceQueuedLocalId(preview.url, realPreview, row.id)
+  }
+}
+
+async function finishQueuedSend(row, data) {
+  await remapQueuedLocals(row, data)
+  await removeFiles(row.body)
+  await deleteOutbox(row.id)
+  notifyNetworkStatus(true)
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(QUEUED_WRITE_SENT_EVENT, { detail: { path: row.path, id: row.id, response: data } }))
+  }
+  return 'done'
+}
+
 async function sendQueued(row) {
   const headers = { ...(row.headers || {}) }
   const body = await restoreBody(row.body)
@@ -263,64 +332,13 @@ async function sendQueued(row) {
     return 'retry'
   }
   if (!response.ok) {
-    if (response.status < 500) {
-      const errorData = await response.json().catch(() => ({}))
-      await removeFiles(row.body)
-      await deleteOutbox(row.id)
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent(QUEUED_WRITE_FAILED_EVENT, {
-          detail: { path: row.path, id: row.id, status: response.status, data: errorData },
-        }))
-      }
-      return 'failed'
-    }
+    if (response.status < 500) return failQueuedClientError(row, response)
     await putOutbox({ ...row, attempts: (row.attempts || 0) + 1, retryAt: getOutboxRetryAt(), lastStatus: response.status })
     return 'retry'
   }
   const data = response.status === 204 ? null : await response.clone().json().catch(() => null)
-  if (data) {
-    const authorization = headers.Authorization || headers.authorization || ''
-    const token = String(authorization).replace(/^Bearer\s+/i, '')
-    const scope = accountCacheScopeFromToken(token)
-    await cacheBaseCurrenciesFromPayload(data, scope)
-  }
-  if (row.queueMeta?.localId || row.queueMeta?.localPreview || row.queueMeta?.localPreviews?.length) {
-    const resolved = row.queueMeta?.resolveWith ? data?.[row.queueMeta.resolveWith] : null
-    const realId = (Array.isArray(resolved) ? resolved.at(-1)?.id : resolved?.id ?? resolved) ?? data?.id ?? data?.category_id ?? data?.product_id
-    if (row.queueMeta?.localId && realId != null) await replaceQueuedLocalId(String(row.queueMeta.localId), String(realId), row.id)
-    const resolvedItems = Array.isArray(resolved)
-      ? resolved
-      : Array.isArray(data?.vehicles)
-        ? data.vehicles
-        : Array.isArray(data?.store_banners)
-          ? data.store_banners
-          : []
-    const previewTargetId = row.queueMeta?.vehicleId ?? realId
-    const previewTarget = resolvedItems.find((item) => String(item?.id) === String(previewTargetId))
-      || resolvedItems.at(-1)
-      || (Array.isArray(data?.store_banners)
-        ? data.store_banners.find((item) => String(item?.id) === String(realId)) || data.store_banners.at(-1)
-        : null)
-      || data
-    if (row.queueMeta?.localPreview) {
-      const realPreview = previewTarget?.image_url || previewTarget?.profile_photo_url || previewTarget?.photo_url
-        || data?.profile_photo_url || data?.image_url || data?.url
-      if (realPreview) await replaceQueuedLocalId(row.queueMeta.localPreview, realPreview, row.id)
-    }
-    for (const preview of row.queueMeta?.localPreviews || []) {
-      const realPreview = previewTarget?.photo_urls?.[preview.index]
-        || (preview.index === 0 ? previewTarget?.photo_url : '')
-        || previewTarget?.image_url
-      if (preview?.url && realPreview) await replaceQueuedLocalId(preview.url, realPreview, row.id)
-    }
-  }
-  await removeFiles(row.body)
-  await deleteOutbox(row.id)
-  notifyNetworkStatus(true)
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(QUEUED_WRITE_SENT_EVENT, { detail: { path: row.path, id: row.id, response: data } }))
-  }
-  return 'done'
+  await cacheQueuedResponse(headers, data)
+  return finishQueuedSend(row, data)
 }
 
 async function replaceQueuedLocalId(localId, realId, completedId) {
@@ -382,85 +400,33 @@ export async function drainOutbox() {
   }
 }
 
-export function startSyncManager() {
-  if (syncManagerStarted || typeof window === 'undefined') return
-  syncManagerStarted = true
-
-  const tick = () => { void drainOutbox() }
-  let connectionEventVersion = 0
-  let heartbeatSequence = 0
-  // The platform listener sees interface changes; this probe also detects lost API reachability.
-  const heartbeat = async () => {
-    const version = connectionEventVersion
-    const sequence = ++heartbeatSequence
-    try {
-      const apiBaseUrl = apiBase().replace(/\/+$/, '')
-      const response = await fetch(`${apiBaseUrl}/api/health`, {
-        method: 'HEAD',
-        cache: 'no-store',
-        signal: AbortSignal.timeout(2000),
-      })
-      if (version !== connectionEventVersion || sequence !== heartbeatSequence) return
-      notifyNetworkStatus(response.ok, { source: 'heartbeat' })
-      if (response.ok) tick()
-    } catch {
-      if (version !== connectionEventVersion || sequence !== heartbeatSequence) return
-      notifyNetworkStatus(false, { source: 'heartbeat' })
-    }
-  }
-  const refreshConnectionStatus = async () => {
-    const version = ++connectionEventVersion
-    try {
-      const status = await Network.getStatus()
-      if (version !== connectionEventVersion) return
-      const connected = Boolean(status?.connected) && status?.connectionType !== 'none'
-      const browserOnline = typeof navigator === 'undefined' ? null : navigator.onLine !== false
-      const browserStatusDisagrees = browserOnline !== null && browserOnline !== connected
-      notifyNetworkStatus(connected, { emitInitial: browserStatusDisagrees, source: 'listener' })
-      if (connected) {
-        tick()
-        void heartbeat()
-      }
-    } catch {
-      if (version !== connectionEventVersion) return
-      if (typeof navigator === 'undefined') return
-      const connected = navigator.onLine !== false
-      notifyNetworkStatus(connected, { source: 'listener' })
-      if (connected) {
-        tick()
-        void heartbeat()
-      }
-    }
-  }
+function bindSyncListeners({ tick, heartbeat, refreshConnectionStatus, bumpVersion }) {
   const online = () => {
-    connectionEventVersion += 1
+    bumpVersion()
     notifyNetworkStatus(true, { emitInitial: true, source: 'listener' })
     tick()
     void heartbeat()
   }
   const offline = () => {
-    connectionEventVersion += 1
+    bumpVersion()
     notifyNetworkStatus(false, { emitInitial: true, source: 'listener' })
-  }
-  const onConnectionChange = () => {
-    connectionEventVersion += 1
-    void refreshConnectionStatus()
-  }
-  const onVisibilityChange = () => {
-    if (document.visibilityState === 'visible') refreshConnectionStatus()
   }
   const browserConnection = typeof navigator === 'undefined'
     ? null
     : navigator.connection || navigator.mozConnection || navigator.webkitConnection
-
   window.__palaJabaDrainOutbox = tick
   window.addEventListener(OUTBOX_PENDING_EVENT, tick)
   window.addEventListener('online', online)
   window.addEventListener('offline', offline)
-  browserConnection?.addEventListener?.('change', onConnectionChange)
-  document.addEventListener('visibilitychange', onVisibilityChange)
+  browserConnection?.addEventListener?.('change', () => {
+    bumpVersion()
+    void refreshConnectionStatus()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshConnectionStatus()
+  })
   void Network.addListener('networkStatusChange', (status) => {
-    connectionEventVersion += 1
+    bumpVersion()
     const connected = Boolean(status?.connected) && status?.connectionType !== 'none'
     notifyNetworkStatus(connected, { emitInitial: true, source: 'listener' })
     if (connected) {
@@ -468,9 +434,58 @@ export function startSyncManager() {
       void heartbeat()
     }
   }).catch(() => {})
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) offline()
+}
+
+function createHeartbeat(getVersion, tick) {
+  let heartbeatSequence = 0
+  return async () => {
+    const version = getVersion()
+    const sequence = ++heartbeatSequence
+    try {
+      const apiBaseUrl = apiBase().replace(/\/+$/, '')
+      const response = await fetch(`${apiBaseUrl}/api/health`, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(2000) })
+      if (version !== getVersion() || sequence !== heartbeatSequence) return
+      notifyNetworkStatus(response.ok, { source: 'heartbeat' })
+      if (response.ok) tick()
+    } catch {
+      if (version !== getVersion() || sequence !== heartbeatSequence) return
+      notifyNetworkStatus(false, { source: 'heartbeat' })
+    }
+  }
+}
+
+function createRefreshConnectionStatus(getVersion, bumpVersion, tick, heartbeat) {
+  return async () => {
+    const version = bumpVersion()
+    try {
+      const status = await Network.getStatus()
+      if (version !== getVersion()) return
+      const connected = Boolean(status?.connected) && status?.connectionType !== 'none'
+      const browserOnline = typeof navigator === 'undefined' ? null : navigator.onLine !== false
+      notifyNetworkStatus(connected, { emitInitial: browserOnline !== null && browserOnline !== connected, source: 'listener' })
+      if (connected) { tick(); void heartbeat() }
+    } catch {
+      if (version !== getVersion() || typeof navigator === 'undefined') return
+      const connected = navigator.onLine !== false
+      notifyNetworkStatus(connected, { source: 'listener' })
+      if (connected) { tick(); void heartbeat() }
+    }
+  }
+}
+
+export function startSyncManager() {
+  if (syncManagerStarted || typeof window === 'undefined') return
+  syncManagerStarted = true
+  const tick = () => { void drainOutbox() }
+  let connectionEventVersion = 0
+  const getVersion = () => connectionEventVersion
+  const bumpVersion = () => { connectionEventVersion += 1; return connectionEventVersion }
+  const heartbeat = createHeartbeat(getVersion, tick)
+  const refreshConnectionStatus = createRefreshConnectionStatus(getVersion, bumpVersion, tick, heartbeat)
+  bindSyncListeners({ tick, heartbeat, refreshConnectionStatus, bumpVersion })
   void refreshConnectionStatus()
   window.setInterval(heartbeat, 3000)
   window.setInterval(tick, OUTBOX_RETRY_MS)
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) offline()
   tick()
 }

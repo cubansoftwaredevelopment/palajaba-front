@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { clearAdminToken, getAdminToken } from '../utils/adminAuth.js'
 import { getUserFacingMessage, isSessionError } from '../../shared/utils/userFacingError.js'
@@ -20,7 +20,113 @@ import {
 } from '../api.js'
 import { POLL_MS, buildChartQuery, isMultiDayRange, periodLabel } from '../utils/adminStatistics.js'
 
+function resetAdminStatisticsErrors(setters) {
+  setters.setError('')
+  setters.setRevenueError('')
+  setters.setTrafficError('')
+  setters.setLocationsError('')
+  setters.setPatternsError('')
+  setters.setOrdersError('')
+  setters.setSalesError('')
+  setters.setTopBusinessesError('')
+  setters.setTopSoldError('')
+  setters.setTopPopularError('')
+  setters.setOrdersLocationsError('')
+  setters.setDeliveryMapError('')
+  setters.setDevicesError('')
+  setters.setChartsLoading(true)
+}
+
+function adminStatisticsJobs(token, query) {
+  return [
+    () => fetchAdminStats(token, query),
+    () => fetchAdminBusinessesByProvince(token, query),
+    () => fetchAdminRevenueChart(token, query),
+    () => fetchAdminTrafficChart(token, query),
+    () => fetchAdminTrafficLocations(token, query),
+    () => fetchAdminTrafficPatterns(token, query),
+    () => fetchAdminOrdersChart(token, query),
+    () => fetchAdminOrderSalesChart(token, query),
+    () => fetchAdminOrdersTopBusinesses(token, query),
+    () => fetchAdminTopSoldProducts(token, query),
+    () => fetchAdminTopPopularProducts(token, query),
+    () => fetchAdminOrdersLocations(token, query),
+    () => fetchAdminDeliveryMap(token, query),
+    () => fetchAdminDeviceStats(token, query),
+  ]
+}
+
+function applyAdminStatisticsResults(results, silent, setters) {
+  const apply = (index, setter, errorSetter, fallback) => {
+    const result = results[index]
+    if (result.status === 'fulfilled') {
+      setter(result.value)
+      if (!silent) errorSetter?.('')
+      return
+    }
+    if (silent) return
+    setter(null)
+    errorSetter?.(getUserFacingMessage(result.reason, fallback))
+  }
+
+  apply(0, setters.setStats, setters.setError, 'No pudimos cargar las estadísticas.')
+  apply(1, setters.setProvinceStats, setters.setError, 'No pudimos cargar las estadísticas.')
+  apply(2, setters.setRevenueChart, setters.setRevenueError, 'No pudimos cargar el gráfico de recaudación.')
+  apply(3, setters.setTrafficChart, setters.setTrafficError, 'No pudimos cargar el gráfico de tráfico.')
+  apply(4, setters.setTrafficLocations, setters.setLocationsError, 'No pudimos cargar el desglose de tráfico.')
+  apply(5, setters.setTrafficPatterns, setters.setPatternsError, 'No pudimos cargar el desglose de tráfico.')
+  apply(6, setters.setOrdersChart, setters.setOrdersError, 'No pudimos cargar el análisis de pedidos.')
+  apply(7, setters.setSalesChart, setters.setSalesError, 'No pudimos cargar el monto vendido.')
+  apply(8, setters.setTopBusinesses, setters.setTopBusinessesError, 'No pudimos cargar el análisis de pedidos.')
+  apply(9, setters.setTopSoldProducts, setters.setTopSoldError, 'No pudimos cargar los productos más vendidos.')
+  apply(10, setters.setTopPopularProducts, setters.setTopPopularError, 'No pudimos cargar los productos más populares.')
+  apply(11, setters.setOrdersLocations, setters.setOrdersLocationsError, 'No pudimos cargar el análisis de pedidos.')
+  apply(12, setters.setDeliveryMap, setters.setDeliveryMapError, 'No pudimos cargar el mapa de domicilios.')
+  apply(13, setters.setDeviceStats, setters.setDevicesError, 'No pudimos cargar los dispositivos.')
+}
+
 const AdminStatisticsContext = createContext(null)
+
+function buildAdminStatisticsValue(state) {
+  return {
+    granularity: state.granularity,
+    setGranularity: state.setGranularity,
+    range: state.range,
+    setRange: state.setRange,
+    stats: state.stats,
+    provinceStats: state.provinceStats,
+    revenueChart: state.revenueChart,
+    trafficChart: state.trafficChart,
+    trafficLocations: state.trafficLocations,
+    trafficPatterns: state.trafficPatterns,
+    ordersChart: state.ordersChart,
+    salesChart: state.salesChart,
+    topBusinesses: state.topBusinesses,
+    topSoldProducts: state.topSoldProducts,
+    topPopularProducts: state.topPopularProducts,
+    ordersLocations: state.ordersLocations,
+    deliveryMap: state.deliveryMap,
+    deviceStats: state.deviceStats,
+    loading: state.loading,
+    chartsLoading: state.chartsLoading,
+    error: state.error,
+    revenueError: state.revenueError,
+    trafficError: state.trafficError,
+    locationsError: state.locationsError,
+    patternsError: state.patternsError,
+    ordersError: state.ordersError,
+    salesError: state.salesError,
+    topBusinessesError: state.topBusinessesError,
+    topSoldError: state.topSoldError,
+    topPopularError: state.topPopularError,
+    ordersLocationsError: state.ordersLocationsError,
+    deliveryMapError: state.deliveryMapError,
+    devicesError: state.devicesError,
+    pulling: state.pulling,
+    periodLabel: periodLabel(state.stats),
+    multiDay: state.granularity !== 'daily' || isMultiDayRange(state.range, state.deviceStats?.points?.length ?? 0),
+  }
+}
 
 export function AdminStatisticsProvider({ children }) {
   const navigate = useNavigate()
@@ -78,41 +184,18 @@ export function AdminStatisticsProvider({ children }) {
       const pullId = pullSeq.current + 1
       pullSeq.current = pullId
       setPulling(true)
-      if (!silent) {
-        setError('')
-        setRevenueError('')
-        setTrafficError('')
-        setLocationsError('')
-        setPatternsError('')
-        setOrdersError('')
-        setSalesError('')
-        setTopBusinessesError('')
-        setTopSoldError('')
-        setTopPopularError('')
-        setOrdersLocationsError('')
-        setDeliveryMapError('')
-        setDevicesError('')
-        setChartsLoading(true)
+      const setters = {
+        setStats, setProvinceStats, setRevenueChart, setTrafficChart, setTrafficLocations, setTrafficPatterns,
+        setOrdersChart, setSalesChart, setTopBusinesses, setTopSoldProducts, setTopPopularProducts,
+        setOrdersLocations, setDeliveryMap, setDeviceStats, setError, setRevenueError, setTrafficError,
+        setLocationsError, setPatternsError, setOrdersError, setSalesError, setTopBusinessesError,
+        setTopSoldError, setTopPopularError, setOrdersLocationsError, setDeliveryMapError, setDevicesError,
+        setChartsLoading,
       }
+      if (!silent) resetAdminStatisticsErrors(setters)
 
       const token = getAdminToken()
-      const query = chartQuery
-      const jobs = [
-        () => fetchAdminStats(token, query),
-        () => fetchAdminBusinessesByProvince(token, query),
-        () => fetchAdminRevenueChart(token, query),
-        () => fetchAdminTrafficChart(token, query),
-        () => fetchAdminTrafficLocations(token, query),
-        () => fetchAdminTrafficPatterns(token, query),
-        () => fetchAdminOrdersChart(token, query),
-        () => fetchAdminOrderSalesChart(token, query),
-        () => fetchAdminOrdersTopBusinesses(token, query),
-        () => fetchAdminTopSoldProducts(token, query),
-        () => fetchAdminTopPopularProducts(token, query),
-        () => fetchAdminOrdersLocations(token, query),
-        () => fetchAdminDeliveryMap(token, query),
-        () => fetchAdminDeviceStats(token, query),
-      ]
+      const jobs = adminStatisticsJobs(token, chartQuery)
 
       let results
       try {
@@ -124,32 +207,7 @@ export function AdminStatisticsProvider({ children }) {
         return
       }
 
-      const apply = (index, setter, errorSetter, fallback) => {
-        const result = results[index]
-        if (result.status === 'fulfilled') {
-          setter(result.value)
-          if (!silent) errorSetter?.('')
-          return
-        }
-        if (silent) return
-        setter(null)
-        errorSetter?.(getUserFacingMessage(result.reason, fallback))
-      }
-
-      apply(0, setStats, setError, 'No pudimos cargar las estadísticas.')
-      apply(1, setProvinceStats, setError, 'No pudimos cargar las estadísticas.')
-      apply(2, setRevenueChart, setRevenueError, 'No pudimos cargar el gráfico de recaudación.')
-      apply(3, setTrafficChart, setTrafficError, 'No pudimos cargar el gráfico de tráfico.')
-      apply(4, setTrafficLocations, setLocationsError, 'No pudimos cargar el desglose de tráfico.')
-      apply(5, setTrafficPatterns, setPatternsError, 'No pudimos cargar el desglose de tráfico.')
-      apply(6, setOrdersChart, setOrdersError, 'No pudimos cargar el análisis de pedidos.')
-      apply(7, setSalesChart, setSalesError, 'No pudimos cargar el monto vendido.')
-      apply(8, setTopBusinesses, setTopBusinessesError, 'No pudimos cargar el análisis de pedidos.')
-      apply(9, setTopSoldProducts, setTopSoldError, 'No pudimos cargar los productos más vendidos.')
-      apply(10, setTopPopularProducts, setTopPopularError, 'No pudimos cargar los productos más populares.')
-      apply(11, setOrdersLocations, setOrdersLocationsError, 'No pudimos cargar el análisis de pedidos.')
-      apply(12, setDeliveryMap, setDeliveryMapError, 'No pudimos cargar el mapa de domicilios.')
-      apply(13, setDeviceStats, setDevicesError, 'No pudimos cargar los dispositivos.')
+      applyAdminStatisticsResults(results, silent, setters)
 
       if (!silent) {
         setLoading(false)
@@ -172,77 +230,20 @@ export function AdminStatisticsProvider({ children }) {
   }, [loadAll])
 
   const value = useMemo(
-    () => ({
-      granularity,
-      setGranularity,
-      range,
-      setRange,
-      stats,
-      provinceStats,
-      revenueChart,
-      trafficChart,
-      trafficLocations,
-      trafficPatterns,
-      ordersChart,
-      salesChart,
-      topBusinesses,
-      topSoldProducts,
-      topPopularProducts,
-      ordersLocations,
-      deliveryMap,
-      deviceStats,
-      loading,
-      chartsLoading,
-      error,
-      revenueError,
-      trafficError,
-      locationsError,
-      patternsError,
-      ordersError,
-      salesError,
-      topBusinessesError,
-      topSoldError,
-      topPopularError,
-      ordersLocationsError,
-      deliveryMapError,
-      devicesError,
-      pulling,
-      periodLabel: periodLabel(stats),
-      multiDay: granularity !== 'daily' || isMultiDayRange(range, deviceStats?.points?.length ?? 0),
+    () => buildAdminStatisticsValue({
+      granularity, setGranularity, range, setRange, stats, provinceStats, revenueChart, trafficChart,
+      trafficLocations, trafficPatterns, ordersChart, salesChart, topBusinesses, topSoldProducts,
+      topPopularProducts, ordersLocations, deliveryMap, deviceStats, loading, chartsLoading, error,
+      revenueError, trafficError, locationsError, patternsError, ordersError, salesError,
+      topBusinessesError, topSoldError, topPopularError, ordersLocationsError, deliveryMapError,
+      devicesError, pulling,
     }),
     [
-      granularity,
-      range,
-      stats,
-      provinceStats,
-      revenueChart,
-      trafficChart,
-      trafficLocations,
-      trafficPatterns,
-      ordersChart,
-      salesChart,
-      topBusinesses,
-      topSoldProducts,
-      topPopularProducts,
-      ordersLocations,
-      deliveryMap,
-      deviceStats,
-      loading,
-      chartsLoading,
-      error,
-      revenueError,
-      trafficError,
-      locationsError,
-      patternsError,
-      ordersError,
-      salesError,
-      topBusinessesError,
-      topSoldError,
-      topPopularError,
-      ordersLocationsError,
-      deliveryMapError,
-      devicesError,
-      pulling,
+      granularity, range, stats, provinceStats, revenueChart, trafficChart, trafficLocations,
+      trafficPatterns, ordersChart, salesChart, topBusinesses, topSoldProducts, topPopularProducts,
+      ordersLocations, deliveryMap, deviceStats, loading, chartsLoading, error, revenueError,
+      trafficError, locationsError, patternsError, ordersError, salesError, topBusinessesError,
+      topSoldError, topPopularError, ordersLocationsError, deliveryMapError, devicesError, pulling,
     ],
   )
 
@@ -251,12 +252,4 @@ export function AdminStatisticsProvider({ children }) {
       {typeof children === 'function' ? children(value) : children}
     </AdminStatisticsContext.Provider>
   )
-}
-
-export function useAdminStatistics() {
-  const value = useContext(AdminStatisticsContext)
-  if (!value) {
-    throw new Error('useAdminStatistics debe usarse dentro de AdminStatisticsProvider.')
-  }
-  return value
 }

@@ -196,6 +196,48 @@ function readRestoredCheckout() {
   } catch { return null }
 }
 
+function rememberPendingCustomerCheckout(pending, setPendingCustomerCheckout, setCustomerLoginOpen) {
+  setPendingCustomerCheckout(pending)
+  try { sessionStorage.setItem('pala_jaba_pending_customer_checkout', JSON.stringify(pending)) } catch { /* ignore */ }
+  setCustomerLoginOpen(true)
+}
+
+function applyFailedWhatsAppCheckout(result, payload, delivery, setters) {
+  if (result.error?.status === 401) {
+    clearCustomerSession()
+    const type = delivery?.mode === 'pickup' ? 'pickup' : 'delivery'
+    rememberPendingCustomerCheckout({ type, payload }, setters.setPendingCustomerCheckout, setters.setCustomerLoginOpen)
+    return true
+  }
+  if (result.message) {
+    setters.setJabaToast({ id: Date.now(), message: result.message, tone: 'warning' })
+  }
+  return false
+}
+
+function applySuccessfulWhatsAppCheckout(result, paymentMethod, setJabaToast) {
+  if (result.queuedOffline) {
+    setJabaToast({
+      id: Date.now(),
+      message: 'El pedido se enviará cuando tengas conexión.',
+    })
+    return true
+  }
+
+  window.dispatchEvent(new Event(CUSTOMER_ORDERS_CHANGED_EVENT))
+
+  if (paymentMethod === 'qvapay') {
+    setJabaToast({
+      id: Date.now(),
+      message: 'La solicitud de pago fue enviada a la tienda. Te avisaremos cuando acepte y comparta la factura QvaPay.',
+    })
+  } else if (result.warning) {
+    setJabaToast({ id: Date.now(), message: result.warning, tone: 'warning' })
+  }
+
+  return true
+}
+
 export function BuyerJabaProvider({ children }) {
   const { currency: displayCurrency, cupPerUnit, ratesReady } = useBuyerDisplayCurrency()
   const navigate = useNavigate()
@@ -217,7 +259,7 @@ export function BuyerJabaProvider({ children }) {
   const [pendingCustomerCheckout, setPendingCustomerCheckout] = useState(null)
 
   const continueCheckout = useCallback(async (type, payload) => {
-    let enrichedPayload = payload
+    let enrichedPayload
     try {
       const store = await fetchMarketplaceStore(payload.storeId)
       enrichedPayload = {
@@ -361,41 +403,14 @@ export function BuyerJabaProvider({ children }) {
       })
 
       if (!result.ok) {
-        if (result.error?.status === 401) {
-          clearCustomerSession()
-          const type = delivery?.mode === 'pickup' ? 'pickup' : 'delivery'
-          const pending = { type, payload }
-          setPendingCustomerCheckout(pending)
-          try { sessionStorage.setItem('pala_jaba_pending_customer_checkout', JSON.stringify(pending)) } catch { /* ignore */ }
-          setCustomerLoginOpen(true)
-          return true
-        }
-        if (result.message) {
-          setJabaToast({ id: Date.now(), message: result.message, tone: 'warning' })
-        }
-        return false
-      }
-
-      if (result.queuedOffline) {
-        setJabaToast({
-          id: Date.now(),
-          message: 'El pedido se enviará cuando tengas conexión.',
+        return applyFailedWhatsAppCheckout(result, payload, delivery, {
+          setJabaToast,
+          setPendingCustomerCheckout,
+          setCustomerLoginOpen,
         })
-        return true
       }
 
-      window.dispatchEvent(new Event(CUSTOMER_ORDERS_CHANGED_EVENT))
-
-      if (paymentMethod === 'qvapay') {
-        setJabaToast({
-          id: Date.now(),
-          message: 'La solicitud de pago fue enviada a la tienda. Te avisaremos cuando acepte y comparta la factura QvaPay.',
-        })
-      } else if (result.warning) {
-        setJabaToast({ id: Date.now(), message: result.warning, tone: 'warning' })
-      }
-
-      return true
+      return applySuccessfulWhatsAppCheckout(result, paymentMethod, setJabaToast)
     } finally {
       setCheckoutSubmittingStoreId(null)
     }
@@ -698,34 +713,11 @@ export function BuyerJabaProvider({ children }) {
       togglePanel,
     }),
     [
-      items,
-      count,
-      groups,
-      open,
-      syncingContacts,
-      deliveryCheckout,
-      pickupCheckout,
-      checkoutSubmittingStoreId,
-      badgePulseId,
-      addProduct,
-      importSharedProducts,
-      removeProduct,
-      setQuantity,
-      clearStore,
-      clearAll,
-      checkoutStore,
-      requestDeliveryCheckout,
-      requestPickupCheckout,
-      requestCheckout,
-      buyProduct,
-      showNotice,
-      closeDeliveryCheckout,
-      closePickupCheckout,
-      confirmDeliveryCheckout,
-      confirmPickupCheckout,
-      openPanel,
-      closePanel,
-      togglePanel,
+      items, count, groups, open, syncingContacts, deliveryCheckout, pickupCheckout,
+      checkoutSubmittingStoreId, badgePulseId, addProduct, importSharedProducts, removeProduct,
+      setQuantity, clearStore, clearAll, checkoutStore, requestDeliveryCheckout, requestPickupCheckout,
+      requestCheckout, buyProduct, showNotice, closeDeliveryCheckout, closePickupCheckout,
+      confirmDeliveryCheckout, confirmPickupCheckout, openPanel, closePanel, togglePanel,
     ],
   )
 

@@ -19,6 +19,26 @@ import {
 import { PHONE_DIGITS_LENGTH } from '../../shared/utils/phone.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 
+function gestorSetupFormError(password, passwordConfirm, phoneDigits) {
+  if (password.length < 6) return 'La contraseña debe tener al menos 6 caracteres.'
+  if (password !== passwordConfirm) return 'Las contraseñas no coinciden.'
+  if (phoneDigits.length !== PHONE_DIGITS_LENGTH) return 'El teléfono debe tener 8 dígitos.'
+  return ''
+}
+
+function applyGestorSetupResult(data, { slug, setup, navigate, showError }) {
+  if (!data.access_token || !data.gestor) {
+    showError('No pudimos completar el registro. Inténtalo de nuevo.')
+    return
+  }
+  clearGestorSetup()
+  setGestorSession(data.access_token, data.gestor, {
+    store_slug: slug || setup.store_slug,
+    store_name: setup.store_name || slug,
+  })
+  navigate(gestorPanelPath(slug || setup.store_slug), { replace: true })
+}
+
 export default function GestorSetup() {
   const { storeSlug } = useParams()
   const navigate = useNavigate()
@@ -44,16 +64,9 @@ export default function GestorSetup() {
     e.preventDefault()
     showError('')
 
-    if (password.length < 6) {
-      showError('La contraseña debe tener al menos 6 caracteres.')
-      return
-    }
-    if (password !== passwordConfirm) {
-      showError('Las contraseñas no coinciden.')
-      return
-    }
-    if (phoneDigits.length !== PHONE_DIGITS_LENGTH) {
-      showError('El teléfono debe tener 8 dígitos.')
+    const formError = gestorSetupFormError(password, passwordConfirm, phoneDigits)
+    if (formError) {
+      showError(formError)
       return
     }
 
@@ -64,18 +77,7 @@ export default function GestorSetup() {
         password,
         phone: phoneDigits,
       })
-
-      if (!data.access_token || !data.gestor) {
-        showError('No pudimos completar el registro. Inténtalo de nuevo.')
-        return
-      }
-
-      clearGestorSetup()
-      setGestorSession(data.access_token, data.gestor, {
-        store_slug: slug || setup.store_slug,
-        store_name: setup.store_name || slug,
-      })
-      navigate(gestorPanelPath(slug || setup.store_slug), { replace: true })
+      applyGestorSetupResult(data, { slug, setup, navigate, showError })
     } catch (err) {
       showError(
         getUserFacingMessage(

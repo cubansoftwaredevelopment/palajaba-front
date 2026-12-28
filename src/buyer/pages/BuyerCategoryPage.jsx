@@ -29,6 +29,56 @@ import { readMatchingSnapshot, useSectionSnapshot } from '../../session/useSecti
 
 const PAGE_SIZE = 20
 
+function beginCategoryProductLoad({ append, loadingMoreRef, setLoadingMore, setLoading, setLoadError }) {
+  if (append) {
+    if (loadingMoreRef.current) return false
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    return true
+  }
+  setLoading(true)
+  setLoadError(null)
+  return true
+}
+
+function finishCategoryProductLoad({ append, loadingMoreRef, setLoadingMore, setLoading }) {
+  if (append) {
+    loadingMoreRef.current = false
+    setLoadingMore(false)
+    return
+  }
+  setLoading(false)
+}
+
+function mergeCategoryProducts(current, products, append) {
+  if (!append) return products ?? []
+  const seen = new Set(current.map((item) => item.id))
+  return [...current, ...(products ?? []).filter((item) => !seen.has(item.id))]
+}
+
+function mergeLoadedCategoryProducts({
+  data, append, setProducts, setHasMore, category, localKeyRef, placeKey, commit, placeQuery,
+}) {
+  let nextProducts = data.products ?? []
+  setProducts((current) => {
+    nextProducts = mergeCategoryProducts(current, data.products, append)
+    return nextProducts
+  })
+  const nextHasMore = Boolean(data.has_more)
+  setHasMore(nextHasMore)
+  if (category) {
+    localKeyRef.current = placeKey
+    commit({ category, products: nextProducts, hasMore: nextHasMore }, placeQuery)
+  }
+}
+
+function categoryProductsError(err) {
+  return resolveUserFacingError(err, {
+    contextTitle: 'No se pudo cargar la categoría',
+    fallbackMessage: 'No pudimos mostrar los productos de esta categoría. Inténtalo de nuevo.',
+  })
+}
+
 export default function BuyerCategoryPage() {
   if (typeof window !== 'undefined') {
     applySharedZoneFromSearch(window.location.search)
@@ -112,14 +162,7 @@ function BuyerCategoryPageContent() {
   const loadProducts = useCallback(
     async ({ offset = 0, append = false } = {}) => {
       if (!category?.id) return
-      if (append) {
-        if (loadingMoreRef.current) return
-        loadingMoreRef.current = true
-        setLoadingMore(true)
-      } else {
-        setLoading(true)
-        setLoadError(null)
-      }
+      if (!beginCategoryProductLoad({ append, loadingMoreRef, setLoadingMore, setLoading, setLoadError })) return
 
       try {
         const data = await fetchMarketplaceCategoryProducts({
@@ -132,48 +175,16 @@ function BuyerCategoryPageContent() {
           limit: PAGE_SIZE,
           offset,
         })
-        let nextProducts = data.products ?? []
-        setProducts((current) => {
-          if (!append) return nextProducts
-          const seen = new Set(current.map((item) => item.id))
-          nextProducts = [...current, ...nextProducts.filter((item) => !seen.has(item.id))]
-          return nextProducts
+        mergeLoadedCategoryProducts({
+          data, append, setProducts, setHasMore, category, localKeyRef, placeKey, commit, placeQuery,
         })
-        const nextHasMore = Boolean(data.has_more)
-        setHasMore(nextHasMore)
-        if (category) {
-          localKeyRef.current = placeKey
-          commit({ category, products: nextProducts, hasMore: nextHasMore }, placeQuery)
-        }
       } catch (err) {
-        if (!append) {
-          setLoadError(
-            resolveUserFacingError(err, {
-              contextTitle: 'No se pudo cargar la categoría',
-              fallbackMessage: 'No pudimos mostrar los productos de esta categoría. Inténtalo de nuevo.',
-            }),
-          )
-        }
+        if (!append) setLoadError(categoryProductsError(err))
       } finally {
-        if (append) {
-          loadingMoreRef.current = false
-          setLoadingMore(false)
-        } else {
-          setLoading(false)
-        }
+        finishCategoryProductLoad({ append, loadingMoreRef, setLoadingMore, setLoading })
       }
     },
-    [
-      additionalMunicipalityIds,
-      category,
-      category?.id,
-      commit,
-      feedCurrencies,
-      feedSort,
-      location.municipality.id,
-      location.province.id,
-      placeKey,
-    ],
+    [additionalMunicipalityIds, category, category?.id, commit, feedCurrencies, feedSort, location.municipality.id, location.province.id, placeKey],
   )
 
   useEffect(() => {

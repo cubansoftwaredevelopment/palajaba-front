@@ -2,6 +2,57 @@ import { useEffect, useRef, useState } from 'react'
 import { getNetworkStatusSnapshot, NETWORK_STATUS_DISPLAY_MS, NETWORK_STATUS_EVENT, NETWORK_STATUS_OFFLINE_REMINDER_MS } from './index.js'
 import { networkRibbonState } from './networkRibbonState.js'
 
+function stopNetworkReminder(reminderRef) {
+  window.clearInterval(reminderRef.current)
+  reminderRef.current = null
+}
+
+function showNetworkRibbonStatus(session, nextOnline, { force = false, duration = NETWORK_STATUS_DISPLAY_MS } = {}) {
+  const next = Boolean(nextOnline)
+  const changed = session.onlineRef.current !== next
+  if (changed) {
+    session.onlineRef.current = next
+    session.setOnline(next)
+    stopNetworkReminder(session.reminderRef)
+    if (!next) {
+      session.reminderRef.current = window.setInterval(() => {
+        showNetworkRibbonStatus(session, false, { force: true })
+      }, NETWORK_STATUS_OFFLINE_REMINDER_MS)
+    }
+  }
+  if (!changed && !force) return
+  session.setVisible(true)
+  window.clearTimeout(session.hideTimerRef.current)
+  session.hideTimerRef.current = window.setTimeout(() => session.setVisible(false), duration)
+}
+
+function bindNetworkStatusRibbon(session) {
+  const onStatus = (event) => showNetworkRibbonStatus(session, event.detail?.online)
+  const onOnline = () => showNetworkRibbonStatus(session, true)
+  const onOffline = () => showNetworkRibbonStatus(session, false)
+  window.addEventListener(NETWORK_STATUS_EVENT, onStatus)
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
+  const snapshot = getNetworkStatusSnapshot()
+  if (!snapshot.online && session.reminderRef.current == null) {
+    session.reminderRef.current = window.setInterval(() => {
+      showNetworkRibbonStatus(session, false, { force: true })
+    }, NETWORK_STATUS_OFFLINE_REMINDER_MS)
+  }
+  if (snapshot.changedAt !== null) {
+    const elapsed = Date.now() - snapshot.changedAt
+    const remaining = NETWORK_STATUS_DISPLAY_MS - elapsed
+    if (remaining > 0) showNetworkRibbonStatus(session, snapshot.online, { force: true, duration: remaining })
+  }
+  return () => {
+    stopNetworkReminder(session.reminderRef)
+    window.clearTimeout(session.hideTimerRef.current)
+    window.removeEventListener(NETWORK_STATUS_EVENT, onStatus)
+    window.removeEventListener('online', onOnline)
+    window.removeEventListener('offline', onOffline)
+  }
+}
+
 export default function NetworkStatusRibbon() {
   const [online, setOnline] = useState(() => getNetworkStatusSnapshot().online)
   const [visible, setVisible] = useState(false)
@@ -9,54 +60,9 @@ export default function NetworkStatusRibbon() {
   const hideTimerRef = useRef(null)
   const reminderRef = useRef(null)
 
-  useEffect(() => {
-    const stopReminder = () => {
-      window.clearInterval(reminderRef.current)
-      reminderRef.current = null
-    }
-    const showStatus = (nextOnline, { force = false, duration = NETWORK_STATUS_DISPLAY_MS } = {}) => {
-      const next = Boolean(nextOnline)
-      const changed = onlineRef.current !== next
-      if (changed) {
-        onlineRef.current = next
-        setOnline(next)
-        stopReminder()
-        if (!next) {
-          reminderRef.current = window.setInterval(() => {
-            showStatus(false, { force: true })
-          }, NETWORK_STATUS_OFFLINE_REMINDER_MS)
-        }
-      }
-      if (!changed && !force) return
-      setVisible(true)
-      window.clearTimeout(hideTimerRef.current)
-      hideTimerRef.current = window.setTimeout(() => setVisible(false), duration)
-    }
-    const onStatus = (event) => showStatus(event.detail?.online)
-    const onOnline = () => showStatus(true)
-    const onOffline = () => showStatus(false)
-    window.addEventListener(NETWORK_STATUS_EVENT, onStatus)
-    window.addEventListener('online', onOnline)
-    window.addEventListener('offline', onOffline)
-    const snapshot = getNetworkStatusSnapshot()
-    if (!snapshot.online && reminderRef.current == null) {
-      reminderRef.current = window.setInterval(() => {
-        showStatus(false, { force: true })
-      }, NETWORK_STATUS_OFFLINE_REMINDER_MS)
-    }
-    if (snapshot.changedAt !== null) {
-      const elapsed = Date.now() - snapshot.changedAt
-      const remaining = NETWORK_STATUS_DISPLAY_MS - elapsed
-      if (remaining > 0) showStatus(snapshot.online, { force: true, duration: remaining })
-    }
-    return () => {
-      stopReminder()
-      window.clearTimeout(hideTimerRef.current)
-      window.removeEventListener(NETWORK_STATUS_EVENT, onStatus)
-      window.removeEventListener('online', onOnline)
-      window.removeEventListener('offline', onOffline)
-    }
-  }, [])
+  useEffect(() => bindNetworkStatusRibbon({
+    onlineRef, hideTimerRef, reminderRef, setOnline, setVisible,
+  }), [])
 
   const ribbon = networkRibbonState(online)
   const fadeMask = 'linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%)'

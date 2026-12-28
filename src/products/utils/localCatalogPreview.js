@@ -1,11 +1,8 @@
 import { previewCupPerUnit } from './sellerExchangeRates.js'
 
-export function buildLocalCatalogPreview(catalog, profile, storeSlug) {
-  if (!Array.isArray(catalog?.categories) || !profile?.store_name || !storeSlug) return null
-
-  const businessArea = profile.business_area || null
+function previewStoreFromProfile(profile, storeSlug) {
   const cupPerUnit = previewCupPerUnit(profile)
-  const store = {
+  return {
     id: String(profile.id || profile._id || ''),
     store_name: profile.store_name,
     store_slug: storeSlug,
@@ -17,7 +14,10 @@ export function buildLocalCatalogPreview(catalog, profile, storeSlug) {
     store_pages: profile.store_pages || {},
     ...(cupPerUnit ? { cup_per_unit: cupPerUnit } : {}),
   }
-  const sections = catalog.categories.map((category) => {
+}
+
+function previewSectionsFromCatalog(catalog, store, businessArea) {
+  return catalog.categories.map((category) => {
     const products = (category.products || [])
       .filter((product) => {
         if (!Array.isArray(product.sales_areas)) return true
@@ -40,6 +40,14 @@ export function buildLocalCatalogPreview(catalog, profile, storeSlug) {
       has_more: false,
     }
   }).filter((section) => section.products.length > 0)
+}
+
+export function buildLocalCatalogPreview(catalog, profile, storeSlug) {
+  if (!Array.isArray(catalog?.categories) || !profile?.store_name || !storeSlug) return null
+
+  const businessArea = profile.business_area || null
+  const store = previewStoreFromProfile(profile, storeSlug)
+  const sections = previewSectionsFromCatalog(catalog, store, businessArea)
 
   return {
     ...profile,

@@ -36,6 +36,57 @@ function pageStep(node, fill) {
   return (card?.getBoundingClientRect().width ?? node.clientWidth * 0.7) + 8
 }
 
+function galleryDragCommit({ mx, vx, dirX, canceled, startIndex, maxIndex, step, dragOrigin, settleTo, node, flyingRef, cancel }) {
+  const sign = Math.sign(mx) || dirX
+  const flicked = Math.abs(mx) >= FLICK_TRAVEL && vx >= FLICK_VELOCITY
+  const commit = !canceled && sign !== 0 && (Math.abs(mx) >= SWIPE_TRAVEL || flicked)
+  if (!commit) return false
+  const index = Math.min(maxIndex, Math.max(0, startIndex + (sign > 0 ? -1 : 1)))
+  flyingRef.current = true
+  cancel()
+  settleTo(node, index === startIndex ? dragOrigin : index * step)
+  return true
+}
+
+function onGalleryDrag(state, refs) {
+  const { first, last, tap, canceled, movement: [mx], velocity: [vx], direction: [dirX], axis, event, cancel } = state
+  const node = refs.rowRef.current
+  if (!refs.fill || !node || refs.images.length < 2) {
+    cancel()
+    return
+  }
+  if (first) {
+    refs.flyingRef.current = false
+    refs.settleToken.current += 1
+    refs.programmaticRef.current = false
+    refs.dragOrigin.current = node.scrollLeft
+    node.style.scrollSnapType = 'none'
+    if (Math.abs(mx) < SWIPE_TRAVEL) return
+  }
+  if (refs.flyingRef.current) return
+  if (tap || axis === 'y') {
+    if (last) node.style.scrollSnapType = ''
+    return
+  }
+  if (axis !== 'x' && !last) return
+  event?.stopPropagation?.()
+  const step = pageStep(node, true) || node.clientWidth || 1
+  const max = Math.max(0, node.scrollWidth - node.clientWidth)
+  const startIndex = Math.round(refs.dragOrigin.current / step)
+  const maxIndex = Math.max(0, Math.round(max / step))
+  refs.swipedRef.current = Math.abs(mx) > 6
+  refs.userDroveRef.current = true
+  refs.resumeAtRef.current = Date.now() + AUTO_PAUSE_MS
+  if (galleryDragCommit({
+    mx, vx, dirX, canceled, startIndex, maxIndex, step,
+    dragOrigin: refs.dragOrigin.current, settleTo: refs.settleTo, node,
+    flyingRef: refs.flyingRef, cancel,
+  })) return
+  const shifted = refs.dragOrigin.current - mx * DRAG_GAIN
+  node.scrollLeft = Math.min(max, Math.max(0, shifted))
+  if (last) refs.settleTo(node, refs.dragOrigin.current)
+}
+
 export default function ProductPhotoGallery({
   product,
   imageClassName = '',
@@ -174,47 +225,11 @@ export default function ProductPhotoGallery({
     }
   }, [autoplay, fill, imageKey])
 
-  useDrag(({ first, last, tap, canceled, movement: [mx], velocity: [vx], direction: [dirX], axis, event, cancel }) => {
-    const node = rowRef.current
-    if (!fill || !node || images.length < 2) {
-      cancel()
-      return
-    }
-    if (first) {
-      flyingRef.current = false
-      settleToken.current += 1
-      programmaticRef.current = false
-      dragOrigin.current = node.scrollLeft
-      node.style.scrollSnapType = 'none'
-      if (Math.abs(mx) < SWIPE_TRAVEL) return
-    }
-    if (flyingRef.current) return
-    if (tap || axis === 'y') {
-      if (last) node.style.scrollSnapType = ''
-      return
-    }
-    if (axis !== 'x' && !last) return
-    event?.stopPropagation?.()
-    const step = pageStep(node, true) || node.clientWidth || 1
-    const max = Math.max(0, node.scrollWidth - node.clientWidth)
-    const startIndex = Math.round(dragOrigin.current / step)
-    const maxIndex = Math.max(0, Math.round(max / step))
-    const sign = Math.sign(mx) || dirX
-    const flicked = Math.abs(mx) >= FLICK_TRAVEL && vx >= FLICK_VELOCITY
-    const commit = !canceled && sign !== 0 && (Math.abs(mx) >= SWIPE_TRAVEL || flicked)
-    swipedRef.current = Math.abs(mx) > 6
-    userDroveRef.current = true
-    resumeAtRef.current = Date.now() + AUTO_PAUSE_MS
-    if (commit) {
-      const index = Math.min(maxIndex, Math.max(0, startIndex + (sign > 0 ? -1 : 1)))
-      flyingRef.current = true
-      cancel()
-      settleTo(node, index === startIndex ? dragOrigin.current : index * step)
-      return
-    }
-    const shifted = dragOrigin.current - mx * DRAG_GAIN
-    node.scrollLeft = Math.min(max, Math.max(0, shifted))
-    if (last) settleTo(node, dragOrigin.current)
+  useDrag((state) => {
+    onGalleryDrag(state, {
+      rowRef, fill, images, flyingRef, settleToken, programmaticRef, dragOrigin,
+      swipedRef, userDroveRef, resumeAtRef, settleTo,
+    })
   }, {
     target: rowRef,
     enabled: fill && images.length > 1,

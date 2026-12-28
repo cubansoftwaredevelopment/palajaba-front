@@ -317,43 +317,50 @@ export default function SellerProfile({ onSubsectionChange }) {
     }
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault()
-    if (activePanel !== PROFILE_PANEL_IDS.identity && activePanel !== PROFILE_PANEL_IDS.social) return
-    showFormError('')
-    setSaved(false)
-
+  function profileSubmitBlocked() {
     if (!photoUrl) {
       showFormError('Sube una foto de perfil para continuar.')
-      return
+      return true
     }
     const selectedBusinessArea = getBusinessAreaFromSelection(businessProvinceId, businessMunicipalityId)
     const businessArea = profile.business_area || selectedBusinessArea
     if (!businessArea) {
       showFormError('Selecciona la provincia y el municipio de tu negocio.')
-      return
+      return true
     }
     const socialError = socialLinksError(socialLinks)
     if (socialError) {
       showFormError(socialError)
-      return
+      return true
     }
+    return false
+  }
+
+  function profileSubmitPayload() {
+    const selectedBusinessArea = getBusinessAreaFromSelection(businessProvinceId, businessMunicipalityId)
+    const businessArea = profile.business_area || selectedBusinessArea
+    return {
+      biography: activePanel === PROFILE_PANEL_IDS.identity ? biography.trim() || null : profile.biography || null,
+      social_links: activePanel === PROFILE_PANEL_IDS.social
+        ? socialLinksPayload(socialLinks)
+        : socialLinksPayload(socialLinksFromProfile(profile)),
+      offers_delivery: Boolean(profile.offers_delivery ?? profile.delivery_areas?.length),
+      gestores_enabled: Boolean(profile.gestores_enabled),
+      business_area: businessArea,
+      delivery_areas: dedupeDeliveryAreas(profile.delivery_areas ?? [], businessArea),
+    }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    if (activePanel !== PROFILE_PANEL_IDS.identity && activePanel !== PROFILE_PANEL_IDS.social) return
+    showFormError('')
+    setSaved(false)
+    if (profileSubmitBlocked()) return
 
     setLoading(true)
     try {
-      const token = getSellerToken()
-      const payload = {
-        biography: activePanel === PROFILE_PANEL_IDS.identity ? biography.trim() || null : profile.biography || null,
-        social_links: activePanel === PROFILE_PANEL_IDS.social
-          ? socialLinksPayload(socialLinks)
-          : socialLinksPayload(socialLinksFromProfile(profile)),
-        offers_delivery: Boolean(profile.offers_delivery ?? profile.delivery_areas?.length),
-        gestores_enabled: Boolean(profile.gestores_enabled),
-        business_area: businessArea,
-        delivery_areas: dedupeDeliveryAreas(profile.delivery_areas ?? [], businessArea),
-      }
-
-      const updated = await updateSellerProfile(token, payload)
+      const updated = await updateSellerProfile(getSellerToken(), profileSubmitPayload())
       if (!updated?.queuedOffline) await refreshProfile()
       setSaved(updated?.queuedOffline
         ? 'Cambios guardados en este dispositivo. Se enviarán cuando vuelva la conexión.'

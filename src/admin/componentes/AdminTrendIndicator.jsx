@@ -27,21 +27,18 @@ function TrendArrow({ direction }) {
   )
 }
 
-function getAdminTrendPresentation(comparison) {
-  if (!comparison?.comparison_available) {
-    return {
-      text: 'Sin datos previos',
-      textClass: adminMuted,
-      icon: null,
-      ariaLabel: 'Comparativa no disponible',
-      showPercent: false,
-      label: null,
-    }
+function unavailableAdminTrendPresentation() {
+  return {
+    text: 'Sin datos previos',
+    textClass: adminMuted,
+    icon: null,
+    ariaLabel: 'Comparativa no disponible',
+    showPercent: false,
+    label: null,
   }
+}
 
-  const formatted = formatChangePercent(comparison.change_percent)
-  const label = comparison.comparison_label || 'vs periodo anterior'
-
+function directedAdminTrendPresentation(comparison, formatted, label) {
   if (comparison.direction === 'up') {
     return {
       text: formatted,
@@ -52,7 +49,6 @@ function getAdminTrendPresentation(comparison) {
       label,
     }
   }
-
   if (comparison.direction === 'down') {
     return {
       text: formatted,
@@ -63,7 +59,6 @@ function getAdminTrendPresentation(comparison) {
       label,
     }
   }
-
   return {
     text: formatted ?? '0,0%',
     textClass: 'text-zinc-300',
@@ -72,6 +67,13 @@ function getAdminTrendPresentation(comparison) {
     showPercent: true,
     label,
   }
+}
+
+function getAdminTrendPresentation(comparison) {
+  if (!comparison?.comparison_available) return unavailableAdminTrendPresentation()
+  const formatted = formatChangePercent(comparison.change_percent)
+  const label = comparison.comparison_label || 'vs periodo anterior'
+  return directedAdminTrendPresentation(comparison, formatted, label)
 }
 
 export default function AdminTrendIndicator({ comparison, className = '' }) {

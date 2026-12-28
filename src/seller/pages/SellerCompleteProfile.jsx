@@ -34,6 +34,26 @@ import { useSellerReadOnly } from '../componentes/sellerReadOnly.js'
 
 const BIO_MAX = 500
 
+function validateCompleteProfileForm({ photoUrl, businessArea, socialLinks }) {
+  if (!photoUrl) return 'Sube una foto de perfil para continuar.'
+  if (!businessArea) return 'Selecciona la provincia y el municipio de tu negocio.'
+  return socialLinksError(socialLinks) || ''
+}
+
+function buildCompleteProfilePayload({ biography, socialLinks, deliveryAreas, profile, businessArea, location }) {
+  const payload = {
+    biography: biography.trim() || null,
+    social_links: socialLinksPayload(socialLinks),
+    offers_delivery: deliveryAreas.length > 0,
+    gestores_enabled: Boolean(profile?.gestores_enabled),
+    business_area: businessArea,
+    delivery_areas: dedupeDeliveryAreas(deliveryAreas, businessArea),
+    clear_business_location: !location,
+  }
+  if (location) payload.business_location = location
+  return payload
+}
+
 function OptionalProfileSection({ id, title, description, icon, expanded, onToggle, children }) {
   const contentId = `${id}-content`
 
@@ -133,34 +153,18 @@ export default function SellerCompleteProfile() {
     e.preventDefault()
     showError('')
 
-    if (!photoUrl) {
-      showError('Sube una foto de perfil para continuar.')
-      return
-    }
-
-    if (!businessArea) {
-      showError('Selecciona la provincia y el municipio de tu negocio.')
-      return
-    }
-    const socialError = socialLinksError(socialLinks)
-    if (socialError) {
-      showError(socialError)
+    const validationError = validateCompleteProfileForm({ photoUrl, businessArea, socialLinks })
+    if (validationError) {
+      showError(validationError)
       return
     }
 
     setLoading(true)
     try {
       const token = getSellerToken()
-      const payload = {
-        biography: biography.trim() || null,
-        social_links: socialLinksPayload(socialLinks),
-        offers_delivery: deliveryAreas.length > 0,
-        gestores_enabled: Boolean(profile?.gestores_enabled),
-        business_area: businessArea,
-        delivery_areas: dedupeDeliveryAreas(deliveryAreas, businessArea),
-        clear_business_location: !location,
-      }
-      if (location) payload.business_location = location
+      const payload = buildCompleteProfilePayload({
+        biography, socialLinks, deliveryAreas, profile, businessArea, location,
+      })
 
       const updated = await updateSellerProfile(token, payload)
       if (!updated?.queuedOffline) await refreshProfile()

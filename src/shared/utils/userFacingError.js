@@ -47,7 +47,7 @@ const SPANISH_COPY_HINTS =
 
 function looksLikeCode(message) {
   const text = message.trim()
-  if (/[{}\[\]]/.test(text)) return true
+  if (/[{}[\]]/.test(text)) return true
   if (/^[A-Za-z]*Error\b/.test(text)) return true
   if (/\.(jsx|js|py|tsx):\d+/.test(text)) return true
   if (/https?:\/\//i.test(text) && /error|failed|exception/i.test(text)) return true
@@ -125,6 +125,46 @@ export function isServiceError(err) {
 /**
  * Para pantallas y bloques con título, mensaje y opción de reintentar.
  */
+function facingError(title, message, extras) {
+  return { title, message, ...extras }
+}
+
+function resolveKnownUserFacingError(err, rawMessage, contextTitle) {
+  if (isNetworkError(err)) {
+    return facingError(
+      'Error de conexión',
+      'No pudimos comunicarnos con el servidor. Revisa tu internet e inténtalo de nuevo.',
+      { canRetry: true, isNotFound: false, isServiceError: true },
+    )
+  }
+
+  if (isSessionError(err)) {
+    return facingError(
+      'Sesión expirada',
+      'Tu sesión ya no es válida. Vuelve a iniciar sesión para continuar.',
+      { canRetry: false, isNotFound: false, isServiceError: false },
+    )
+  }
+
+  if (isNotFoundError(err)) {
+    return facingError(
+      contextTitle || 'No encontrado',
+      rawMessage && !isTechnicalMessage(rawMessage) ? rawMessage : 'No encontramos lo que buscabas.',
+      { canRetry: false, isNotFound: true, isServiceError: false },
+    )
+  }
+
+  if (isServerError(err)) {
+    return facingError(
+      'Servicio no disponible',
+      'El servidor no respondió correctamente. Inténtalo de nuevo en un momento.',
+      { canRetry: true, isNotFound: false, isServiceError: true },
+    )
+  }
+
+  return null
+}
+
 export function resolveUserFacingError(err, options = {}) {
   const {
     fallbackTitle = 'Algo salió mal',
@@ -132,69 +172,23 @@ export function resolveUserFacingError(err, options = {}) {
     contextTitle = null,
   } = options
 
-  if (isNetworkError(err)) {
-    return {
-      title: 'Error de conexión',
-      message:
-        'No pudimos comunicarnos con el servidor. Revisa tu internet e inténtalo de nuevo.',
-      canRetry: true,
-      isNotFound: false,
-      isServiceError: true,
-    }
-  }
-
-  if (isSessionError(err)) {
-    return {
-      title: 'Sesión expirada',
-      message: 'Tu sesión ya no es válida. Vuelve a iniciar sesión para continuar.',
-      canRetry: false,
-      isNotFound: false,
-      isServiceError: false,
-    }
-  }
-
   const rawMessage = (err?.message || '').trim().replace(/^value error[.,]?\s*/i, '')
-
-  if (isNotFoundError(err)) {
-    return {
-      title: contextTitle || 'No encontrado',
-      message:
-        rawMessage && !isTechnicalMessage(rawMessage)
-          ? rawMessage
-          : 'No encontramos lo que buscabas.',
-      canRetry: false,
-      isNotFound: true,
-      isServiceError: false,
-    }
-  }
-
-  if (isServerError(err)) {
-    return {
-      title: 'Servicio no disponible',
-      message: 'El servidor no respondió correctamente. Inténtalo de nuevo en un momento.',
-      canRetry: true,
-      isNotFound: false,
-      isServiceError: true,
-    }
-  }
+  const known = resolveKnownUserFacingError(err, rawMessage, contextTitle)
+  if (known) return known
 
   if (!rawMessage || isTechnicalException(err) || isTechnicalMessage(rawMessage)) {
-    return {
-      title: contextTitle || fallbackTitle,
-      message: fallbackMessage,
+    return facingError(contextTitle || fallbackTitle, fallbackMessage, {
       canRetry: true,
       isNotFound: false,
       isServiceError: isServerError(err),
-    }
+    })
   }
 
-  return {
-    title: contextTitle || null,
-    message: rawMessage,
+  return facingError(contextTitle || null, rawMessage, {
     canRetry: false,
     isNotFound: false,
     isServiceError: false,
-  }
+  })
 }
 
 /** Para alertas inline en formularios y modales. */

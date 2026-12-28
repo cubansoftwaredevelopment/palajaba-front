@@ -81,6 +81,122 @@ function parseAmount(value) {
   return amount
 }
 
+function advertisingPricesFromSettings(data) {
+  return {
+    'ads-10': String(
+      data.advertising_prices?.['ads-10']?.amount
+        ?? data.advertising_prices?.ads_10?.amount
+        ?? DEFAULT_ADVERTISING_PRICES['ads-10'],
+    ),
+    'ads-20': String(
+      data.advertising_prices?.['ads-20']?.amount
+        ?? data.advertising_prices?.ads_20?.amount
+        ?? DEFAULT_ADVERTISING_PRICES['ads-20'],
+    ),
+    'ads-30': String(
+      data.advertising_prices?.['ads-30']?.amount
+        ?? data.advertising_prices?.ads_30?.amount
+        ?? DEFAULT_ADVERTISING_PRICES['ads-30'],
+    ),
+  }
+}
+
+function parseAdminRows(admins, showError) {
+  const parsedAdmins = []
+  for (const admin of admins) {
+    const email = admin.email.trim()
+    const phone = admin.phone.trim()
+    if (!email && !phone) {
+      showError('Completa el correo y el teléfono de cada administrador.')
+      return null
+    }
+    if (!email || !phone) {
+      showError('Cada administrador necesita correo y teléfono.')
+      return null
+    }
+    parsedAdmins.push({ email, phone })
+  }
+  if (!parsedAdmins.length) {
+    showError('Agrega al menos un administrador.')
+    return null
+  }
+  return parsedAdmins
+}
+
+function parseAdvertisingPrices(advertisingPrices, showError) {
+  const parsedAds = {}
+  for (const planId of ADVERTISING_PLAN_IDS) {
+    const amount = parseAmount(advertisingPrices[planId])
+    if (amount == null) {
+      showError('Cada precio de publicidad debe ser un número mayor o igual a 0.')
+      return null
+    }
+    parsedAds[planId] = { amount }
+  }
+  return parsedAds
+}
+
+function parsePluginAndPlanPrices(pluginPrices, planPrices, showError) {
+  const parsedPlugins = {}
+  for (const plugin of PLAN_PLUGINS) {
+    const amount = parseAmount(pluginPrices[plugin.id])
+    if (amount == null) {
+      showError('Cada precio de función debe ser un número en USD mayor o igual a 0.')
+      return null
+    }
+    parsedPlugins[plugin.id] = amount
+  }
+
+  const parsedPrices = {}
+  for (const tier of PLAN_TIER_ORDER) {
+    parsedPrices[tier] = {}
+    for (const period of BILLING_PERIOD_ORDER) {
+      const amount = parseAmount(planPrices[tier][period].amount)
+      if (amount == null) {
+        showError('Cada precio debe ser un número mayor o igual a 0.')
+        return null
+      }
+      parsedPrices[tier][period] = {
+        amount,
+        currency: planPrices[tier][period].currency,
+      }
+    }
+  }
+  return { parsedPlugins, parsedPrices }
+}
+
+function parseAdminSettingsForm({
+  phoneDigits, admins, advertisingPrices, transactionFeePercent, qvapayPlanDiscountPercent,
+  noticeSmsUnitPriceUsd, pluginPrices, planPrices, showError,
+}) {
+  if (phoneDigits.length !== 8) {
+    showError('Indica un teléfono cubano de 8 dígitos.')
+    return null
+  }
+  const parsedAdmins = parseAdminRows(admins, showError)
+  if (!parsedAdmins) return null
+  const parsedAds = parseAdvertisingPrices(advertisingPrices, showError)
+  if (!parsedAds) return null
+  const parsedFee = parseAmount(transactionFeePercent)
+  if (parsedFee == null || parsedFee > 100) {
+    showError('La tarifa por transacción debe estar entre 0 y 100.')
+    return null
+  }
+  const parsedPlanDiscount = parseAmount(qvapayPlanDiscountPercent)
+  if (parsedPlanDiscount == null || parsedPlanDiscount > 100) {
+    showError('El descuento de los planes por QvaPay debe estar entre 0 y 100.')
+    return null
+  }
+  const parsedSmsUnit = parseAmount(noticeSmsUnitPriceUsd)
+  if (parsedSmsUnit == null) {
+    showError('El precio por SMS debe ser un número mayor o igual a 0.')
+    return null
+  }
+  const prices = parsePluginAndPlanPrices(pluginPrices, planPrices, showError)
+  if (!prices) return null
+  return { parsedAdmins, parsedAds, parsedFee, parsedPlanDiscount, parsedSmsUnit, ...prices }
+}
+
 function cupPreview(amount, currency, cupPerUnit) {
   if (currency === PLAN_DISPLAY_CURRENCY) {
     return formatPlanAmount(Math.round(amount), PLAN_DISPLAY_CURRENCY)
@@ -187,23 +303,7 @@ export default function AdminSettings() {
       ])
       setPhoneDigits(data.renewal_contact_phone ?? '')
       setAdmins(adminsFromSettings(data))
-      setAdvertisingPrices({
-        'ads-10': String(
-          data.advertising_prices?.['ads-10']?.amount
-            ?? data.advertising_prices?.ads_10?.amount
-            ?? DEFAULT_ADVERTISING_PRICES['ads-10'],
-        ),
-        'ads-20': String(
-          data.advertising_prices?.['ads-20']?.amount
-            ?? data.advertising_prices?.ads_20?.amount
-            ?? DEFAULT_ADVERTISING_PRICES['ads-20'],
-        ),
-        'ads-30': String(
-          data.advertising_prices?.['ads-30']?.amount
-            ?? data.advertising_prices?.ads_30?.amount
-            ?? DEFAULT_ADVERTISING_PRICES['ads-30'],
-        ),
-      })
+      setAdvertisingPrices(advertisingPricesFromSettings(data))
       setPlanPrices(pricesToForm(data.plan_prices ?? DEFAULT_PLAN_PRICES))
       setPluginPrices({ ...defaultPluginPrices(), ...(data.plugin_prices || {}) })
       const pending = await fetchPendingPluginAddons(token).catch(() => [])
@@ -238,113 +338,47 @@ export default function AdminSettings() {
     }))
   }
 
+  function applySavedAdminSettings(updated, parsed) {
+    setPhoneDigits(updated.renewal_contact_phone ?? phoneDigits)
+    setAdmins(adminsFromSettings(updated))
+    setAdvertisingPrices({
+      'ads-10': String(updated.advertising_prices?.['ads-10']?.amount ?? parsed.parsedAds['ads-10'].amount),
+      'ads-20': String(updated.advertising_prices?.['ads-20']?.amount ?? parsed.parsedAds['ads-20'].amount),
+      'ads-30': String(updated.advertising_prices?.['ads-30']?.amount ?? parsed.parsedAds['ads-30'].amount),
+    })
+    setPlanPrices(pricesToForm(updated.plan_prices ?? parsed.parsedPrices))
+    setPluginPrices({ ...defaultPluginPrices(), ...(updated.plugin_prices || parsed.parsedPlugins) })
+    setTransactionFeePercent(String(updated.transaction_fee_percent ?? parsed.parsedFee))
+    setQvapayPlanDiscountPercent(String(updated.qvapay_plan_discount_percent ?? parsed.parsedPlanDiscount))
+    setNoticeSmsUnitPriceUsd(String(updated.notice_sms_unit_price_usd ?? parsed.parsedSmsUnit))
+    setSuccess('Configuración guardada.')
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     showError('')
     setSuccess('')
 
-    if (phoneDigits.length !== 8) {
-      showError('Indica un teléfono cubano de 8 dígitos.')
-      return
-    }
-
-    const parsedAdmins = []
-    for (const admin of admins) {
-      const email = admin.email.trim()
-      const phone = admin.phone.trim()
-      if (!email && !phone) {
-        showError('Completa el correo y el teléfono de cada administrador.')
-        return
-      }
-      if (!email || !phone) {
-        showError('Cada administrador necesita correo y teléfono.')
-        return
-      }
-      parsedAdmins.push({ email, phone })
-    }
-    if (!parsedAdmins.length) {
-      showError('Agrega al menos un administrador.')
-      return
-    }
-
-    const parsedAds = {}
-    for (const planId of ADVERTISING_PLAN_IDS) {
-      const amount = parseAmount(advertisingPrices[planId])
-      if (amount == null) {
-        showError('Cada precio de publicidad debe ser un número mayor o igual a 0.')
-        return
-      }
-      parsedAds[planId] = { amount }
-    }
-
-    const parsedFee = parseAmount(transactionFeePercent)
-    if (parsedFee == null || parsedFee > 100) {
-      showError('La tarifa por transacción debe estar entre 0 y 100.')
-      return
-    }
-    const parsedPlanDiscount = parseAmount(qvapayPlanDiscountPercent)
-    if (parsedPlanDiscount == null || parsedPlanDiscount > 100) {
-      showError('El descuento de los planes por QvaPay debe estar entre 0 y 100.')
-      return
-    }
-    const parsedSmsUnit = parseAmount(noticeSmsUnitPriceUsd)
-    if (parsedSmsUnit == null) {
-      showError('El precio por SMS debe ser un número mayor o igual a 0.')
-      return
-    }
-
-    const parsedPlugins = {}
-    for (const plugin of PLAN_PLUGINS) {
-      const amount = parseAmount(pluginPrices[plugin.id])
-      if (amount == null) {
-        showError('Cada precio de función debe ser un número en USD mayor o igual a 0.')
-        return
-      }
-      parsedPlugins[plugin.id] = amount
-    }
-
-    const parsedPrices = {}
-    for (const tier of PLAN_TIER_ORDER) {
-      parsedPrices[tier] = {}
-      for (const period of BILLING_PERIOD_ORDER) {
-        const amount = parseAmount(planPrices[tier][period].amount)
-        if (amount == null) {
-          showError('Cada precio debe ser un número mayor o igual a 0.')
-          return
-        }
-        parsedPrices[tier][period] = {
-          amount,
-          currency: planPrices[tier][period].currency,
-        }
-      }
-    }
+    const parsed = parseAdminSettingsForm({
+      phoneDigits, admins, advertisingPrices, transactionFeePercent, qvapayPlanDiscountPercent,
+      noticeSmsUnitPriceUsd, pluginPrices, planPrices, showError,
+    })
+    if (!parsed) return
 
     setSaving(true)
     try {
       const token = getAdminToken()
       const updated = await updateAdminSettings(token, {
         renewal_contact_phone: phoneDigits,
-        transaction_fee_percent: parsedFee,
-        qvapay_plan_discount_percent: parsedPlanDiscount,
-        notice_sms_unit_price_usd: parsedSmsUnit,
-        plan_prices: parsedPrices,
-        plugin_prices: parsedPlugins,
-        advertising_prices: parsedAds,
-        admins: parsedAdmins,
+        transaction_fee_percent: parsed.parsedFee,
+        qvapay_plan_discount_percent: parsed.parsedPlanDiscount,
+        notice_sms_unit_price_usd: parsed.parsedSmsUnit,
+        plan_prices: parsed.parsedPrices,
+        plugin_prices: parsed.parsedPlugins,
+        advertising_prices: parsed.parsedAds,
+        admins: parsed.parsedAdmins,
       })
-      setPhoneDigits(updated.renewal_contact_phone ?? phoneDigits)
-      setAdmins(adminsFromSettings(updated))
-      setAdvertisingPrices({
-        'ads-10': String(updated.advertising_prices?.['ads-10']?.amount ?? parsedAds['ads-10'].amount),
-        'ads-20': String(updated.advertising_prices?.['ads-20']?.amount ?? parsedAds['ads-20'].amount),
-        'ads-30': String(updated.advertising_prices?.['ads-30']?.amount ?? parsedAds['ads-30'].amount),
-      })
-      setPlanPrices(pricesToForm(updated.plan_prices ?? parsedPrices))
-      setPluginPrices({ ...defaultPluginPrices(), ...(updated.plugin_prices || parsedPlugins) })
-      setTransactionFeePercent(String(updated.transaction_fee_percent ?? parsedFee))
-      setQvapayPlanDiscountPercent(String(updated.qvapay_plan_discount_percent ?? parsedPlanDiscount))
-      setNoticeSmsUnitPriceUsd(String(updated.notice_sms_unit_price_usd ?? parsedSmsUnit))
-      setSuccess('Configuración guardada.')
+      applySavedAdminSettings(updated, parsed)
     } catch (err) {
       showError(getUserFacingMessage(err, 'No pudimos guardar la configuración.'))
     } finally {

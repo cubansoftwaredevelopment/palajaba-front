@@ -19,7 +19,7 @@ import BuyerShell from './BuyerShell.jsx'
 import BuyerJabaSuggestions from './BuyerJabaSuggestions.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import { allItemsOfferDelivery, resolveStorePhone } from '../utils/buyerJaba.js'
-import { isProductSoldOut, productStockLabel } from '../../products/utils/marketplaceProduct.js'
+import { productStockLabel } from '../../products/utils/marketplaceProduct.js'
 import { productDiscountPercent } from '../../products/context/context.js'
 import BuyerProductPrices from './BuyerProductPrices.jsx'
 import { resolveDisplayPrice } from '../../shared/utils/displayPrice.js'
@@ -40,7 +40,6 @@ import {
   buyerJabaQtyBtn,
   buyerJabaSecondaryBtn,
   buyerJabaShippingNote,
-  buyerJabaStickySummary,
   buyerJabaStickySummaryText,
   buyerJabaStoreAccordionBtn,
   buyerJabaStoreChip,
@@ -100,45 +99,46 @@ function storeSubtotals(items, displayCurrency, cupPerUnit) {
   return Object.entries(subtotalByCurrency).map(([currency, amount]) => ({ currency, amount }))
 }
 
+function countingMoneyTick(now, motion) {
+  const progress = Math.min(1, (now - motion.start) / motion.duration)
+  const eased = 1 - (1 - progress) ** 3
+  const raw = motion.from + (motion.to - motion.from) * eased
+  const next = motion.whole ? Math.round(raw) : Math.round(raw * 100) / 100
+  motion.valueRef.current = next
+  motion.setValue(next)
+  if (progress < 1) {
+    motion.frame = requestAnimationFrame((stamp) => countingMoneyTick(stamp, motion))
+    return
+  }
+  motion.valueRef.current = motion.to
+  motion.setValue(motion.to)
+}
+
+function startCountingMoney({ amount, reduced, whole, valueRef, setValue }) {
+  const from = valueRef.current
+  const to = Number(amount)
+  if (!Number.isFinite(to)) return undefined
+  if (reduced || Math.abs(to - from) < (whole ? 0.5 : 0.005)) {
+    valueRef.current = to
+    setValue(to)
+    return undefined
+  }
+
+  const start = performance.now()
+  const span = Math.abs(to - from)
+  const duration = Math.min(1200, Math.max(520, span * (whole ? 6 : 36)))
+  const motion = { from, to, start, duration, whole, valueRef, setValue, frame: 0 }
+  motion.frame = requestAnimationFrame((stamp) => countingMoneyTick(stamp, motion))
+  return () => cancelAnimationFrame(motion.frame)
+}
+
 function CountingMoney({ amount, currency }) {
   const reduced = useReducedMotion()
   const whole = String(currency || '').toUpperCase() === 'CUP'
   const [value, setValue] = useState(amount)
   const valueRef = useRef(amount)
 
-  useEffect(() => {
-    const from = valueRef.current
-    const to = Number(amount)
-    if (!Number.isFinite(to)) return undefined
-    if (reduced || Math.abs(to - from) < (whole ? 0.5 : 0.005)) {
-      valueRef.current = to
-      setValue(to)
-      return undefined
-    }
-
-    const start = performance.now()
-    const span = Math.abs(to - from)
-    const duration = Math.min(1200, Math.max(520, span * (whole ? 6 : 36)))
-    let frame = 0
-
-    function tick(now) {
-      const progress = Math.min(1, (now - start) / duration)
-      const eased = 1 - (1 - progress) ** 3
-      const raw = from + (to - from) * eased
-      const next = whole ? Math.round(raw) : Math.round(raw * 100) / 100
-      valueRef.current = next
-      setValue(next)
-      if (progress < 1) {
-        frame = requestAnimationFrame(tick)
-        return
-      }
-      valueRef.current = to
-      setValue(to)
-    }
-
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [amount, reduced, whole])
+  useEffect(() => startCountingMoney({ amount, reduced, whole, valueRef, setValue }), [amount, reduced, whole])
 
   return formatPrice(value, currency)
 }
