@@ -1,4 +1,4 @@
-ximport { getSellerToken } from '../seller/utils/sellerAuth.js'
+import { getSellerToken } from '../seller/utils/sellerAuth.js'
 import { request } from '../api/client.js'
 import { isInNativeApp } from '../appReleases/utils/releases.js'
 
