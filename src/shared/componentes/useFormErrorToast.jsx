@@ -33,7 +33,7 @@ function presentFormToast({ variant, message, tone, nextTitle, toastIdRef }) {
     content: nextTitle && nextTitle !== text ? nextTitle : '',
   }, {
     id,
-    placement: 'bottom',
+    placement: 'top',
     onDone,
   })
 }

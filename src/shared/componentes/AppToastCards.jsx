@@ -11,7 +11,7 @@ export function NoticeToastCard({ item, onClick }) {
     <div
       role="button"
       tabIndex={0}
-      className={`pointer-events-auto w-full cursor-pointer rounded-2xl border bg-brand-white px-4 py-3 text-left shadow-[0_12px_32px_rgba(89,128,44,0.18)] ${
+      className={`app-toast-banner pointer-events-auto w-full cursor-pointer rounded-[1.35rem] border bg-brand-white/92 px-4 py-3 text-left shadow-[0_16px_40px_rgba(40,48,28,0.16)] backdrop-blur-xl ${
         isError ? 'border-brand-carmelita/25' : isWarning ? 'border-brand-yellow' : 'border-brand-green/15'
       }`}
       onClick={onClick}
@@ -54,10 +54,10 @@ export function AdminToastCard({ item, onClose }) {
   const isSuccess = item?.type === 'success' || item?.tone === 'success'
   return (
     <div
-      className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl ${
+      className={`app-toast-banner flex w-full items-start gap-3 rounded-[1.35rem] border px-4 py-3 text-sm font-medium shadow-[0_16px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl ${
         isSuccess
-          ? 'border-brand-green/30 bg-zinc-900/95 text-zinc-100'
-          : 'border-brand-carmelita/25 bg-zinc-950/95 text-zinc-200'
+          ? 'border-brand-green/30 bg-zinc-900/90 text-zinc-100'
+          : 'border-brand-carmelita/25 bg-zinc-950/90 text-zinc-200'
       }`}
       role={item?.type === 'error' || item?.tone === 'error' ? 'alert' : 'status'}
     >

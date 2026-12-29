@@ -4,7 +4,7 @@ import { dismissAppToast, showNoticeToast } from '../../shared/utils/appToast.js
 export default function SellerNotificationToast({
   toast,
   toasts,
-  placement = 'bottom',
+  placement = 'top',
   onDone,
   onOpen,
 }) {

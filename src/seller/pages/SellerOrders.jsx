@@ -955,7 +955,7 @@ export default function SellerOrders() {
         ? createPortal(
           <SellerNotificationToast
             toast={notice}
-            placement="bottom"
+            placement="top"
             className="!z-[320]"
             onDone={() => setNotice(null)}
           />,

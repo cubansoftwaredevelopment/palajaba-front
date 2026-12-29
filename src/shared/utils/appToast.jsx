@@ -1,11 +1,17 @@
 import { toast } from 'sonner'
 import { AdminToastCard, NoticeToastCard } from '../componentes/AppToastCards.jsx'
 
-const NOTICE_DURATION_MS = 4200
-const ADMIN_DURATION_MS = 5200
+export const APP_TOAST_HOLD_MS = 2000
+export const APP_TOAST_ENTER_MS = 480
+export const APP_TOAST_EXIT_MS = 420
+export const APP_TOAST_DURATION_MS = APP_TOAST_ENTER_MS + APP_TOAST_HOLD_MS + APP_TOAST_EXIT_MS
+
+function toastDuration() {
+  return APP_TOAST_DURATION_MS
+}
 
 function noticePosition() {
-  return 'bottom-center'
+  return 'top-center'
 }
 
 function bindClose(onDone, id) {
@@ -19,13 +25,14 @@ function bindClose(onDone, id) {
 
 export function showNoticeToast(item, {
   id,
-  duration = NOTICE_DURATION_MS,
+  duration,
   onOpen,
   onDone,
 } = {}) {
   if (!item) return null
   const toastId = String(id ?? item.id ?? Date.now())
   const close = bindClose(onDone, item.id ?? toastId)
+  const lifetime = duration ?? toastDuration()
 
   toast.custom((sonnerId) => (
     <NoticeToastCard
@@ -37,9 +44,10 @@ export function showNoticeToast(item, {
     />
   ), {
     id: toastId,
-    duration,
+    duration: lifetime,
     unstyled: true,
     position: noticePosition(),
+    style: { '--app-toast-pass': `${lifetime}ms` },
     onDismiss: close,
     onAutoClose: close,
   })
@@ -49,12 +57,13 @@ export function showNoticeToast(item, {
 
 export function showAdminToast(item, {
   id,
-  duration = ADMIN_DURATION_MS,
+  duration,
   onDone,
 } = {}) {
   if (!item) return null
   const toastId = String(id ?? item.id ?? Date.now())
   const close = bindClose(onDone, item.id ?? toastId)
+  const lifetime = duration ?? toastDuration()
 
   toast.custom((sonnerId) => (
     <AdminToastCard
@@ -63,9 +72,10 @@ export function showAdminToast(item, {
     />
   ), {
     id: toastId,
-    duration,
+    duration: lifetime,
     unstyled: true,
-    position: 'bottom-center',
+    position: 'top-center',
+    style: { '--app-toast-pass': `${lifetime}ms` },
     onDismiss: close,
     onAutoClose: close,
   })

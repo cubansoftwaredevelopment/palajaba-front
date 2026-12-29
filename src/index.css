@@ -9,6 +9,55 @@
   box-shadow: none;
 }
 
+[data-sonner-toast][data-y-position='top'] {
+  transition: none;
+}
+
+[data-sonner-toast][data-y-position='top'][data-mounted='true']:not([data-removed='true']):not([data-swiping='true']):not([data-swipe-out='true']) {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.app-toast-banner {
+  animation: app-toast-iphone-pass var(--app-toast-pass, 2900ms) both;
+  will-change: transform, opacity;
+}
+
+[data-sonner-toast][data-removed='true'] .app-toast-banner,
+[data-sonner-toast][data-swipe-out='true'] .app-toast-banner {
+  animation: none;
+}
+
+@keyframes app-toast-iphone-pass {
+  0% {
+    opacity: 0;
+    transform: translateY(calc(-100% - 0.85rem));
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  16.55% {
+    opacity: 1;
+    transform: translateY(0);
+    animation-timing-function: linear;
+  }
+  85.52% {
+    opacity: 1;
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(-100% - 0.85rem));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-toast-banner {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @font-face {
   font-family: 'Shree Devanagari 414';
   font-style: normal;

@@ -745,7 +745,7 @@ export default function CreateCatalogProductModal({
   const toast = (
       <SellerNotificationToast
         toast={errorToast}
-        placement="bottom"
+        placement="top"
         className="!z-[260]"
         onDone={(id) => setErrorToast((current) => (current?.id === id ? null : current))}
       />
