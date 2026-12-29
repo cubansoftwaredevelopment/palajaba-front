@@ -511,6 +511,7 @@ export default function SellerCustomers() {
   const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false)
   const [loadingCustomerOrders, setLoadingCustomerOrders] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const fetchedRefreshRef = useRef(-1)
   const loadedNoticeQueryRef = useRef(
     Array.isArray(cached?.notices)
       ? `${savedQuery.noticeDateFrom ?? ''}|${savedQuery.noticeDateTo ?? ''}`
@@ -558,7 +559,12 @@ export default function SellerCustomers() {
 
   useEffect(() => {
     if (!sectionsReady) return undefined
-    if (refreshKey === 0 && (skipInitialRef.current || snapshot?.data?.customers)) return undefined
+    if (fetchedRefreshRef.current === refreshKey) return undefined
+    if (refreshKey === 0 && (skipInitialRef.current || snapshot?.data?.customers)) {
+      fetchedRefreshRef.current = refreshKey
+      return undefined
+    }
+    fetchedRefreshRef.current = refreshKey
     let cancelled = false
     const markRefresh = refreshKey > 0 || Boolean(savedRef.current.customers?.length)
     let started = false
@@ -590,9 +596,12 @@ export default function SellerCustomers() {
     return () => {
       cancelled = true
       window.clearTimeout(timer)
-      if (markRefresh && !started) endSectionRefresh('seller', 'customers')
+      if (markRefresh && !started) {
+        fetchedRefreshRef.current = -1
+        endSectionRefresh('seller', 'customers')
+      }
     }
-  }, [refreshKey, sectionsReady, skipInitialRef, snapshot])
+  }, [refreshKey, sectionsReady, skipInitialRef])
 
   useEffect(() => {
     const refresh = () => setRefreshKey((current) => current + 1)
