@@ -378,7 +378,7 @@ export default function BuyerProductDetailModal({
                   Precio en tienda: {formatPrice(productSaleAmount(product), product.base_currency)}
                 </p>
               ) : null}
-              {productStockLabel(product) ? (
+              {!soldOut && productStockLabel(product) ? (
                 <p className="text-sm font-semibold text-brand-carmelita">Stock: {productStockLabel(product)}</p>
               ) : null}
               {description ? (
