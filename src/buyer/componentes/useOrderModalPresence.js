@@ -216,13 +216,28 @@ export function useDismissibleModal(onClose, exitMs = ORDER_MODAL_EXIT_MS, optio
   const [closing, setClosing] = useState(false)
   const onCloseRef = useRef(onClose)
   const closingRef = useRef(false)
-  onCloseRef.current = onClose
+  const beforeDismissRef = useRef(options.beforeDismiss)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+    beforeDismissRef.current = options.beforeDismiss
+  })
 
   const dismiss = useCallback(() => {
     if (closingRef.current) return
-    closingRef.current = true
-    setClosing(true)
-    window.setTimeout(() => onCloseRef.current?.(), exitMs)
+    const proceed = () => {
+      if (closingRef.current) return
+      closingRef.current = true
+      setClosing(true)
+      window.setTimeout(() => onCloseRef.current?.(), exitMs)
+    }
+    const gate = beforeDismissRef.current?.()
+    if (gate && typeof gate.then === 'function') {
+      void gate.finally(proceed)
+      return
+    }
+    if (gate === false) return
+    proceed()
   }, [exitMs])
 
   const sheetProps = useSwipeDownSheet(dismiss, { motion: options.motion === true })

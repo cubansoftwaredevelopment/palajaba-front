@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import BuyerModalPortal from '../../buyer/componentes/BuyerModalPortal.jsx'
 import {
@@ -11,6 +11,7 @@ import {
 import { useDismissibleModal } from '../../buyer/componentes/useOrderModalPresence.js'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
 import { useSheetExitMs } from '../../motion/presets'
+import { waitForAppReleaseDownloadStart } from '../utils/appDownloadStart.js'
 import { APP_LOGO } from '../utils/constants.js'
 import { rememberDownloadPromptDismissed } from '../utils/prompt.js'
 import {
@@ -58,7 +59,11 @@ function PlatformDownloadButton({ label, version, bouncing, href, onClick, icon,
 export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, platform = null }) {
   const titleId = useId()
   const exitMs = useSheetExitMs()
-  const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
+  const downloadWaitRef = useRef(null)
+  const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, {
+    motion: true,
+    beforeDismiss: () => downloadWaitRef.current || undefined,
+  })
 
   const android = mains?.android || null
   const androidHref = androidDownloadFallbackHref(mains)
@@ -78,7 +83,11 @@ export function DownloadModal({ onClose, mains, bouncePlatform, onDownload, plat
 
   function handlePlatformDownload(platform, release, href) {
     onDownload(platform, release, href)
-    window.setTimeout(() => dismiss(), 220)
+    if (!href || downloadWaitRef.current) return
+    downloadWaitRef.current = waitForAppReleaseDownloadStart(href).finally(() => {
+      downloadWaitRef.current = null
+      dismiss()
+    })
   }
 
   return (

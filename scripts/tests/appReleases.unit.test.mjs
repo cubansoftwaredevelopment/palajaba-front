@@ -8,6 +8,7 @@ import {
   readableDownloadError,
   readableStoredPath,
 } from '../../src/appReleases/utils/appDownloadCopy.js'
+import { isAppReleaseFileUrl } from '../../src/appReleases/utils/appDownloadStart.js'
 import {
   shouldShowDownloadPrompt,
   shouldShowUpdatePrompt,
@@ -30,6 +31,23 @@ test('la descarga nativa nombra el apk y explica dónde instalarlo', () => {
   assert.match(downloadReadyNotice({ needsPermission: true }), /desconocidas/)
   assert.doesNotMatch(downloadReadyNotice({ location: 'Descargas/PaLaJaba/app.apk', opened: false }), /Descargas/)
   assert.match(readableDownloadError(new Error('Error downloading file: timeout')), /conexión/)
+})
+
+test('reconoce la URL del APK que el modal no debe desmontar altiro', () => {
+  assert.equal(
+    isAppReleaseFileUrl('https://palajaba-api.onrender.com/api/marketplace/app-releases/6b341a9a27b73d35dd3e93a7/file'),
+    true,
+  )
+  assert.equal(
+    isAppReleaseFileUrl('/api/marketplace/app-releases/6b341a9a27b73d35dd3e93a7/file'),
+    true,
+  )
+  assert.equal(
+    isAppReleaseFileUrl(
+      'https://palajaba-api.onrender.com/api/marketplace/app-releases/6b341a9a27b73d35dd3e93a7/download',
+    ),
+    false,
+  )
 })
 
 test('shouldShowDownloadPrompt solo fuera de la app nativa', () => {
