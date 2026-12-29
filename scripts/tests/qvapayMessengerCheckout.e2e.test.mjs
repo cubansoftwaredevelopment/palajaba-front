@@ -17,6 +17,7 @@ import {
   courierAssignmentError,
   courierPayChoices,
 } from '../../src/mensajeros/utils/courierQvaPay.js'
+import { setCupPerUnit } from '../../src/shared/utils/exchangeRates.js'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const checkoutSource = readFileSync(join(root, '../../src/buyer/context/context.js'), 'utf8')
@@ -34,8 +35,8 @@ test('comprar con QvaPay y pagarle al mensajero verificado', async () => {
   // El checkout, el modal de asignación y el alta de QvaPay del mensajero usan estas reglas.
   assert.match(checkoutSource, /delivery\?\.payment_method === 'qvapay'/)
   assert.match(checkoutSource, /runWhatsAppCheckout\(payload, delivery, 'qvapay'\)/)
-  assert.match(modalSource, /courierAssignmentError\(orders, fees, messenger\)/)
-  assert.match(modalSource, /buildCourierBatchPayload\(messenger\.id, orders, fees\)/)
+  assert.match(modalSource, /courierAssignmentError\(orders, normalizedFees, messenger\)/)
+  assert.match(modalSource, /buildCourierBatchPayload\(messenger\.id, orders, normalizedFees\)/)
   assert.match(modalSource, /courierPayChoices\(order, messenger\)/)
   assert.match(qvapaySettingsSource, /saveMensajeroQvapay/)
   assert.match(qvapaySettingsSource, /qvapay_verified/)
@@ -126,4 +127,38 @@ test('comprar con QvaPay y pagarle al mensajero verificado', async () => {
       fee_currency: 'CUP',
     }],
   })
+
+  // Aunque se pague en otra moneda, la parte del mensajero no puede pasar lo cobrado al cliente.
+  assert.equal(
+    courierAssignmentError([order], {
+      'pedido-qvapay': { pay_via: 'other', fee_amount: '500', fee_currency: 'CUP' },
+    }, verified),
+    'La parte del mensajero no puede superar lo cobrado al cliente.',
+  )
+  assert.equal(
+    courierAssignmentError([order], {
+      'pedido-qvapay': { pay_via: 'qvapay', fee_amount: '500', fee_currency: 'CUP' },
+    }, verified),
+    'La parte del mensajero no puede superar lo cobrado al cliente.',
+  )
+  assert.equal(
+    courierAssignmentError([order], {
+      'pedido-qvapay': { pay_via: 'other', fee_amount: '200', fee_currency: 'CUP' },
+    }, verified),
+    '',
+  )
+
+  setCupPerUnit({ USD: 400, EUR: 440, QUSD: 400 })
+  assert.equal(
+    courierAssignmentError([order], {
+      'pedido-qvapay': { pay_via: 'other', fee_amount: '2', fee_currency: 'USD' },
+    }, verified),
+    'La parte del mensajero no puede superar lo cobrado al cliente.',
+  )
+  assert.equal(
+    courierAssignmentError([order], {
+      'pedido-qvapay': { pay_via: 'other', fee_amount: '0.5', fee_currency: 'USD' },
+    }, verified),
+    '',
+  )
 })
