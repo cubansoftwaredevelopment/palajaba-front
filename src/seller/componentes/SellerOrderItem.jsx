@@ -28,6 +28,7 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
   const buyerPhone = order.buyer_phone || order.delivery?.phone_primary
   const mensajeriaActive = Boolean(order.mensajeria) && order.mensajeria.status !== 'cancelled'
   const courierName = mensajeriaActive ? order.mensajeria?.mensajero_name : ''
+  const hasDelivery = Boolean(order.delivery_requested)
   const step = currentStep(orderProgress(order))
   const whenAt = isCancelled
     ? order.updated_at
@@ -77,13 +78,15 @@ export default function SellerOrderItem({ order, variant = 'pending', onOpen, se
                 <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[0.7rem] font-bold ${selected ? 'border-brand-green bg-brand-green text-brand-white' : 'border-brand-green/30 text-transparent'}`} aria-hidden>✓</span>
               ) : null}
               <span className="shrink-0 rounded-full bg-brand-green/10 px-2 py-0.5 text-xs font-bold text-brand-green">#{orderCode}</span>
-              {mensajeriaActive ? (
-                <span className="grid h-5 w-5 shrink-0 place-items-center text-brand-green" title="Mensajería">
-                  <span className="sr-only">Mensajería</span>
+              {hasDelivery ? (
+                <span className="grid h-5 w-5 shrink-0 place-items-center text-brand-green" title="Envío">
+                  <span className="sr-only">Envío</span>
                   <Icon size={14}>
-                    <circle cx="9" cy="21" r="1" />
-                    <circle cx="20" cy="21" r="1" />
-                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                    <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+                    <path d="M15 18H9" />
+                    <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+                    <circle cx="17" cy="18" r="2" />
+                    <circle cx="7" cy="18" r="2" />
                   </Icon>
                 </span>
               ) : null}
