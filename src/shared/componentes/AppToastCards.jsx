@@ -8,12 +8,19 @@ export function NoticeToastCard({ item, onClick }) {
   const initials = Array.from(String(item.senderName || '').trim()).slice(0, 2).join('').toUpperCase()
 
   return (
-    <button
-      type="button"
-      className={`pointer-events-auto w-full rounded-2xl border bg-brand-white px-4 py-3 text-left shadow-[0_12px_32px_rgba(89,128,44,0.18)] ${
+    <div
+      role="button"
+      tabIndex={0}
+      className={`pointer-events-auto w-full cursor-pointer rounded-2xl border bg-brand-white px-4 py-3 text-left shadow-[0_12px_32px_rgba(89,128,44,0.18)] ${
         isError ? 'border-brand-carmelita/25' : isWarning ? 'border-brand-yellow' : 'border-brand-green/15'
       }`}
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onClick?.(event)
+        }
+      }}
     >
       <span className="flex items-start gap-3">
         {item.senderMascot ? (
@@ -39,7 +46,7 @@ export function NoticeToastCard({ item, onClick }) {
           ) : null}
         </span>
       </span>
-    </button>
+    </div>
   )
 }
 

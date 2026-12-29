@@ -7,6 +7,7 @@ import ConfirmModal from '../../shared/componentes/ConfirmModal.jsx'
 import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
 import SellerPageHeader from '../componentes/SellerPageHeader.jsx'
 import SellerSuccessAlert from '../componentes/SellerSuccessAlert.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import Checkbox from '../../shared/componentes/Checkbox.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
@@ -605,11 +606,7 @@ export default function SellerGestores() {
         </div>
       ) : null}
 
-      {error ? (
-        <p className={sellerAlertError} role="alert">
-          {error}
-        </p>
-      ) : null}
+      <FlashNotice message={error} tone="error" onClear={() => setError('')} />
 
       {showFirstSetup ? null : (
       <div className={sellerSection}>
@@ -794,11 +791,7 @@ export default function SellerGestores() {
           </p>
         ) : null}
 
-        {checkoutPhonesError ? (
-          <p className={`mt-3 ${sellerAlertError}`} role="alert">
-            {checkoutPhonesError}
-          </p>
-        ) : null}
+        <FlashNotice message={checkoutPhonesError} tone="error" onClear={() => setCheckoutPhonesError('')} />
 
         {firstSetup === 'step2' ? null : (
         <div className="mt-4">
@@ -915,19 +908,11 @@ export default function SellerGestores() {
           </>
         )}
 
-        {accessError ? (
-          <p className={`mt-3 ${sellerAlertError}`} role="alert">
-            {accessError}
-          </p>
-        ) : null}
+        <FlashNotice message={accessError} tone="error" onClear={() => setAccessError('')} />
 
         {firstSetup === 'step2' ? (
           <div className="mt-4">
-            {setupError ? (
-              <p className={`mb-3 ${sellerAlertError}`} role="alert">
-                {setupError}
-              </p>
-            ) : null}
+            <FlashNotice message={setupError} tone="error" onClear={() => setSetupError('')} />
             <button
               aria-busy={savingSetup || undefined}
               type="button"

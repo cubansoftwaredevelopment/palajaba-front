@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import AccountDeleteModal from '../../shared/componentes/AccountDeleteModal.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
 import SellerProfileFieldGroup from './SellerProfileFieldGroup.jsx'
 import SellerSection from './SellerSection.jsx'
@@ -399,6 +400,9 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
 
   const body = (
     <>
+      <FlashNotice message={storeNameSaved ? 'Nombre actualizado.' : ''} tone="success" onClear={() => setStoreNameSaved(false)} />
+      <FlashNotice message={phoneSaved ? 'Teléfono actualizado.' : ''} tone="success" onClear={() => setPhoneSaved(false)} />
+      <FlashNotice message={emailSaved ? 'Correo actualizado.' : ''} tone="success" onClear={() => setEmailSaved(false)} />
       <div className="flex flex-col rounded-2xl shadow-[0_2px_14px_rgba(89,128,44,0.06)]">
         <CollapsibleSection
           title="Cambiar nombre del negocio"
@@ -427,12 +431,6 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
             <p className={`mt-2 ${sellerHint}`}>
               Actual: {profile?.store_name || '—'}. Usarás este nombre para iniciar sesión.
             </p>
-
-            {storeNameSaved ? (
-              <p className="mt-3 text-center text-xs font-semibold text-brand-green sm:text-sm" role="status">
-                Nombre actualizado.
-              </p>
-            ) : null}
 
             <button aria-busy={storeNameLoading || undefined} type="submit" disabled={readOnly || storeNameLoading || !canSaveStoreName} className={`mt-4 ${sellerBtnPrimary}`}>
               {storeNameLoading ? <ButtonSpinner /> : null}
@@ -502,12 +500,6 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
                       : 'Reenviar SMS'}
               </button>
             </>
-          ) : null}
-
-          {phoneSaved ? (
-            <p className="mt-3 text-center text-xs font-semibold text-brand-green sm:text-sm" role="status">
-              Teléfono actualizado.
-            </p>
           ) : null}
 
           <button
@@ -584,12 +576,6 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
                     : 'Reenviar correo'}
               </button>
             </>
-          ) : null}
-
-          {emailSaved ? (
-            <p className="mt-3 text-center text-xs font-semibold text-brand-green sm:text-sm" role="status">
-              Correo actualizado.
-            </p>
           ) : null}
 
           <button

@@ -12,8 +12,8 @@ import { productDiscountPercent, productSaleAmount } from '../context/context.js
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import {
-  sellerAlertError,
   sellerBtnPrimary,
   sellerBtnSecondary,
   sellerFocusRing,
@@ -315,11 +315,7 @@ export default function OrganizeCatalogProductsModal({ category, onClose: reques
                 : 'Este es el mismo orden que verán tus clientes en la tienda pública.'}
             </p>
 
-            {error ? (
-              <p className={`mt-3 ${sellerAlertError}`} role="alert">
-                {error}
-              </p>
-            ) : null}
+            <FlashNotice message={error} tone="error" onClear={() => setError('')} />
           </div>
 
           <div className="flex flex-col gap-2 border-t border-brand-green/8 px-5 py-4">

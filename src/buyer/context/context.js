@@ -55,7 +55,7 @@ import BuyerDeliveryCheckoutModal from '../componentes/BuyerDeliveryCheckoutModa
 import BuyerPickupCheckoutModal from '../componentes/BuyerPickupCheckoutModal.jsx'
 import BuyerPhoneCheckoutModal from '../componentes/BuyerPhoneCheckoutModal.jsx'
 import BuyerJabaSyncAlert from '../componentes/BuyerJabaSyncAlert.jsx'
-import BuyerJabaToast from '../componentes/BuyerJabaToast.jsx'
+import { showNoticeToast } from '../../shared/utils/appToast.jsx'
 import { BuyerJabaOffcanvas } from '../componentes/BuyerJabaPanel.jsx'
 import BuyerCustomerLoginModal from '../componentes/BuyerCustomerLoginModal.jsx'
 import { prefersReducedMotion } from '../../shared/componentes/usePaneScroller.js'
@@ -467,6 +467,19 @@ export function BuyerJabaProvider({ children }) {
     setJabaToast((current) => (current?.id === toastId ? null : current))
   }, [])
 
+  useEffect(() => {
+    if (!jabaToast?.message) return
+    showNoticeToast({
+      id: jabaToast.id,
+      tone: jabaToast.tone === 'warning' ? 'warning' : 'success',
+      title: jabaToast.message,
+      content: '',
+    }, {
+      id: jabaToast.id,
+      onDone: dismissJabaToast,
+    })
+  }, [dismissJabaToast, jabaToast])
+
   const showNotice = useCallback((message, tone = 'warning') => {
     const text = String(message ?? '').trim()
     if (!text) return
@@ -733,7 +746,6 @@ export function BuyerJabaProvider({ children }) {
     BuyerJabaContext.Provider,
     { value },
     children,
-    createElement(BuyerJabaToast, { toast: jabaToast, onDone: dismissJabaToast }),
     createElement(BuyerDeliveryCheckoutModal, {
       checkout: activeCheckoutModal === 'delivery' ? deliveryCheckout : null,
       checkoutSubmitting: Boolean(checkoutSubmittingStoreId),

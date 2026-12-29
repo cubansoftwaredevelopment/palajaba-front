@@ -7,8 +7,8 @@ import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { getSellerToken } from '../../seller/utils/sellerAuth.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import {
-  sellerAlertError,
   sellerBtnPrimary,
   sellerBtnSecondary,
   sellerFocusRing,
@@ -198,11 +198,7 @@ export default function ReorderCatalogCategoriesModal({ categories, onClose: req
               Posición 1 arriba. Los compradores verán tus categorías en este mismo orden.
             </p>
 
-            {error ? (
-              <p className={`mt-3 ${sellerAlertError}`} role="alert">
-                {error}
-              </p>
-            ) : null}
+            <FlashNotice message={error} tone="error" onClear={() => setError('')} />
           </div>
 
           <div className="flex flex-col gap-2 border-t border-brand-green/8 px-5 py-4">

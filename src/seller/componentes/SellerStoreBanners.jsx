@@ -11,6 +11,7 @@ import { rememberSellerSnapshot } from '../utils/sellerAccountCache.js'
 import { getSellerToken, updateSellerProfileCache } from '../utils/sellerAuth.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { sellerHasStoreBanners } from '../../subscriptions/utils/constants.js'
 import { guardPlugin, pluginCap } from '../../subscriptions/utils/planPluginGate.js'
 import { storeBannerAspectClass } from '../../buyer/componentes/BuyerStoreBannerCover.jsx'
@@ -212,11 +213,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
             </button>
           </div>
 
-          {notice ? (
-            <p className={sellerHint} role="status">
-              {notice}
-            </p>
-          ) : null}
+          <FlashNotice message={notice} tone="success" onClear={() => setNotice('')} />
 
           {banners.length ? (
             <ul className="flex flex-col gap-2">

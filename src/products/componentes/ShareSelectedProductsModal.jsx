@@ -13,9 +13,9 @@ import { areaKey, storeServiceAreas } from '../../shared/utils/businessArea.js'
 import { getPublicShareUrl } from '../../seller/utils/storeShare.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import {
   sellerAlertError,
-  sellerAlertSuccess,
   sellerFocusRing,
   sellerModalBody,
   sellerModalFooter,
@@ -219,16 +219,8 @@ export default function ShareSelectedProductsModal({
               </div>
             )}
 
-            {copyStatus ? (
-              <p className={`mt-3 ${sellerAlertSuccess}`} role="status">
-                {copyStatus}
-              </p>
-            ) : null}
-            {copyError ? (
-              <p className={`mt-3 ${sellerAlertError}`} role="alert">
-                {copyError}
-              </p>
-            ) : null}
+            <FlashNotice message={copyStatus} tone="success" onClear={() => setCopyStatus('')} />
+            <FlashNotice message={copyError} tone="error" onClear={() => setCopyError('')} />
           </div>
 
           <div className={sellerModalFooter}>

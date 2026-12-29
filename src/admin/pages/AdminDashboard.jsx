@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { useNavigate } from 'react-router-dom'
 import AdminAppDownloadsCell, { formatAppDownloadsText } from '../componentes/AdminAppDownloadsCell.jsx'
 import {
@@ -67,34 +68,6 @@ const STATUS_BADGES = {
   approved: adminBadgeApproved,
   rejected: adminBadgeRejected,
   expired: adminBadgeExpired,
-}
-
-function Toast({ message, type, onClose }) {
-  useEffect(() => {
-    const timer = setTimeout(onClose, 4000)
-    return () => clearTimeout(timer)
-  }, [onClose])
-
-  return (
-    <div
-      className={`admin-theme fixed bottom-[max(1.5rem,var(--safe-bottom))] left-1/2 z-50 flex max-w-sm -translate-x-1/2 items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl ${
-        type === 'success'
-          ? 'border-brand-green/30 bg-zinc-900/95 text-zinc-100'
-          : 'border-brand-carmelita/25 bg-zinc-950/95 text-zinc-300'
-      }`}
-      role="status"
-    >
-      <span className="flex-1">{message}</span>
-      <button
-        type="button"
-        onClick={onClose}
-        className="text-zinc-500 hover:text-white"
-        aria-label="Cerrar"
-      >
-        ×
-      </button>
-    </div>
-  )
 }
 
 function includesText(value, query) {
@@ -831,9 +804,12 @@ export default function AdminDashboard() {
         </ConfirmDialog>
       )}
 
-      {toast && (
-        <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />
-      )}
+      <FlashNotice
+        message={toast?.message || ''}
+        tone={toast?.type === 'error' ? 'error' : 'success'}
+        variant="admin"
+        onClear={() => setToast(null)}
+      />
     </>
   )
 }

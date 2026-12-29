@@ -12,6 +12,7 @@ import SellerOrderItem from '../componentes/SellerOrderItem.jsx'
 import SellerOrdersGroup from '../componentes/SellerOrdersGroup.jsx'
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
 import SellerNotificationToast from '../componentes/SellerNotificationToast.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import SellerPageHeader from '../componentes/SellerPageHeader.jsx'
 import { useSellerReadOnly } from '../componentes/sellerReadOnly.js'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
@@ -822,7 +823,7 @@ export default function SellerOrders() {
             </div>
           ) : null}
 
-          {assignNotice ? <p role="alert" className="mb-3 rounded-xl bg-brand-carmelita/10 px-3 py-2 text-sm font-semibold text-brand-carmelita">{assignNotice}</p> : null}
+          <FlashNotice message={assignNotice} tone="warning" onClear={() => setAssignNotice('')} />
 
           <SellerOrdersGroup
             count={visibleOrders.length}
@@ -954,7 +955,7 @@ export default function SellerOrders() {
         ? createPortal(
           <SellerNotificationToast
             toast={notice}
-            placement="top"
+            placement="bottom"
             className="!z-[320]"
             onDone={() => setNotice(null)}
           />,

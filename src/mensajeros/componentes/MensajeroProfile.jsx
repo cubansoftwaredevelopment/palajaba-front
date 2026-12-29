@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import ConfirmModal from '../../shared/componentes/ConfirmModal.jsx'
 import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { IMAGE_TOO_LARGE_MESSAGE, prepareUploadImage } from '../../shared/utils/imageUpload.js'
 import SellerFilterDropdown from '../../seller/componentes/SellerFilterDropdown.jsx'
 import { sellerBtnPrimary, sellerBtnSecondary, sellerInput } from '../../seller/componentes/sellerStyles.js'
@@ -338,8 +339,8 @@ export default function MensajeroProfile({ profile, onChange }) {
       <div className="rounded-2xl border border-brand-green/12 bg-brand-white p-3">
         <DevicePermissions onNotificationGranted={() => startMensajeroPush()} />
       </div>
-      {message ? <p className="text-sm font-semibold text-brand-green">{message}</p> : null}
-      {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
+      <FlashNotice message={message} tone="success" onClear={() => setMessage('')} />
+      <FlashNotice message={error} tone="error" onClear={() => setError('')} />
     </div>
   )
 }

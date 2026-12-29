@@ -1,7 +1,7 @@
 import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import {
-  sellerAlertError,
   sellerBtnPrimary,
   sellerBtnSecondary,
   sellerModalBody,
@@ -78,11 +78,7 @@ export default function DeleteCatalogCategoryModal({ category, onClose: requestC
               </p>
             )}
 
-            {error ? (
-              <p className={`mt-3 ${sellerAlertError}`} role="alert">
-                {error}
-              </p>
-            ) : null}
+            <FlashNotice message={error} tone="error" onClear={() => setError('')} />
           </div>
 
           <div className={`${sellerModalFooter} grid grid-cols-2 gap-2`}>

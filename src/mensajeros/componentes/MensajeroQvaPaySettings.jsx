@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { sellerBtnDanger, sellerBtnPrimary, sellerInput, sellerLabel } from '../../seller/componentes/sellerStyles.js'
 import { deleteMensajeroQvapay, saveMensajeroQvapay } from '../api'
 import { updateMensajeroProfile } from '../utils/session.js'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 
 export default function MensajeroQvaPaySettings({ profile, onChange }) {
   const [username, setUsername] = useState(profile.qvapay_username || '')
@@ -80,8 +81,8 @@ export default function MensajeroQvaPaySettings({ profile, onChange }) {
         <label htmlFor="mensajero-qvapay-username" className={sellerLabel}>Usuario QvaPay
           <input id="mensajero-qvapay-username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Tu usuario de QvaPay" autoComplete="off" disabled={saving} className={`${sellerInput} mt-1`} />
         </label>
-        {error ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
-        {message ? <p role="status" className="rounded-xl bg-brand-green/10 p-3 text-sm text-brand-green">{message}</p> : null}
+        <FlashNotice message={error} tone="error" onClear={() => setError('')} />
+        <FlashNotice message={message} tone="success" onClear={() => setMessage('')} />
         {verificationUnavailable ? (
           <div className="rounded-xl border border-brand-green/15 bg-brand-green/5 p-3">
             <p className="text-sm leading-relaxed text-brand-carmelita">La verificación de QvaPay no está disponible ahora. Puedes guardar el usuario de todas formas; el problema está de nuestro lado.</p>

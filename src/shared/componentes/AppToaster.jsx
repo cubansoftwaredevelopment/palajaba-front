@@ -5,6 +5,8 @@ const TOAST_OFFSET = {
   bottom: 'calc(9rem + var(--safe-bottom))',
 }
 
+const SWIPE_DIRECTIONS = ['top', 'right', 'bottom', 'left']
+
 export default function AppToaster() {
   return (
     <Toaster
@@ -14,6 +16,7 @@ export default function AppToaster() {
       visibleToasts={4}
       offset={TOAST_OFFSET}
       mobileOffset={TOAST_OFFSET}
+      swipeDirections={SWIPE_DIRECTIONS}
       style={{ '--width': 'min(22rem, calc(100vw - 2rem))' }}
       toastOptions={{
         unstyled: true,

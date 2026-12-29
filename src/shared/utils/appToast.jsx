@@ -4,8 +4,8 @@ import { AdminToastCard, NoticeToastCard } from '../componentes/AppToastCards.js
 const NOTICE_DURATION_MS = 4200
 const ADMIN_DURATION_MS = 5200
 
-function noticePosition(placement) {
-  return placement === 'top' ? 'top-center' : 'bottom-center'
+function noticePosition() {
+  return 'bottom-center'
 }
 
 function bindClose(onDone, id) {
@@ -19,7 +19,6 @@ function bindClose(onDone, id) {
 
 export function showNoticeToast(item, {
   id,
-  placement = 'bottom',
   duration = NOTICE_DURATION_MS,
   onOpen,
   onDone,
@@ -40,7 +39,7 @@ export function showNoticeToast(item, {
     id: toastId,
     duration,
     unstyled: true,
-    position: noticePosition(placement),
+    position: noticePosition(),
     onDismiss: close,
     onAutoClose: close,
   })
@@ -72,6 +71,27 @@ export function showAdminToast(item, {
   })
 
   return toastId
+}
+
+export function showAppNotice(message, tone = 'success', { variant = 'notice' } = {}) {
+  const text = String(message || '').trim()
+  if (!text) return null
+  const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  if (variant === 'admin') {
+    return showAdminToast({
+      id,
+      type: tone,
+      tone,
+      message: text,
+      title: text,
+    }, { id })
+  }
+  return showNoticeToast({
+    id,
+    tone,
+    title: text,
+    content: '',
+  }, { id })
 }
 
 export function dismissAppToast(id) {

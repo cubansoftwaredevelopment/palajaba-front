@@ -4,6 +4,7 @@ import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { deleteCustomerQvaPayAccount, fetchCustomerProfile, fetchCustomerQvaPayAccount, saveCustomerQvaPayAccount } from '../api.js'
 import { sectionClass } from '../utils/constants.js'
 import { getCustomerToken, updateCustomerProfile } from '../utils/customerAuth.js'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 
 export default function CustomerQvaPaySettings({ onUpdated }) {
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('customer', 'account-qvapay')
@@ -90,8 +91,8 @@ export default function CustomerQvaPaySettings({ onUpdated }) {
         <label htmlFor="customer-qvapay-username" className="text-sm font-semibold">Usuario QvaPay
           <input id="customer-qvapay-username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Tu usuario de QvaPay" autoComplete="off" disabled={loading || saving} className="mt-1 min-h-11 w-full rounded-xl border border-brand-green/15 bg-white px-3 py-2" />
         </label>
-        {error ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
-        {message ? <p role="status" className="rounded-xl bg-brand-green/10 p-3 text-sm text-brand-green">{message}</p> : null}
+        <FlashNotice message={error} tone="error" onClear={() => setError('')} />
+        <FlashNotice message={message} tone="success" onClear={() => setMessage('')} />
         {verificationUnavailable ? (
           <div className="rounded-xl border border-brand-green/15 bg-brand-green/5 p-3">
             <p className="text-sm leading-relaxed text-brand-carmelita">La verificación de QvaPay no está disponible ahora. Puedes guardar el usuario de todas formas; el problema está de nuestro lado.</p>

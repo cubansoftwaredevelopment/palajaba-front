@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { useNavigate } from 'react-router-dom'
 import AdminButton from '../componentes/AdminButton.jsx'
 import AdminDiscountCodeCard from '../componentes/AdminDiscountCodeCard.jsx'
@@ -6,7 +7,6 @@ import AdminDiscountCodeForm from '../componentes/AdminDiscountCodeForm.jsx'
 import ConfirmDialog from '../componentes/ConfirmDialog.jsx'
 import {
   adminAlertError,
-  adminAlertSuccess,
   adminCard,
   adminCardHighlight,
   adminFocusRing,
@@ -274,17 +274,15 @@ export default function AdminDiscountCodes() {
         </div>
       ) : null}
 
-      {success ? (
-        <p className={`mb-4 ${adminAlertSuccess}`} role="status">
-          {success}
-        </p>
-      ) : null}
+      <FlashNotice message={success} tone="success" variant="admin" onClear={() => setSuccess('')} />
 
-      {error ? (
+      {error && !items.length ? (
         <p className={`mb-4 ${adminAlertError}`} role="alert">
           {error}
         </p>
-      ) : null}
+      ) : (
+        <FlashNotice message={error} tone="error" variant="admin" onClear={() => setError('')} />
+      )}
 
       {loading ? <LoadingState variant="admin" message="Cargando códigos…" /> : null}
 

@@ -1,21 +1,20 @@
-import { useEffect } from 'react'
-import { sellerAlertSuccess } from './sellerStyles.js'
+import { useEffect, useRef } from 'react'
+import { showAppNotice } from '../../shared/utils/appToast.jsx'
 
-const SUCCESS_ALERT_MS = 2000
+export default function SellerSuccessAlert({ message, onDismiss }) {
+  const onDismissRef = useRef(onDismiss)
 
-export default function SellerSuccessAlert({ message, onDismiss, duration = SUCCESS_ALERT_MS }) {
   useEffect(() => {
-    if (!message) return undefined
+    onDismissRef.current = onDismiss
+  }, [onDismiss])
 
-    const timer = setTimeout(onDismiss, duration)
-    return () => clearTimeout(timer)
-  }, [message, onDismiss, duration])
+  useEffect(() => {
+    const text = String(message || '').trim()
+    if (!text) return undefined
+    showAppNotice(text, 'success')
+    const timer = window.setTimeout(() => onDismissRef.current?.(), 0)
+    return () => window.clearTimeout(timer)
+  }, [message])
 
-  if (!message) return null
-
-  return (
-    <p className={sellerAlertSuccess} role="status">
-      {message}
-    </p>
-  )
+  return null
 }

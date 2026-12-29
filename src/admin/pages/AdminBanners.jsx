@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { useNavigate } from 'react-router-dom'
 import AdminButton from '../componentes/AdminButton.jsx'
 import AdminModal from '../componentes/AdminModal.jsx'
 import ConfirmDialog from '../componentes/ConfirmDialog.jsx'
 import {
   adminAlertError,
-  adminAlertSuccess,
   adminCard,
   adminFocusRing,
   adminInput,
@@ -182,12 +182,6 @@ export default function AdminBanners() {
     loadBanners()
   }, [loadBanners])
 
-  useEffect(() => {
-    if (!toast) return undefined
-    const timer = window.setTimeout(() => setToast(''), 4000)
-    return () => window.clearTimeout(timer)
-  }, [toast])
-
   const selected = items.find((item) => item.id === selectedId) ?? null
 
   function resetComposer() {
@@ -350,16 +344,15 @@ export default function AdminBanners() {
         </AdminButton>
       </div>
 
-      {success ? (
-        <p className={`mb-4 ${adminAlertSuccess}`} role="status">
-          {success}
-        </p>
-      ) : null}
-      {error ? (
+      <FlashNotice message={success} tone="success" variant="admin" onClear={() => setSuccess('')} />
+      <FlashNotice message={toast} tone={String(toast).includes('pesa') ? 'error' : 'success'} variant="admin" onClear={() => setToast('')} />
+      {error && !items.length ? (
         <p className={`mb-4 ${adminAlertError}`} role="alert">
           {error}
         </p>
-      ) : null}
+      ) : (
+        <FlashNotice message={error} tone="error" variant="admin" onClear={() => setError('')} />
+      )}
 
       {loading ? <LoadingState variant="admin" message="Cargando portadas…" /> : null}
 
@@ -605,23 +598,6 @@ export default function AdminBanners() {
         </AdminButton>
       </form>
         </AdminModal>
-      ) : null}
-
-      {toast ? (
-        <div
-          className="admin-theme fixed bottom-[max(1.5rem,var(--safe-bottom))] left-1/2 z-50 flex max-w-sm -translate-x-1/2 items-center gap-3 rounded-xl border border-brand-green/30 bg-zinc-900/95 px-4 py-3 text-sm font-medium text-zinc-100 shadow-xl animate-jaba-toast-in"
-          role="status"
-        >
-          <span className="flex-1">{toast}</span>
-          <button
-                  type="button"
-            onClick={() => setToast('')}
-            className="text-zinc-500 hover:text-white"
-            aria-label="Cerrar"
-          >
-            ×
-          </button>
-        </div>
       ) : null}
 
       {deleteTarget ? (

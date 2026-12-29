@@ -10,8 +10,8 @@ import { getStoreCatalogUrl, getStoreShareMessage } from '../../seller/utils/sto
 import { canUseSystemShare, shareWithSystem } from '../../buyer/utils/buyerShare.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import {
-  sellerAlertSuccess,
   sellerBtnSecondary,
   sellerFocusRing,
   sellerHint,
@@ -259,26 +259,17 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
                   />
                 </div>
 
-                {copyStatus ? (
-                  <p
-                    className={`mt-3 ${sellerAlertSuccess}`}
-                    role={copyStatus.includes('copiado') ? 'status' : 'alert'}
-                  >
-                    {copyStatus}
-                  </p>
-                ) : null}
+                <FlashNotice
+                  message={copyStatus}
+                  tone={copyStatus.includes('copiado') ? 'success' : 'error'}
+                  onClear={() => setCopyStatus('')}
+                />
 
                 {shareError ? (
-                  <p className="mt-3 rounded-xl border border-brand-carmelita/15 bg-brand-carmelita/8 px-3 py-2.5 text-center text-xs text-brand-carmelita sm:text-sm" role="alert">
-                    {shareError}
-                  </p>
+                  <FlashNotice message={shareError} tone="error" onClear={() => setShareError('')} />
                 ) : null}
 
-                {qrError ? (
-                  <p className="mt-3 rounded-xl border border-brand-carmelita/15 bg-brand-carmelita/8 px-3 py-2.5 text-center text-xs text-brand-carmelita sm:text-sm" role="alert">
-                    {qrError}
-                  </p>
-                ) : null}
+                <FlashNotice message={qrError} tone="error" onClear={() => setQrError('')} />
               </>
               </motion.div>
             ) : (

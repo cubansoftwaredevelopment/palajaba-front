@@ -5,8 +5,8 @@ import { getCupPerUnit, loadExchangeRates } from '../../shared/utils/exchangeRat
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
 import SellerSelect from '../../seller/componentes/SellerSelect.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import {
-  sellerAlertError,
   sellerBtnPrimary,
   sellerFocusRing,
   sellerHint,
@@ -216,7 +216,7 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
             )
           })}
           <p className={sellerHint}>{EXCHANGE_RATES_ATTRIBUTION}</p>
-          {error ? <p className={sellerAlertError}>{error}</p> : null}
+          <FlashNotice message={error} tone="error" onClear={() => setError('')} />
           <button aria-busy={saving || undefined} type="button" onClick={save} disabled={saving} className={sellerBtnPrimary}>
             {saving ? <ButtonSpinner /> : null}
             {saving ? 'Guardando…' : 'Guardar tasas'}

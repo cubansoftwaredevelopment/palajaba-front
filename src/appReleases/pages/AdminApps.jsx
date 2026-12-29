@@ -1,4 +1,5 @@
 import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminButton from '../../admin/componentes/AdminButton.jsx'
@@ -6,7 +7,6 @@ import AdminModal from '../../admin/componentes/AdminModal.jsx'
 import ConfirmDialog from '../../admin/componentes/ConfirmDialog.jsx'
 import {
   adminAlertError,
-  adminAlertSuccess,
   adminCard,
   adminFocusRing,
   adminInput,
@@ -257,8 +257,10 @@ export default function AdminApps() {
   return (
     <div className={adminSection}>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-        {error ? <p className={adminAlertError}>{error}</p> : null}
-        {success ? <p className={adminAlertSuccess}>{success}</p> : null}
+        {error && !items.length ? <p className={adminAlertError}>{error}</p> : (
+          <FlashNotice message={items.length ? error : ''} tone="error" variant="admin" onClear={() => setError('')} />
+        )}
+        <FlashNotice message={success} tone="success" variant="admin" onClear={() => setSuccess('')} />
         {toastNode}
         {loading ? (
           <LoadingState message="Cargando builds…" />

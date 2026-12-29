@@ -6,7 +6,8 @@ import RichDocContent from '../../buyer/componentes/RichDocContent.jsx'
 import { getSellerToken, updateSellerProfileCache } from '../utils/sellerAuth.js'
 import { EMPTY_STORE_PAGE, STORE_PAGES } from '../utils/storePages.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
-import { sellerAlertError, sellerBtnPrimary, sellerBtnSecondary, sellerModalBody, sellerModalSheet, sellerModalTitle } from './sellerStyles.js'
+import { sellerBtnPrimary, sellerBtnSecondary, sellerModalBody, sellerModalSheet, sellerModalTitle } from './sellerStyles.js'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
 import SellerRichTextEditor from './SellerRichTextEditor.jsx'
 
@@ -167,8 +168,8 @@ export default function SellerStorePages({ profile, onUpdated, readOnly = false 
         placeholder={`Escribe ${activePage.label.toLowerCase()}…`}
         framed={false}
       />
-      {error ? <p className={sellerAlertError} role="alert">{error}</p> : null}
-      {saved === pageKey ? <p className="text-sm font-semibold text-brand-green">Página guardada.</p> : null}
+      <FlashNotice message={error} tone="error" onClear={() => setError('')} />
+      <FlashNotice message={saved === pageKey ? 'Página guardada.' : ''} tone="success" onClear={() => setSaved(false)} />
       <div className="flex justify-end gap-2">
         <button
           type="button"

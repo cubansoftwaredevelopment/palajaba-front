@@ -7,6 +7,7 @@ import { normalizedPhoneDigits, sectionClass } from '../utils/constants.js'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { IMAGE_TOO_LARGE_MESSAGE, prepareUploadImage } from '../../shared/utils/imageUpload.js'
 import AccountDeleteModal from '../../shared/componentes/AccountDeleteModal.jsx'
 import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
@@ -281,12 +282,8 @@ export default function CustomerProfilePage() {
 
       <CustomerQvaPaySettings onUpdated={setProfile} />
 
-      {profileError ? (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{profileError}</p>
-      ) : null}
-      {profileMessage ? (
-        <p role="status" className="rounded-xl bg-brand-green/10 p-3 text-sm text-brand-green">{profileMessage}</p>
-      ) : null}
+      <FlashNotice message={profileError} tone="error" onClear={() => setProfileError('')} />
+      <FlashNotice message={profileMessage} tone="success" onClear={() => setProfileMessage('')} />
 
       <section className={sectionClass}>
         <h2 className="mb-4 font-script text-3xl leading-[1.15] text-brand-carmelita">Datos de contacto</h2>

@@ -4,7 +4,8 @@ import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { fetchSellerQvaPayAccount, saveSellerQvaPayAccount, deleteSellerQvaPayAccount } from '../../auth/api.js'
 import { getSellerToken } from '../utils/sellerAuth.js'
 import SellerSection from './SellerSection.jsx'
-import { sellerAlertError, sellerAlertSuccess, sellerBtnDanger, sellerBtnPrimary, sellerHint, sellerInput, sellerLabel } from './sellerStyles.js'
+import { sellerBtnDanger, sellerBtnPrimary, sellerHint, sellerInput, sellerLabel } from './sellerStyles.js'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 
 export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
   const { snapshot, commit } = useSectionSnapshot('seller', 'profile-qvapay')
@@ -95,8 +96,8 @@ export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
         <label htmlFor="qvapay-username" className={sellerLabel}>Usuario QvaPay</label>
         <input id="qvapay-username" value={username} onChange={(event) => setUsername(event.target.value)} className={sellerInput} placeholder="Tu usuario de QvaPay" autoComplete="off" disabled={readOnly || loading || saving} />
         <p className={sellerHint}>Verificaremos que el usuario exista antes de habilitarlo. El mismo método estará disponible para todos los planes.</p>
-        {error ? <p role="alert" className={sellerAlertError}>{error}</p> : null}
-        {message ? <p role="status" className={sellerAlertSuccess}>{message}</p> : null}
+        <FlashNotice message={error} tone="error" onClear={() => setError('')} />
+        <FlashNotice message={message} tone="success" onClear={() => setMessage('')} />
         {verificationUnavailable ? (
           <div className="rounded-xl border border-brand-green/15 bg-brand-green/5 p-3">
             <p className="text-sm leading-relaxed text-brand-carmelita">La verificación de QvaPay no está disponible ahora. Puedes guardar el usuario de todas formas; el problema está de nuestro lado.</p>

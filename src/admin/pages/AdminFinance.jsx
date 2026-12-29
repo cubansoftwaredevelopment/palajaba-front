@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { useNavigate } from 'react-router-dom'
 import AdminDateRangeControls, {
   isoDate,
@@ -34,29 +35,6 @@ function tabClass(active) {
       ? 'border-brand-green/40 bg-brand-green/12 text-brand-green'
       : 'border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
   }`
-}
-
-function Toast({ message, type, onClose }) {
-  useEffect(() => {
-    const timer = setTimeout(onClose, 5000)
-    return () => clearTimeout(timer)
-  }, [onClose])
-
-  return (
-    <div
-      className={`admin-theme fixed bottom-[max(4.5rem,calc(3.25rem+var(--safe-bottom)))] left-1/2 z-50 flex max-w-sm -translate-x-1/2 items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl animate-jaba-toast-in ${
-        type === 'success'
-          ? 'border-brand-green/30 bg-zinc-900/95 text-zinc-100'
-          : 'border-brand-carmelita/25 bg-zinc-950/95 text-zinc-200'
-      }`}
-      role="status"
-    >
-      <span className="flex-1">{message}</span>
-      <button type="button" onClick={onClose} className="text-zinc-500 hover:text-white" aria-label="Cerrar">
-        ×
-      </button>
-    </div>
-  )
 }
 
 function windowFromRange(range) {
@@ -287,9 +265,12 @@ export default function AdminFinance() {
           allowUntilTomorrow
         />
       )}
-      {toast ? (
-        <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />
-      ) : null}
+      <FlashNotice
+        message={toast?.message || ''}
+        tone={toast?.type === 'error' ? 'error' : 'success'}
+        variant="admin"
+        onClear={() => setToast(null)}
+      />
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import GestorShell from '../componentes/GestorShell.jsx'
 import Checkbox from '../../shared/componentes/Checkbox.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import { formatPrice } from '../../shared/utils/money.js'
 import {
@@ -41,7 +42,6 @@ import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import {
   sellerAlertError,
-  sellerAlertSuccess,
   sellerBtnPrimary,
   sellerBtnSecondary,
   sellerHint,
@@ -139,12 +139,6 @@ export default function GestorPanel() {
     window.addEventListener(GESTOR_PROFILE_CHANGE_EVENT, syncProfile)
     return () => window.removeEventListener(GESTOR_PROFILE_CHANGE_EVENT, syncProfile)
   }, [])
-
-  useEffect(() => {
-    if (!successMessage) return undefined
-    const timer = setTimeout(() => setSuccessMessage(''), 2000)
-    return () => clearTimeout(timer)
-  }, [successMessage])
 
   const selectedCount = countSelectedGestorProducts(drafts)
   const allSelected = areAllGestorProductsSelected(drafts)
@@ -253,11 +247,7 @@ export default function GestorPanel() {
           ) : null}
         </header>
 
-        {successMessage ? (
-          <p className={sellerAlertSuccess} role="status">
-            {successMessage}
-          </p>
-        ) : null}
+        <FlashNotice message={successMessage} tone="success" onClear={() => setSuccessMessage('')} />
 
         <div className={sellerSection}>
           {drafts.length === 0 ? (
@@ -394,11 +384,7 @@ export default function GestorPanel() {
             </>
           )}
 
-          {saveError ? (
-            <p className={`mt-3 ${sellerAlertError}`} role="alert">
-              {saveError}
-            </p>
-          ) : null}
+          <FlashNotice message={saveError} tone="error" onClear={() => setSaveError('')} />
 
           <div className="mt-4">
             <button

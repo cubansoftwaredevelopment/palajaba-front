@@ -98,6 +98,7 @@ function AnimatedPrice({ amount, currency }) {
 }
 
 function itemPhotos(item) {
+  if (item?.product_deleted) return []
   const gallery = (Array.isArray(item?.image_urls) ? item.image_urls : [])
     .map((url) => String(url || '').trim())
     .filter(Boolean)
@@ -754,12 +755,12 @@ export default function SellerOrderDetailModal({
                         index: 0,
                         label: item.name,
                       })}
-                      aria-label={cover ? `Ver fotos de ${item.name}` : `${item.name} sin foto`}
+                      aria-label={item.product_deleted ? `${item.name} eliminado` : cover ? `Ver fotos de ${item.name}` : `${item.name} sin foto`}
                     >
                       {cover ? (
                         <img src={resolveMediaUrl(cover, { width: 160 })} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <span className="grid h-full w-full place-items-center px-1 text-center text-[0.65rem] text-brand-carmelita/55">Sin foto</span>
+                        <span className="grid h-full w-full place-items-center px-1 text-center text-[0.65rem] text-brand-carmelita/55">{item.product_deleted ? 'Eliminado' : 'Sin foto'}</span>
                       )}
                     </button>
                     <div className="min-w-0 flex-1">
@@ -772,6 +773,9 @@ export default function SellerOrderDetailModal({
                       <p className="mt-0.5 text-xs text-brand-carmelita/85">
                         {formatPrice(item.unit_price, item.currency)} c/u
                       </p>
+                      {item.product_deleted ? (
+                        <p className="mt-0.5 text-xs font-semibold text-brand-carmelita">Producto eliminado</p>
+                      ) : null}
                       {resolvedPaymentCurrency && resolvedPaymentCurrency !== item.currency ? (
                         <p className="mt-0.5 text-xs text-brand-carmelita/70">
                           ≈ {formatPrice(

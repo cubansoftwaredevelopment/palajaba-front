@@ -21,6 +21,18 @@ import OrderDocumentDownloads from '../../buyer/componentes/OrderDocumentDownloa
 import OrderRouteMap from '../../map/componentes/OrderRouteMap.jsx'
 import OrderPlatformTerms from '../../buyer/componentes/OrderPlatformTerms.jsx'
 import QvaPayReleaseCountdown from './QvaPayReleaseCountdown.jsx'
+import PhotoLightbox from '../../shared/componentes/PhotoLightbox.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
+
+function itemPhotos(item) {
+  if (item?.product_deleted) return []
+  const gallery = (Array.isArray(item?.image_urls) ? item.image_urls : [])
+    .map((url) => String(url || '').trim())
+    .filter(Boolean)
+  const cover = String(item?.image_url || '').trim()
+  if (cover && !gallery.includes(cover)) gallery.unshift(cover)
+  return gallery
+}
 
 function customerMensajeriaLabel(order) {
   const delivery = Number(order.delivery_price)
@@ -53,6 +65,7 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
   const [supportReportedOrderId, setSupportReportedOrderId] = useState('')
   const [documentDownload, setDocumentDownload] = useState(null)
   const [documentError, setDocumentError] = useState('')
+  const [photoViewer, setPhotoViewer] = useState(null)
   const qvapay = order.qvapay
   const evidence = qvapay?.evidence
   if (trackedOrderId !== order.id) {
@@ -207,30 +220,45 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
             ) : null}
             {order.status === 'pending_confirmation' && evidence?.status === 'rejected' ? <p className="mt-2 text-sm text-brand-carmelita">Rechazaste la evidencia. El pago sigue retenido mientras contactas a soporte o la tienda envía otra evidencia.</p> : null}
             {order.status === 'pending_confirmation' && (supportAvailable || evidence?.status === 'rejected') ? <button type="button" onClick={askSupport} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-green/20 px-4 font-bold text-brand-green">Contactar soporte de Pa’ La Jaba</button> : null}
-            {decisionError ? <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{decisionError}</p> : null}
+            <FlashNotice message={decisionError} tone="error" onClear={() => setDecisionError('')} />
           </section>
         ) : null}
 
         <h3 className="mt-5 font-bold">Artículos</h3>
         <ul className="mt-2 divide-y divide-brand-green/10 rounded-xl border border-brand-green/10 px-3">
-          {(order.items ?? []).map((item, index) => (
+          {(order.items ?? []).map((item, index) => {
+            const photos = itemPhotos(item)
+            const cover = photos[0]
+            return (
             <li key={`${item.product_id ?? item.name}-${index}`} className="flex items-start justify-between gap-4 py-3">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-brand-green/5 ring-1 ring-brand-green/10">
-                  {item.image_url ? (
-                    <img src={resolveMediaUrl(item.image_url, { width: 160 })} alt={item.name || 'Artículo del pedido'} className="h-full w-full object-cover" />
+                <button
+                  type="button"
+                  className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-brand-green/5 ring-1 ring-brand-green/10 disabled:cursor-default"
+                  disabled={!cover}
+                  onClick={() => setPhotoViewer({
+                    images: photos.map((url) => ({ image_url: url })),
+                    index: 0,
+                    label: item.name,
+                  })}
+                  aria-label={item.product_deleted ? `${item.name || 'Producto'} eliminado` : cover ? `Ver fotos de ${item.name || 'Producto'}` : `${item.name || 'Producto'} sin foto`}
+                >
+                  {cover ? (
+                    <img src={resolveMediaUrl(cover, { width: 160 })} alt={item.name || 'Artículo del pedido'} className="h-full w-full object-cover" />
                   ) : (
-                    <div className="grid h-full w-full place-items-center text-xs text-brand-carmelita/55">Sin foto</div>
+                    <div className="grid h-full w-full place-items-center text-xs text-brand-carmelita/55">{item.product_deleted ? 'Eliminado' : 'Sin foto'}</div>
                   )}
-                </div>
+                </button>
                 <div className="min-w-0">
                 <p className="font-medium">{item.name || 'Producto'}</p>
                 <p className="mt-0.5 text-xs text-brand-carmelita/65">{item.quantity} × {formatPrice(item.unit_price, item.currency)}</p>
+                {item.product_deleted ? <p className="mt-0.5 text-xs font-semibold text-brand-carmelita">Producto eliminado</p> : null}
                 </div>
               </div>
               <span className="shrink-0 text-sm font-semibold">{formatPrice(item.line_total ?? item.unit_price * item.quantity, item.currency)}</span>
             </li>
-          ))}
+            )
+          })}
         </ul>
 
         <dl className="mt-4 divide-y divide-brand-green/10 rounded-xl border border-brand-green/10 px-3">
@@ -252,7 +280,7 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
           onDownload={downloadDocument}
         />
         <OrderPlatformTerms terms={order.platform_terms} />
-        {documentError ? <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{documentError}</p> : null}
+        <FlashNotice message={documentError} tone="error" onClear={() => setDocumentError('')} />
         {order.completed_at ? <p className="mt-4 text-xs text-brand-carmelita/65">Completado: {formatDate(order.completed_at)}</p> : null}
       </BuyerMotionFrame>
       <DisputeSupportModal
@@ -261,6 +289,16 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
         onSubmit={submitSupportReport}
         whatsappUrl={supportUrl}
       />
+      {photoViewer ? (
+        <PhotoLightbox
+          images={photoViewer.images}
+          index={photoViewer.index}
+          onIndex={(index) => setPhotoViewer((current) => current ? { ...current, index } : current)}
+          onClose={() => setPhotoViewer(null)}
+          label={photoViewer.label || 'Foto del artículo'}
+          layerClassName="z-[320]"
+        />
+      ) : null}
     </BuyerModalPortal>
   )
 }

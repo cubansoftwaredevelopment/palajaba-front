@@ -20,11 +20,11 @@ import CatalogExchangeRatesModal from '../componentes/CatalogExchangeRatesModal.
 import ShareCatalogModal from '../componentes/ShareCatalogModal.jsx'
 import ShareSelectedProductsModal from '../componentes/ShareSelectedProductsModal.jsx'
 import SellerSuccessAlert from '../../seller/componentes/SellerSuccessAlert.jsx'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import SellerNotificationToast from '../../seller/componentes/SellerNotificationToast.jsx'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import {
-  sellerAlertError,
   sellerCatalogSection,
   sellerPageWrap,
   sellerSectionGap,
@@ -203,7 +203,12 @@ export default function SellerCatalog() {
       return
     }
     updateCatalogProduct(token, productId, formData)
-      .then((saved) => handleProductSaved(saved, { created: false }))
+      .then((saved) => {
+        if (saved?.id && saved.id !== productId) {
+          setSelectedProductIds((current) => current.map((id) => (id === productId ? saved.id : id)))
+        }
+        handleProductSaved(saved, { created: false })
+      })
       .catch((err) => {
         showProductError(getUserFacingMessage(err, 'No se pudo actualizar el producto.'))
       })
@@ -367,9 +372,7 @@ export default function SellerCatalog() {
         <SellerSuccessAlert message={successMessage} onDismiss={() => setSuccessMessage('')} />
 
         {error && summary ? (
-          <p className={sellerAlertError} role="alert">
-            {error}
-          </p>
+          <FlashNotice message={error} tone="error" onClear={() => setError('')} />
         ) : null}
 
         {!loading && error && !summary ? (

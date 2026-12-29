@@ -10,8 +10,8 @@ import {
 } from '../utils/constants.js'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import {
-  sellerAlertError,
   sellerBtnSecondary,
   sellerFocusRing,
   sellerModalTitle,
@@ -187,7 +187,7 @@ export default function CatalogThemePickerModal({
           ))}
         </div>
 
-        {error ? <p className={sellerAlertError} role="alert">{error}</p> : null}
+        <FlashNotice message={error} tone="error" />
       </div>
 
       <div className="border-t border-brand-green/8 px-5 py-4">

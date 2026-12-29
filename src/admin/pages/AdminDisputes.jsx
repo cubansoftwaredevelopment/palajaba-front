@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { Link } from 'react-router-dom'
 import OrderPlatformTerms from '../../buyer/componentes/OrderPlatformTerms.jsx'
 import AdminButton from '../componentes/AdminButton.jsx'
@@ -7,7 +8,6 @@ import Checkbox from '../../shared/componentes/Checkbox.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import {
   adminAlertError,
-  adminAlertSuccess,
   adminBadgeApproved,
   adminBadgePending,
   adminChoice,
@@ -548,8 +548,10 @@ export default function AdminDisputes() {
                 </div>
               </header>
 
-              {error ? <p className={adminAlertError} role="alert">{error}</p> : null}
-              {success ? <p className={adminAlertSuccess} role="status">{success}</p> : null}
+              {error && items.length === 0 ? <p className={adminAlertError} role="alert">{error}</p> : (
+                <FlashNotice message={items.length ? error : ''} tone="error" variant="admin" onClear={() => setError('')} />
+              )}
+              <FlashNotice message={success} tone="success" variant="admin" onClear={() => setSuccess('')} />
               {detail.status === 'ruled' ? (
                 <p className={`text-sm ${adminMuted}`}>
                   {WINNER_LABEL[detail.winner] || 'Resuelta'}
@@ -692,7 +694,7 @@ export default function AdminDisputes() {
           panelClassName="max-w-md"
         >
           <form onSubmit={submitRuling} className="space-y-4">
-            {error ? <p className={adminAlertError} role="alert">{error}</p> : null}
+            <FlashNotice message={error} tone="error" variant="admin" onClear={() => setError('')} />
             <AdminButton loading={ruling} type="submit" disabled={ruling}>
               {ruling ? 'Reintentando…' : 'Reintentar'}
             </AdminButton>
@@ -734,7 +736,7 @@ export default function AdminDisputes() {
               <span className={adminLabel}>Motivo</span>
               <textarea className={`${adminInput} min-h-24`} value={reason} onChange={(event) => setReason(event.target.value)} required />
             </label>
-            {error ? <p className={adminAlertError} role="alert">{error}</p> : null}
+            <FlashNotice message={error} tone="error" variant="admin" onClear={() => setError('')} />
             <div className="grid grid-cols-2 gap-2">
               <AdminButton variant="secondary" onClick={() => setRulingOpen(false)} disabled={ruling}>
                 Cancelar

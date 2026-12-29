@@ -1,11 +1,11 @@
 import usePendingAction from '../../shared/utils/usePendingAction.js'
+import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminButton from '../componentes/AdminButton.jsx'
 import AdminSelect from '../componentes/AdminSelect.jsx'
 import {
   adminAlertError,
-  adminAlertSuccess,
   adminCard,
   adminInput,
   adminLabel,
@@ -414,17 +414,13 @@ export default function AdminSettings() {
 
   return (
     <div className={adminSection}>
-      {success && (
-        <p className={`mb-4 ${adminAlertSuccess}`} role="status">
-          {success}
-        </p>
-      )}
+      <FlashNotice message={success} tone="success" variant="admin" onClear={() => setSuccess('')} />
 
-      {error && (
+      {error ? (
         <p className={`mb-4 ${adminAlertError}`} role="alert">
           {error}
         </p>
-      )}
+      ) : null}
 
       {loading ? (
         <LoadingState variant="admin" message="Cargando configuración…" />
