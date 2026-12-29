@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   canRespondToQvaPayEvidence,
   canSendQvaPayEvidence,
+  sellerQvaPayHoldMessage,
   isValidQvaPayEvidenceContent,
   qvaPayInvoiceAmounts,
   QVAPAY_EVIDENCE_WARNING,
@@ -31,6 +32,35 @@ test('aviso de 48 horas advierte que se acepte solo al recibir el pedido', () =>
   assert.match(QVAPAY_EVIDENCE_WARNING, /Acepta solo si recibiste/)
   assert.match(QVAPAY_EVIDENCE_WARNING, /rechaza la evidencia ahora/)
   assert.match(QVAPAY_EVIDENCE_WARNING, /liberará automáticamente/)
+})
+
+test('tras aceptar la evidencia el aviso deja de esperar la respuesta del cliente', () => {
+  const paidOpen = {
+    status: 'in_transit',
+    qvapay: { payment_status: 'paid', release_status: 'held', evidence: { status: 'pending' } },
+  }
+  assert.match(sellerQvaPayHoldMessage(paidOpen), /hasta que el cliente acepte/)
+  assert.equal(
+    sellerQvaPayHoldMessage({
+      ...paidOpen,
+      qvapay: { ...paidOpen.qvapay, evidence: { status: 'accepted' } },
+    }),
+    'El cliente aceptó la evidencia. Se está liberando el pago.',
+  )
+  assert.equal(
+    sellerQvaPayHoldMessage({
+      ...paidOpen,
+      qvapay: { ...paidOpen.qvapay, release_status: 'retry', evidence: { status: 'accepted' } },
+    }),
+    'El cliente aceptó la evidencia. La liberación del pago se reintentará.',
+  )
+  assert.equal(
+    sellerQvaPayHoldMessage({
+      status: 'completed',
+      qvapay: { payment_status: 'paid', release_status: 'released', evidence: { status: 'accepted' } },
+    }),
+    '',
+  )
 })
 
 test('muestra los importes acordados de productos, domicilio, fee y factura', () => {

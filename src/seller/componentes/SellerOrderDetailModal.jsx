@@ -25,7 +25,7 @@ import { useSheetExitMs } from '../../motion/presets'
 import SellerSelect from './SellerSelect.jsx'
 import SellerOrderEvidenceEditor from './SellerOrderEvidenceEditor.jsx'
 import SellerEvidenceCountdown from './SellerEvidenceCountdown.jsx'
-import { canSendQvaPayEvidence } from '../../subscriptions/utils/qvapayEvidence.js'
+import { canSendQvaPayEvidence, sellerQvaPayHoldMessage } from '../../subscriptions/utils/qvapayEvidence.js'
 import { openSellerOrderDispute, uploadSellerDisputeImage, uploadSellerRefundImage } from '../../auth/api.js'
 import { quoteRefund } from '../../orders/utils/refundQuote.js'
 import { prepareUploadImage } from '../../shared/utils/imageUpload.js'
@@ -995,12 +995,12 @@ export default function SellerOrderDetailModal({
 
           {isQvaOrder ? (
             <section className="mt-4 rounded-2xl border border-brand-green/12 bg-brand-green/[0.03] p-4">
-              <h3 className="font-bold text-brand-green">Pago QvaPay retenido</h3>
+              <h3 className="font-bold text-brand-green">{qvapay?.release_status === 'released' || orderSettled ? 'Pago QvaPay' : 'Pago QvaPay retenido'}</h3>
               {qvaAwaitingStore ? <p className="mt-1 text-sm text-brand-carmelita">Acepta el pedido para crear y enviar la factura, o recházalo para cancelar la solicitud.</p> : null}
               {qvapay?.payment_status === 'awaiting_payment' ? <p className="mt-1 text-sm text-brand-carmelita">Factura enviada al cliente. Esperando confirmación del pago QvaPay.</p> : null}
               {qvapay?.dispute_winner === 'seller' ? <p className="mt-1 text-sm text-brand-carmelita">La disputa se resolvió a favor de la tienda. El pedido quedó realizado.</p> : null}
               {qvapay?.dispute_winner === 'buyer' ? <p className="mt-1 text-sm text-brand-carmelita">La disputa se resolvió a favor del cliente. El pedido quedó cancelado.</p> : null}
-              {qvapay?.payment_status === 'paid' && !orderSettled ? <p className="mt-1 text-sm text-brand-carmelita">Pago confirmado. Los fondos siguen retenidos hasta que el cliente acepte la evidencia o venza su plazo de 48 horas.</p> : null}
+              {sellerQvaPayHoldMessage(order) ? <p className="mt-1 text-sm text-brand-carmelita">{sellerQvaPayHoldMessage(order)}</p> : null}
               {evidence?.status === 'pending' ? (
                 <div className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-950">
                   <p>Evidencia enviada; espera la respuesta del cliente hasta {evidence.deadline ? formatOrderDateTime(evidence.deadline) : '48 horas'}.</p>

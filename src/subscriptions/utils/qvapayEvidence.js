@@ -15,6 +15,26 @@ export function canRespondToQvaPayEvidence(qvapay) {
   return qvapay?.evidence?.status === 'pending'
 }
 
+export function sellerQvaPayHoldMessage(order) {
+  const qvapay = order?.qvapay
+  if (qvapay?.payment_status !== 'paid') return ''
+  if (order?.status === 'completed' || order?.status === 'cancelled') return ''
+  if (qvapay?.release_status === 'released') return ''
+  const evidenceStatus = qvapay?.evidence?.status
+  if (evidenceStatus === 'accepted' || evidenceStatus === 'expired') {
+    const accepted = evidenceStatus === 'accepted'
+    if (qvapay.release_status === 'retry') {
+      return accepted
+        ? 'El cliente aceptó la evidencia. La liberación del pago se reintentará.'
+        : 'Venció el plazo de la evidencia. La liberación del pago se reintentará.'
+    }
+    return accepted
+      ? 'El cliente aceptó la evidencia. Se está liberando el pago.'
+      : 'Venció el plazo de la evidencia. Se está liberando el pago.'
+  }
+  return 'Pago confirmado. Los fondos siguen retenidos hasta que el cliente acepte la evidencia o venza su plazo de 48 horas.'
+}
+
 export function isValidQvaPayEvidenceContent(content) {
   let hasText = false
   let hasImage = false
