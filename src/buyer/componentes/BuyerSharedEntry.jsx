@@ -4,6 +4,7 @@ import { useBuyerJaba } from '../context/context.js'
 import { fetchMarketplaceProduct, fetchMarketplaceSharedProducts } from '../api.js'
 import { parseSharedJabaItems } from '../utils/buyerShare.js'
 import { applySharedZoneFromSearch } from '../utils/buyerLocation.js'
+import { parseShareZoneSearch } from '../utils/shareZoneQuery.js'
 import BuyerProductDetailModal from './BuyerProductDetailModal.jsx'
 
 const sharedLoads = new Map()
@@ -52,13 +53,6 @@ function loadSharedEntry({ productId, jaba, provinceId, municipalityId, addition
     }))
   }
   return sharedLoads.get(key)
-}
-
-function readSharedLocations(params) {
-  return params.getAll('ubicacion').flatMap((value) => {
-    const [provinceId, municipalityId] = value.split(':', 2)
-    return provinceId && municipalityId ? [{ provinceId, municipalityId }] : []
-  })
 }
 
 function applySharedEntryResult(result, { jaba, importSharedProducts, showNotice, openPanel, setProduct, setNotice }) {
@@ -112,8 +106,9 @@ export default function BuyerSharedEntry({ location }) {
     if (!location?.province?.id || !location?.municipality?.id) return undefined
     setNotice('')
     applySharedZoneFromSearch(search)
-    const additionalMunicipalityIds = params.getAll('municipios_adicionales').filter(Boolean)
-    const locations = readSharedLocations(params)
+    const parsed = parseShareZoneSearch(search)
+    const additionalMunicipalityIds = parsed?.additionalMunicipalityIds ?? []
+    const locations = parsed?.locations ?? []
 
     let cancelled = false
     loadSharedEntry({

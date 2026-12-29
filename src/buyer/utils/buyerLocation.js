@@ -1,4 +1,5 @@
 import { getMunicipalityById, getProvinceById } from '../../shared/utils/cubaLocations.js'
+import { parseShareZoneSearch } from './shareZoneQuery.js'
 
 const STORAGE_KEY = 'pala-jaba-buyer-location'
 const ADDITIONAL_MUNICIPALITIES_KEY = 'pala-jaba-buyer-additional-municipalities'
@@ -133,9 +134,9 @@ export function setBuyerLocation(province, municipality) {
 }
 
 export function readSharedZoneFromSearch(search = '') {
-  const params = new URLSearchParams(search)
-  const province = getProvinceById(params.get('provincia'))
-  const municipality = getMunicipalityById(params.get('provincia'), params.get('municipio'))
+  const parsed = parseShareZoneSearch(search)
+  const province = getProvinceById(parsed?.provinceId)
+  const municipality = getMunicipalityById(parsed?.provinceId, parsed?.municipalityId)
   if (!province || !municipality) return null
   return {
     province: { id: province.id, name: province.name },
@@ -146,14 +147,19 @@ export function readSharedZoneFromSearch(search = '') {
 export function applySharedZoneFromSearch(search = '') {
   const params = new URLSearchParams(search)
   if (params.get('jaba')) return null
+  const parsed = parseShareZoneSearch(search)
   const zone = readSharedZoneFromSearch(search)
   if (!zone) return null
   setBuyerLocation(zone.province, zone.municipality)
-  if (params.has('municipios_adicionales')) {
-    setAdditionalMunicipalities(
-      zone.province.id,
-      params.getAll('municipios_adicionales').filter(Boolean),
-    )
+  if (parsed?.legacy) {
+    if (params.has('municipios_adicionales')) {
+      setAdditionalMunicipalities(
+        zone.province.id,
+        params.getAll('municipios_adicionales').filter(Boolean),
+      )
+    }
+  } else if (parsed) {
+    setAdditionalMunicipalities(zone.province.id, parsed.additionalMunicipalityIds)
   }
   return zone
 }

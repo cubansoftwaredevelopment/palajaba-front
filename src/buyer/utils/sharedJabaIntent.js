@@ -1,5 +1,6 @@
 import { getMunicipalityById, getProvinceById } from '../../shared/utils/cubaLocations.js'
 import { getAdditionalMunicipalities, getBuyerLocation } from './buyerLocation.js'
+import { parseShareZoneSearch } from './shareZoneQuery.js'
 
 const INTENT_KEY = 'pala-jaba-shared-jaba'
 const OPEN_KEY = 'pala-jaba-shared-jaba-open'
@@ -63,17 +64,14 @@ function normalizeIntent(raw) {
 }
 
 export function parseSharedJabaSearch(search = '') {
-  const params = new URLSearchParams(String(search || '').replace(/^\?/, ''))
-  const locations = params.getAll('ubicacion').flatMap((value) => {
-    const [provinceId, municipalityId] = String(value || '').split(':', 2)
-    return provinceId && municipalityId ? [{ provinceId, municipalityId }] : []
-  })
+  const parsed = parseShareZoneSearch(search)
+  if (!parsed?.jaba) return null
   return normalizeIntent({
-    provinceId: params.get('provincia'),
-    municipalityId: params.get('municipio'),
-    additionalMunicipalityIds: params.getAll('municipios_adicionales'),
-    locations,
-    jaba: params.get('jaba'),
+    provinceId: parsed.provinceId,
+    municipalityId: parsed.municipalityId,
+    additionalMunicipalityIds: parsed.additionalMunicipalityIds,
+    locations: parsed.locations,
+    jaba: parsed.jaba,
   })
 }
 

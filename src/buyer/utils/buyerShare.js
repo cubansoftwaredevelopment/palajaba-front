@@ -4,6 +4,7 @@ import { BRAND_NAME } from '../../shared/utils/branding.js'
 import { storeGestorPublicPath, storePublicPath } from '../../seller/utils/storeSlug.js'
 import { buildWhatsAppShareUrl, getPublicSiteOrigin } from '../../seller/utils/storeShare.js'
 import { getAdditionalMunicipalities } from './buyerLocation.js'
+import { encodeShareZoneQuery, locationsFromBuyerZone } from './shareZoneQuery.js'
 
 export function zoneLabel(location) {
   const municipality = location?.municipality?.name
@@ -18,32 +19,18 @@ function absoluteUrl(path) {
   return `${origin}${path}`
 }
 
-function zoneQuery(location, extra = {}) {
-  const params = new URLSearchParams({
-    provincia: location.province.id,
-    municipio: location.municipality.id,
-  })
-  for (const [key, value] of Object.entries(extra)) {
-    if (value) params.set(key, String(value))
-  }
-  const selectedLocations = [{
-    provinceId: location.province.id,
-    municipalityId: location.municipality.id,
-  }]
+function zoneLocations(location) {
+  const selectedLocations = locationsFromBuyerZone(location)
   const additionalMunicipalities = getAdditionalMunicipalities(location.province.id)
     .filter((id) => id !== location.municipality.id)
-  if (additionalMunicipalities.length) {
-    for (const municipalityId of additionalMunicipalities) {
-      params.append('municipios_adicionales', municipalityId)
-      selectedLocations.push({ provinceId: location.province.id, municipalityId })
-    }
-  } else {
-    params.append('municipios_adicionales', '')
+  for (const municipalityId of additionalMunicipalities) {
+    selectedLocations.push({ provinceId: location.province.id, municipalityId })
   }
-  for (const selectedLocation of selectedLocations) {
-    params.append('ubicacion', `${selectedLocation.provinceId}:${selectedLocation.municipalityId}`)
-  }
-  return params.toString()
+  return selectedLocations
+}
+
+function zoneQuery(location, extra = {}) {
+  return encodeShareZoneQuery(zoneLocations(location), extra)
 }
 
 export function buildProductShareUrl(productId, location) {
@@ -97,24 +84,13 @@ export function buildJabaShareUrlForLocations(items, locations) {
   const primary = uniqueLocations[0]
   if (!primary) return ''
 
-  const params = new URLSearchParams({
-    provincia: primary.province.id,
-    municipio: primary.municipality.id,
-    jaba: encodeSharedJabaItems(items),
-  })
-  const additionalMunicipalities = uniqueLocations
-    .filter((location) => location.province.id === primary.province.id)
-    .map((location) => location.municipality.id)
-    .filter((municipalityId) => municipalityId !== primary.municipality.id)
-  for (const municipalityId of additionalMunicipalities) {
-    params.append('municipios_adicionales', municipalityId)
-  }
-  if (!additionalMunicipalities.length) params.append('municipios_adicionales', '')
-  for (const location of uniqueLocations) {
-    params.append('ubicacion', `${location.province.id}:${location.municipality.id}`)
-  }
-
-  return absoluteUrl(`/comprar?${params.toString()}`)
+  return absoluteUrl(`/comprar?${encodeShareZoneQuery(
+    uniqueLocations.map((location) => ({
+      provinceId: location.province.id,
+      municipalityId: location.municipality.id,
+    })),
+    { jaba: encodeSharedJabaItems(items) },
+  )}`)
 }
 
 export function buildProductShareMessage(product, location) {
