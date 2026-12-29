@@ -1,5 +1,6 @@
 import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
-import { useEffect, useState } from 'react'
+import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
+import { useEffect, useRef, useState } from 'react'
 import SellerFilterDropdown from '../../seller/componentes/SellerFilterDropdown.jsx'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
@@ -17,6 +18,7 @@ import { assignMensajeroBatch, fetchSellerMensajeros, SELLER_MENSAJEROS_CACHE_UP
 import { FEE_CURRENCIES, vehicleLabel } from '../utils/constants.js'
 import {
   buildCourierBatchPayload,
+  COURIER_FEE_OVER_CLIENT,
   courierAssignmentError,
   courierPayChoices,
   qvapayDeliverySplit,
@@ -39,6 +41,8 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [ratesTick, setRatesTick] = useState(0)
+  const { showError } = useFormErrorToast()
+  const capToastRef = useRef('')
   const messenger = messengers.find((item) => item.id === messengerId)
 
   useEffect(() => {
@@ -82,6 +86,36 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
     setFees((current) => ({ ...current, [orderId]: { ...current[orderId], ...patch } }))
   }
 
+  function showAssignmentError(message) {
+    if (message === COURIER_FEE_OVER_CLIENT) {
+      showError(message)
+      return
+    }
+    setError(message)
+  }
+
+  useEffect(() => {
+    if (step !== 'confirm') {
+      capToastRef.current = ''
+      return
+    }
+    const overClientCharge = orders.some((order) => {
+      if (order.payment_method !== 'qvapay') return false
+      const fee = fees[order.id]
+      if (!fee || fee.fee_amount === '') return false
+      const payVia = resolveCourierPayVia(order, messenger, fee.pay_via)
+      const feeCurrency = payVia === 'qvapay' ? (order.delivery_currency || fee.fee_currency) : fee.fee_currency
+      return qvapayDeliverySplit(order, fee.fee_amount, feeCurrency).error === COURIER_FEE_OVER_CLIENT
+    })
+    if (!overClientCharge) {
+      capToastRef.current = ''
+      return
+    }
+    if (capToastRef.current === COURIER_FEE_OVER_CLIENT) return
+    capToastRef.current = COURIER_FEE_OVER_CLIENT
+    showError(COURIER_FEE_OVER_CLIENT)
+  }, [step, orders, fees, messenger, ratesTick, showError])
+
   async function confirm(event) {
     event.preventDefault()
     setError('')
@@ -94,7 +128,7 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
     }))
     const assignmentError = courierAssignmentError(orders, normalizedFees, messenger)
     if (assignmentError) {
-      setError(assignmentError)
+      showAssignmentError(assignmentError)
       return
     }
     setSaving(true)
@@ -102,7 +136,7 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
       await assignMensajeroBatch(getSellerToken(), buildCourierBatchPayload(messenger.id, orders, normalizedFees))
       onDone()
     } catch (err) {
-      setError(err.message)
+      showAssignmentError(err.message)
     } finally {
       setSaving(false)
     }
@@ -162,9 +196,6 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
                 const qvaPayOrder = order.payment_method === 'qvapay'
                 const split = qvaPayOrder && ratesTick >= 0 ? qvapayDeliverySplit(order, fee.fee_amount, payVia === 'qvapay' ? (order.delivery_currency || fee.fee_currency) : fee.fee_currency) : null
                 const currency = order.delivery_currency || fee.fee_currency || 'CUP'
-                const feeCurrency = payVia === 'qvapay' ? currency : (fee.fee_currency || currency)
-                const sameFeeCurrency = String(feeCurrency).toUpperCase() === String(currency).toUpperCase()
-                  || (['USD', 'QUSD'].includes(String(feeCurrency).toUpperCase()) && ['USD', 'QUSD'].includes(String(currency).toUpperCase()))
                 return (
                   <fieldset key={order.id} className="space-y-2 rounded-2xl border border-brand-green/12 p-3">
                     <legend className="px-1 text-sm font-semibold text-brand-carmelita">#{order.id.slice(-6).toUpperCase()}</legend>
@@ -196,7 +227,6 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
                           required
                           type="number"
                           min="0"
-                          max={order.delivery_price ?? undefined}
                           step="0.01"
                           placeholder="Parte del mensajero"
                           value={fee.fee_amount}
@@ -206,7 +236,7 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
                           Parte de la tienda: {split?.store != null && !split.error ? formatPrice(split.store, currency) : '—'}
                         </p>
                         <p className="text-sm text-brand-carmelita">Moneda: {currency}</p>
-                        {fee.fee_amount !== '' && split?.error ? (
+                        {fee.fee_amount !== '' && split?.error && split.error !== COURIER_FEE_OVER_CLIENT ? (
                           <p className="text-sm font-semibold text-red-700">{split.error}</p>
                         ) : null}
                       </>
@@ -217,7 +247,6 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
                           required
                           type="number"
                           min="0"
-                          max={qvaPayOrder && sameFeeCurrency ? (order.delivery_price ?? undefined) : undefined}
                           step="0.01"
                           placeholder="Monto"
                           value={fee.fee_amount}
@@ -230,7 +259,7 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
                           value={fee.fee_currency}
                           onChange={(value) => { if (value) updateFee(order.id, { fee_currency: value }) }}
                         />
-                        {qvaPayOrder && fee.fee_amount !== '' && split?.error ? (
+                        {qvaPayOrder && fee.fee_amount !== '' && split?.error && split.error !== COURIER_FEE_OVER_CLIENT ? (
                           <p className="text-sm font-semibold text-red-700">{split.error}</p>
                         ) : null}
                       </>

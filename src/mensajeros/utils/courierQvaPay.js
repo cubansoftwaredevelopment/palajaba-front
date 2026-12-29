@@ -24,6 +24,8 @@ export function resolveCourierPayVia(order, messenger, selectedPayVia) {
     : (choices[0]?.value || 'other')
 }
 
+export const COURIER_FEE_OVER_CLIENT = 'La parte del mensajero no puede superar lo cobrado al cliente.'
+
 function moneyAmount(value) {
   const amount = Number(value)
   return Number.isFinite(amount) ? Math.round(amount * 100) / 100 : null
@@ -55,7 +57,7 @@ export function qvapayDeliverySplit(order, feeAmount, feeCurrency) {
     if (courier == null) return { error: 'No hay tasa para comparar la parte del mensajero con lo cobrado al cliente.' }
   }
 
-  if (courier > client) return { error: 'La parte del mensajero no puede superar lo cobrado al cliente.' }
+  if (courier > client) return { error: COURIER_FEE_OVER_CLIENT }
   if (!sameCurrency) return { client, store: null, courier, error: '' }
 
   const store = Math.round((client - courier) * 100) / 100
