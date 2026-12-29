@@ -212,6 +212,7 @@ export default function SellerOrderDetailModal({
   const [paymentCurrency, setPaymentCurrency] = useState(order.payment_currency ?? '')
   const [localError, setLocalError] = useState('')
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [confirmComplete, setConfirmComplete] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
   const [supportPhone, setSupportPhone] = useState('')
   const [supportOpen, setSupportOpen] = useState(false)
@@ -232,6 +233,10 @@ export default function SellerOrderDetailModal({
   const { present: cancelPresent, closing: cancelClosing } = useOrderModalPresence(confirmCancel, exitMs)
   const cancelSheetProps = useSwipeDownSheet(() => {
     if (!cancelling) setConfirmCancel(false)
+  }, { motion: true })
+  const { present: completePresent, closing: completeClosing } = useOrderModalPresence(confirmComplete, exitMs)
+  const completeSheetProps = useSwipeDownSheet(() => {
+    if (!saving) setConfirmComplete(false)
   }, { motion: true })
   const [cupPerUnit, setCupPerUnit] = useState(getCupPerUnit)
   const { showError, toastNode } = useFormErrorToast()
@@ -261,6 +266,7 @@ export default function SellerOrderDetailModal({
     setPaymentCurrency(order.payment_currency ?? '')
     showError('')
     setConfirmCancel(false)
+    setConfirmComplete(false)
     setMapOpen(false)
     setRefundOpen(false)
     setRefundQty(Object.fromEntries((order.items || []).map((item) => [item.product_id, item.quantity])))
@@ -279,6 +285,14 @@ export default function SellerOrderDetailModal({
         setMapOpen(false)
         return
       }
+      if (confirmComplete) {
+        if (!saving) setConfirmComplete(false)
+        return
+      }
+      if (confirmCancel) {
+        if (!cancelling) setConfirmCancel(false)
+        return
+      }
       onClose()
     }
 
@@ -288,7 +302,7 @@ export default function SellerOrderDetailModal({
       document.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = ''
     }
-  }, [onClose, mapPresent])
+  }, [onClose, mapPresent, confirmComplete, confirmCancel, saving, cancelling])
 
   const isPending = order.status === 'pending_confirmation' || order.status === 'in_transit'
   const isQvaOrder = order.payment_method === 'qvapay'
@@ -418,18 +432,17 @@ export default function SellerOrderDetailModal({
     onSave(payload)
   }
 
-  function handleComplete() {
-    setSaveAction('complete')
+  function buildCompletePayload() {
     if (order.status === 'in_transit') {
       showError('No puedes marcar como realizado un pedido que está en tránsito.')
-      return
+      return null
     }
     const payload = { status: 'completed' }
     showError('')
 
     if (!resolvedPaymentCurrency) {
       showError('Selecciona la moneda de pago antes de marcar el pedido como realizado.')
-      return
+      return null
     }
 
     if (paymentDirty || !order.payment_currency) {
@@ -444,12 +457,27 @@ export default function SellerOrderDetailModal({
       const parsed = parseSellerDeliveryPrice(deliveryPrice, { qvaPay: isQvaOrder })
       if (parsed == null) {
         showError(isQvaOrder ? 'Indica un precio válido para el domicilio.' : 'Indica una ganancia válida para esta mensajería.')
-        return
+        return null
       }
       payload.delivery_price = parsed
       payload.delivery_currency = deliveryCurrency
     }
 
+    return payload
+  }
+
+  function requestComplete() {
+    if (!buildCompletePayload()) return
+    setConfirmComplete(true)
+  }
+
+  function handleComplete() {
+    setSaveAction('complete')
+    const payload = buildCompletePayload()
+    if (!payload) {
+      setConfirmComplete(false)
+      return
+    }
     onSave(payload)
   }
 
@@ -1179,7 +1207,7 @@ export default function SellerOrderDetailModal({
           ) : canMarkDone ? (
             <button
               type="button"
-              onClick={handleComplete}
+              onClick={requestComplete}
               disabled={saving || cancelling || refundUploading}
               aria-busy={savingWith('complete') || undefined}
               className={`${sellerBtnPrimary} min-w-0 flex-1 px-3 text-center leading-tight`}
@@ -1200,6 +1228,51 @@ export default function SellerOrderDetailModal({
             </span>
           )}
         </div>
+
+        {completePresent ? (
+          <BuyerMotionFrame
+            variant="dialog"
+            onClose={() => { if (!saving) setConfirmComplete(false) }}
+            closing={completeClosing}
+            sheetProps={completeSheetProps}
+            overlayClassName="absolute inset-0 z-10 flex items-end justify-center bg-brand-green/25 p-4 backdrop-blur-[3px] sm:items-center"
+            panelClassName="w-full max-w-sm rounded-3xl border border-brand-green/12 bg-brand-white p-5 shadow-[0_20px_50px_rgba(89,128,44,0.22)]"
+            panelProps={{ role: 'alertdialog', 'aria-modal': true, 'aria-labelledby': 'complete-order-title' }}
+          >
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-green/10 text-brand-green">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </div>
+              <h3 id="complete-order-title" className="text-center font-display text-xl font-bold text-brand-green">
+                ¿Marcar como realizada?
+              </h3>
+              <p className="mt-2 text-center text-sm leading-relaxed text-brand-carmelita/90">
+                El pedido{' '}
+                <span className="font-semibold text-brand-green">#{order.id.slice(-6).toUpperCase()}</span>{' '}
+                pasará a Realizadas.
+              </p>
+              <div className="mt-5 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmComplete(false)}
+                  disabled={saving}
+                  className={sellerBtnSecondary}
+                >
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  onClick={handleComplete}
+                  disabled={saving}
+                  aria-busy={savingWith('complete') || undefined}
+                  className={sellerBtnPrimary}
+                >
+                  {savingWith('complete') ? <ButtonSpinner /> : null}{savingWith('complete') ? 'Guardando…' : 'Marcar realizada'}
+                </button>
+              </div>
+          </BuyerMotionFrame>
+        ) : null}
 
         {cancelPresent ? (
           <BuyerMotionFrame
