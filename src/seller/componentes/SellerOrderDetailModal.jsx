@@ -1001,6 +1001,7 @@ export default function SellerOrderDetailModal({
               {qvapay?.dispute_winner === 'seller' ? <p className="mt-1 text-sm text-brand-carmelita">La disputa se resolvió a favor de la tienda. El pedido quedó realizado.</p> : null}
               {qvapay?.dispute_winner === 'buyer' ? <p className="mt-1 text-sm text-brand-carmelita">La disputa se resolvió a favor del cliente. El pedido quedó cancelado.</p> : null}
               {sellerQvaPayHoldMessage(order) ? <p className="mt-1 text-sm text-brand-carmelita">{sellerQvaPayHoldMessage(order)}</p> : null}
+              {qvapay?.release_notice && !orderSettled ? <p className="mt-1 text-sm text-brand-carmelita">{qvapay.release_notice}</p> : null}
               {evidence?.status === 'pending' ? (
                 <div className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-950">
                   <p>Evidencia enviada; espera la respuesta del cliente hasta {evidence.deadline ? formatOrderDateTime(evidence.deadline) : '48 horas'}.</p>
