@@ -692,7 +692,7 @@ export default function SellerOrderDetailModal({
                 <label htmlFor="delivery-price" className={sellerLabel}>
                   {isQvaOrder ? 'Precio del domicilio' : 'Lo que ganas en esta mensajería'}
                 </label>
-                <div className="flex items-stretch gap-2">
+                <div className="flex items-center gap-2">
                   {!isQvaOrder ? (
                     <button
                       type="button"
@@ -700,12 +700,12 @@ export default function SellerOrderDetailModal({
                       disabled={saving || cancelling}
                       aria-busy={savingWith('delivery') || undefined}
                       aria-label="Guardar lo que ganas en esta mensajería"
-                      className="grid aspect-square shrink-0 place-items-center self-stretch rounded-xl bg-brand-green text-brand-white touch-manipulation disabled:cursor-not-allowed disabled:opacity-60"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-green text-brand-white touch-manipulation disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {savingWith('delivery') ? (
                         <ButtonSpinner spaced={false} tone="light" />
                       ) : (
-                        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M5 12.5 9.5 17 19 7" />
                         </svg>
                       )}
@@ -717,7 +717,7 @@ export default function SellerOrderDetailModal({
                     inputMode="numeric"
                     value={deliveryPrice}
                     onChange={(event) => setDeliveryPrice(event.target.value)}
-                    className={`${sellerInput} min-w-0`}
+                    className="h-8 min-h-8 min-w-0 flex-1 rounded-lg border border-brand-green/15 bg-brand-white px-2.5 py-1 text-sm text-brand-green placeholder:text-brand-carmelita/45 focus:border-brand-green/35 focus:outline-none focus:ring-2 focus:ring-brand-green/10"
                     placeholder="Ej. 500"
                   />
                 </div>
