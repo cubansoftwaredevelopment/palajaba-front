@@ -218,7 +218,8 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
                 </div>
               </>
             ) : null}
-            {evidence?.status === 'accepted' && order.status !== 'completed' && order.status !== 'cancelled' ? <p className="mt-2 text-sm text-brand-carmelita">Aceptaste la evidencia. Se está liberando el pago a la tienda.</p> : null}
+            {qvapay?.release_notice && order.status !== 'completed' && order.status !== 'cancelled' ? <p className="mt-2 text-sm text-brand-carmelita">{qvapay.release_notice}</p> : null}
+            {evidence?.status === 'accepted' && !qvapay?.release_notice && order.status !== 'completed' && order.status !== 'cancelled' ? <p className="mt-2 text-sm text-brand-carmelita">Aceptaste la evidencia. Se está liberando el pago a la tienda.</p> : null}
             {order.status === 'pending_confirmation' && evidence?.status === 'rejected' ? <p className="mt-2 text-sm text-brand-carmelita">Rechazaste la evidencia. El pago sigue retenido mientras contactas a soporte o la tienda envía otra evidencia.</p> : null}
             {order.status === 'pending_confirmation' && (supportAvailable || evidence?.status === 'rejected') ? <button type="button" onClick={askSupport} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-green/20 px-4 font-bold text-brand-green">Contactar soporte de Pa’ La Jaba</button> : null}
             <FlashNotice message={decisionError} tone="error" onClear={() => setDecisionError('')} />
