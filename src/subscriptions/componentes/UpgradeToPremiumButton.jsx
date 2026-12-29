@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useState } from 'react'
 
 import { fetchRenewalContactPhone } from '../api.js'
@@ -53,11 +54,13 @@ export default function UpgradeToPremiumButton({
   return (
     <div className={className.includes('w-full') ? 'w-full' : ''}>
       <button
+        aria-busy={loading || undefined}
         type="button"
         onClick={handleUpgrade}
         disabled={loading || disabled}
         className={`${sellerBtnPrimary} min-h-11 px-5 text-sm ${sellerFocusRing} ${className}`}
       >
+        {loading ? <ButtonSpinner /> : null}
         {loading ? 'Abriendo WhatsApp…' : label}
       </button>
       {error ? (

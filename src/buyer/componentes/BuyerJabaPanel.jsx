@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -269,7 +270,9 @@ function StoreGroup({
   const panelId = useId()
   const storePhone = group.store_phone ?? resolveStorePhone(group.items)
   const canCheckout = Boolean(storePhone) && !syncingContacts && !checkoutSubmitting
-  const deliveryAvailable = canCheckout && allItemsOfferDelivery(group.items)
+  const deliveryAvailable = (canCheckout || checkoutSubmitting) && allItemsOfferDelivery(group.items)
+  const [checkoutChoice, setCheckoutChoice] = useState('pickup')
+  const submittingChoice = (choice) => checkoutSubmitting && checkoutChoice === choice
 
   function handleClearStore(event) {
     event.preventDefault()
@@ -395,29 +398,31 @@ function StoreGroup({
               <>
                 <button
                   type="button"
-                  onClick={() => onRequestDelivery(group.store_id)}
+                  onClick={() => { setCheckoutChoice('delivery'); onRequestDelivery(group.store_id) }}
+                  aria-busy={submittingChoice('delivery') || undefined}
                   disabled={!canCheckout}
                   className={buyerJabaPrimaryBtn}
                 >
-                  Pedir a domicilio
+                  {submittingChoice('delivery') ? <ButtonSpinner spaced={false} /> : null}
+                  {submittingChoice('delivery') ? 'Registrando pedido…' : 'Pedir a domicilio'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => onRequestPickup(group.store_id)}
+                  onClick={() => { setCheckoutChoice('pickup'); onRequestPickup(group.store_id) }} aria-busy={submittingChoice('pickup') || undefined}
                   disabled={!canCheckout}
                   className={buyerJabaSecondaryBtn}
                 >
-                  {checkoutSubmitting ? 'Registrando pedido…' : 'Recoger en la tienda'}
+                  {submittingChoice('pickup') ? <ButtonSpinner spaced={false} /> : null}{submittingChoice('pickup') ? 'Registrando pedido…' : 'Recoger en la tienda'}
                 </button>
               </>
             ) : (
               <button
                 type="button"
-                onClick={() => onRequestPickup(group.store_id)}
+                onClick={() => { setCheckoutChoice('pickup'); onRequestPickup(group.store_id) }} aria-busy={submittingChoice('pickup') || undefined}
                 disabled={!canCheckout}
                 className={`${buyerJabaPrimaryBtn} col-span-2`}
               >
-                {checkoutSubmitting ? 'Registrando pedido…' : 'Recoger en la tienda'}
+                {submittingChoice('pickup') ? <ButtonSpinner spaced={false} /> : null}{submittingChoice('pickup') ? 'Registrando pedido…' : 'Recoger en la tienda'}
               </button>
             )}
           </div>

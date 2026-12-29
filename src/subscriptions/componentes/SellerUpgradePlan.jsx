@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useRef, useState } from 'react'
 
 import PillTabs from '../../shared/componentes/PillTabs.jsx'
@@ -78,7 +79,8 @@ function QvaPayCheckout({ tier, billing, onActivated, secondaryAction, canPay = 
 
   return (
     <div className="mt-4 grid grid-cols-2 gap-2">
-      <button type="button" className={planActionButtonClass} onClick={beginCheckout} disabled={busy || paid || !canPay}>
+      <button aria-busy={busy || undefined} type="button" className={planActionButtonClass} onClick={beginCheckout} disabled={busy || paid || !canPay}>
+        {busy ? <ButtonSpinner /> : null}
         {busy ? 'Creando factura…' : paid ? 'Plan activado' : 'Pagar con QvaPay'}
       </button>
       {secondaryAction}

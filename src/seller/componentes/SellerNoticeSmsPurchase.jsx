@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { createStoreNoticeSmsPurchase, fetchStoreNoticeSmsPurchase } from '../../auth/api'
 import { getSellerToken } from '../utils/sellerAuth'
@@ -121,7 +122,8 @@ export default function SellerNoticeSmsPurchase({ unitPriceUsd, maxQuantity, onC
           {error ? <p role="alert" className="mt-3 text-sm text-red-700">{error}</p> : null}
         </div>
         <div className={sellerModalFooter}>
-          <button type="button" onClick={beginCheckout} disabled={busy || unitPriceUsd <= 0} className="min-h-11 w-full rounded-xl bg-brand-green px-4 font-bold text-brand-white disabled:opacity-50">
+          <button aria-busy={busy || undefined} type="button" onClick={beginCheckout} disabled={busy || unitPriceUsd <= 0} className="min-h-11 w-full rounded-xl bg-brand-green px-4 font-bold text-brand-white disabled:opacity-50">
+            {busy ? <ButtonSpinner /> : null}
             {busy ? 'Creando factura…' : 'Pagar con QvaPay'}
           </button>
         </div>

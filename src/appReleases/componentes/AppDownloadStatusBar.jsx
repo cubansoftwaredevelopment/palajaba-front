@@ -1,3 +1,5 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import { useSyncExternalStore } from 'react'
 import {
   dismissAppDownload,
@@ -8,6 +10,7 @@ import {
 
 export default function AppDownloadStatusBar() {
   const state = useSyncExternalStore(subscribeAppDownload, getAppDownloadState, getAppDownloadState)
+  const [pendingAction, runPending] = usePendingAction()
   if (state.phase === 'idle') return null
 
   const downloading = state.phase === 'downloading'
@@ -61,10 +64,12 @@ export default function AppDownloadStatusBar() {
         {showInstall ? (
           <button
             type="button"
-            className="mt-2 min-h-9 w-full rounded-full bg-brand-green px-3 text-sm font-semibold text-brand-white"
-            onClick={() => { void retryAppInstall() }}
+            className="mt-2 flex min-h-9 w-full items-center justify-center rounded-full bg-brand-green px-3 text-sm font-semibold text-brand-white disabled:opacity-60"
+            onClick={() => runPending('install', retryAppInstall)}
+            disabled={Boolean(pendingAction)}
+            aria-busy={Boolean(pendingAction) || undefined}
           >
-            Instalar
+            {pendingAction ? <ButtonSpinner /> : null}Instalar
           </button>
         ) : null}
       </div>

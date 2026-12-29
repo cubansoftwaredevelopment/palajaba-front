@@ -353,7 +353,7 @@ export default function FinanceLedgerSection({
               <AdminButton type="button" variant="secondary" onClick={() => setOpen(false)}>
                 Cancelar
               </AdminButton>
-              <AdminButton type="submit" disabled={saving}>
+              <AdminButton loading={saving} type="submit" disabled={saving}>
                 {saving ? 'Guardando…' : 'Registrar'}
               </AdminButton>
             </div>

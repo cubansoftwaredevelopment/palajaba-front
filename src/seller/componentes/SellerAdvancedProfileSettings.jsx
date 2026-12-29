@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -150,6 +151,7 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
 
   const [phoneDigits, setPhoneDigits] = useState(() => phoneDigitsFromStored(profile?.phone))
   const [phoneLoading, setPhoneLoading] = useState(false)
+  const [resendingContact, setResendingContact] = useState(false)
   const [phoneSaved, setPhoneSaved] = useState(false)
   const [phoneChallengeId, setPhoneChallengeId] = useState('')
   const [phoneCode, setPhoneCode] = useState('')
@@ -264,6 +266,7 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
   async function handlePhoneResend() {
     if (!phoneChallengeId || phoneResendLocked) return
     showError('')
+    setResendingContact(true)
     setPhoneLoading(true)
     try {
       const token = getSellerToken()
@@ -278,6 +281,7 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
         showError(getUserFacingMessage(err, 'No pudimos reenviar el código.'))
       }
     } finally {
+      setResendingContact(false)
       setPhoneLoading(false)
     }
   }
@@ -335,6 +339,7 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
   async function handleEmailResend() {
     if (!emailChallengeId || emailRemaining > 0) return
     showError('')
+    setResendingContact(true)
     setEmailLoading(true)
     try {
       const token = getSellerToken()
@@ -343,6 +348,7 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
     } catch (err) {
       showError(getUserFacingMessage(err, 'No pudimos reenviar el código.'))
     } finally {
+      setResendingContact(false)
       setEmailLoading(false)
     }
   }
@@ -428,7 +434,8 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
               </p>
             ) : null}
 
-            <button type="submit" disabled={readOnly || !canSaveStoreName} className={`mt-4 ${sellerBtnPrimary}`}>
+            <button aria-busy={storeNameLoading || undefined} type="submit" disabled={readOnly || storeNameLoading || !canSaveStoreName} className={`mt-4 ${sellerBtnPrimary}`}>
+              {storeNameLoading ? <ButtonSpinner /> : null}
               {storeNameLoading ? 'Guardando…' : 'Guardar nombre'}
             </button>
           </form>
@@ -481,10 +488,12 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
               <button
                 type="button"
                 onClick={handlePhoneResend}
+                aria-busy={(phoneLoading && resendingContact) || undefined}
                 disabled={readOnly || phoneLoading || phoneResendLocked}
                 className={`mt-3 ${sellerBtnSecondary}`}
               >
-                {phoneLoading
+                {phoneLoading && resendingContact ? <ButtonSpinner /> : null}
+                {phoneLoading && resendingContact
                   ? 'Enviando…'
                   : smsCooldownRemaining > 0
                     ? `Reenviar SMS en ${formatCountdown(smsCooldownRemaining)}`
@@ -502,11 +511,12 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
           ) : null}
 
           <button
-            type="submit"
-            disabled={readOnly || (phoneChallengeId ? !canConfirmPhone : !canSendPhone)}
+            aria-busy={(phoneLoading && !resendingContact) || undefined} type="submit"
+            disabled={readOnly || phoneLoading || (phoneChallengeId ? !canConfirmPhone : !canSendPhone)}
             className={`mt-4 ${sellerBtnPrimary}`}
           >
-            {phoneLoading
+            {phoneLoading && !resendingContact ? <ButtonSpinner /> : null}
+            {phoneLoading && !resendingContact
               ? phoneChallengeId
                 ? 'Verificando…'
                 : 'Enviando…'
@@ -562,10 +572,12 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
               <button
                 type="button"
                 onClick={handleEmailResend}
+                aria-busy={(emailLoading && resendingContact) || undefined}
                 disabled={readOnly || emailLoading || emailRemaining > 0}
                 className={`mt-3 ${sellerBtnSecondary}`}
               >
-                {emailLoading
+                {emailLoading && resendingContact ? <ButtonSpinner /> : null}
+                {emailLoading && resendingContact
                   ? 'Enviando…'
                   : emailRemaining > 0
                     ? `Reenviar correo en ${formatCountdown(emailRemaining)}`
@@ -581,11 +593,12 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
           ) : null}
 
           <button
-            type="submit"
-            disabled={readOnly || (emailChallengeId ? !canConfirmEmail : !canSendEmail)}
+            aria-busy={(emailLoading && !resendingContact) || undefined} type="submit"
+            disabled={readOnly || emailLoading || (emailChallengeId ? !canConfirmEmail : !canSendEmail)}
             className={`mt-4 ${sellerBtnPrimary}`}
           >
-            {emailLoading
+            {emailLoading && !resendingContact ? <ButtonSpinner /> : null}
+            {emailLoading && !resendingContact
               ? emailChallengeId
                 ? 'Verificando…'
                 : 'Enviando…'

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import AdminModal from './AdminModal.jsx'
 import { adminFocusRing, adminSubtle } from './adminStyles.js'
 import { BILLING_LABELS } from '../utils/admin.js'
@@ -133,6 +133,7 @@ export function CustomPlanFeaturesButton({ count, onClick }) {
 }
 
 export function CustomPlanFeaturesModal({ item, pluginPrices, cupPerUsd, onClose, onApprove, onReject, busy = false }) {
+  const [choice, setChoice] = useState('')
   const lines = useMemo(
     () => customPlanFeatureLines(item, pluginPrices),
     [item, pluginPrices],
@@ -186,12 +187,12 @@ export function CustomPlanFeaturesModal({ item, pluginPrices, cupPerUsd, onClose
       {onApprove || onReject ? (
         <div className="mt-4 grid grid-cols-2 gap-2">
           {onReject ? (
-            <AdminButton type="button" variant="danger" size="sm" className="!w-full" disabled={busy} onClick={onReject}>
+            <AdminButton type="button" variant="danger" size="sm" className="!w-full" disabled={busy} loading={busy && choice === 'reject'} onClick={(event) => { setChoice('reject'); onReject(event) }}>
               No aprobar
             </AdminButton>
           ) : null}
           {onApprove ? (
-            <AdminButton type="button" size="sm" className="!w-full" disabled={busy} onClick={onApprove}>
+            <AdminButton type="button" size="sm" className="!w-full" disabled={busy} loading={busy && choice === 'approve'} onClick={(event) => { setChoice('approve'); onApprove(event) }}>
               Aprobar
             </AdminButton>
           ) : null}

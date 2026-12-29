@@ -329,7 +329,7 @@ export default function RegisterForm() {
             </p>
           ) : null}
 
-          <Button type="submit" className="mt-1" disabled={loading || smsCooldownRemaining > 0 || !acceptedTerms || !acceptedPrivacy}>
+          <Button loading={loading} type="submit" className="mt-1" disabled={loading || smsCooldownRemaining > 0 || !acceptedTerms || !acceptedPrivacy}>
             {loading
               ? 'Enviando códigos…'
               : smsCooldownRemaining > 0

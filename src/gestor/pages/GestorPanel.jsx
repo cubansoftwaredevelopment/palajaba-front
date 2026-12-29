@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import GestorShell from '../componentes/GestorShell.jsx'
@@ -401,11 +402,13 @@ export default function GestorPanel() {
 
           <div className="mt-4">
             <button
+              aria-busy={saving || undefined}
               type="button"
               onClick={handleSave}
               disabled={!isDirty || saving || drafts.length === 0}
               className={sellerBtnPrimary}
             >
+              {saving ? <ButtonSpinner /> : null}
               {saving ? 'Guardando…' : 'Guardar selección'}
             </button>
           </div>

@@ -1,3 +1,5 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, PresenceContext, motion, useReducedMotion } from 'framer-motion'
@@ -26,6 +28,7 @@ export default function CustomerRegister() {
   const [emailCode, setEmailCode] = useState('')
   const [phoneCode, setPhoneCode] = useState('')
   const [loading, setLoading] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
   const { showError, showWarning, toastNode } = useFormErrorToast()
   const [info, setInfo] = useState('')
   const backTo = location.state?.backTo || '/cliente'
@@ -150,12 +153,12 @@ export default function CustomerRegister() {
               <PasswordField id="customer-password" label="Contraseña" value={form.password} onChange={(event) => change('password', event.target.value)} />
               <AcceptPlatformTerms id="customer-terms" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} />
               <AcceptPlatformPrivacy id="customer-privacy" checked={acceptedPrivacy} onChange={(event) => setAcceptedPrivacy(event.target.checked)} />
-              <Button type="submit" disabled={loading || !acceptedTerms || !acceptedPrivacy}>{loading ? 'Enviando códigos…' : 'Continuar y verificar'}</Button>
+              <Button loading={loading} type="submit" disabled={loading || !acceptedTerms || !acceptedPrivacy}>{loading ? 'Enviando códigos…' : 'Continuar y verificar'}</Button>
             </form>
           ) : (
             <form onSubmit={confirm} className="flex flex-col gap-3.5" noValidate>
-              {['email', 'phone'].map((channel) => <div key={channel}><label htmlFor={`customer-${channel}-code`} className={labelClass}>Código del {channel === 'email' ? 'correo' : 'SMS'} <span className="text-brand-carmelita">*</span></label><div className="flex gap-2"><input id={`customer-${channel}-code`} inputMode="numeric" autoComplete="one-time-code" value={channel === 'email' ? emailCode : phoneCode} onChange={(event) => (channel === 'email' ? setEmailCode : setPhoneCode)(event.target.value.replace(/\D/g, '').slice(0, 6))} className={inputClass} required /><button type="button" onClick={() => resend(channel)} className="shrink-0 rounded-xl border border-brand-green/20 px-3 text-xs font-bold text-brand-green">Reenviar</button></div></div>)}
-              <Button type="submit" disabled={loading || emailCode.length < 4 || phoneCode.length < 4}>{loading ? 'Verificando…' : 'Verificar y crear cuenta'}</Button>
+              {['email', 'phone'].map((channel) => <div key={channel}><label htmlFor={`customer-${channel}-code`} className={labelClass}>Código del {channel === 'email' ? 'correo' : 'SMS'} <span className="text-brand-carmelita">*</span></label><div className="flex gap-2"><input id={`customer-${channel}-code`} inputMode="numeric" autoComplete="one-time-code" value={channel === 'email' ? emailCode : phoneCode} onChange={(event) => (channel === 'email' ? setEmailCode : setPhoneCode)(event.target.value.replace(/\D/g, '').slice(0, 6))} className={inputClass} required /><button type="button" onClick={() => runPending(channel, () => resend(channel))} disabled={loading || Boolean(pendingAction)} aria-busy={pendingAction === channel || undefined} className="inline-flex shrink-0 items-center justify-center rounded-xl border border-brand-green/20 px-3 text-xs font-bold text-brand-green disabled:opacity-60">{pendingAction === channel ? <ButtonSpinner /> : null}Reenviar</button></div></div>)}
+              <Button loading={loading} type="submit" disabled={loading || Boolean(pendingAction) || emailCode.length < 4 || phoneCode.length < 4}>{loading ? 'Verificando…' : 'Verificar y crear cuenta'}</Button>
             </form>
           )}
         </AuthCard>

@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useMemo, useState } from 'react'
 
 import { getCategoryInitial } from '../utils/catalog.js'
@@ -206,11 +207,13 @@ export default function ReorderCatalogCategoriesModal({ categories, onClose: req
 
           <div className="flex flex-col gap-2 border-t border-brand-green/8 px-5 py-4">
             <button
+              aria-busy={loading || undefined}
               type="button"
               onClick={handleSave}
               disabled={loading}
               className={sellerBtnPrimary}
             >
+              {loading ? <ButtonSpinner /> : null}
               {loading ? 'Guardando…' : hasChanges ? 'Guardar orden' : 'Listo'}
             </button>
             <button

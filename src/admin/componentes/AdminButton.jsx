@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { adminFocusRing } from './adminStyles.js'
 
 const base = `inline-flex items-center justify-center rounded-xl font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${adminFocusRing}`
@@ -23,15 +24,20 @@ export default function AdminButton({
   size = 'md',
   type = 'button',
   className = '',
+  loading = false,
+  disabled,
   children,
   ...props
 }) {
   return (
     <button
       type={type}
-      className={`${base} ${sizes[size] ?? sizes.md} ${variants[variant] ?? variants.primary} ${className}`}
+      className={`${base} ${sizes[size] ?? sizes.md} ${variants[variant] ?? variants.primary} ${loading ? 'gap-2' : ''} ${className}`}
       {...props}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
     >
+      {loading ? <ButtonSpinner spaced={false} tone={variant === 'primary' ? 'light' : 'current'} /> : null}
       {children}
     </button>
   )

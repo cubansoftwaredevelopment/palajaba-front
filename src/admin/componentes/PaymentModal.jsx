@@ -78,7 +78,7 @@ export default function PaymentModal({ registration, onClose: requestClose, onSu
           <AdminButton type="button" variant="secondary" onClick={onClose}>
             Cancelar
           </AdminButton>
-          <AdminButton type="submit" disabled={loading || parseCupInput(paymentAmount, { allowZero: true }) == null}>
+          <AdminButton loading={loading} type="submit" disabled={loading || parseCupInput(paymentAmount, { allowZero: true }) == null}>
             {loading ? 'Guardando…' : 'Guardar monto'}
           </AdminButton>
         </div>

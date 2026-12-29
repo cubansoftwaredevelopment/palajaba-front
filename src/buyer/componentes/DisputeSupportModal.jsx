@@ -1,3 +1,5 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useId, useState } from 'react'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import { buyerDeliveryModal, buyerDeliveryModalBody, buyerDeliveryModalFooter, buyerDeliveryModalHeader, buyerDeliveryOverlay } from './buyerStyles.js'
@@ -15,6 +17,7 @@ export default function DisputeSupportModal({ open, onClose, onSubmit, whatsappU
   const [text, setText] = useState('')
   const [images, setImages] = useState([])
   const [submitting, setSubmitting] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
   const { showError, toastNode } = useFormErrorToast({ aboveNav: true, layerClassName: '!z-[260]' })
   const [ready, setReady] = useState(false)
   const sheetProps = useSwipeDownSheet(() => {
@@ -152,12 +155,13 @@ export default function DisputeSupportModal({ open, onClose, onSubmit, whatsappU
                 ))}
               </div>
               <label className="mt-3 inline-flex min-h-10 cursor-pointer items-center rounded-xl border border-brand-green/20 px-3 text-sm font-bold text-brand-green">
-                Adjuntar imagen
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={addImages} />
+                {pendingAction ? <ButtonSpinner /> : null}Adjuntar imagen
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={Boolean(pendingAction)} onChange={(event) => runPending('images', () => addImages(event))} />
               </label>
             </div>
             <div className={buyerDeliveryModalFooter}>
-              <button type="submit" disabled={submitting} className="min-h-11 rounded-xl bg-brand-green px-3 font-bold text-white disabled:opacity-60">
+              <button aria-busy={submitting || undefined} type="submit" disabled={submitting} className="min-h-11 rounded-xl bg-brand-green px-3 font-bold text-white disabled:opacity-60">
+                {submitting ? <ButtonSpinner /> : null}
                 {submitting ? 'Guardando…' : 'Guardar motivo'}
               </button>
               <button type="button" disabled={submitting} className="min-h-11 rounded-xl border border-brand-green/20 px-3 font-bold text-brand-green disabled:opacity-60" onClick={close}>

@@ -36,6 +36,9 @@ export default function RegisterPayment() {
   const [loading, setLoading] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('cup')
   const [retryCount, setRetryCount] = useState(0)
+  const [retryLabel, setRetryLabel] = useState('')
+  const retryingInvoice = loading && Boolean(retryLabel)
+  const completing = loading && !retryLabel
   const [transferId, setTransferId] = useState('')
   const creationRef = useRef(null)
   const checkoutPurchaseId = checkout?.purchase_id
@@ -90,6 +93,7 @@ export default function RegisterPayment() {
   }, [checkoutPurchaseId, checkoutStatus, paymentMethod])
 
   async function completePayment() {
+    setRetryLabel('')
     if (paymentMethod === 'qvapay' && !isSubscriptionCheckoutPaid(checkout)) return
     if (paymentMethod === 'cup' && !transferId.trim()) {
       showError('Escribe el ID de la transferencia para continuar.')
@@ -116,7 +120,8 @@ export default function RegisterPayment() {
     }
   }
 
-  function retryInvoice() {
+  function retryInvoice(label) {
+    setRetryLabel(label)
     creationRef.current = null
     setCheckout(null)
     setLoading(true)
@@ -156,7 +161,7 @@ export default function RegisterPayment() {
               { id: 'cup', title: 'Transferencia en CUP', detail: 'Usar el proceso actual de transferencia y confirmación.' },
               { id: 'qvapay', title: 'Pagar por QvaPay', detail: 'Factura digital y activación automática al confirmar el pago.' },
             ].map((method) => (
-              <button key={method.id} type="button" role="radio" aria-checked={paymentMethod === method.id} onClick={() => setPaymentMethod(method.id)} className={`rounded-2xl border p-4 text-left transition ${paymentMethod === method.id ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/20' : 'border-brand-green/15 bg-brand-white hover:border-brand-green/35'}`}>
+              <button key={method.id} type="button" role="radio" aria-checked={paymentMethod === method.id} onClick={() => { setRetryLabel(''); setPaymentMethod(method.id) }} className={`rounded-2xl border p-4 text-left transition ${paymentMethod === method.id ? 'border-brand-green bg-brand-green/5 ring-2 ring-brand-green/20' : 'border-brand-green/15 bg-brand-white hover:border-brand-green/35'}`}>
                 <span className="block font-semibold text-brand-green">{method.title}</span>
                 <span className="mt-1 block text-xs leading-relaxed text-brand-carmelita/80">{method.detail}</span>
               </button>
@@ -176,7 +181,7 @@ export default function RegisterPayment() {
                 <p className="text-sm leading-relaxed text-brand-carmelita/85">Transfiere el importe indicado y escribe el identificador de la transferencia para que podamos revisarla.</p>
                 <label htmlFor="registration-transfer-id" className="text-sm font-semibold text-brand-green">ID de la transferencia</label>
                 <input id="registration-transfer-id" type="text" value={transferId} onChange={(event) => setTransferId(event.target.value)} className="w-full rounded-xl border border-brand-green/20 bg-brand-white px-3 py-3 text-sm text-brand-green outline-none focus:border-brand-green" placeholder="Ej. 1234567890" autoComplete="off" />
-                <Button type="button" disabled={loading} onClick={completePayment}>{loading ? 'Completando…' : 'Confirmar pago y crear tienda'}</Button>
+                <Button loading={loading} type="button" disabled={loading} onClick={completePayment}>{loading ? 'Completando…' : 'Confirmar pago y crear tienda'}</Button>
               </AuthCard>
             </div>
           ) : (
@@ -188,12 +193,15 @@ export default function RegisterPayment() {
               {checkout ? <p className={`text-center text-sm ${isSubscriptionCheckoutPaid(checkout) ? 'font-semibold text-brand-green' : 'text-brand-carmelita/80'}`} role="status">{subscriptionCheckoutStatusMessage(checkout)}</p> : null}
               <div className="flex w-full flex-row gap-3">
                 {checkout && isSubscriptionCheckoutClosed(checkout) && !isSubscriptionCheckoutPaid(checkout) ? (
-                  <Button type="button" className="min-w-0 flex-1 px-2 text-xs sm:text-sm" onClick={retryInvoice}>Solicitar otra factura</Button>
+                  <Button type="button" className="min-w-0 flex-1 px-2 text-xs sm:text-sm" disabled={loading} onClick={() => retryInvoice('Solicitar otra factura')}>Solicitar otra factura</Button>
                 ) : null}
                 {!checkout?.purchase_id && !loading && invoiceFailed ? (
-                  <Button type="button" className="min-w-0 flex-1 px-2 text-xs sm:text-sm" onClick={retryInvoice}>Reintentar</Button>
+                  <Button type="button" className="min-w-0 flex-1 px-2 text-xs sm:text-sm" onClick={() => retryInvoice('Reintentar')}>Reintentar</Button>
                 ) : null}
-                <Button type="button" className="min-w-0 flex-1 px-2 text-xs sm:text-sm" disabled={!isSubscriptionCheckoutPaid(checkout) || loading} onClick={completePayment}>{loading ? 'Completando…' : 'Confirmar pago y crear tienda'}</Button>
+                {retryingInvoice ? (
+                  <Button type="button" className="min-w-0 flex-1 px-2 text-xs sm:text-sm" loading>{retryLabel}</Button>
+                ) : null}
+                <Button loading={completing} type="button" className="min-w-0 flex-1 px-2 text-xs sm:text-sm" disabled={!isSubscriptionCheckoutPaid(checkout) || loading} onClick={completePayment}>{completing ? 'Completando…' : 'Confirmar pago y crear tienda'}</Button>
               </div>
             </AuthCard>
           )}

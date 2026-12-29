@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import { EXCHANGE_RATES_ATTRIBUTION } from '../../shared/utils/currencies.js'
 import { getCupPerUnit, loadExchangeRates } from '../../shared/utils/exchangeRates.js'
@@ -216,7 +217,8 @@ export default function CatalogExchangeRatesModal({ profile, onClose: requestClo
           })}
           <p className={sellerHint}>{EXCHANGE_RATES_ATTRIBUTION}</p>
           {error ? <p className={sellerAlertError}>{error}</p> : null}
-          <button type="button" onClick={save} disabled={saving} className={sellerBtnPrimary}>
+          <button aria-busy={saving || undefined} type="button" onClick={save} disabled={saving} className={sellerBtnPrimary}>
+            {saving ? <ButtonSpinner /> : null}
             {saving ? 'Guardando…' : 'Guardar tasas'}
           </button>
         </div>

@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { startCustomerEmailOtp, startCustomerPhoneOtp, confirmCustomerContactOtp, updateCustomerIdentityCard, uploadCustomerPhoto, dismissCustomerQvaPayPrompt, deleteCustomerAccount } from '../api.js'
@@ -59,6 +60,8 @@ export default function CustomerProfilePage() {
   const [contactChallenge, setContactChallenge] = useState(null)
   const [contactCode, setContactCode] = useState('')
   const [contactLoading, setContactLoading] = useState(false)
+  const [contactAction, setContactAction] = useState('')
+  const contactBusy = (action) => contactLoading && contactAction === action
   const [profileMessage, setProfileMessage] = useState('')
   const [profileError, setProfileError] = useState('')
   const [photoUploading, setPhotoUploading] = useState(false)
@@ -144,7 +147,8 @@ export default function CustomerProfilePage() {
     }
   }
 
-  async function startContactChange(kind) {
+  async function startContactChange(kind, action = kind) {
+    setContactAction(action)
     setContactLoading(true)
     setProfileError('')
     setProfileMessage('')
@@ -169,6 +173,7 @@ export default function CustomerProfilePage() {
   }
 
   async function confirmContactChange(event) {
+    setContactAction('confirm')
     event.preventDefault()
     setContactLoading(true)
     setProfileError('')
@@ -186,6 +191,7 @@ export default function CustomerProfilePage() {
   }
 
   async function saveIdentityCard(event) {
+    setContactAction('identity')
     event.preventDefault()
     setContactLoading(true)
     setProfileError('')
@@ -247,10 +253,12 @@ export default function CustomerProfilePage() {
                   </span>
                 )}
                 <span className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-white bg-brand-green text-white shadow-md transition group-hover:bg-brand-carmelita">
+                  {photoUploading ? <ButtonSpinner spaced={false} /> : (
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <path d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
                     <circle cx="12" cy="13" r="3" />
                   </svg>
+                  )}
                 </span>
                 <input type="file" accept="image/*" className="sr-only" disabled={photoUploading} onChange={uploadPhoto} />
               </label>
@@ -287,8 +295,8 @@ export default function CustomerProfilePage() {
             Correo electrónico
             <input type="email" required maxLength={254} value={contactDraft.email} onChange={(event) => setContactDraft((current) => ({ ...current, email: event.target.value }))} className="mt-1 min-h-11 w-full rounded-xl border border-brand-green/15 bg-white px-3 py-2" />
           </label>
-          <button type="submit" disabled={contactLoading || contactDraft.email.trim().toLowerCase() === profile.email} className="min-h-11 rounded-xl bg-brand-green px-4 font-bold text-white disabled:opacity-50">
-            Verificar correo
+          <button type="submit" aria-busy={contactBusy('email') || undefined} disabled={contactLoading || contactDraft.email.trim().toLowerCase() === profile.email} className="min-h-11 rounded-xl bg-brand-green px-4 font-bold text-white disabled:opacity-50">
+            {contactBusy('email') ? <ButtonSpinner /> : null}Verificar correo
           </button>
         </form>
         {contactChallenge?.kind === 'email' ? (
@@ -297,8 +305,8 @@ export default function CustomerProfilePage() {
               Código enviado al nuevo correo
               <input required minLength={4} maxLength={8} inputMode="numeric" value={contactCode} onChange={(event) => setContactCode(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-brand-green/15 px-3 py-2" />
             </label>
-            <button disabled={contactLoading} className="min-h-11 rounded-xl bg-brand-carmelita px-4 font-bold text-white disabled:opacity-50">Confirmar</button>
-            <button type="button" onClick={() => void startContactChange('email')} className="min-h-11 rounded-xl border border-brand-green/20 px-4 text-sm font-semibold">Reenviar</button>
+            <button type="submit" disabled={contactLoading} aria-busy={contactBusy('confirm') || undefined} className="min-h-11 rounded-xl bg-brand-carmelita px-4 font-bold text-white disabled:opacity-50">{contactBusy('confirm') ? <ButtonSpinner /> : null}Confirmar</button>
+            <button type="button" onClick={() => void startContactChange('email', 'resend')} disabled={contactLoading} aria-busy={contactBusy('resend') || undefined} className="min-h-11 rounded-xl border border-brand-green/20 px-4 text-sm font-semibold disabled:opacity-50">{contactBusy('resend') ? <ButtonSpinner /> : null}Reenviar</button>
           </form>
         ) : null}
         <form onSubmit={(event) => { event.preventDefault(); void startContactChange('phone') }} className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -306,8 +314,8 @@ export default function CustomerProfilePage() {
             Teléfono
             <input type="tel" required value={contactDraft.phone} onChange={(event) => setContactDraft((current) => ({ ...current, phone: event.target.value }))} className="mt-1 min-h-11 w-full rounded-xl border border-brand-green/15 bg-white px-3 py-2" />
           </label>
-          <button type="submit" disabled={contactLoading || normalizedPhoneDigits(contactDraft.phone) === normalizedPhoneDigits(profile.phone)} className="min-h-11 rounded-xl bg-brand-green px-4 font-bold text-white disabled:opacity-50">
-            Verificar teléfono
+          <button type="submit" aria-busy={contactBusy('phone') || undefined} disabled={contactLoading || normalizedPhoneDigits(contactDraft.phone) === normalizedPhoneDigits(profile.phone)} className="min-h-11 rounded-xl bg-brand-green px-4 font-bold text-white disabled:opacity-50">
+            {contactBusy('phone') ? <ButtonSpinner /> : null}Verificar teléfono
           </button>
         </form>
         {contactChallenge?.kind === 'phone' ? (
@@ -316,8 +324,8 @@ export default function CustomerProfilePage() {
               Código enviado al nuevo teléfono
               <input required minLength={4} maxLength={8} inputMode="numeric" value={contactCode} onChange={(event) => setContactCode(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-brand-green/15 px-3 py-2" />
             </label>
-            <button disabled={contactLoading} className="min-h-11 rounded-xl bg-brand-carmelita px-4 font-bold text-white disabled:opacity-50">Confirmar</button>
-            <button type="button" onClick={() => void startContactChange('phone')} className="min-h-11 rounded-xl border border-brand-green/20 px-4 text-sm font-semibold">Reenviar</button>
+            <button type="submit" disabled={contactLoading} aria-busy={contactBusy('confirm') || undefined} className="min-h-11 rounded-xl bg-brand-carmelita px-4 font-bold text-white disabled:opacity-50">{contactBusy('confirm') ? <ButtonSpinner /> : null}Confirmar</button>
+            <button type="button" onClick={() => void startContactChange('phone', 'resend')} disabled={contactLoading} aria-busy={contactBusy('resend') || undefined} className="min-h-11 rounded-xl border border-brand-green/20 px-4 text-sm font-semibold disabled:opacity-50">{contactBusy('resend') ? <ButtonSpinner /> : null}Reenviar</button>
           </form>
         ) : null}
       </section>
@@ -329,8 +337,8 @@ export default function CustomerProfilePage() {
             Número de carnet
             <input required maxLength={64} value={contactDraft.identity_card} onChange={(event) => setContactDraft((current) => ({ ...current, identity_card: event.target.value }))} className="mt-1 min-h-11 w-full rounded-xl border border-brand-green/15 bg-white px-3 py-2" />
           </label>
-          <button disabled={contactLoading || contactDraft.identity_card.trim() === profile.identity_card} className="min-h-11 rounded-xl bg-brand-green px-4 font-bold text-white disabled:opacity-50">
-            Guardar carnet
+          <button type="submit" aria-busy={contactBusy('identity') || undefined} disabled={contactLoading || contactDraft.identity_card.trim() === profile.identity_card} className="min-h-11 rounded-xl bg-brand-green px-4 font-bold text-white disabled:opacity-50">
+            {contactBusy('identity') ? <ButtonSpinner /> : null}Guardar carnet
           </button>
         </form>
       </section>

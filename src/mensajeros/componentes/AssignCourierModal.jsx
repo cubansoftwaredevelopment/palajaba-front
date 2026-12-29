@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import SellerFilterDropdown from '../../seller/componentes/SellerFilterDropdown.jsx'
 import SellerModalPortal from '../../seller/componentes/SellerModalPortal.jsx'
@@ -210,7 +211,7 @@ export default function AssignCourierModal({ orders, onClose: requestClose, onDo
             </div>
             <div className={`${sellerModalFooter} flex gap-2`}>
               <button type="button" className={sellerBtnSecondary} onClick={() => setStep('list')}>Volver</button>
-              <button className={sellerBtnPrimary} type="submit" disabled={saving || !messengerId}>{saving ? 'Asignando…' : 'Confirmar'}</button>
+              <button className={sellerBtnPrimary} aria-busy={saving || undefined} type="submit" disabled={saving || !messengerId}>{saving ? <ButtonSpinner /> : null}{saving ? 'Asignando…' : 'Confirmar'}</button>
             </div>
           </form>
         )}

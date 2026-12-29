@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import { CATALOG_CATEGORY_SUGGESTIONS } from '../utils/catalog.js'
 import {
@@ -116,7 +117,8 @@ export default function CreateCatalogCategoryModal({ initialName = '', onClose: 
               <button type="button" onClick={onClose} disabled={loading} className={sellerBtnSecondary}>
                 Cancelar
               </button>
-              <button type="submit" disabled={loading} className={sellerBtnPrimary}>
+              <button aria-busy={loading || undefined} type="submit" disabled={loading} className={sellerBtnPrimary}>
+                {loading ? <ButtonSpinner /> : null}
                 {loading ? 'Creando…' : 'Crear categoría'}
               </button>
             </div>

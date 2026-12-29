@@ -1,3 +1,5 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
+import useBriefLoading from '../../shared/utils/useBriefLoading.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -145,6 +147,7 @@ export default function SellerRichTextEditor({ content, onChange, uploadImage, p
   const linkInputRef = useRef(null)
   const [linkDraft, setLinkDraft] = useState('')
   const [uploading, setUploading] = useState('')
+  const [applyingLink, runBriefly] = useBriefLoading()
   const { showError, toastNode } = useFormErrorToast()
   const [menu, setMenu] = useState('')
   const extensions = useMemo(() => createEditorExtensions(), [])
@@ -238,22 +241,29 @@ export default function SellerRichTextEditor({ content, onChange, uploadImage, p
   }, [menu])
 
   function applyLink(raw) {
-    if (!editor) return
+    if (!editor || applyingLink) return
     const href = normalizeStoreLink(raw)
     if (!href) {
       showError('Escribe un enlace http, https o una ruta que empiece por /.')
       return
     }
     showError('')
-    if (editor.isActive('image')) {
-      editor.chain().focus().updateAttributes('image', { href }).run()
-    } else {
-      let chain = editor.chain().focus()
-      const range = linkSelection.current
-      if (range) chain = chain.setTextSelection(range)
-      chain.extendMarkRange('link').setLink({ href }).run()
-    }
-    setMenu('')
+    const selection = editor.state.selection
+    const isImage = editor.isActive('image')
+    const range = linkSelection.current
+    runBriefly('link', () => {
+      if (editor.isDestroyed) return
+      if (isImage) {
+        editor.chain().focus().command(({ tr }) => {
+          tr.setSelection(selection)
+          return true
+        }).updateAttributes('image', { href }).run()
+      } else {
+        const chain = editor.chain().focus().setTextSelection(range || { from: selection.from, to: selection.to })
+        chain.extendMarkRange('link').setLink({ href }).run()
+      }
+      setMenu('')
+    })
   }
 
   function clearLink() {
@@ -482,8 +492,8 @@ export default function SellerRichTextEditor({ content, onChange, uploadImage, p
             placeholder="https:// o /ruta"
             className="h-8 min-w-0 flex-1 basis-36 rounded-lg border border-brand-green/15 bg-white px-2 text-xs text-brand-green outline-none focus:border-brand-green/40"
           />
-          <button type="submit" className="h-8 shrink-0 rounded-lg bg-brand-green px-3 text-xs font-semibold text-white">Aplicar</button>
-          <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={clearLink} className="h-8 shrink-0 rounded-lg px-2 text-xs font-semibold hover:bg-brand-white">Quitar</button>
+          <button type="submit" disabled={Boolean(applyingLink)} aria-busy={Boolean(applyingLink) || undefined} onMouseDown={(event) => event.preventDefault()} className="inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-green px-3 text-xs font-semibold text-white disabled:opacity-60">{applyingLink ? <ButtonSpinner spaced={false} /> : null}Aplicar</button>
+          <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={clearLink} disabled={Boolean(applyingLink)} className="h-8 shrink-0 rounded-lg px-2 text-xs font-semibold hover:bg-brand-white disabled:opacity-60">Quitar</button>
         </form>
       ) : null}
       </div>

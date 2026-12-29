@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { fetchSellerQvaPayAccount, saveSellerQvaPayAccount, deleteSellerQvaPayAccount } from '../../auth/api.js'
@@ -14,6 +15,8 @@ export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
   const [verificationUnavailable, setVerificationUnavailable] = useState(false)
   const [loading, setLoading] = useState(!cached)
   const [saving, setSaving] = useState(false)
+  const [savingAction, setSavingAction] = useState('')
+  const busyWith = (action) => saving && savingAction === action
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
@@ -41,6 +44,7 @@ export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
 
   async function save(event, skipVerification = false) {
     event?.preventDefault()
+    setSavingAction(skipVerification ? 'skip' : 'save')
     setSaving(true); setError(''); setMessage('')
     setVerificationUnavailable(false)
     try {
@@ -70,6 +74,7 @@ export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
   }
 
   async function remove() {
+    setSavingAction('remove')
     setSaving(true); setError(''); setMessage('')
     try {
       const result = await deleteSellerQvaPayAccount(getSellerToken())
@@ -95,16 +100,16 @@ export default function SellerQvaPaySettings({ onUpdated, readOnly = false }) {
         {verificationUnavailable ? (
           <div className="rounded-xl border border-brand-green/15 bg-brand-green/5 p-3">
             <p className="text-sm leading-relaxed text-brand-carmelita">La verificación de QvaPay no está disponible ahora. Puedes guardar el usuario de todas formas; el problema está de nuestro lado.</p>
-            <button type="button" onClick={() => { void save(null, true) }} disabled={readOnly || saving || !username.trim()} className={`${sellerBtnPrimary} mt-3 min-h-11 w-full`}>
-              Guardar de todas formas
+            <button type="button" aria-busy={busyWith('skip') || undefined} onClick={() => { void save(null, true) }} disabled={readOnly || saving || !username.trim()} className={`${sellerBtnPrimary} mt-3 min-h-11 w-full`}>
+              {busyWith('skip') ? <ButtonSpinner /> : null}Guardar de todas formas
             </button>
           </div>
         ) : null}
         <div className="grid grid-cols-2 gap-2">
-          <button type="submit" disabled={readOnly || loading || saving || !username.trim() || (verified && username.trim().toLowerCase() === savedUsername.toLowerCase())} className={`${sellerBtnPrimary} min-h-12 min-w-0 px-2 text-xs leading-tight sm:text-sm ${savedUsername ? '!w-auto' : 'col-span-2'}`}>
-            {saving ? 'Verificando…' : savedUsername && username.trim().toLowerCase() === savedUsername.toLowerCase() && !verified ? 'Reintentar verificación' : savedUsername ? 'Actualizar usuario' : 'Verificar y guardar'}
+          <button type="submit" aria-busy={busyWith('save') || undefined} disabled={readOnly || loading || saving || !username.trim() || (verified && username.trim().toLowerCase() === savedUsername.toLowerCase())} className={`${sellerBtnPrimary} min-h-12 min-w-0 px-2 text-xs leading-tight sm:text-sm ${savedUsername ? '!w-auto' : 'col-span-2'}`}>
+            {busyWith('save') ? <ButtonSpinner /> : null}{busyWith('save') ? 'Verificando…' : savedUsername && username.trim().toLowerCase() === savedUsername.toLowerCase() && !verified ? 'Reintentar verificación' : savedUsername ? 'Actualizar usuario' : 'Verificar y guardar'}
           </button>
-          {savedUsername ? <button type="button" onClick={remove} disabled={readOnly || saving} className={`${sellerBtnDanger} min-h-12 min-w-0 !w-auto px-2 text-xs leading-tight sm:text-sm`}>Eliminar cuenta</button> : null}
+          {savedUsername ? <button type="button" aria-busy={busyWith('remove') || undefined} onClick={remove} disabled={readOnly || saving} className={`${sellerBtnDanger} min-h-12 min-w-0 !w-auto px-2 text-xs leading-tight sm:text-sm`}>{busyWith('remove') ? <ButtonSpinner /> : null}Eliminar cuenta</button> : null}
         </div>
       </form>
     </SellerSection>

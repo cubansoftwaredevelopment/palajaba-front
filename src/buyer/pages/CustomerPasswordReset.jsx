@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthCard from '../../auth/componentes/AuthCard.jsx'
@@ -36,6 +37,7 @@ export default function CustomerPasswordReset() {
   const [message, setMessage] = useState('')
   const { showError, toastNode } = useFormErrorToast()
   const [loading, setLoading] = useState(false)
+  const [resending, setResending] = useState(false)
 
   async function start(event) {
     event.preventDefault()
@@ -82,6 +84,7 @@ export default function CustomerPasswordReset() {
   async function resend() {
     if (!challenge?.challenge_id || loading) return
     showError('')
+    setResending(true)
     setLoading(true)
     try {
       const result = await resendCustomerPasswordReset(challenge.challenge_id)
@@ -95,7 +98,7 @@ export default function CustomerPasswordReset() {
       }
     } catch (cause) {
       showError(getUserFacingMessage(cause, 'No pudimos reenviar el código. Inténtalo de nuevo.'))
-    } finally { setLoading(false) }
+    } finally { setResending(false); setLoading(false) }
   }
 
   async function savePassword(event) {
@@ -135,7 +138,7 @@ export default function CustomerPasswordReset() {
 
           {step === 'phone' ? <form onSubmit={start} className="flex flex-col gap-4" noValidate>
             <PhoneField id="customer-reset-phone" value={phone} onChange={setPhone} />
-            <Button type="submit" disabled={loading}>{loading ? 'Enviando código…' : 'Enviar código'}</Button>
+            <Button type="submit" loading={loading && !resending} disabled={loading}>{loading ? 'Enviando código…' : 'Enviar código'}</Button>
           </form> : null}
 
           {step === 'code' ? <form onSubmit={verify} className="flex flex-col gap-4" noValidate>
@@ -144,15 +147,15 @@ export default function CustomerPasswordReset() {
               <input id="customer-reset-code" type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} className={`${inputClass} tracking-[0.35em]`} placeholder="000000" required />
               <p className={hintClass}>Enviado al teléfono terminado en {challenge?.phone_hint?.slice(-2) || '••'}.</p>
             </div>
-            <button type="button" onClick={() => void resend()} disabled={loading} className="self-start text-sm font-semibold text-brand-green underline-offset-2 hover:underline disabled:opacity-60">{loading ? 'Enviando…' : 'Reenviar código'}</button>
-            <Button type="submit" disabled={loading}>{loading ? 'Verificando…' : 'Verificar código'}</Button>
+            <button type="button" onClick={() => void resend()} disabled={loading} aria-busy={resending || undefined} className="self-start text-sm font-semibold text-brand-green underline-offset-2 hover:underline disabled:opacity-60">{resending ? <ButtonSpinner /> : null}{resending ? 'Enviando…' : 'Reenviar código'}</button>
+            <Button type="submit" loading={loading && !resending} disabled={loading}>{loading && !resending ? 'Verificando…' : 'Verificar código'}</Button>
             <button type="button" onClick={() => { setStep('phone'); setChallenge(null); setCode(''); showError('') }} className="text-sm font-semibold text-brand-carmelita underline-offset-2 hover:underline">Cambiar teléfono</button>
           </form> : null}
 
           {step === 'password' ? <form onSubmit={savePassword} className="flex flex-col gap-4" noValidate>
             <PasswordField id="customer-reset-password" label="Nueva contraseña" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" />
             <PasswordField id="customer-reset-password-confirm" label="Confirmar contraseña" value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} autoComplete="new-password" />
-            <Button type="submit" disabled={loading}>{loading ? 'Guardando…' : 'Guardar contraseña'}</Button>
+            <Button type="submit" loading={loading && !resending} disabled={loading}>{loading ? 'Guardando…' : 'Guardar contraseña'}</Button>
           </form> : null}
         </AuthCard>
         <p className="mt-6 text-center text-sm text-brand-carmelita/90">¿La recuerdas? <Link to="/login" state={{ accountType: 'customer' }} className="font-semibold text-brand-green underline-offset-2 hover:underline">Inicia sesión</Link></p>

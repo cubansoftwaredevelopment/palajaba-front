@@ -417,7 +417,7 @@ export default function SubscriptionModal({ registration, mode, onClose: request
             Cancelar
           </AdminButton>
           <AdminButton
-            type="submit"
+            loading={loading} type="submit"
             disabled={
               loading ||
               keepSelectionInvalid ||

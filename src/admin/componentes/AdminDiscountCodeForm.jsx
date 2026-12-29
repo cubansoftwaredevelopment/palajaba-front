@@ -145,7 +145,7 @@ export default function AdminDiscountCodeForm({ initial, onSubmit, onClose: requ
           <AdminButton type="button" variant="secondary" onClick={onClose} disabled={loading}>
             Cancelar
           </AdminButton>
-          <AdminButton type="submit" disabled={loading}>
+          <AdminButton loading={loading} type="submit" disabled={loading}>
             {loading ? 'Guardando…' : submitLabel}
           </AdminButton>
         </div>

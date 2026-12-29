@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useState } from 'react'
 import BuyerModalPortal from './BuyerModalPortal.jsx'
 import { useDismissibleModal } from './useOrderModalPresence.js'
@@ -84,7 +85,7 @@ export default function BuyerCustomerLoginModal({ onClose, onLogin }) {
             </Link>
           </p>
           {error ? <p className={alertErrorClass} role="alert">{error}</p> : null}
-          <button type="submit" disabled={loading} className="min-h-12 rounded-xl bg-brand-green px-4 font-bold text-white disabled:opacity-60">{loading ? 'Entrando…' : 'Entrar y continuar'}</button>
+          <button aria-busy={loading || undefined} type="submit" disabled={loading} className="min-h-12 rounded-xl bg-brand-green px-4 font-bold text-white disabled:opacity-60">{loading ? <ButtonSpinner /> : null}{loading ? 'Entrando…' : 'Entrar y continuar'}</button>
         </form>
         <p className="mt-4 text-center text-sm text-brand-carmelita/80">¿Aún no tienes cuenta?{' '}
           <Link to="/cliente/registro" state={{ backTo: `${window.location.pathname}${window.location.search}${window.location.hash}` }} className="font-bold text-brand-green underline">Crear cuenta</Link>

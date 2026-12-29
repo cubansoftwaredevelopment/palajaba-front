@@ -1,3 +1,4 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import AdminButton from './AdminButton.jsx'
 import AdminModal from './AdminModal.jsx'
 import { useDismissibleModal } from '../../buyer/componentes/useOrderModalPresence.js'
@@ -5,6 +6,7 @@ import { adminSubtle } from './adminStyles.js'
 
 export default function LogoutConfirmModal({ onConfirm, onClose: requestClose }) {
   const { dismiss: onClose, motionClass } = useDismissibleModal(requestClose)
+  const [pendingAction, runPending] = usePendingAction()
   return (
     <AdminModal onClose={onClose} presenceClass={motionClass} centered>
       <div className="flex flex-col items-center text-center">
@@ -35,7 +37,7 @@ export default function LogoutConfirmModal({ onConfirm, onClose: requestClose })
           <AdminButton type="button" variant="secondary" onClick={onClose}>
             Cancelar
           </AdminButton>
-          <AdminButton type="button" variant="danger" onClick={onConfirm}>
+          <AdminButton type="button" variant="danger" loading={Boolean(pendingAction)} onClick={(event) => runPending('logout', () => onConfirm(event))}>
             Sí, salir
           </AdminButton>
         </div>

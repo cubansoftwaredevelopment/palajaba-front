@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -175,15 +176,16 @@ function BuyerOrderLocationMapView({ initialCoords, onChange, fill = false, heig
           )}
         </button>
         <button
+          aria-busy={locating || undefined}
           type="button"
           onClick={useCurrentLocation}
           disabled={locating}
           aria-label={locating ? 'Buscando ubicación' : 'Usar mi ubicación'}
           title={locating ? 'Buscando ubicación…' : 'Usar mi ubicación'}
           className={`${controlClass} ${layout.locate}`}
-        >
+        >{locating ? <ButtonSpinner spaced={false} /> : (<>
           <svg viewBox="0 0 24 24" className={`h-5 w-5 ${locating ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /><circle cx="12" cy="12" r="8" /></svg>
-        </button>
+        </>)}</button>
         {locateError ? <p role="alert" className={`absolute left-[3.75rem] right-[3.75rem] z-[1000] rounded-lg bg-white/95 px-3 py-2 text-xs text-red-700 shadow ${layout.bottom}`}>{locateError}</p> : null}
       </div>
       {!expanded ? <p className="mt-1 text-xs leading-relaxed text-brand-carmelita/90">Arrastra el pin o toca el mapa para mover el punto.</p> : null}

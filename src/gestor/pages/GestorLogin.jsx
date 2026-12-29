@@ -154,7 +154,7 @@ export default function GestorLogin() {
               <p className={hintClass}>Si es tu primer ingreso, déjala vacía.</p>
             </div>
 
-            <Button type="submit" disabled={loading} className="mt-1">
+            <Button loading={loading} type="submit" disabled={loading} className="mt-1">
               {loading ? 'Entrando…' : 'Entrar'}
             </Button>
             <Link

@@ -1,3 +1,5 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useRef, useState } from 'react'
 import EvidenceGallery from './EvidenceGallery.jsx'
 import AppLocationMap from '../../map/componentes/AppLocationMap.jsx'
@@ -42,6 +44,7 @@ function SlideToStart({ disabled, onStart }) {
   const draggingRef = useRef(false)
   const [offset, setOffset] = useState(0)
   const [dragging, setDragging] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
 
   function moveTo(event) {
     const rect = trackRef.current?.getBoundingClientRect()
@@ -58,7 +61,7 @@ function SlideToStart({ disabled, onStart }) {
     draggingRef.current = false
     setDragging(false)
     setOffset(0)
-    if (progress > 0.72 && !disabled) onStart()
+    if (progress > 0.72 && !disabled) runPending('start', onStart)
   }
 
   const fill = offset + 52
@@ -75,7 +78,8 @@ function SlideToStart({ disabled, onStart }) {
       </span>
       <button
         type="button"
-        disabled={disabled}
+        disabled={disabled || Boolean(pendingAction)}
+        aria-busy={Boolean(pendingAction) || undefined}
         className="absolute top-1 left-1 z-10 grid h-12 w-12 place-items-center rounded-full bg-brand-green text-brand-white touch-none disabled:opacity-50"
         style={{ transform: `translateX(${offset}px)`, transition: dragging ? 'none' : 'transform 0.25s ease' }}
         onPointerDown={(event) => {
@@ -88,7 +92,7 @@ function SlideToStart({ disabled, onStart }) {
         onPointerUp={end}
         onPointerCancel={() => { draggingRef.current = false; setDragging(false); setOffset(0) }}
       >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        {pendingAction ? <ButtonSpinner tone="light" spaced={false} /> : <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
       </button>
     </div>
   )
@@ -103,6 +107,7 @@ export default function MensajeroRouteView({ batch, vehicles, onBack, onStart, o
   const [orderId, setOrderId] = useState(openOrders[0]?.id || '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
   const { showError, toastNode } = useFormErrorToast()
   const points = mergeTrail(batch.points, pendingPoints)
   const pin = liveFix || points[points.length - 1] || null
@@ -193,18 +198,19 @@ export default function MensajeroRouteView({ batch, vehicles, onBack, onStart, o
           <div className="flex flex-wrap items-center gap-2">
             <EvidenceGallery images={previews} inline />
             <label className="grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-xl border border-dashed border-brand-green/30 text-brand-green" aria-label="Agregar fotos de la evidencia">
-              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+              {pendingAction ? <ButtonSpinner spaced={false} /> : <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 multiple
                 className="hidden"
-                onChange={addEvidencePhotos}
+                onChange={(event) => runPending('photos', () => addEvidencePhotos(event))}
+                disabled={Boolean(pendingAction)}
               />
             </label>
           </div>
           {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
-          <button className={sellerBtnPrimary} type="submit" disabled={busy || !orderId}>{busy ? 'Enviando…' : 'Enviar evidencia y cerrar pedido'}</button>
+          <button className={sellerBtnPrimary} aria-busy={busy || undefined} type="submit" disabled={busy || !orderId}>{busy ? <ButtonSpinner /> : null}{busy ? 'Enviando…' : 'Enviar evidencia y cerrar pedido'}</button>
         </form>
       ) : finished ? null : (
         <div className="mt-4">

@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useSellerPanel } from './sellerPanel.js'
@@ -607,10 +608,11 @@ export default function SellerManualOrderModal({ onClose: requestClose, onCreate
                 Cancelar
               </button>
               <button
-                type="submit"
+                aria-busy={submitting || undefined} type="submit"
                 className={sellerBtnPrimary}
                 disabled={submitting || lineItems.length === 0}
               >
+                {submitting ? <ButtonSpinner /> : null}
                 {submitting ? 'Guardando…' : 'Registrar pedido'}
               </button>
             </div>

@@ -1,3 +1,4 @@
+import ButtonSpinner from './ButtonSpinner.jsx'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet.jsx'
@@ -60,11 +61,13 @@ export default function AccountDeleteModal({
 
           <div className="mt-5 flex w-full flex-col gap-2">
             <button
+              aria-busy={loading || undefined}
               type="button"
               onClick={onConfirm}
               disabled={loading}
               className="min-h-10 w-full rounded-xl bg-red-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
             >
+              {loading ? <ButtonSpinner /> : null}
               {loading ? 'Eliminando…' : confirmLabel}
             </button>
             <button

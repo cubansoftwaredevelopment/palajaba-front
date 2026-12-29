@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useId, useRef, useState } from 'react'
 import PhoneField from '../../auth/componentes/PhoneField.jsx'
 import { getCustomerProfile } from '../../customer/utils/customerAuth.js'
@@ -88,6 +89,10 @@ export default function BuyerPickupCheckoutModal({
       phone_secondary: defaults.phone_secondary,
     }
   })
+  const [paymentChoice, setPaymentChoice] = useState('contact')
+  const [checkingQvaPay, setCheckingQvaPay] = useState(false)
+  const checkoutBusy = checkoutSubmitting || checkingQvaPay
+  const payingWith = (method) => checkoutBusy && paymentChoice === method
   const [agreements, setAgreements] = useState({ delivery_policy: false, terms: false, ready: false })
   const { showError, toastNode } = useFormErrorToast({ layerClassName: '!z-[260]' })
 
@@ -120,6 +125,7 @@ export default function BuyerPickupCheckoutModal({
 
   async function handleSubmit(event, paymentMethod = 'contact') {
     event.preventDefault()
+    if (checkoutBusy) return
 
     const validationError = validatePickupForm(form)
     if (validationError) {
@@ -135,11 +141,17 @@ export default function BuyerPickupCheckoutModal({
       return
     }
 
-    if (paymentMethod === 'qvapay' && !(await customerHasQvaPayUsername())) {
-      onQvaPayRequired?.()
-      return
+    setPaymentChoice(paymentMethod)
+    if (paymentMethod === 'qvapay') setCheckingQvaPay(true)
+    try {
+      if (paymentMethod === 'qvapay' && !(await customerHasQvaPayUsername())) {
+        onQvaPayRequired?.()
+        return
+      }
+      await onConfirm(pickupConfirmPayload(form, paymentMethod, agreements))
+    } finally {
+      setCheckingQvaPay(false)
     }
-    await onConfirm(pickupConfirmPayload(form, paymentMethod, agreements))
   }
 
   return (
@@ -213,16 +225,17 @@ export default function BuyerPickupCheckoutModal({
             />
             {shownCheckout.qvapayEnabled || shownCheckout.whatsappOrdersEnabled === false ? (
               <>
-                <button type="button" disabled={checkoutSubmitting} onClick={(event) => handleSubmit(event, 'qvapay')} className={buyerJabaPrimaryBtn}>
-                  {checkoutSubmitting ? 'Enviando solicitud…' : 'Pagar por QvaPay'}
+                <button type="button" disabled={checkoutBusy} aria-busy={payingWith('qvapay') || undefined} onClick={(event) => handleSubmit(event, 'qvapay')} className={buyerJabaPrimaryBtn}>
+                  {payingWith('qvapay') ? <ButtonSpinner spaced={false} /> : null}
+                  {payingWith('qvapay') ? 'Enviando solicitud…' : 'Pagar por QvaPay'}
                 </button>
                 <p className="text-center text-xs text-brand-carmelita/75">El dinero se libera después de que aceptes la evidencia o venza el plazo de 48 horas.</p>
               </>
             ) : null}
             {shownCheckout.whatsappOrdersEnabled === false ? null : (
-            <button type="submit" disabled={checkoutSubmitting} className={buyerJabaWhatsAppBtn}>
-              <WhatsAppIcon />
-              {checkoutSubmitting ? 'Enviando pedido…' : 'Enviar pedido'}
+            <button type="submit" disabled={checkoutBusy} aria-busy={payingWith('contact') || undefined} className={buyerJabaWhatsAppBtn}>
+              {payingWith('contact') ? <ButtonSpinner spaced={false} /> : <WhatsAppIcon />}
+              {payingWith('contact') ? 'Enviando pedido…' : 'Enviar pedido'}
             </button>
             )}
           </div>

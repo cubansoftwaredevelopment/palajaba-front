@@ -130,7 +130,7 @@ export default function GestorSetup() {
               <p className={hintClass}>Los clientes te escribirán a este número al pedir.</p>
             </div>
 
-            <Button type="submit" disabled={loading} className="mt-1">
+            <Button loading={loading} type="submit" disabled={loading} className="mt-1">
               {loading ? 'Guardando…' : 'Guardar y entrar'}
             </Button>
           </form>

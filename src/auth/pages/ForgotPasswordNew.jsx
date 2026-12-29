@@ -94,7 +94,7 @@ export default function ForgotPasswordNew() {
               </p>
             ) : null}
 
-            <Button type="submit" disabled={loading} className="mt-1">
+            <Button loading={loading} type="submit" disabled={loading} className="mt-1">
               {loading ? 'Guardando…' : 'Guardar contraseña'}
             </Button>
           </form>

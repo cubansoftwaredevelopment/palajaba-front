@@ -21,6 +21,7 @@ export default function ConfirmDialog({
           Cancelar
         </AdminButton>
         <AdminButton
+          loading={loading}
           type="button"
           variant={confirmVariant === 'secondary' ? 'danger' : confirmVariant}
           onClick={onConfirm}

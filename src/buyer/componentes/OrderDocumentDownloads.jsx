@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 const DOCUMENTS = [
   ['delivery_policy', 'Política de entrega aceptada'],
   ['terms', 'Términos y condiciones aceptada'],
@@ -36,14 +37,15 @@ export default function OrderDocumentDownloads({
         <div key={kind} className="flex items-center justify-between gap-3 rounded-xl border border-brand-green/10 px-3 py-2">
           <p className="text-sm font-semibold text-brand-green">{label}</p>
           <button
+            aria-busy={downloading === kind || undefined}
             type="button"
             aria-label={downloading === kind ? `Generando ${label}` : `Descargar ${label}`}
             disabled={downloading === kind}
             onClick={() => onDownload(kind)}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-brand-green transition-colors hover:bg-brand-green/10 disabled:opacity-40"
-          >
+          >{downloading === kind ? <ButtonSpinner spaced={false} /> : (<>
             <DownloadIcon />
-          </button>
+          </>)}</button>
         </div>
       ))}
     </div>

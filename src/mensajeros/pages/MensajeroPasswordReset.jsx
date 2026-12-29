@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import AuthCard from '../../auth/componentes/AuthCard.jsx'
@@ -34,6 +35,7 @@ export default function MensajeroPasswordReset() {
   const [message, setMessage] = useState('')
   const { showError, toastNode } = useFormErrorToast()
   const [loading, setLoading] = useState(false)
+  const [resending, setResending] = useState(false)
 
   async function start(event) {
     event.preventDefault()
@@ -84,6 +86,7 @@ export default function MensajeroPasswordReset() {
   async function resend() {
     if (!challenge?.challenge_id || loading) return
     showError('')
+    setResending(true)
     setLoading(true)
     try {
       const result = await resendMensajeroPasswordReset(challenge.challenge_id)
@@ -98,6 +101,7 @@ export default function MensajeroPasswordReset() {
     } catch (cause) {
       showError(getUserFacingMessage(cause, 'No pudimos reenviar el código. Inténtalo de nuevo.'))
     } finally {
+      setResending(false)
       setLoading(false)
     }
   }
@@ -140,7 +144,7 @@ export default function MensajeroPasswordReset() {
             {step === 'start' ? (
               <form onSubmit={start} className="flex flex-col gap-4" noValidate>
                 <p className="text-sm text-brand-carmelita">Alias: {username}</p>
-                <Button type="submit" disabled={loading}>{loading ? 'Enviando código…' : 'Enviar código'}</Button>
+                <Button type="submit" loading={loading && !resending} disabled={loading}>{loading ? 'Enviando código…' : 'Enviar código'}</Button>
               </form>
             ) : null}
 
@@ -163,10 +167,10 @@ export default function MensajeroPasswordReset() {
                   />
                   <p className={hintClass}>Enviado al teléfono terminado en {challenge?.phone_hint?.slice(-2) || '••'}.</p>
                 </div>
-                <button type="button" onClick={() => void resend()} disabled={loading} className="self-start text-sm font-semibold text-brand-green underline-offset-2 hover:underline disabled:opacity-60">
-                  {loading ? 'Enviando…' : 'Reenviar código'}
+                <button type="button" onClick={() => void resend()} disabled={loading} aria-busy={resending || undefined} className="self-start text-sm font-semibold text-brand-green underline-offset-2 hover:underline disabled:opacity-60">
+                  {resending ? <ButtonSpinner /> : null}{resending ? 'Enviando…' : 'Reenviar código'}
                 </button>
-                <Button type="submit" disabled={loading}>{loading ? 'Verificando…' : 'Verificar código'}</Button>
+                <Button type="submit" loading={loading && !resending} disabled={loading}>{loading && !resending ? 'Verificando…' : 'Verificar código'}</Button>
               </form>
             ) : null}
 
@@ -174,7 +178,7 @@ export default function MensajeroPasswordReset() {
               <form onSubmit={savePassword} className="flex flex-col gap-4" noValidate>
                 <PasswordField id="mensajero-reset-password" label="Nueva contraseña" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" />
                 <PasswordField id="mensajero-reset-password-confirm" label="Confirmar contraseña" value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} autoComplete="new-password" />
-                <Button type="submit" disabled={loading}>{loading ? 'Guardando…' : 'Guardar contraseña'}</Button>
+                <Button type="submit" loading={loading && !resending} disabled={loading}>{loading ? 'Guardando…' : 'Guardar contraseña'}</Button>
               </form>
             ) : null}
           </AuthCard>

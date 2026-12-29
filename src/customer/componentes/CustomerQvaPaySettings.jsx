@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { deleteCustomerQvaPayAccount, fetchCustomerProfile, fetchCustomerQvaPayAccount, saveCustomerQvaPayAccount } from '../api.js'
@@ -13,6 +14,8 @@ export default function CustomerQvaPaySettings({ onUpdated }) {
   const [verificationUnavailable, setVerificationUnavailable] = useState(false)
   const [loading, setLoading] = useState(!cached)
   const [saving, setSaving] = useState(false)
+  const [savingAction, setSavingAction] = useState('')
+  const busyWith = (action) => saving && savingAction === action
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
@@ -41,6 +44,7 @@ export default function CustomerQvaPaySettings({ onUpdated }) {
 
   async function save(event, skipVerification = false) {
     event?.preventDefault()
+    setSavingAction(skipVerification ? 'skip' : 'save')
     setSaving(true); setError(''); setMessage('')
     setVerificationUnavailable(false)
     try {
@@ -64,6 +68,7 @@ export default function CustomerQvaPaySettings({ onUpdated }) {
   }
 
   async function remove() {
+    setSavingAction('remove')
     setSaving(true); setError(''); setMessage('')
     try {
       await deleteCustomerQvaPayAccount(getCustomerToken())
@@ -90,16 +95,16 @@ export default function CustomerQvaPaySettings({ onUpdated }) {
         {verificationUnavailable ? (
           <div className="rounded-xl border border-brand-green/15 bg-brand-green/5 p-3">
             <p className="text-sm leading-relaxed text-brand-carmelita">La verificación de QvaPay no está disponible ahora. Puedes guardar el usuario de todas formas; el problema está de nuestro lado.</p>
-            <button type="button" onClick={() => { void save(null, true) }} disabled={saving || !username.trim()} className="mt-3 min-h-11 w-full rounded-xl bg-brand-green font-bold text-white disabled:opacity-50">
-              Guardar de todas formas
+            <button type="button" aria-busy={busyWith('skip') || undefined} onClick={() => { void save(null, true) }} disabled={saving || !username.trim()} className="mt-3 min-h-11 w-full rounded-xl bg-brand-green font-bold text-white disabled:opacity-50">
+              {busyWith('skip') ? <ButtonSpinner /> : null}Guardar de todas formas
             </button>
           </div>
         ) : null}
         <div className="grid grid-cols-2 gap-2">
-          <button type="submit" disabled={loading || saving || !username.trim() || (verified && sameSaved)} className={`min-h-11 rounded-xl bg-brand-green px-3 text-sm font-bold text-white disabled:opacity-50 ${savedUsername ? '' : 'col-span-2'}`}>
-            {saving ? 'Verificando…' : savedUsername && sameSaved && !verified ? 'Reintentar verificación' : savedUsername ? 'Actualizar usuario' : 'Verificar y guardar'}
+          <button type="submit" aria-busy={busyWith('save') || undefined} disabled={loading || saving || !username.trim() || (verified && sameSaved)} className={`min-h-11 rounded-xl bg-brand-green px-3 text-sm font-bold text-white disabled:opacity-50 ${savedUsername ? '' : 'col-span-2'}`}>
+            {busyWith('save') ? <ButtonSpinner /> : null}{busyWith('save') ? 'Verificando…' : savedUsername && sameSaved && !verified ? 'Reintentar verificación' : savedUsername ? 'Actualizar usuario' : 'Verificar y guardar'}
           </button>
-          {savedUsername ? <button type="button" onClick={remove} disabled={saving} className="min-h-11 rounded-xl border border-red-200 px-3 text-sm font-bold text-red-700 disabled:opacity-50">Eliminar cuenta</button> : null}
+          {savedUsername ? <button type="button" aria-busy={busyWith('remove') || undefined} onClick={remove} disabled={saving} className="min-h-11 rounded-xl border border-red-200 px-3 text-sm font-bold text-red-700 disabled:opacity-50">{busyWith('remove') ? <ButtonSpinner /> : null}Eliminar cuenta</button> : null}
         </div>
       </form>
     </section>

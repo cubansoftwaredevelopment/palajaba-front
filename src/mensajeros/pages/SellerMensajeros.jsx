@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSellerPanel } from '../../seller/componentes/sellerPanel.js'
@@ -135,7 +136,7 @@ function CreateMensajeroModal({ messenger = null, onClose: requestClose, onCreat
           </div>
           <div className={`${sellerModalFooter} grid grid-cols-2 gap-2`}>
             <button type="button" onClick={onClose} disabled={saving} className={sellerBtnSecondary}>Cancelar</button>
-            <button type="submit" disabled={saving} className={sellerBtnPrimary}>{saving ? 'Guardando…' : editing ? 'Guardar' : 'Crear mensajero'}</button>
+            <button aria-busy={saving || undefined} type="submit" disabled={saving} className={sellerBtnPrimary}>{saving ? <ButtonSpinner /> : null}{saving ? 'Guardando…' : editing ? 'Guardar' : 'Crear mensajero'}</button>
           </div>
         </form>
       </SellerMotionSheet>
@@ -321,6 +322,7 @@ export default function SellerMensajeros() {
           title={`¿Eliminar a ${toDelete.first_name} ${toDelete.last_name}?`}
           description={toDelete.open_assignments ? 'Se le avisa y su acceso deja de servir, aunque tenga una ruta abierta. Los pedidos que no cerró se pueden volver a asignar.' : 'Se le avisa y su acceso deja de servir. Los pedidos ya cerrados se conservan.'}
           confirmLabel={deleting ? 'Eliminando…' : 'Sí, eliminar'}
+          loading={deleting}
           confirmVariant="tertiary"
           onClose={() => { if (!deleting) setToDelete(null) }}
           onConfirm={confirmDelete}

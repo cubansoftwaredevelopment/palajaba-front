@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import QRCode from 'qrcode'
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
@@ -17,19 +18,20 @@ import {
   sellerModalTitle,
 } from '../../seller/componentes/sellerStyles.js'
 
-function ShareOption({ icon, label, hint, onClick, iconWrapClassName, disabled = false }) {
+function ShareOption({ icon, label, hint, onClick, iconWrapClassName, disabled = false, loading = false }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={`flex w-full items-center gap-3 rounded-2xl border border-brand-green/12 bg-brand-white px-3.5 py-3 text-left transition-colors touch-manipulation active:border-brand-green/25 active:bg-brand-green/[0.03] disabled:cursor-not-allowed disabled:opacity-60 ${sellerFocusRing}`}
     >
       <span
         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconWrapClassName}`}
         aria-hidden="true"
       >
-        {icon}
+        {loading ? <ButtonSpinner spaced={false} /> : icon}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-brand-green">{label}</span>
@@ -58,6 +60,7 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
   const [qrDataUrl, setQrDataUrl] = useState('')
   const [qrLoading, setQrLoading] = useState(false)
   const [qrError, setQrError] = useState('')
+  const [qrDownloading, setQrDownloading] = useState(false)
 
   const catalogUrl = useMemo(() => getStoreCatalogUrl(profile), [profile])
   const shareMessage = useMemo(() => getStoreShareMessage(profile), [profile])
@@ -137,9 +140,14 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
     const filename = `catalogo-${profile?.store_name?.trim() || 'tienda'}.png`
 
     if (isNativeAppShell()) {
-      const response = await fetch(qrDataUrl)
-      const blob = await response.blob()
-      await downloadBlob(blob, filename, 'image/png')
+      setQrDownloading(true)
+      try {
+        const response = await fetch(qrDataUrl)
+        const blob = await response.blob()
+        await downloadBlob(blob, filename, 'image/png')
+      } finally {
+        setQrDownloading(false)
+      }
       return
     }
 
@@ -212,7 +220,7 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
                     label={qrLoading ? 'Generando QR…' : 'Generar QR'}
                     hint="Mostrar código para escanear"
                     onClick={handleShowQr}
-                    disabled={qrLoading}
+                    loading={qrLoading}
                     iconWrapClassName="bg-brand-yellow/20 text-brand-green"
                     icon={
                       <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
@@ -298,8 +306,8 @@ export default function ShareCatalogModal({ profile, onClose: requestClose }) {
           {view === 'qr' ? (
             <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-brand-green/8 px-5 py-4">
               {qrDataUrl ? (
-                <button type="button" onClick={handleDownloadQr} className={`${sellerBtnSecondary} !w-full min-w-0`}>
-                  Descargar QR
+                <button type="button" onClick={handleDownloadQr} disabled={qrDownloading} aria-busy={qrDownloading || undefined} className={`${sellerBtnSecondary} !w-full min-w-0`}>
+                  {qrDownloading ? <ButtonSpinner /> : null}Descargar QR
                 </button>
               ) : null}
               <button

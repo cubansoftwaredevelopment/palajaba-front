@@ -531,10 +531,10 @@ export default function AdminDisputes() {
                   <span className={detail.status === 'open' ? adminBadgePending : adminBadgeApproved}>
                     {STATUS_LABEL[detail.status] || detail.status}
                   </span>
-                  <AdminButton size="sm" variant="secondary" onClick={() => downloadReport('terms')} disabled={Boolean(reportKind)}>
+                  <AdminButton loading={reportKind === 'terms'} size="sm" variant="secondary" onClick={() => downloadReport('terms')} disabled={Boolean(reportKind)}>
                     {reportKind === 'terms' ? 'Generando…' : 'Términos y condiciones'}
                   </AdminButton>
-                  <AdminButton size="sm" variant="secondary" onClick={() => downloadReport('delivery_policy')} disabled={Boolean(reportKind)}>
+                  <AdminButton loading={reportKind === 'delivery_policy'} size="sm" variant="secondary" onClick={() => downloadReport('delivery_policy')} disabled={Boolean(reportKind)}>
                     {reportKind === 'delivery_policy' ? 'Generando…' : 'Política de entrega'}
                   </AdminButton>
                   {detail.status === 'open' ? (
@@ -693,7 +693,7 @@ export default function AdminDisputes() {
         >
           <form onSubmit={submitRuling} className="space-y-4">
             {error ? <p className={adminAlertError} role="alert">{error}</p> : null}
-            <AdminButton type="submit" disabled={ruling}>
+            <AdminButton loading={ruling} type="submit" disabled={ruling}>
               {ruling ? 'Reintentando…' : 'Reintentar'}
             </AdminButton>
           </form>
@@ -739,7 +739,7 @@ export default function AdminDisputes() {
               <AdminButton variant="secondary" onClick={() => setRulingOpen(false)} disabled={ruling}>
                 Cancelar
               </AdminButton>
-              <AdminButton type="submit" disabled={ruling}>
+              <AdminButton loading={ruling} type="submit" disabled={ruling}>
                 {ruling ? 'Confirmando…' : 'Confirmar fallo'}
               </AdminButton>
             </div>

@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import BuyerModalPortal from '../../buyer/componentes/BuyerModalPortal.jsx'
 import BuyerMotionFrame from '../../motion/BuyerMotionFrame'
@@ -89,7 +90,7 @@ export default function CustomerCancelOrderModal({ order, onClose, onCancelled }
             {error ? <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{error}</p> : null}
             <div className="mt-5 grid grid-cols-2 gap-2">
               <button type="button" disabled={loading} onClick={dismiss} className="min-h-11 rounded-xl border border-brand-green/20 bg-brand-white px-3 text-sm font-bold text-brand-green disabled:opacity-50">Volver</button>
-              <button type="button" disabled={loading} onClick={confirmCancel} className="min-h-11 rounded-xl bg-red-700 px-3 text-sm font-bold text-white disabled:opacity-50">{loading ? 'Cancelando…' : 'Sí, cancelar'}</button>
+              <button aria-busy={loading || undefined} type="button" disabled={loading} onClick={confirmCancel} className="min-h-11 rounded-xl bg-red-700 px-3 text-sm font-bold text-white disabled:opacity-50">{loading ? <ButtonSpinner /> : null}{loading ? 'Cancelando…' : 'Sí, cancelar'}</button>
             </div>
           </>
         )}

@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import {
   PALETTE_SLOT_META,
   PALETTE_SLOTS,
@@ -138,6 +139,7 @@ export default function CatalogThemePickerModal({
                 key={theme.id}
                 type="button"
                 disabled={disabled}
+                aria-busy={(saving && isSelected) || undefined}
                 onClick={() => onSelectTheme(theme.id, paletteFromTheme(theme.id))}
                 className={`w-full rounded-2xl border px-3 py-3 text-left transition-colors touch-manipulation ${
                   isSelected
@@ -162,6 +164,7 @@ export default function CatalogThemePickerModal({
                       {theme.description}
                     </span>
                   </span>
+                  {saving && isSelected ? <ButtonSpinner spaced={false} tone="dark" className="ml-auto self-center" /> : null}
                 </span>
               </button>
             )

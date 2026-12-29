@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useState } from 'react'
 import { fetchRenewalContactPhone } from '../../subscriptions/api.js'
 import { openRenewalWhatsApp } from '../../subscriptions/utils/renewalWhatsApp.js'
@@ -43,11 +44,13 @@ export default function RenewPlanButton({
   return (
     <div className={className.includes('w-full') ? 'w-full' : ''}>
       <button
+        aria-busy={loading || undefined}
         type="button"
         onClick={handleRenew}
         disabled={loading}
         className={`${sellerBtnPrimary} ${sizeClass} ${className}`}
       >
+        {loading ? <ButtonSpinner /> : null}
         {loading ? 'Abriendo WhatsApp…' : 'Renovar plan'}
       </button>
       {error ? (

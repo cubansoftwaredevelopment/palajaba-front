@@ -449,6 +449,7 @@ export default function AdminBanners() {
                         Editar
                       </AdminButton>
                       <AdminButton
+                        loading={actionId === item.id && !deleteTarget}
                         type="button"
                         variant="secondary"
                         className="min-h-9 px-3 py-1.5 text-xs"
@@ -599,7 +600,7 @@ export default function AdminBanners() {
             })}
           </div>
         </div>
-            <AdminButton type="submit" disabled={uploading || (!editing && !file)}>
+            <AdminButton loading={uploading} type="submit" disabled={uploading || (!editing && !file)}>
               {uploading ? 'Guardando…' : editing ? 'Guardar cambios' : 'Subir portada'}
         </AdminButton>
       </form>

@@ -1,3 +1,5 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import OrderProgress from '../../orders/componentes/OrderProgress.jsx'
 import { formatOrderDateTime } from '../../shared/utils/dates.js'
@@ -140,6 +142,7 @@ function calcPaymentTotal(order, items, paymentCurrency, deliveryPreview, cupPer
 
 function CancelAssignmentButton({ orderId, onDone }) {
   const [error, setError] = useState('')
+  const [pendingAction, runPending] = usePendingAction()
   async function cancelAssignment() {
     try {
       const { cancelMensajeroAssignment } = await import('../../mensajeros/api')
@@ -152,7 +155,7 @@ function CancelAssignmentButton({ orderId, onDone }) {
   }
   return (
     <div className="pt-2">
-      <button type="button" className="text-sm font-semibold text-red-700" onClick={cancelAssignment}>Cancelar asignación</button>
+      <button type="button" className="inline-flex items-center gap-2 text-sm font-semibold text-red-700 disabled:opacity-60" disabled={Boolean(pendingAction)} aria-busy={Boolean(pendingAction) || undefined} onClick={() => runPending('cancel', cancelAssignment)}>{pendingAction ? <ButtonSpinner spaced={false} /> : null}Cancelar asignación</button>
       {error ? <p className="text-xs font-semibold text-red-700">{error}</p> : null}
     </div>
   )
@@ -218,6 +221,10 @@ export default function SellerOrderDetailModal({
   const [refundImages, setRefundImages] = useState([])
   const [supportReportedOrderId, setSupportReportedOrderId] = useState('')
   const [documentDownload, setDocumentDownload] = useState(null)
+  const [saveAction, setSaveAction] = useState('')
+  const [refundUploading, setRefundUploading] = useState(false)
+  const [preparingRefundImages, setPreparingRefundImages] = useState(false)
+  const savingWith = (action) => (saving || refundUploading) && saveAction === action
   const [photoViewer, setPhotoViewer] = useState(null)
   const { present: mapPresent, closing: mapClosing } = useOrderModalPresence(mapOpen, exitMs)
   const mapSheetProps = useSwipeDownSheet(() => setMapOpen(false), { motion: true })
@@ -380,6 +387,7 @@ export default function SellerOrderDetailModal({
   }
 
   function handleSaveChanges() {
+    setSaveAction('save')
     if (editableItems.length === 0) {
       showError('El pedido debe tener al menos un producto.')
       return
@@ -396,6 +404,7 @@ export default function SellerOrderDetailModal({
   }
 
   function handleComplete() {
+    setSaveAction('complete')
     if (order.status === 'in_transit') {
       showError('No puedes marcar como realizado un pedido que está en tránsito.')
       return
@@ -430,6 +439,7 @@ export default function SellerOrderDetailModal({
   }
 
   function handleAcceptQvaPay() {
+    setSaveAction('accept')
     if (order.delivery_requested) {
       const parsed = parseCupInput(deliveryPrice)
       if (parsed == null) {
@@ -447,6 +457,16 @@ export default function SellerOrderDetailModal({
   }
 
   async function addRefundImages(event) {
+    if (preparingRefundImages) return
+    setPreparingRefundImages(true)
+    try {
+      await prepareRefundImages(event)
+    } finally {
+      setPreparingRefundImages(false)
+    }
+  }
+
+  async function prepareRefundImages(event) {
     const selected = Array.from(event.target.files || [])
     event.target.value = ''
     const room = 6 - refundImages.length
@@ -468,6 +488,7 @@ export default function SellerOrderDetailModal({
 
   async function submitRefund(event) {
     event.preventDefault()
+    if (saving || refundUploading) return
     const cleaned = refundText.trim()
     if (cleaned.length < 3) {
       showError('Escribe el motivo del reembolso.')
@@ -478,6 +499,8 @@ export default function SellerOrderDetailModal({
       return
     }
     showError('')
+    setSaveAction('refund')
+    setRefundUploading(true)
     try {
       const token = getSellerToken()
       const images = []
@@ -497,6 +520,8 @@ export default function SellerOrderDetailModal({
       setRefundOpen(false)
     } catch (err) {
       showError(getUserFacingMessage(err, 'No pudimos reembolsar al comprador.'))
+    } finally {
+      setRefundUploading(false)
     }
   }
 
@@ -864,19 +889,21 @@ export default function SellerOrderDetailModal({
             <button
               type="button"
               onClick={() => handleDownload('store')}
+              aria-busy={downloading === 'store' || undefined}
               disabled={Boolean(downloading) || saving}
               className={`${sellerBtnSecondary} min-w-0 px-3 text-center text-xs leading-tight sm:text-sm`}
             >
-              {downloading === 'store' ? 'Generando…' : 'Factura tienda'}
+              {downloading === 'store' ? <ButtonSpinner /> : null}{downloading === 'store' ? 'Generando…' : 'Factura tienda'}
             </button>
             {order.delivery_requested ? (
               <button
                 type="button"
                 onClick={() => handleDownload('transporter')}
+              aria-busy={downloading === 'transporter' || undefined}
                 disabled={Boolean(downloading) || saving}
                 className={`${sellerBtnSecondary} min-w-0 px-3 text-center text-xs leading-tight sm:text-sm`}
               >
-                {downloading === 'transporter' ? 'Generando…' : 'Hoja transportista'}
+                {downloading === 'transporter' ? <ButtonSpinner /> : null}{downloading === 'transporter' ? 'Generando…' : 'Hoja transportista'}
               </button>
             ) : null}
           </div>
@@ -994,16 +1021,19 @@ export default function SellerOrderDetailModal({
                     {refundImages.length < 6 ? (
                       <label className={`${sellerIconBtn} relative cursor-pointer overflow-hidden`}>
                         <span className="sr-only">Subir foto</span>
+                        {preparingRefundImages ? <ButtonSpinner spaced={false} /> : (
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                           <rect x="3" y="4" width="18" height="16" rx="2" />
                           <circle cx="8.5" cy="9" r="1.5" />
                           <path d="m21 15-5-5L5 20" />
                         </svg>
+                        )}
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
                           multiple
                           onChange={addRefundImages}
+                          disabled={preparingRefundImages}
                           aria-label="Subir foto"
                           className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                         />
@@ -1015,8 +1045,8 @@ export default function SellerOrderDetailModal({
                       ? `Se devolverán ${refundPreview.buyerUsd.toFixed(2)} USD, comisión incluida.`
                       : 'Baja cantidades o devuelve el domicilio para ver el monto.'}
                   </p>
-                  <button type="submit" disabled={saving} className={`${sellerBtnPrimary} w-full`}>
-                    {saving ? 'Enviando…' : 'Confirmar reembolso'}
+                  <button type="submit" disabled={saving || refundUploading} aria-busy={savingWith('refund') || undefined} className={`${sellerBtnPrimary} w-full`}>
+                    {savingWith('refund') ? <ButtonSpinner /> : null}{savingWith('refund') ? 'Enviando…' : 'Confirmar reembolso'}
                   </button>
                 </form>
               ) : null}
@@ -1027,7 +1057,7 @@ export default function SellerOrderDetailModal({
             <SellerOrderEvidenceEditor
               orderId={order.id}
               submitting={saving}
-              onSubmit={onSubmitEvidence}
+              onSubmit={(content) => { setSaveAction('evidence'); return onSubmitEvidence(content) }}
               reusableContent={evidence?.status === 'rejected' ? evidence.content : null}
             />
           ) : null}
@@ -1096,25 +1126,27 @@ export default function SellerOrderDetailModal({
             <button
               type="button"
               onClick={handleSaveChanges}
-              disabled={saving}
+              disabled={saving || refundUploading}
+              aria-busy={savingWith('save') || undefined}
               className={`${sellerBtnSecondary} min-w-0 flex-1 px-3 text-center leading-tight`}
             >
-              {saving ? 'Guardando…' : 'Guardar cambios'}
+              {savingWith('save') ? <ButtonSpinner /> : null}{savingWith('save') ? 'Guardando…' : 'Guardar cambios'}
             </button>
           ) : null}
           {qvaAwaitingStore && !readOnly ? (
             <>
-              <button type="button" onClick={handleRejectQvaPay} disabled={saving || cancelling} className={`${sellerBtnDanger} min-w-0 flex-1 px-2 text-center leading-tight`}>Rechazar solicitud</button>
-              <button type="button" onClick={handleAcceptQvaPay} disabled={saving || cancelling} className={`${sellerBtnPrimary} min-w-0 flex-1 px-2 text-center leading-tight`}>{saving ? 'Creando…' : 'Aceptar y enviar factura'}</button>
+              <button type="button" onClick={handleRejectQvaPay} disabled={saving || cancelling} aria-busy={cancelling || undefined} className={`${sellerBtnDanger} min-w-0 flex-1 px-2 text-center leading-tight`}>{cancelling ? <ButtonSpinner /> : null}Rechazar solicitud</button>
+              <button type="button" onClick={handleAcceptQvaPay} disabled={saving || cancelling} aria-busy={savingWith('accept') || undefined} className={`${sellerBtnPrimary} min-w-0 flex-1 px-2 text-center leading-tight`}>{savingWith('accept') ? <ButtonSpinner /> : null}{savingWith('accept') ? 'Creando…' : 'Aceptar y enviar factura'}</button>
             </>
           ) : canMarkDone ? (
             <button
               type="button"
               onClick={handleComplete}
-              disabled={saving || cancelling}
+              disabled={saving || cancelling || refundUploading}
+              aria-busy={savingWith('complete') || undefined}
               className={`${sellerBtnPrimary} min-w-0 flex-1 px-3 text-center leading-tight`}
             >
-              {saving ? 'Guardando…' : 'Marcar realizada'}
+              {savingWith('complete') ? <ButtonSpinner /> : null}{savingWith('complete') ? 'Guardando…' : 'Marcar realizada'}
             </button>
           ) : isQvaOrder && order.status === 'completed' ? (
             <span className={`flex min-w-0 flex-1 items-center justify-center rounded-xl px-3 py-2.5 text-center text-xs font-semibold leading-tight ${sellerAlertSuccess}`}>Pedido realizado</span>
@@ -1170,9 +1202,10 @@ export default function SellerOrderDetailModal({
                   type="button"
                   onClick={onCancel}
                   disabled={cancelling}
+                  aria-busy={cancelling || undefined}
                   className={sellerBtnDanger}
                 >
-                  {cancelling ? 'Eliminando…' : 'Eliminar'}
+                  {cancelling ? <ButtonSpinner /> : null}{cancelling ? 'Eliminando…' : 'Eliminar'}
                 </button>
               </div>
           </BuyerMotionFrame>

@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import SellerMotionSheet from '../../motion/SellerMotionSheet'
@@ -253,7 +254,8 @@ export default function MinimumProductsModal({ productCount = 0, profile = null 
             {error ? <p className="mt-3 text-sm text-brand-carmelita">{error}</p> : null}
           </div>
           <div className={sellerModalFooter}>
-            <button type="submit" disabled={savingCategory} className={sellerBtnPrimary}>
+            <button aria-busy={savingCategory || undefined} type="submit" disabled={savingCategory} className={sellerBtnPrimary}>
+              {savingCategory ? <ButtonSpinner /> : null}
               {savingCategory
                 ? 'Creando…'
                 : categories.length && categoryName.trim().length < 2

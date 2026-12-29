@@ -349,7 +349,7 @@ export default function SendNotificationModal({ onClose: requestClose, onSubmit 
         </div>
 
         <div className="flex flex-col gap-2 pt-1">
-          <AdminButton type="submit" disabled={loading || storesLoading || customersLoading || pendingLoading}>
+          <AdminButton loading={loading} type="submit" disabled={loading || storesLoading || customersLoading || pendingLoading}>
             {loading ? 'Enviando…' : 'Enviar aviso'}
           </AdminButton>
           <AdminButton type="button" variant="ghost" onClick={onClose} disabled={loading}>

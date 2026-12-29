@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -467,12 +468,13 @@ export default function SellerProfile({ onSubsectionChange }) {
 
   const submitButton = (
     <button
-      type="submit"
+      aria-busy={(loading && !locationSaving) || undefined} type="submit"
       form="seller-edit-profile-form"
       disabled={submitDisabled}
       className={sellerBtnPrimary}
     >
-      {loading ? 'Guardando…' : 'Guardar cambios'}
+      {loading && !locationSaving ? <ButtonSpinner /> : null}
+      {loading && !locationSaving ? 'Guardando…' : 'Guardar cambios'}
     </button>
   )
 
@@ -514,6 +516,7 @@ export default function SellerProfile({ onSubsectionChange }) {
             setLocation(null)
             void persistLocation(null)
           }}
+          disabled={Boolean(locationSaving)}
           className={`${locationIconButton} text-brand-carmelita`}
           aria-label="Quitar ubicación"
           title="Quitar ubicación"
@@ -526,17 +529,19 @@ export default function SellerProfile({ onSubsectionChange }) {
         </button>
       ) : null}
       <button
+        aria-busy={locationSaving === 'map' || undefined}
         type="button"
         onClick={() => setShowMap(true)}
+        disabled={Boolean(locationSaving)}
         className={locationIconButton}
         aria-label={location ? 'Cambiar en mapa' : 'Marcar en mapa'}
         title={location ? 'Cambiar en mapa' : 'Marcar en mapa'}
-      >
+      >{locationSaving === 'map' ? <ButtonSpinner spaced={false} /> : (<>
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M12 21s7-4.5 7-11a7 7 0 1 0-14 0c0 6.5 7 11 7 11Z" />
           <circle cx="12" cy="10" r="2.5" />
         </svg>
-      </button>
+      </>)}</button>
     </div>
   )
 
@@ -590,11 +595,13 @@ export default function SellerProfile({ onSubsectionChange }) {
             idPrefix="seller-profile-delivery"
           />
           <button
+            aria-busy={locationSaving === 'zones' || undefined}
             type="button"
             onClick={() => void handleSaveZones()}
             disabled={readOnly || loading || !hasZoneChanges || hasBusinessAreaChanges}
             className={`${sellerBtnPrimary} mt-3 w-full`}
           >
+            {locationSaving === 'zones' ? <ButtonSpinner /> : null}
             {locationSaving === 'zones' ? 'Guardando…' : 'Guardar zonas de venta'}
           </button>
           {hasBusinessAreaChanges && hasZoneChanges ? (

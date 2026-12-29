@@ -122,7 +122,7 @@ export default function ForgotPassword() {
               </div>
             )}
 
-            <Button type="submit" disabled={loading} className="mt-1">
+            <Button loading={loading} type="submit" disabled={loading} className="mt-1">
               {loading ? 'Enviando códigos…' : 'Enviar códigos'}
             </Button>
           </form>

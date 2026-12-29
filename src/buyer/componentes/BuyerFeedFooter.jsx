@@ -1,3 +1,5 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import Logo from '../../shared/componentes/Logo.jsx'
@@ -28,6 +30,7 @@ function placeLine(location) {
 export default function BuyerFeedFooter() {
   const location = useLocation()
   const [supportPhone, setSupportPhone] = useState('')
+  const [pendingAction, runPending] = usePendingAction()
   const returnTo = `${location.pathname}${location.search}`
   const place = placeLine(getBuyerLocation())
 
@@ -66,8 +69,8 @@ export default function BuyerFeedFooter() {
                 <Link to={PLATFORM_PRIVACY_PATH} state={{ returnTo }} className={linkClass}>Política de privacidad</Link>
               </li>
               <li>
-                <button type="button" onClick={contactSupport} className={linkClass}>
-                  Contactar soporte
+                <button type="button" onClick={() => runPending('support', contactSupport)} disabled={Boolean(pendingAction)} aria-busy={Boolean(pendingAction) || undefined} className={`${linkClass} disabled:opacity-60`}>
+                  {pendingAction ? <ButtonSpinner /> : null}Contactar soporte
                 </button>
               </li>
             </ul>

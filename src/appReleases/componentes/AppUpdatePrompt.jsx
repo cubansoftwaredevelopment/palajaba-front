@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useId } from 'react'
 import BuyerModalPortal from '../../buyer/componentes/BuyerModalPortal.jsx'
 import {
@@ -97,9 +98,10 @@ export function UpdateModal({ onClose, nativeVersion, mainRelease, platform, bus
                 type="button"
                 disabled={busy}
                 onClick={onUpdate}
+                aria-busy={busy || undefined}
                 className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-brand-green px-4 text-sm font-semibold text-brand-white touch-manipulation disabled:opacity-50"
               >
-                <AndroidIcon />
+                {busy ? <ButtonSpinner spaced={false} /> : <AndroidIcon />}
                 {busy ? 'Descargando…' : `Actualizar ${label} · ${mainRelease.version}`}
               </button>
               <button

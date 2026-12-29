@@ -1,3 +1,5 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchCatalogCurrencies, fetchCategories } from '../api.js'
@@ -222,6 +224,7 @@ export default function CreateCatalogProductModal({
   const navigate = useNavigate()
   const { dismiss: onClose, closing, sheetProps } = useSellerSheet(locked ? () => {} : requestClose)
   const [saving, setSaving] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
   const isEditing = Boolean(product)
   const fileInputRef = useRef(null)
   const photosRef = useRef([])
@@ -426,7 +429,7 @@ export default function CreateCatalogProductModal({
               accept="image/jpeg,image/png,image/webp"
               multiple
               className="sr-only"
-              onChange={handlePhotoChange}
+              onChange={(event) => runPending('photos', () => handlePhotoChange(event))}
             />
             <div>
               <p className={sellerLabel}>Fotos<span className="text-brand-carmelita"> *</span></p>
@@ -462,11 +465,15 @@ export default function CreateCatalogProductModal({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-brand-green/22 bg-brand-green/[0.02] text-brand-green touch-manipulation active:bg-brand-yellow/10"
+                    disabled={Boolean(pendingAction)}
+                    aria-busy={Boolean(pendingAction) || undefined}
+                    className="flex disabled:opacity-60 aspect-square w-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-brand-green/22 bg-brand-green/[0.02] text-brand-green touch-manipulation active:bg-brand-yellow/10"
                   >
+                    {pendingAction ? <ButtonSpinner spaced={false} /> : (
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                       <path d="M12 5v14M5 12h14" />
                     </svg>
+                    )}
                     <span className="text-xs font-semibold">Agregar</span>
                   </button>
                 ) : null}
@@ -725,10 +732,11 @@ export default function CreateCatalogProductModal({
             </button>
             )}
             <button
-              type="submit"
+              aria-busy={saving || undefined} type="submit"
               disabled={saving || (isEditing && !hasChanges && !continueWithoutChanges)}
               className={sellerBtnPrimary}
             >
+              {saving ? <ButtonSpinner /> : null}
               {formSubmitLabel}
             </button>
           </div>

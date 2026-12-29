@@ -49,7 +49,7 @@ export default function MensajeroSetup() {
       <form className="space-y-4" noValidate onSubmit={handleSubmit}>
         <PasswordField id="mensajero-new-password" label="Contraseña" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" required={false} />
         <PasswordField id="mensajero-confirm-password" label="Confirmar contraseña" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" required={false} />
-        <Button type="submit" disabled={loading}>{loading ? 'Guardando…' : 'Guardar contraseña'}</Button>
+        <Button loading={loading} type="submit" disabled={loading}>{loading ? 'Guardando…' : 'Guardar contraseña'}</Button>
       </form>
     </MensajeroEntrySheet>
   )

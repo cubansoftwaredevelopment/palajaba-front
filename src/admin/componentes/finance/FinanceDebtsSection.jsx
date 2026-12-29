@@ -451,7 +451,7 @@ export default function FinanceDebtsSection({
           <h2 className="text-sm font-semibold text-zinc-50">Gastos de plataforma</h2>
           <p className={`mt-1 text-sm ${adminSubtle}`}>Configura los cargos fijos y genera la deuda del mes.</p>
         </div>
-        <AdminButton type="button" size="sm" className="mb-4" disabled={generating} onClick={onGenerate}>
+        <AdminButton loading={generating} type="button" size="sm" className="mb-4" disabled={generating} onClick={onGenerate}>
           {generating ? 'Generando…' : 'Generar deuda del mes'}
         </AdminButton>
 
@@ -519,7 +519,7 @@ export default function FinanceDebtsSection({
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <AdminButton type="submit" size="xs" disabled={savingExpense}>
+            <AdminButton loading={savingExpense} type="submit" size="xs" disabled={savingExpense}>
               {savingExpense ? 'Guardando…' : editing ? 'Guardar' : 'Añadir'}
             </AdminButton>
             {editing ? (
@@ -660,7 +660,7 @@ export default function FinanceDebtsSection({
               <AdminButton type="button" variant="secondary" onClick={closeDebtEditor}>
                 Cancelar
               </AdminButton>
-              <AdminButton type="submit" disabled={actionLoading}>
+              <AdminButton loading={actionLoading} type="submit" disabled={actionLoading}>
                 {actionLoading ? 'Guardando…' : 'Guardar'}
               </AdminButton>
             </div>
@@ -698,7 +698,7 @@ export default function FinanceDebtsSection({
             <AdminButton type="button" variant="secondary" onClick={() => setLiquidateOpen(false)}>
               Cancelar
             </AdminButton>
-            <AdminButton type="button" disabled={actionLoading || liquidateIds.length === 0} onClick={confirmLiquidate}>
+            <AdminButton loading={actionLoading} type="button" disabled={actionLoading || liquidateIds.length === 0} onClick={confirmLiquidate}>
               {actionLoading ? 'Liquidando…' : 'Liquidar'}
             </AdminButton>
           </div>

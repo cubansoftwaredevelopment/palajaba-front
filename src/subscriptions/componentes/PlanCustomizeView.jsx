@@ -1,3 +1,4 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import AuthHeader from '../../auth/componentes/AuthHeader.jsx'
 import AuthShell from '../../auth/componentes/AuthShell.jsx'
@@ -153,6 +154,7 @@ export default function PlanCustomizeView({
   const [transferId, setTransferId] = useState('')
   const [checkout, setCheckout] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
   const checkoutRef = useRef(null)
   const summaryCloseTimer = useRef(null)
   const summaryVisible = summaryOpen || summaryClosing
@@ -487,7 +489,7 @@ export default function PlanCustomizeView({
                       <p className="text-center text-xs text-brand-carmelita/80">Teléfono {PAYMENT_PHONE}</p>
                       <label htmlFor="custom-transfer-id" className="text-xs font-semibold text-brand-green">ID de la transferencia</label>
                       <input id="custom-transfer-id" value={transferId} onChange={(event) => setTransferId(event.target.value)} className="w-full rounded-lg border border-brand-green/20 px-3 py-2 text-sm text-brand-green outline-none" placeholder="Ej. 1234567890" />
-                      <Button type="button" className="min-h-10 text-sm" disabled={loading} onClick={pay}>{loading ? 'Guardando…' : cupButtonLabel}</Button>
+                      <Button loading={loading} type="button" className="min-h-10 text-sm" disabled={loading} onClick={pay}>{loading ? 'Guardando…' : cupButtonLabel}</Button>
                     </div>
                   ) : (
                     <div key="qvapay" className="flex animate-plan-pay-panel-in flex-col gap-2">
@@ -504,10 +506,10 @@ export default function PlanCustomizeView({
                           </p>
                         </div>
                       ) : null}
-                      <Button type="button" className="min-h-10 text-sm" disabled={loading || !chosen.length} onClick={pay}>{loading ? 'Creando factura…' : checkout?.payment_url ? 'Abrir factura otra vez' : 'Crear factura QvaPay'}</Button>
+                      <Button loading={loading} type="button" className="min-h-10 text-sm" disabled={loading || !chosen.length} onClick={pay}>{loading ? 'Creando factura…' : checkout?.payment_url ? 'Abrir factura otra vez' : 'Crear factura QvaPay'}</Button>
                       {checkout ? <p className="text-xs text-brand-carmelita/80">{subscriptionCheckoutStatusMessage(checkout)}</p> : null}
                       {checkout?.purchase_id && !isSubscriptionCheckoutPaid(checkout) ? (
-                        <Button type="button" onClick={refreshInvoice}>{paidButtonLabel}</Button>
+                        <Button type="button" loading={Boolean(pendingAction)} disabled={loading} onClick={() => runPending('refresh', refreshInvoice)}>{paidButtonLabel}</Button>
                       ) : null}
                     </div>
                   )}

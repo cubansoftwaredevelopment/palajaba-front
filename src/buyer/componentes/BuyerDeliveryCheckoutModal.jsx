@@ -1,3 +1,5 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
+import useBriefLoading from '../../shared/utils/useBriefLoading.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, PresenceContext, motion, useReducedMotion } from 'framer-motion'
 import PhoneField from '../../auth/componentes/PhoneField.jsx'
@@ -73,6 +75,11 @@ export default function BuyerDeliveryCheckoutModal({
   const [stepDirection, setStepDirection] = useState(1)
   const reducedMotion = useReducedMotion()
   const [pickup, setPickup] = useState(false)
+  const [advancing, runBriefly] = useBriefLoading()
+  const [paymentChoice, setPaymentChoice] = useState('contact')
+  const [checkingQvaPay, setCheckingQvaPay] = useState(false)
+  const checkoutBusy = checkoutSubmitting || checkingQvaPay
+  const payingWith = (method) => checkoutBusy && paymentChoice === method
   const open = Boolean(checkout)
   const shownCheckoutRef = useRef(checkout)
   if (checkout) shownCheckoutRef.current = checkout
@@ -146,8 +153,10 @@ export default function BuyerDeliveryCheckoutModal({
       return
     }
     showError('')
-    setStepDirection(1)
-    setStep(2)
+    runBriefly('next', () => {
+      setStepDirection(1)
+      setStep(2)
+    })
   }
 
   function goNextFromAddress(skipLocation) {
@@ -158,11 +167,13 @@ export default function BuyerDeliveryCheckoutModal({
         return
       }
     }
-    if (skipLocation) setPoint(null)
-    setPickup(skipLocation)
     showError('')
-    setStepDirection(1)
-    setStep(3)
+    runBriefly(skipLocation ? 'pickup' : 'next', () => {
+      if (skipLocation) setPoint(null)
+      setPickup(skipLocation)
+      setStepDirection(1)
+      setStep(3)
+    })
   }
 
   async function confirmPickupCheckout(paymentMethod) {
@@ -223,6 +234,7 @@ export default function BuyerDeliveryCheckoutModal({
 
   async function handleSubmit(event, paymentMethod = 'contact') {
     event.preventDefault()
+    if (advancing || checkoutBusy) return
     if (step === 1) {
       goNextFromContact()
       return
@@ -242,12 +254,13 @@ export default function BuyerDeliveryCheckoutModal({
       return
     }
 
-    if (pickup) {
-      await confirmPickupCheckout(paymentMethod)
-      return
+    setPaymentChoice(paymentMethod)
+    if (paymentMethod === 'qvapay') setCheckingQvaPay(true)
+    try {
+      await (pickup ? confirmPickupCheckout(paymentMethod) : confirmDeliveryCheckout(paymentMethod))
+    } finally {
+      setCheckingQvaPay(false)
     }
-
-    await confirmDeliveryCheckout(paymentMethod)
   }
 
   const zoneHint =
@@ -276,7 +289,7 @@ export default function BuyerDeliveryCheckoutModal({
               <button
                 type="button"
                 onClick={goBack}
-                disabled={checkoutSubmitting}
+                disabled={checkoutBusy || Boolean(advancing)}
                 aria-label="Atrás"
                 className="-ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-brand-green active:bg-brand-yellow/30 disabled:opacity-50"
               >
@@ -447,7 +460,8 @@ export default function BuyerDeliveryCheckoutModal({
 
           <div className={buyerDeliveryModalFooter}>
             {step === 1 ? (
-              <button type="submit" className={`${buyerJabaPrimaryBtn} self-end !w-auto min-w-36 px-8`}>
+              <button type="submit" disabled={Boolean(advancing)} aria-busy={advancing === 'next' || undefined} className={`${buyerJabaPrimaryBtn} self-end !w-auto min-w-36 px-8`}>
+                {advancing === 'next' ? <ButtonSpinner spaced={false} /> : null}
                 Siguiente
               </button>
             ) : null}
@@ -457,11 +471,15 @@ export default function BuyerDeliveryCheckoutModal({
                 <button
                   type="button"
                   onClick={() => goNextFromAddress(true)}
+                  disabled={Boolean(advancing)}
+                  aria-busy={advancing === 'pickup' || undefined}
                   className={`${buyerJabaSecondaryBtn} min-w-0 flex-1`}
                 >
+                  {advancing === 'pickup' ? <ButtonSpinner spaced={false} /> : null}
                   Recoger en la tienda
                 </button>
-                <button type="submit" className={`${buyerJabaPrimaryBtn} min-w-0 flex-1`}>
+                <button type="submit" disabled={Boolean(advancing)} aria-busy={advancing === 'next' || undefined} className={`${buyerJabaPrimaryBtn} min-w-0 flex-1`}>
+                  {advancing === 'next' ? <ButtonSpinner spaced={false} /> : null}
                   Siguiente
                 </button>
               </div>
@@ -480,11 +498,13 @@ export default function BuyerDeliveryCheckoutModal({
                   <>
                     <button
                       type="button"
-                      disabled={checkoutSubmitting}
+                      disabled={checkoutBusy}
+                      aria-busy={payingWith('qvapay') || undefined}
                       onClick={(event) => handleSubmit(event, 'qvapay')}
                       className={`${buyerJabaPrimaryBtn} w-full px-3 text-center leading-tight`}
                     >
-                      {checkoutSubmitting ? 'Enviando solicitud…' : 'Pagar por QvaPay'}
+                      {payingWith('qvapay') ? <ButtonSpinner spaced={false} /> : null}
+                      {payingWith('qvapay') ? 'Enviando solicitud…' : 'Pagar por QvaPay'}
                     </button>
                     <p className="text-center text-xs text-brand-carmelita/75">El dinero se libera a la tienda después de que aceptes la evidencia o venza el plazo de 48 horas.</p>
                   </>
@@ -492,11 +512,12 @@ export default function BuyerDeliveryCheckoutModal({
                 {shownCheckout.whatsappOrdersEnabled === false ? null : (
                 <button
                   type="submit"
-                  disabled={checkoutSubmitting}
+                  disabled={checkoutBusy}
+                  aria-busy={payingWith('contact') || undefined}
                   className={`${buyerJabaWhatsAppBtn} w-full px-3 text-center leading-tight`}
                 >
-                  <WhatsAppIcon />
-                  {checkoutSubmitting ? 'Enviando pedido…' : 'Enviar pedido'}
+                  {payingWith('contact') ? <ButtonSpinner spaced={false} /> : <WhatsAppIcon />}
+                  {payingWith('contact') ? 'Enviando pedido…' : 'Enviar pedido'}
                 </button>
                 )}
               </div>

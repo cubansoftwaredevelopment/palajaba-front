@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { sellerAlertError, sellerBtnPrimary, sellerBtnSecondary, sellerHint, sellerLabel } from './sellerStyles.js'
@@ -192,6 +193,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
               Portadas
             </h3>
             <button
+              aria-busy={uploading || undefined}
               type="button"
               onClick={() => {
                 const cap = pluginCap(profile, 'banners')
@@ -205,6 +207,7 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
               disabled={readOnly || uploading}
               className={`${sellerBtnPrimary} !w-auto px-4`}
             >
+              {uploading ? <ButtonSpinner /> : null}
               {uploading ? 'Subiendo…' : 'Agregar portada'}
             </button>
           </div>
@@ -238,19 +241,23 @@ export default function SellerStoreBanners({ profile, onUpdated, readOnly = fals
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
                         <button
+                          aria-busy={togglingId === banner.id || undefined}
                           type="button"
                           onClick={() => handleToggle(banner)}
                           disabled={readOnly || togglingId === banner.id || !canManageBanners}
                           className={`${sellerBtnSecondary} !w-auto px-3 text-xs`}
                         >
+                          {togglingId === banner.id ? <ButtonSpinner /> : null}
                           {togglingId === banner.id ? 'Guardando…' : (active ? 'Desactivar' : 'Activar')}
                         </button>
                         <button
+                          aria-busy={deletingId === banner.id || undefined}
                           type="button"
                           onClick={() => handleDelete(banner.id)}
                           disabled={readOnly || deletingId === banner.id}
                           className={`${sellerBtnSecondary} !w-auto px-3 text-xs`}
                         >
+                          {deletingId === banner.id ? <ButtonSpinner /> : null}
                           {deletingId === banner.id ? 'Quitando…' : 'Quitar'}
                         </button>
                       </div>

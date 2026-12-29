@@ -1,3 +1,4 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useBuyerJaba } from '../context/buyerContexts.js'
 import { fetchMarketplaceSharedProducts, syncBuyerJaba } from '../api.js'
@@ -74,6 +75,7 @@ function resolveSharedJabaZone({ intent, cart, applyIntent, setConfirmIntent, is
 export default function SharedJabaEntry() {
   const { importSharedProducts, showNotice, openPanel } = useBuyerJaba()
   const [confirmIntent, setConfirmIntent] = useState(null)
+  const [pendingAction, runPending] = usePendingAction()
 
   const applyIntent = useCallback((intent, { emptyCart, zoneChanges }) => (
     onceSharedJabaCommit(intentKey(intent, emptyCart), async () => {
@@ -159,15 +161,16 @@ export default function SharedJabaEntry() {
       )}
       confirmLabel="Continuar"
       cancelLabel="Cancelar"
+      loading={Boolean(pendingAction)}
       onConfirm={() => {
         const intent = confirmIntent
         const zoneChanges = !sharedJabaZoneMatches(intent)
-        setConfirmIntent(null)
-        applyIntent(intent, { emptyCart: true, zoneChanges }).catch(() => {
+        runPending('apply', () => applyIntent(intent, { emptyCart: true, zoneChanges }).catch(() => {
           showNotice('No se pudo abrir lo que te compartieron.', 'warning')
-        })
+        }).finally(() => setConfirmIntent(null)))
       }}
       onClose={() => {
+        if (pendingAction) return
         dropSharedJabaIntent()
         setConfirmIntent(null)
       }}

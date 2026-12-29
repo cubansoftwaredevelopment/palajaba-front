@@ -1,3 +1,5 @@
+import ButtonSpinner from './ButtonSpinner.jsx'
+
 const baseClass =
   'flex w-full min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-200 touch-manipulation active:scale-[0.98] sm:active:scale-100 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-white lg:min-h-10 lg:text-sm'
 
@@ -16,15 +18,20 @@ export default function Button({
   variant = 'primary',
   type = 'button',
   className = '',
+  loading = false,
+  disabled,
   children,
   ...props
 }) {
   return (
     <button
       type={type}
-      className={`${baseClass} ${variantClass[variant]} ${className}`}
+      className={`${baseClass} ${variantClass[variant]} ${loading ? 'gap-2' : ''} ${className}`}
       {...props}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
     >
+      {loading ? <ButtonSpinner spaced={false} tone={variant === 'primary' ? 'light' : 'current'} /> : null}
       {children}
     </button>
   )

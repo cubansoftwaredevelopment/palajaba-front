@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { openExternalUrl } from '../../appReleases/utils/nativeApp.js'
@@ -67,6 +68,7 @@ export default function WebsiteDevelopmentOfferCard() {
           aria-busy={supportBusy}
           className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand-yellow px-4 py-2 text-center text-sm font-bold leading-tight text-brand-green transition hover:bg-brand-yellow/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-white/50"
         >
+          {supportBusy ? <ButtonSpinner /> : null}
           {supportBusy ? 'Abriendo WhatsApp…' : 'Solicitar cotización'}
         </button>
         {supportError ? (

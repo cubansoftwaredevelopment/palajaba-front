@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import SearchBar from '../../buyer/componentes/SearchBar.jsx'
@@ -436,7 +437,8 @@ function CustomerNoticeModal({ onClose, onSent, smsCredits = 0, onBuySms }) {
           {formError ? <p role="alert" className="mt-3 text-sm text-red-700">{formError}</p> : null}
         </div>
         <div className={sellerModalFooter}>
-          <button type="button" onClick={submit} disabled={!canSend || sending} className="min-h-11 w-full rounded-xl bg-brand-green px-4 font-bold text-brand-white disabled:opacity-50">
+          <button aria-busy={sending || undefined} type="button" onClick={submit} disabled={!canSend || sending} className="min-h-11 w-full rounded-xl bg-brand-green px-4 font-bold text-brand-white disabled:opacity-50">
+            {sending ? <ButtonSpinner /> : null}
             {sending ? 'Enviando…' : 'Enviar aviso'}
           </button>
         </div>

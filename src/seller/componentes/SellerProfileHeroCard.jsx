@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useId, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { canUpgradePlan, getSellerPlan } from '../../subscriptions/utils/constants.js'
@@ -147,14 +148,15 @@ export default function SellerProfileHeroCard({
               storeName={profile.store_name}
             />
             <button
+              aria-busy={photoUploading || undefined}
               type="button"
               onClick={handleEdit}
               disabled={photoUploading}
               aria-label="Editar foto de perfil"
               className={`absolute -bottom-1 -right-1 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-brand-white bg-brand-green text-brand-white shadow-sm touch-manipulation active:bg-brand-green/85 disabled:opacity-60 ${sellerFocusRing}`}
-            >
+            >{photoUploading ? <ButtonSpinner spaced={false} /> : (<>
               <EditPencilIcon />
-            </button>
+            </>)}</button>
           </div>
 
           <div className="min-w-0 flex-1">

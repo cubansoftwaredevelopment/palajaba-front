@@ -1,3 +1,4 @@
+import usePendingAction from '../utils/usePendingAction.js'
 import Button from './Button.jsx'
 import { ETECSA_ERROR_MASCOT } from '../utils/branding.js'
 import { resolveStateMascotSize } from './stateIllustrationSizes.js'
@@ -70,6 +71,8 @@ export default function StatePanel({
   const shell = variant === 'fullscreen' ? shellByVariant.fullscreen : shellByVariant[variant] || shellByVariant.buyer
   const mascotSize = resolveStateMascotSize(mascotSizeByVariant[variant] || 'md')
   const showMascot = serviceError
+  const [pendingAction, runPending] = usePendingAction()
+  const busy = retrying || pendingAction === 'retry'
 
   return (
     <div className={`${shell} ${className}`.trim()} role="alert">
@@ -98,13 +101,14 @@ export default function StatePanel({
           }`}
         >
           <Button
+            loading={busy}
             type="button"
             variant={variant === 'admin' ? 'primary' : 'secondary'}
             className="w-full sm:w-auto"
-            onClick={onRetry}
-            disabled={retrying}
+            onClick={(event) => runPending('retry', () => onRetry(event))}
+            disabled={busy}
           >
-            {retrying ? 'Reintentando…' : retryLabel}
+            {busy ? 'Reintentando…' : retryLabel}
           </Button>
         </div>
       ) : null}

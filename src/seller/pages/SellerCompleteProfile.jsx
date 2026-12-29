@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSellerPanel } from '../componentes/sellerPanel.js'
@@ -180,11 +181,12 @@ export default function SellerCompleteProfile() {
 
   const submitButton = (
     <button
-      type="submit"
+      aria-busy={loading || undefined} type="submit"
       form="seller-profile-form"
       disabled={submitDisabled}
       className={`${sellerBtnPrimary} min-h-12 text-base`}
     >
+      {loading ? <ButtonSpinner /> : null}
       {loading ? 'Guardando…' : 'Entrar a mi tienda'}
     </button>
   )
@@ -246,11 +248,13 @@ export default function SellerCompleteProfile() {
                     {IMAGE_UPLOAD_HINT}
                   </p>
                   <button
+                    aria-busy={photoUploading || undefined}
                     type="button"
                     disabled={photoUploading}
                     onClick={() => fileInputRef.current?.click()}
                     className="mt-2 inline-flex min-h-10 items-center justify-center rounded-full border border-brand-green/25 bg-brand-white px-5 py-2 text-sm font-semibold text-brand-green transition-colors touch-manipulation hover:bg-brand-green/5 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/25"
                   >
+                    {photoUploading ? <ButtonSpinner /> : null}
                     {photoUploading ? 'Subiendo…' : photoUrl ? 'Cambiar foto' : 'Subir foto'}
                   </button>
                 </div>

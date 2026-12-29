@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import {
   sellerAlertError,
@@ -76,11 +77,13 @@ export default function DeleteCatalogProductModal({ product, onClose: requestClo
               Cancelar
             </button>
             <button
+              aria-busy={loading || undefined}
               type="button"
               onClick={handleDelete}
               disabled={loading}
               className={`${sellerBtnPrimary} !bg-brand-carmelita !shadow-none`}
             >
+              {loading ? <ButtonSpinner /> : null}
               {loading ? 'Eliminando…' : 'Eliminar'}
             </button>
           </div>

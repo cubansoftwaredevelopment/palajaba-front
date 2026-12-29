@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { uploadSellerOrderEvidenceImage } from '../../auth/api.js'
 import { getSellerToken } from '../utils/sellerAuth.js'
@@ -33,6 +34,7 @@ export default function SellerOrderEvidenceEditor({ orderId, submitting, onSubmi
   const [content, setContent] = useState(() => readEvidenceDraft(orderId) || EMPTY_STORE_PAGE)
   const [hasDraft, setHasDraft] = useState(() => Boolean(readEvidenceDraft(orderId)))
   const [closing, setClosing] = useState(false)
+  const [sendingEvidence, setSendingEvidence] = useState(false)
   const exitMs = useSheetExitMs()
   const closeEditor = useCallback(() => {
     if (submitting || closing) return
@@ -94,6 +96,7 @@ export default function SellerOrderEvidenceEditor({ orderId, submitting, onSubmi
       return
     }
     setError('')
+    setSendingEvidence(true)
     try {
       await onSubmit(content)
       setContent(EMPTY_STORE_PAGE)
@@ -103,6 +106,8 @@ export default function SellerOrderEvidenceEditor({ orderId, submitting, onSubmi
       closeTimerRef.current = window.setTimeout(() => setOpen(false), exitMs)
     } catch (cause) {
       setError(cause?.message || 'No pudimos enviar la evidencia.')
+    } finally {
+      setSendingEvidence(false)
     }
   }
 
@@ -174,8 +179,8 @@ export default function SellerOrderEvidenceEditor({ orderId, submitting, onSubmi
                 {error ? <p role="alert" className="shrink-0 rounded-xl border border-brand-carmelita/20 bg-brand-carmelita/10 px-3 py-2 text-sm text-brand-carmelita">{error}</p> : null}
               </main>
               <footer className="flex shrink-0 justify-end border-t border-brand-green/10 bg-brand-white px-5 py-3">
-                <button type="button" onClick={submit} disabled={submitting} className="min-h-11 w-full rounded-xl bg-brand-green px-5 font-bold text-brand-white shadow-[0_8px_20px_rgba(89,128,44,0.2)] transition hover:bg-brand-green/90 disabled:opacity-50">
-                  {submitting ? 'Enviando evidencia…' : 'Enviar evidencia al cliente'}
+                <button type="button" onClick={submit} disabled={submitting || sendingEvidence} aria-busy={sendingEvidence || undefined} className="flex items-center justify-center min-h-11 w-full rounded-xl bg-brand-green px-5 font-bold text-brand-white shadow-[0_8px_20px_rgba(89,128,44,0.2)] transition hover:bg-brand-green/90 disabled:opacity-50">
+                  {sendingEvidence ? <ButtonSpinner /> : null}{sendingEvidence ? 'Enviando evidencia…' : 'Enviar evidencia al cliente'}
                 </button>
               </footer>
           {toastNode}

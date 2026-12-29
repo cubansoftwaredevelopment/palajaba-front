@@ -247,6 +247,7 @@ export default function AdminDiscountCodes() {
             />
           </div>
           <AdminButton
+            loading={loading}
             type="button"
             variant="secondary"
             className="sm:w-auto sm:shrink-0"

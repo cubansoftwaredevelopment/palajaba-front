@@ -1,3 +1,5 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useRef, useState } from 'react'
 import BuyerModalPortal from '../../buyer/componentes/BuyerModalPortal.jsx'
 import { buyerProductDetailBody, buyerProductDetailModal, buyerProductDetailOverlay } from '../../buyer/componentes/buyerStyles.js'
@@ -27,6 +29,7 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
   const { dismiss, closing } = useDismissibleModal(onDone, exitMs, { motion: true })
   const [step, setStep] = useState(profile?.profile_photo_url ? 2 : 1)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
   const [vehicleType, setVehicleType] = useState('moto')
   const [plate, setPlate] = useState('')
   const [photos, setPhotos] = useState([])
@@ -201,7 +204,7 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
                   </span>
                 )}
                 <span className="absolute bottom-1 right-1 grid h-8 w-8 place-items-center rounded-full border-2 border-brand-white bg-brand-green text-white">
-                  <CameraIcon />
+                  {uploadingPhoto ? <ButtonSpinner tone="light" spaced={false} /> : <CameraIcon />}
                 </span>
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onPhoto} disabled={uploadingPhoto} />
               </label>
@@ -246,8 +249,8 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
                     ))}
                     {photos.length < 5 ? (
                       <label className="grid h-16 w-16 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-brand-green/30 text-brand-green" aria-label="Agregar fotos del vehículo">
-                        <CameraIcon />
-                        <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={addPhotos} />
+                        {pendingAction ? <ButtonSpinner spaced={false} /> : <CameraIcon />}
+                        <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" disabled={Boolean(pendingAction)} onChange={(event) => runPending('photos', () => addPhotos(event))} />
                       </label>
                     ) : null}
                   </div>
@@ -272,7 +275,8 @@ export default function MensajeroOnboardingSheet({ profile, onChange, onDone }) 
               Continuar
             </button>
           ) : (
-            <button type="submit" form="mensajero-onboarding-vehicle" className={sellerBtnPrimary} disabled={saving} aria-disabled={saving}>
+            <button aria-busy={saving || undefined} type="submit" form="mensajero-onboarding-vehicle" className={sellerBtnPrimary} disabled={saving} aria-disabled={saving}>
+              {saving ? <ButtonSpinner /> : null}
               {saving ? 'Subiendo…' : 'Guardar vehículo'}
             </button>
           )}

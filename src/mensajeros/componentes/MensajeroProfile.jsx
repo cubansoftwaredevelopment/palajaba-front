@@ -1,3 +1,5 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import ConfirmModal from '../../shared/componentes/ConfirmModal.jsx'
 import DarkModeSwitch from '../../shared/componentes/DarkModeSwitch.jsx'
@@ -39,6 +41,8 @@ export default function MensajeroProfile({ profile, onChange }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
   const { showError, toastNode } = useFormErrorToast()
   const [dark, setDark] = useState(readSellerDark)
 
@@ -209,8 +213,9 @@ export default function MensajeroProfile({ profile, onChange }) {
   }
 
   async function confirmDelete() {
-    if (!toDelete) return
+    if (!toDelete || deleting) return
     setError('')
+    setDeleting(true)
     try {
       const next = await deleteMensajeroVehicle(toDelete.id)
       updateMensajeroProfile(next)
@@ -223,6 +228,8 @@ export default function MensajeroProfile({ profile, onChange }) {
     } catch (err) {
       setToDelete(null)
       setError(err.message)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -233,9 +240,9 @@ export default function MensajeroProfile({ profile, onChange }) {
         <label className="group relative z-10 block h-16 w-16 shrink-0 cursor-pointer" aria-label="Cambiar foto de perfil">
           {profile.profile_photo_url ? <img src={resolveMediaUrl(profile.profile_photo_url)} alt="" className="h-16 w-16 rounded-full object-cover" /> : <span className="grid h-16 w-16 place-items-center rounded-full bg-brand-green/10 font-display text-xl font-bold text-brand-carmelita">{profile.first_name?.[0]}</span>}
           <span className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full border-2 border-brand-white bg-brand-green text-white">
-            <CameraIcon />
+            {pendingAction === 'avatar' ? <ButtonSpinner tone="light" spaced={false} /> : <CameraIcon />}
           </span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onPhoto} />
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={Boolean(pendingAction)} onChange={(event) => runPending('avatar', () => onPhoto(event))} />
         </label>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <p className="min-w-0 flex-1 font-display text-2xl font-bold leading-tight text-brand-carmelita">{[profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.username}</p>
@@ -278,17 +285,17 @@ export default function MensajeroProfile({ profile, onChange }) {
             ))}
             {photos.length < 5 ? (
               <label className="grid h-16 w-16 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-brand-green/30 text-brand-green" aria-label="Agregar fotos del vehículo">
-                <CameraIcon />
-                <input key={photoKey} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={addPhotos} />
+                {pendingAction === 'photos' ? <ButtonSpinner spaced={false} /> : <CameraIcon />}
+                <input key={photoKey} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" disabled={Boolean(pendingAction)} onChange={(event) => runPending('photos', () => addPhotos(event))} />
               </label>
             ) : null}
           </div>
         </div>
         <div className="flex gap-2">
-          <button className={sellerBtnPrimary} type="submit" aria-disabled={saving}>
+          <button className={sellerBtnPrimary} type="submit" disabled={saving} aria-disabled={saving} aria-busy={saving || undefined}>
             {saving ? (
               <span className="inline-flex items-center gap-2">
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
+                <ButtonSpinner tone="light" spaced={false} />
                 Subiendo…
               </span>
             ) : editing ? 'Guardar' : 'Agregar vehículo'}
@@ -321,8 +328,9 @@ export default function MensajeroProfile({ profile, onChange }) {
           title={`¿Eliminar ${vehicleLabel(toDelete.vehicle_type)}?`}
           description="Deja de estar disponible para las próximas rutas."
           confirmLabel="Sí, eliminar"
+          loading={deleting}
           confirmVariant="tertiary"
-          onClose={() => setToDelete(null)}
+          onClose={() => { if (!deleting) setToDelete(null) }}
           onConfirm={confirmDelete}
         />
       ) : null}

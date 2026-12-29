@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { addBuyerMapPin, addSellerMapPin, bounceMapPin, getCurrentMapPosition, SELLER_MAP_LOCATION_ZOOM, SELLER_MAP_PREVIEW_ZOOM } from '../../map/utils/sellerMap.js'
 import { flyMapToLocation, openAppMap } from '../../map/componentes/createAppMap.js'
@@ -246,6 +247,7 @@ function SellerLocationPreviewView({
           <>
             <MapViewControls map={mapApi} compassClassName={layout.compass} pitchClassName={layout.pitch} />
             <button
+              aria-busy={locating || undefined}
               type="button"
               onClick={async () => {
                 const map = mapInstanceRef.current
@@ -265,9 +267,9 @@ function SellerLocationPreviewView({
               aria-label={locating ? 'Buscando ubicación' : 'Usar mi ubicación'}
               title={locating ? 'Buscando ubicación…' : 'Usar mi ubicación'}
               className={`${mapControlButtonClass} ${layout.locate}`}
-            >
+            >{locating ? <ButtonSpinner spaced={false} /> : (<>
               <svg viewBox="0 0 24 24" className={`h-5 w-5 ${locating ? 'animate-pulse' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /><circle cx="12" cy="12" r="8" /></svg>
-            </button>
+            </>)}</button>
             {locateError ? <p role="alert" className={`absolute left-[3.75rem] right-[3.75rem] z-[1000] rounded-lg bg-white/95 px-3 py-2 text-xs text-red-700 shadow ${layout.bottom}`}>{locateError}</p> : null}
           </>
         ) : null}

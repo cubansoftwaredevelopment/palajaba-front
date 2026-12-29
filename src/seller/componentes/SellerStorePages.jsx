@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { updateSellerStorePage, uploadSellerStorePageImage } from '../../auth/api'
@@ -177,11 +178,13 @@ export default function SellerStorePages({ profile, onUpdated, readOnly = false 
           Vista previa
         </button>
         <button
+          aria-busy={saving || undefined}
           type="button"
           onClick={savePage}
           disabled={readOnly || saving}
           className={`${sellerBtnPrimary} !min-h-8 !w-auto !px-3 !py-1.5 !text-xs`}
         >
+          {saving ? <ButtonSpinner /> : null}
           {saving ? 'Guardando…' : 'Guardar'}
         </button>
       </div>

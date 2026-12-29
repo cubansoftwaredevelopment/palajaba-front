@@ -1,3 +1,5 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useState } from 'react'
 import { addCustomerAddress, updateCustomerAddress, deleteCustomerAddress } from '../api.js'
 import { updateCustomerProfile } from '../utils/customerAuth.js'
@@ -21,6 +23,7 @@ export default function CustomerAddressesPage() {
   const [addressText, setAddressText] = useState('')
   const [point, setPoint] = useState(null)
   const [savingAddress, setSavingAddress] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
 
   async function saveAddress(event) {
     event.preventDefault()
@@ -101,12 +104,14 @@ export default function CustomerAddressesPage() {
                   )}
                   <div className="relative z-10 flex min-h-40 flex-col justify-end bg-gradient-to-t from-brand-white via-brand-white/85 to-brand-white/15 p-3">
                     <div className="flex items-center justify-end gap-2">
-                      <button type="button" onClick={() => removeAddress(address.id)} aria-label={`Eliminar dirección ${address.label}`} title="Eliminar dirección" className="grid h-9 w-9 place-items-center rounded-full bg-brand-white/90 text-red-700 shadow-sm touch-manipulation active:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300">
+                      <button type="button" onClick={() => runPending(address.id, () => removeAddress(address.id))} disabled={pendingAction != null} aria-busy={pendingAction === address.id || undefined} aria-label={`Eliminar dirección ${address.label}`} title="Eliminar dirección" className="disabled:opacity-60 grid h-9 w-9 place-items-center rounded-full bg-brand-white/90 text-red-700 shadow-sm touch-manipulation active:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300">
+                        {pendingAction === address.id ? <ButtonSpinner spaced={false} /> : (
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
                         </svg>
+                        )}
                       </button>
-                      <button type="button" onClick={() => openEditAddress(address)} aria-label={`Editar dirección ${address.label}`} title="Editar dirección" className="grid h-9 w-9 place-items-center rounded-full bg-brand-white/90 text-brand-green shadow-sm touch-manipulation active:bg-brand-green/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/30">
+                      <button type="button" onClick={() => openEditAddress(address)} disabled={pendingAction === address.id} aria-label={`Editar dirección ${address.label}`} title="Editar dirección" className="grid h-9 w-9 place-items-center rounded-full bg-brand-white/90 text-brand-green shadow-sm touch-manipulation active:bg-brand-green/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green/30">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="m15 5 4 4M4 20l4.5-1 10.7-10.7a2.1 2.1 0 0 0-3-3L5.5 16 4 20Z" />
                         </svg>
@@ -148,7 +153,8 @@ export default function CustomerAddressesPage() {
               <input required maxLength={300} value={addressText} onChange={(event) => setAddressText(event.target.value)} placeholder="Calle, número, reparto…" className="mt-1 w-full rounded-xl border border-brand-green/20 px-3 py-2" />
             </label>
             <BuyerOrderLocationMap initialCoords={point} onChange={(coords) => setPoint(coords)} heightClass="h-80 sm:h-[28rem]" />
-            <button disabled={savingAddress} className="min-h-11 rounded-xl bg-brand-green font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={savingAddress} aria-busy={savingAddress || undefined} className="min-h-11 rounded-xl bg-brand-green font-bold text-white disabled:opacity-60">
+              {savingAddress ? <ButtonSpinner /> : null}
               {savingAddress ? 'Guardando…' : editingAddress ? 'Guardar cambios' : 'Guardar dirección'}
             </button>
           </form>

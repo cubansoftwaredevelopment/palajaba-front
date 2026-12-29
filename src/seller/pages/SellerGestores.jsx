@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSellerPanel } from '../componentes/sellerPanel.js'
@@ -693,10 +694,11 @@ export default function SellerGestores() {
             )}
           </div>
           <button
-            type="submit"
+            aria-busy={creating || undefined} type="submit"
             disabled={readOnly || creating || !newUsername.trim()}
             className={sellerBtnPrimaryCompact}
           >
+            {creating ? <ButtonSpinner /> : null}
             {creating ? 'Creando…' : firstSetup === 'step1' ? 'Continuar' : 'Agregar'}
           </button>
         </form>
@@ -801,11 +803,13 @@ export default function SellerGestores() {
         {firstSetup === 'step2' ? null : (
         <div className="mt-4">
           <button
+            aria-busy={savingCheckoutPhones || undefined}
             type="button"
             onClick={handleSaveCheckoutPhones}
             disabled={readOnly || !checkoutPhonesIsDirty || savingCheckoutPhones}
             className={sellerBtnPrimary}
           >
+            {savingCheckoutPhones ? <ButtonSpinner /> : null}
             {savingCheckoutPhones ? 'Guardando…' : 'Guardar teléfonos de venta'}
           </button>
         </div>
@@ -925,22 +929,26 @@ export default function SellerGestores() {
               </p>
             ) : null}
             <button
+              aria-busy={savingSetup || undefined}
               type="button"
               onClick={handleFinishSetup}
               disabled={readOnly || savingSetup}
               className={sellerBtnPrimary}
             >
+              {savingSetup ? <ButtonSpinner /> : null}
               {savingSetup ? 'Guardando…' : 'Terminar'}
             </button>
           </div>
         ) : (
         <div className="mt-4">
           <button
+            aria-busy={savingAccess || undefined}
             type="button"
             onClick={handleSaveAccess}
             disabled={readOnly || !accessIsDirty || savingAccess || products.length === 0}
             className={sellerBtnPrimary}
           >
+            {savingAccess ? <ButtonSpinner /> : null}
             {savingAccess ? 'Guardando…' : 'Guardar productos de la red'}
           </button>
         </div>
@@ -952,6 +960,7 @@ export default function SellerGestores() {
         <ConfirmModal
           title={`¿Eliminar a @${gestorToDelete.username}?`}
           confirmLabel={deleting ? 'Eliminando…' : 'Sí, eliminar'}
+          loading={deleting}
           cancelLabel="Cancelar"
           confirmVariant="tertiary"
           icon={DeleteIcon}

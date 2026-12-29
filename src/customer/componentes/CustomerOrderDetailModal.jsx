@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import BuyerModalPortal from '../../buyer/componentes/BuyerModalPortal.jsx'
 import { useDismissibleModal } from '../../buyer/componentes/useOrderModalPresence.js'
@@ -43,6 +44,7 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
   const exitMs = useSheetExitMs()
   const { dismiss, closing, sheetProps } = useDismissibleModal(onClose, exitMs, { motion: true })
   const [decisionLoading, setDecisionLoading] = useState(false)
+  const [decisionChoice, setDecisionChoice] = useState(null)
   const [decisionError, setDecisionError] = useState('')
   const [trackedOrderId, setTrackedOrderId] = useState(order.id)
   const [rejectedLocally, setRejectedLocally] = useState(false)
@@ -101,7 +103,7 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
   }
 
   async function decideEvidence(accept) {
-    setDecisionLoading(true); setDecisionError('')
+    setDecisionChoice(accept); setDecisionLoading(true); setDecisionError('')
     try {
       await decideCustomerOrderEvidence(order.id, accept, getCustomerToken())
       if (!accept) setRejectedLocally(true)
@@ -198,8 +200,8 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
                   className="mt-3 space-y-2"
                 />
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <button type="button" disabled={decisionLoading} onClick={() => decideEvidence(false)} className="min-h-11 min-w-0 rounded-xl border border-brand-green/20 px-2 py-2 text-center text-xs font-bold leading-tight text-brand-green disabled:opacity-50 sm:text-sm">{decisionLoading ? 'Guardando…' : 'No recibí el pedido · Rechazar'}</button>
-                  <button type="button" disabled={decisionLoading} onClick={() => decideEvidence(true)} className="min-h-11 min-w-0 rounded-xl bg-brand-green px-2 py-2 text-center text-xs font-bold leading-tight text-white disabled:opacity-50 sm:text-sm">{decisionLoading ? 'Guardando…' : 'Recibí el pedido · Aceptar'}</button>
+                  <button type="button" disabled={decisionLoading} aria-busy={(decisionLoading && decisionChoice === false) || undefined} onClick={() => decideEvidence(false)} className="min-h-11 min-w-0 rounded-xl border border-brand-green/20 px-2 py-2 text-center text-xs font-bold leading-tight text-brand-green disabled:opacity-50 sm:text-sm">{decisionLoading && decisionChoice === false ? <ButtonSpinner /> : null}{decisionLoading && decisionChoice === false ? 'Guardando…' : 'No recibí el pedido · Rechazar'}</button>
+                  <button type="button" disabled={decisionLoading} aria-busy={(decisionLoading && decisionChoice === true) || undefined} onClick={() => decideEvidence(true)} className="min-h-11 min-w-0 rounded-xl bg-brand-green px-2 py-2 text-center text-xs font-bold leading-tight text-white disabled:opacity-50 sm:text-sm">{decisionLoading && decisionChoice === true ? <ButtonSpinner /> : null}{decisionLoading && decisionChoice === true ? 'Guardando…' : 'Recibí el pedido · Aceptar'}</button>
                 </div>
               </>
             ) : null}

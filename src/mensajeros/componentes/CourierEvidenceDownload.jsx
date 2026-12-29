@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useState } from 'react'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { downloadMensajeroEvidence, downloadSellerCourierEvidence } from '../api'
@@ -34,10 +35,11 @@ export default function CourierEvidenceDownload({ orderId, role = 'mensajero' })
       <button
         type="button"
         onClick={download}
+        aria-busy={busy || undefined}
         disabled={busy}
         className="inline-flex min-h-9 items-center gap-2 rounded-full border border-brand-green/22 px-3 text-xs font-semibold text-brand-green disabled:opacity-60"
       >
-        <DownloadIcon />
+        {busy ? <ButtonSpinner spaced={false} /> : <DownloadIcon />}
         {busy ? 'Preparando PDF…' : 'Descargar PDF'}
       </button>
       {error ? <p className="mt-1 text-xs font-semibold text-red-700">{error}</p> : null}

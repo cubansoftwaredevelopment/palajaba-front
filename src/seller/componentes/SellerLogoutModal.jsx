@@ -1,3 +1,5 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import SellerMotionSheet, { useSellerSheet } from '../../motion/SellerMotionSheet'
@@ -5,6 +7,7 @@ import { sellerBtnPrimary, sellerBtnSecondary, sellerFocusRing, sellerModalTitle
 
 export default function SellerLogoutModal({ onClose: requestClose, onConfirm }) {
   const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
+  const [pendingAction, runPending] = usePendingAction()
   useEffect(() => {
     function onKeyDown(e) {
       if (e.key === 'Escape') onClose()
@@ -41,12 +44,13 @@ export default function SellerLogoutModal({ onClose: requestClose, onConfirm }) 
           </h2>
 
           <div className="mt-5 flex w-full flex-row gap-2">
-            <button type="button" onClick={onConfirm} className={`${sellerBtnPrimary} min-w-0 flex-1 !w-auto whitespace-nowrap px-3 py-2 text-sm`}>
-              Sí, cerrar sesión
+            <button type="button" onClick={(event) => runPending('logout', () => onConfirm(event))} disabled={Boolean(pendingAction)} aria-busy={Boolean(pendingAction) || undefined} className={`${sellerBtnPrimary} min-w-0 flex-1 !w-auto whitespace-nowrap px-3 py-2 text-sm`}>
+              {pendingAction ? <ButtonSpinner /> : null}Sí, cerrar sesión
             </button>
             <button
               type="button"
               onClick={onClose}
+              disabled={Boolean(pendingAction)}
               className={`${sellerBtnSecondary} min-w-0 flex-1 !w-auto whitespace-nowrap px-3 py-2 text-sm ${sellerFocusRing}`}
             >
               No, quedarme

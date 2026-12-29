@@ -1,3 +1,4 @@
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminButton from '../componentes/AdminButton.jsx'
@@ -279,6 +280,7 @@ export default function AdminSettings() {
   const [success, setSuccess] = useState('')
   const [smtpTestEmail, setSmtpTestEmail] = useState('')
   const [smtpTesting, setSmtpTesting] = useState(false)
+  const [pendingAction, runPending] = usePendingAction()
   const { showError, toastNode } = useFormErrorToast({ variant: 'admin' })
 
   async function approveAddon(purchaseId) {
@@ -717,6 +719,7 @@ export default function AdminSettings() {
                 )}
               </div>
               <AdminButton
+                loading={smtpTesting}
                 type="button"
                 size="sm"
                 className="mt-3"
@@ -741,7 +744,7 @@ export default function AdminSettings() {
                 {pendingAddons.map((item) => (
                   <li key={item.purchase_id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 px-3 py-2 text-sm text-zinc-200">
                     <span>{item.store_name || 'Tienda'} · {item.amount_cup ?? '—'} CUP · {item.transfer_id || item.purchase_id}</span>
-                    <AdminButton type="button" onClick={() => approveAddon(item.purchase_id)}>Confirmar</AdminButton>
+                    <AdminButton type="button" loading={pendingAction === item.purchase_id} disabled={pendingAction != null} onClick={() => runPending(item.purchase_id, () => approveAddon(item.purchase_id))}>Confirmar</AdminButton>
                   </li>
                 ))}
               </ul>
@@ -802,7 +805,7 @@ export default function AdminSettings() {
 
           <div className="pointer-events-none fixed right-4 bottom-[max(1.25rem,var(--safe-bottom))] z-30 sm:right-6 lg:right-8">
             <AdminButton
-              type="submit"
+              loading={saving} type="submit"
               className="pointer-events-auto !w-auto min-w-[12.5rem] shadow-[0_8px_28px_rgba(0,0,0,0.28)]"
               disabled={saving || phoneDigits.length !== 8}
             >

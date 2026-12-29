@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { resolveMediaUrl } from '../../shared/utils/media.js'
 import { sellerBtnSecondary, sellerFocusRing } from './sellerStyles.js'
 
@@ -35,6 +36,7 @@ export default function SellerProfileAvatarUpload({
     <button
       type="button"
       disabled={uploading}
+      aria-busy={(uploading && size !== 'compact') || undefined}
       onClick={previewSrc && onViewClick ? onViewClick : onSelectClick}
       className={`group relative shrink-0 overflow-hidden rounded-full bg-brand-yellow/12 ${config.wrap} ${config.ring} ${sellerFocusRing}`}
       aria-label={previewSrc ? (onViewClick ? 'Ver foto de perfil' : 'Cambiar foto de perfil') : 'Subir foto de perfil'}
@@ -49,10 +51,15 @@ export default function SellerProfileAvatarUpload({
       {size !== 'account' && (
         <span className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-brand-green/55 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           <span className="pb-2 text-[0.6rem] font-semibold text-brand-white sm:text-xs">
-            {uploading ? '…' : 'Editar'}
+            Editar
           </span>
         </span>
       )}
+      {uploading && size !== 'compact' ? (
+        <span className="absolute inset-0 flex items-center justify-center bg-brand-green/55">
+          <ButtonSpinner tone="light" spaced={false} />
+        </span>
+      ) : null}
     </button>
   )
 
@@ -62,11 +69,13 @@ export default function SellerProfileAvatarUpload({
 
       {size === 'compact' && (
         <button
+          aria-busy={uploading || undefined}
           type="button"
           disabled={uploading}
           onClick={onSelectClick}
           className={sellerBtnSecondary}
         >
+          {uploading ? <ButtonSpinner /> : null}
           {uploading ? 'Subiendo...' : previewSrc ? 'Cambiar foto' : 'Subir foto'}
         </button>
       )}

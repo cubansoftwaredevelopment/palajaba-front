@@ -95,7 +95,7 @@ export default function MensajeroLogin() {
         <form className="space-y-4" noValidate onSubmit={handleSubmit}>
           {resetNotice ? <p role="status" className="text-sm font-semibold text-brand-green">{resetNotice}</p> : null}
           <PasswordField id="mensajero-password" label="Contraseña" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required={false} />
-          <Button type="submit" disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</Button>
+          <Button loading={loading} type="submit" disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</Button>
           <Link to={`/mensajero/${encodeURIComponent(username)}/recuperar`} className="block text-center text-sm font-semibold text-brand-green underline-offset-2 hover:underline">
             ¿Olvidaste tu contraseña?
           </Link>

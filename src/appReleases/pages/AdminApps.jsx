@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminButton from '../../admin/componentes/AdminButton.jsx'
@@ -89,11 +90,13 @@ function PlatformTable({
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-2">
                         <button
+                          aria-busy={busy || undefined}
                           type="button"
                           disabled={busy || item.is_main}
                           onClick={() => onSetMain(item)}
                           className={`rounded-lg border border-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 transition-colors hover:border-brand-green/40 hover:text-brand-green disabled:cursor-not-allowed disabled:opacity-40 ${adminFocusRing}`}
                         >
+                          {busy ? <ButtonSpinner /> : null}
                           Set main
                         </button>
                         <button
@@ -328,7 +331,7 @@ export default function AdminApps() {
               <AdminButton type="button" variant="secondary" onClick={closeUpload} disabled={uploading}>
                 Cancelar
               </AdminButton>
-              <AdminButton type="submit" disabled={uploading || !file || !version.trim()}>
+              <AdminButton loading={uploading} type="submit" disabled={uploading || !file || !version.trim()}>
                 {uploading ? `Subiendo ${uploadProgress}%` : 'Subir'}
               </AdminButton>
             </div>

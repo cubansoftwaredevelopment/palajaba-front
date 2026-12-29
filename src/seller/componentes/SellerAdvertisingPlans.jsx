@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 
@@ -156,11 +157,13 @@ export default function SellerAdvertisingPlans({ profile }) {
               </ul>
 
               <button
+                aria-busy={hiringId === plan.id || undefined}
                 type="button"
                 onClick={() => handleHire(plan)}
                 disabled={Boolean(hiringId) || profile?.subscription_active === false}
                 className={`${plan.recommended ? sellerBtnPrimary : sellerBtnSecondary} mt-4 w-full`}
               >
+                {hiringId === plan.id ? <ButtonSpinner /> : null}
                 {hiringId === plan.id ? 'Abriendo QvaPay…' : 'Pagar con QvaPay'}
               </button>
             </li>

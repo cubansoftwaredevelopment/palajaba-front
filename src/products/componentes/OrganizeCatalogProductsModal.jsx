@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useMemo, useState } from 'react'
 
 import { PRODUCT_SORT_MODES } from '../context/context.js'
@@ -322,7 +323,8 @@ export default function OrganizeCatalogProductsModal({ category, onClose: reques
           </div>
 
           <div className="flex flex-col gap-2 border-t border-brand-green/8 px-5 py-4">
-            <button type="button" onClick={handleSave} disabled={loading} className={sellerBtnPrimary}>
+            <button aria-busy={loading || undefined} type="button" onClick={handleSave} disabled={loading} className={sellerBtnPrimary}>
+              {loading ? <ButtonSpinner /> : null}
               {loading ? 'Guardando…' : hasChanges ? 'Guardar orden' : 'Listo'}
             </button>
             <button type="button" onClick={onClose} disabled={loading} className={sellerBtnSecondary}>

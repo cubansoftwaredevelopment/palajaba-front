@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import AuthHeader from '../componentes/AuthHeader.jsx'
@@ -185,9 +186,11 @@ export default function ForgotPasswordOtp() {
           <button
             type="button"
             onClick={() => handleResend('email')}
+            aria-busy={resending === 'email' || undefined}
             disabled={Boolean(resending) || loading || emailRemaining > 0}
             className="self-start text-sm font-semibold text-brand-green underline-offset-2 hover:underline disabled:opacity-60"
           >
+            {resending === 'email' ? <ButtonSpinner /> : null}
             {resending === 'email'
               ? 'Reenviando…'
               : emailRemaining > 0
@@ -205,9 +208,11 @@ export default function ForgotPasswordOtp() {
           <button
             type="button"
             onClick={() => handleResend('phone')}
+            aria-busy={resending === 'phone' || undefined}
             disabled={Boolean(resending) || loading || phoneResendLocked}
             className="self-start text-sm font-semibold text-brand-green underline-offset-2 hover:underline disabled:opacity-60"
           >
+            {resending === 'phone' ? <ButtonSpinner /> : null}
             {resending === 'phone'
               ? 'Reenviando…'
               : smsCooldownRemaining > 0
@@ -223,7 +228,7 @@ export default function ForgotPasswordOtp() {
             </p>
           ) : null}
 
-          <Button type="submit" className="mt-1" disabled={loading}>
+          <Button loading={loading} type="submit" className="mt-1" disabled={loading}>
             {loading ? 'Verificando…' : 'Verificar y continuar'}
           </Button>
         </form>

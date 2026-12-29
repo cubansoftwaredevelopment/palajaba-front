@@ -9,6 +9,7 @@ export default function ConfirmModal({
   confirmLabel = 'Confirmar',
   cancelLabel = 'Cancelar',
   confirmVariant = 'primary',
+  loading = false,
   icon,
   children,
   onConfirm,
@@ -74,7 +75,7 @@ export default function ConfirmModal({
             {children}
             <div className={`flex w-full gap-2.5 ${confirmLabel && cancelLabel ? 'flex-row' : 'flex-col'}`}>
               {confirmLabel ? (
-                <Button type="button" variant={confirmVariant} className={cancelLabel ? 'min-w-0 flex-1 !w-auto' : ''} onClick={onConfirm}>
+                <Button type="button" variant={confirmVariant} loading={loading} className={cancelLabel ? 'min-w-0 flex-1 !w-auto' : ''} onClick={onConfirm}>
                   {confirmLabel}
                 </Button>
               ) : null}

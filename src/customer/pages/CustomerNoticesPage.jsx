@@ -1,3 +1,5 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import { useCallback, useState } from 'react'
 import NoticeDateFilter from '../../shared/componentes/NoticeDateFilter.jsx'
 import SeenNotice from '../../shared/componentes/SeenNotice.jsx'
@@ -94,6 +96,8 @@ export default function CustomerNoticesPage({ active = true }) {
   const datesKey = `${noticeDateFrom}|${noticeDateTo}`
   const [limitKey, setLimitKey] = useState(datesKey)
   const [noticeLimit, setNoticeLimit] = useState(NOTICE_PAGE)
+  const [pendingAction, runPending] = usePendingAction()
+  const [retryError, setRetryError] = useState('')
   if (limitKey !== datesKey) {
     setLimitKey(datesKey)
     setNoticeLimit(NOTICE_PAGE)
@@ -117,16 +121,16 @@ export default function CustomerNoticesPage({ active = true }) {
         }}
       />
 
-      {notificationsLoading && paymentNotifications.length === 0 ? (
+      {notificationsLoading && !pendingAction && paymentNotifications.length === 0 ? (
         <LoadingState variant="compact" message="Cargando avisos…" className="py-14" />
       ) : null}
 
-      {!notificationsLoading && notificationsError ? (
+      {pendingAction || (!notificationsLoading && notificationsError) ? (
         <div className="flex flex-col items-center px-2 py-12 text-center">
           <p className="font-display text-lg font-bold text-brand-green">Sin resultados</p>
-          <p className="mt-2 max-w-xs text-sm leading-relaxed text-brand-carmelita/85">{notificationsError}</p>
-          <button type="button" onClick={() => loadPaymentNotifications()} className={`${sellerBtnPrimary} mt-4 !min-h-10 !w-auto !px-4 !py-2 !text-sm`}>
-            Reintentar
+          <p className="mt-2 max-w-xs text-sm leading-relaxed text-brand-carmelita/85">{notificationsError || retryError}</p>
+          <button type="button" onClick={() => { setRetryError(notificationsError); runPending('retry', () => loadPaymentNotifications()) }} disabled={Boolean(pendingAction)} aria-busy={Boolean(pendingAction) || undefined} className={`${sellerBtnPrimary} mt-4 !min-h-10 !w-auto !px-4 !py-2 !text-sm`}>
+            {pendingAction ? <ButtonSpinner /> : null}Reintentar
           </button>
         </div>
       ) : null}

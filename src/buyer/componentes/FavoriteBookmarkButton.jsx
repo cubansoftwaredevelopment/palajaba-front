@@ -1,3 +1,5 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
+import usePendingAction from '../../shared/utils/usePendingAction.js'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -49,6 +51,7 @@ export default function FavoriteBookmarkButton({
   const buttonRef = useRef(null)
   const [burst, setBurst] = useState(false)
   const [origin, setOrigin] = useState(null)
+  const [pendingAction, runPending] = usePendingAction()
 
   useEffect(() => {
     if (!burst) return undefined
@@ -60,7 +63,8 @@ export default function FavoriteBookmarkButton({
   }, [burst, origin])
 
   async function handleClick(event) {
-    const result = await onClick?.(event)
+    if (pendingAction) return
+    const result = await runPending('favorite', () => onClick?.(event))
     if (result !== 'saved' && result !== 'removed' || reduced) return
     const rect = buttonRef.current?.getBoundingClientRect()
     if (rect) {
@@ -79,6 +83,8 @@ export default function FavoriteBookmarkButton({
         ref={buttonRef}
         type="button"
         onClick={handleClick}
+        aria-disabled={Boolean(pendingAction) || undefined}
+        aria-busy={Boolean(pendingAction) || undefined}
         className={className}
         whileTap={reduced || burst ? undefined : { scale: 0.9 }}
         animate={reduced ? undefined : burst ? { scale: [1, 1.55, 0.92, 1] } : { scale: 1 }}
@@ -86,9 +92,11 @@ export default function FavoriteBookmarkButton({
         aria-label={saved ? 'Quitar de guardados' : 'Guardar oferta'}
         title={saved ? 'Quitar de guardados' : 'Guardar oferta'}
       >
+        {pendingAction ? <ButtonSpinner spaced={false} /> : (
         <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4V4.75Z" />
         </svg>
+        )}
       </motion.button>
       {origin ? <BookmarkSplash origin={origin} /> : null}
     </>

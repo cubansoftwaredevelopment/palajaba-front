@@ -1,3 +1,4 @@
+import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   buyerDeliveryModal,
@@ -117,11 +118,13 @@ export default function BuyerPhoneCheckoutModal({
             Cancelar
           </button>
           <button
+            aria-busy={checkoutSubmitting || undefined}
             type="button"
             onClick={handleConfirm}
             disabled={!selected?.phone || checkoutSubmitting}
             className={buyerJabaWhatsAppBtn}
           >
+            {checkoutSubmitting ? <ButtonSpinner spaced={false} /> : null}
             {checkoutSubmitting ? 'Enviando…' : 'Continuar por WhatsApp'}
           </button>
         </div>

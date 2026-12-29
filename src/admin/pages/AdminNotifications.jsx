@@ -226,6 +226,7 @@ export default function AdminNotifications({ embedded = false }) {
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <p className={`text-xs ${adminMuted}`}>{smsSendCountLabel(item.sms_send_count)}</p>
                 <AdminButton
+                  loading={smsSendingId === item.batch_id}
                   type="button"
                   size="sm"
                   variant="secondary"
