@@ -14,6 +14,7 @@ import ConfirmDialog from '../componentes/ConfirmDialog.jsx'
 import PaymentModal from '../componentes/PaymentModal.jsx'
 import RegistrationActionsMenu from '../componentes/RegistrationActionsMenu.jsx'
 import SubscriptionModal from '../../subscriptions/componentes/SubscriptionModal.jsx'
+import AdminButton from '../componentes/AdminButton.jsx'
 import AdminCustomers from '../componentes/AdminCustomers.jsx'
 import AdminPendingConfirmations from '../componentes/AdminPendingConfirmations.jsx'
 import {
@@ -114,7 +115,10 @@ export default function AdminDashboard() {
   const [upgradeReview, setUpgradeReview] = useState(null)
   const [locationsModal, setLocationsModal] = useState(null)
   const [section, setSection] = useState('businesses')
+  const [refreshing, setRefreshing] = useState(false)
   const adminSectionsRef = useRef({})
+  const customersRef = useRef(null)
+  const pendingRef = useRef(null)
 
   const loadRegistrations = useCallback(
     async (showFullLoader = true) => {
@@ -169,6 +173,18 @@ export default function AdminDashboard() {
   function handleMutationSuccess(message) {
     setToast({ message, type: 'success' })
     loadRegistrations(false)
+  }
+
+  async function refreshUsers() {
+    if (refreshing) return
+    setRefreshing(true)
+    try {
+      if (section === 'customers') await customersRef.current?.reload()
+      else if (section === 'pending') await pendingRef.current?.reload()
+      else await loadRegistrations(false)
+    } finally {
+      setRefreshing(false)
+    }
   }
 
   async function confirmReject() {
@@ -298,38 +314,49 @@ export default function AdminDashboard() {
   return (
     <>
       <main className={adminSection}>
-        <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Usuarios">
-          <button
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Usuarios">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'businesses'}
+              className={adminChoice(section === 'businesses')}
+              onClick={() => setSection('businesses')}
+            >
+              Negocios
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'customers'}
+              className={adminChoice(section === 'customers')}
+              onClick={() => setSection('customers')}
+            >
+              Clientes
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'pending'}
+              className={adminChoice(section === 'pending')}
+              onClick={() => setSection('pending')}
+            >
+              Pendientes de confirmación
+            </button>
+          </div>
+          <AdminButton
             type="button"
-            role="tab"
-            aria-selected={section === 'businesses'}
-            className={adminChoice(section === 'businesses')}
-            onClick={() => setSection('businesses')}
+            variant="secondary"
+            size="sm"
+            loading={refreshing}
+            onClick={() => { void refreshUsers() }}
           >
-            Negocios
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={section === 'customers'}
-            className={adminChoice(section === 'customers')}
-            onClick={() => setSection('customers')}
-          >
-            Clientes
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={section === 'pending'}
-            className={adminChoice(section === 'pending')}
-            onClick={() => setSection('pending')}
-          >
-            Pendientes de confirmación
-          </button>
+            Actualizar
+          </AdminButton>
         </div>
 
-        {section === 'customers' ? <AdminCustomers /> : null}
-        {section === 'pending' ? <AdminPendingConfirmations /> : null}
+        {section === 'customers' ? <AdminCustomers ref={customersRef} /> : null}
+        {section === 'pending' ? <AdminPendingConfirmations ref={pendingRef} /> : null}
 
         {section === 'businesses' ? (
         <>

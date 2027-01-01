@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminPillSelect from './AdminPillSelect.jsx'
 import AdminSelect from './AdminSelect.jsx'
@@ -37,7 +37,7 @@ function kindLabel(kind) {
   return kind === 'seller' ? 'Negocio' : 'Cliente'
 }
 
-export default function AdminPendingConfirmations() {
+const AdminPendingConfirmations = forwardRef(function AdminPendingConfirmations(_, ref) {
   const navigate = useNavigate()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -46,8 +46,8 @@ export default function AdminPendingConfirmations() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
-  const loadUsers = useCallback(async () => {
-    setLoading(true)
+  const loadUsers = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true)
     setError('')
     try {
       const data = await fetchAdminPendingConfirmations(getAdminToken())
@@ -63,6 +63,10 @@ export default function AdminPendingConfirmations() {
       setLoading(false)
     }
   }, [navigate])
+
+  useImperativeHandle(ref, () => ({
+    reload: () => loadUsers({ silent: true }),
+  }), [loadUsers])
 
   useEffect(() => {
     loadUsers()
@@ -229,4 +233,6 @@ export default function AdminPendingConfirmations() {
       ) : null}
     </>
   )
-}
+})
+
+export default AdminPendingConfirmations

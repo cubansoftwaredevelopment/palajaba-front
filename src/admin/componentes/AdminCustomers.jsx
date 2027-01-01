@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminAppDownloadsCell, { formatAppDownloadsText } from './AdminAppDownloadsCell.jsx'
 import AdminPillSelect from './AdminPillSelect.jsx'
@@ -40,7 +40,7 @@ function includesText(value, query) {
   return String(value ?? '').toLowerCase().includes(needle)
 }
 
-export default function AdminCustomers() {
+const AdminCustomers = forwardRef(function AdminCustomers(_, ref) {
   const navigate = useNavigate()
   const [customers, setCustomers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -51,8 +51,8 @@ export default function AdminCustomers() {
   const [pending, setPending] = useState(null)
   const [saving, setSaving] = useState(false)
 
-  const loadCustomers = useCallback(async () => {
-    setLoading(true)
+  const loadCustomers = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true)
     setError('')
     try {
       const data = await fetchAdminCustomers(getAdminToken())
@@ -68,6 +68,10 @@ export default function AdminCustomers() {
       setLoading(false)
     }
   }, [navigate])
+
+  useImperativeHandle(ref, () => ({
+    reload: () => loadCustomers({ silent: true }),
+  }), [loadCustomers])
 
   useEffect(() => {
     loadCustomers()
@@ -323,4 +327,6 @@ export default function AdminCustomers() {
       ) : null}
     </>
   )
-}
+})
+
+export default AdminCustomers
