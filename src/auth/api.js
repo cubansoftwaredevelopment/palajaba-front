@@ -543,6 +543,13 @@ export function fetchAdminPendingConfirmations(token) {
   })
 }
 
+export function deleteAdminPendingConfirmationToken(token, id) {
+  return request(`/api/admin/pending-confirmations/${encodeURIComponent(id)}/token`, {
+    method: 'DELETE',
+    headers: authHeaders(token),
+  })
+}
+
 export function updateAdminCustomerAccess(token, id, purchaseRevoked) {
   return request(`/api/admin/customers/${encodeURIComponent(id)}/access`, {
     method: 'PATCH',

@@ -17,6 +17,7 @@ import { customerAccountPath } from '../../customer/utils/customerAccountPath.js
 import { isReservedStoreSlug } from '../../seller/utils/storeSlug.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { useFormErrorToast } from '../../shared/componentes/useFormErrorToast.jsx'
+import { getAppDeviceId } from '../../appReleases/componentes/AppDevicePresence.jsx'
 
 export default function CustomerRegister() {
   const navigate = useNavigate()
@@ -73,6 +74,7 @@ export default function CustomerRegister() {
         email: form.email.trim().toLowerCase(),
         phone: form.phone.replace(/\D/g, '').replace(/^53(?=\d{8}$)/, ''),
         accepted_terms: true,
+        ...(getAppDeviceId() ? { device_id: getAppDeviceId() } : {}),
       })
       if (result.otp_bypassed) {
         const confirmed = await confirmCustomerRegistration({

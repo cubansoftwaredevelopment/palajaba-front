@@ -1,7 +1,10 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import AdminButton from './AdminButton.jsx'
 import AdminPillSelect from './AdminPillSelect.jsx'
 import AdminSelect from './AdminSelect.jsx'
+import ConfirmDialog from './ConfirmDialog.jsx'
+import TokenStatusDot from './TokenStatusDot.jsx'
 import {
   adminAlertError,
   adminBadgePending,
@@ -9,7 +12,7 @@ import {
   adminInput,
   adminSubtle,
 } from './adminStyles.js'
-import { fetchAdminPendingConfirmations } from '../../auth/api.js'
+import { deleteAdminPendingConfirmationToken, fetchAdminPendingConfirmations } from '../../auth/api.js'
 import { formatDateTime } from '../../shared/utils/dates.js'
 import { getUserFacingMessage, isSessionError } from '../../shared/utils/userFacingError.js'
 import { clearAdminToken, getAdminToken } from '../utils/adminAuth.js'
@@ -45,6 +48,8 @@ const AdminPendingConfirmations = forwardRef(function AdminPendingConfirmations(
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [pendingDelete, setPendingDelete] = useState(null)
+  const [deleting, setDeleting] = useState(false)
 
   const loadUsers = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true)
@@ -78,7 +83,7 @@ const AdminPendingConfirmations = forwardRef(function AdminPendingConfirmations(
       if (!includesText(item.phone, filters.phone)) return false
       if (filters.kind !== 'all' && item.kind !== filters.kind) return false
       if (!includesText(item.status_label, filters.status)) return false
-      if (!includesText(item.updated_at || item.created_at ? formatDateTime(item.updated_at || item.created_at) : '', filters.created)) return false
+      if (!includesText(item.last_access_at ? formatDateTime(item.last_access_at) : '', filters.created)) return false
       return true
     }),
     [filters, users],
@@ -91,6 +96,26 @@ const AdminPendingConfirmations = forwardRef(function AdminPendingConfirmations(
   function updateFilter(field, value) {
     setFilters((current) => ({ ...current, [field]: value }))
     setPage(1)
+  }
+
+  async function confirmDeleteToken() {
+    if (!pendingDelete) return
+    setDeleting(true)
+    setError('')
+    try {
+      const updated = await deleteAdminPendingConfirmationToken(getAdminToken(), pendingDelete.id)
+      setUsers((current) => current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)))
+      setPendingDelete(null)
+    } catch (err) {
+      if (isSessionError(err)) {
+        clearAdminToken()
+        navigate('/admin', { replace: true })
+        return
+      }
+      setError(getUserFacingMessage(err, 'No pudimos eliminar el token. Inténtalo de nuevo.'))
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
@@ -125,7 +150,8 @@ const AdminPendingConfirmations = forwardRef(function AdminPendingConfirmations(
                 <th className="px-3 py-2">Teléfono</th>
                 <th className="px-3 py-2">Tipo</th>
                 <th className="px-3 py-2">Estado</th>
-                <th className="px-3 py-2">Último intento</th>
+                <th className="px-3 py-2">Último acceso</th>
+                <th className="px-3 py-2">Token</th>
               </tr>
               <tr className="border-b border-zinc-800 bg-zinc-950/40">
                 <th className="px-2 py-2">
@@ -176,12 +202,13 @@ const AdminPendingConfirmations = forwardRef(function AdminPendingConfirmations(
                     aria-label="Filtrar por fecha"
                   />
                 </th>
+                <th className="px-2 py-2" />
               </tr>
             </thead>
             <tbody>
               {pageItems.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className={`px-3 py-8 text-center text-sm ${adminSubtle}`}>
+                  <td colSpan={6} className={`px-3 py-8 text-center text-sm ${adminSubtle}`}>
                     {users.length === 0
                       ? 'Aún no hay usuarios pendientes de confirmación.'
                       : 'Ningún usuario coincide con este filtro.'}
@@ -190,10 +217,15 @@ const AdminPendingConfirmations = forwardRef(function AdminPendingConfirmations(
               ) : pageItems.map((item) => (
                 <tr key={item.id} className="border-b border-zinc-800/80 align-top">
                   <td className="px-3 py-3 font-medium text-zinc-50">
-                    <div>{item.display_name}</div>
-                    {item.email ? (
-                      <div className="mt-1 text-xs font-normal break-all text-zinc-400">{item.email}</div>
-                    ) : null}
+                    <div className="flex items-start gap-2">
+                      <TokenStatusDot active={Boolean(item.has_valid_token)} />
+                      <div className="min-w-0">
+                        <div>{item.display_name}</div>
+                        {item.email ? (
+                          <div className="mt-1 text-xs font-normal break-all text-zinc-400">{item.email}</div>
+                        ) : null}
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap text-zinc-300">{item.phone || '—'}</td>
                   <td className="px-3 py-3 text-zinc-300">{kindLabel(item.kind)}</td>
@@ -201,7 +233,18 @@ const AdminPendingConfirmations = forwardRef(function AdminPendingConfirmations(
                     <span className={item.status_label === 'Email/número invalidado' ? adminBadgeRejected : adminBadgePending}>{item.status_label}</span>
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap text-zinc-300">
-                    {item.updated_at || item.created_at ? formatDateTime(item.updated_at || item.created_at) : '—'}
+                    {item.last_access_at ? formatDateTime(item.last_access_at) : '—'}
+                  </td>
+                  <td className="px-3 py-3">
+                    <AdminButton
+                      type="button"
+                      variant="danger"
+                      size="xs"
+                      disabled={!item.has_valid_token}
+                      onClick={() => setPendingDelete(item)}
+                    >
+                      Eliminar token
+                    </AdminButton>
                   </td>
                 </tr>
               ))}
@@ -230,6 +273,22 @@ const AdminPendingConfirmations = forwardRef(function AdminPendingConfirmations(
             </button>
           </div>
         </div>
+      ) : null}
+
+      {pendingDelete ? (
+        <ConfirmDialog
+          title="Eliminar token"
+          subtitle={pendingDelete.display_name}
+          confirmLabel="Eliminar token"
+          confirmVariant="danger"
+          loading={deleting}
+          onConfirm={confirmDeleteToken}
+          onClose={() => { if (!deleting) setPendingDelete(null) }}
+        >
+          <p className="text-sm text-zinc-300">
+            Se invalidarán los códigos de verificación de este usuario. Tendrá que volver a empezar el alta.
+          </p>
+        </ConfirmDialog>
       ) : null}
     </>
   )

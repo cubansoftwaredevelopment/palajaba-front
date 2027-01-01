@@ -17,6 +17,7 @@ import SubscriptionModal from '../../subscriptions/componentes/SubscriptionModal
 import AdminButton from '../componentes/AdminButton.jsx'
 import AdminCustomers from '../componentes/AdminCustomers.jsx'
 import AdminPendingConfirmations from '../componentes/AdminPendingConfirmations.jsx'
+import TokenStatusDot from '../componentes/TokenStatusDot.jsx'
 import {
   adminAlertError,
   adminBadgeApproved,
@@ -572,12 +573,17 @@ export default function AdminDashboard() {
                   pageItems.map((item) => (
                     <tr key={item.id} className="border-b border-zinc-800/80 align-top">
                       <td className="px-3 py-3 font-medium break-words text-zinc-50">
-                        <div>{item.store_name}</div>
-                        {item.email ? (
-                          <div className="mt-1 text-xs font-normal text-zinc-400 break-all">
-                            {item.email}
+                        <div className="flex items-start gap-2">
+                          <TokenStatusDot active={Boolean(item.has_valid_token)} />
+                          <div className="min-w-0">
+                            <div>{item.store_name}</div>
+                            {item.email ? (
+                              <div className="mt-1 text-xs font-normal text-zinc-400 break-all">
+                                {item.email}
+                              </div>
+                            ) : null}
                           </div>
-                        ) : null}
+                        </div>
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap text-zinc-300">{item.phone}</td>
                       <td className="px-3 py-3 font-mono text-xs break-all text-zinc-300">{item.qvapay_username || '—'}</td>

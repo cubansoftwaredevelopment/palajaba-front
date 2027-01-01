@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminAppDownloadsCell, { formatAppDownloadsText } from './AdminAppDownloadsCell.jsx'
+import TokenStatusDot from './TokenStatusDot.jsx'
 import AdminPillSelect from './AdminPillSelect.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import AdminSelect from './AdminSelect.jsx'
@@ -250,10 +251,15 @@ const AdminCustomers = forwardRef(function AdminCustomers(_, ref) {
               ) : pageItems.map((item) => (
                 <tr key={item.id} className="border-b border-zinc-800/80 align-top">
                   <td className="px-3 py-3 font-medium text-zinc-50">
-                    <div>{item.full_name}</div>
-                    {item.email ? (
-                      <div className="mt-1 text-xs font-normal break-all text-zinc-400">{item.email}</div>
-                    ) : null}
+                    <div className="flex items-start gap-2">
+                      <TokenStatusDot active={Boolean(item.has_valid_token)} />
+                      <div className="min-w-0">
+                        <div>{item.full_name}</div>
+                        {item.email ? (
+                          <div className="mt-1 text-xs font-normal break-all text-zinc-400">{item.email}</div>
+                        ) : null}
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap text-zinc-300">{item.phone || '—'}</td>
                   <td className="px-3 py-3 font-mono text-xs break-all text-zinc-300">{item.qvapay_username || '—'}</td>

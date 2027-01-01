@@ -17,6 +17,7 @@ import {
 import { PHONE_DIGITS_LENGTH, getPhoneDigits } from '../../shared/utils/phone.js'
 import { normalizeBillingPeriod, normalizePlanTier } from '../../subscriptions/utils/constants.js'
 import { confirmRegisterOtp, startRegisterOtp } from '../api.js'
+import { getAppDeviceId } from '../../appReleases/componentes/AppDevicePresence.jsx'
 import { setSellerSession } from '../../seller/utils/sellerAuth.js'
 import { getRegisterSteps } from '../utils/constants.js'
 import {
@@ -65,6 +66,7 @@ function buildRegisterOtpPayload({
     plan_tier: planTier,
     ...(kind === 'account' || kind === 'custom' ? { qvapay_purchase_id: location.state?.qvapayPurchaseId } : {}),
     ...(discountCode ? { discount_code: discountCode } : {}),
+    ...(getAppDeviceId() ? { device_id: getAppDeviceId() } : {}),
   }
 }
 
