@@ -1,8 +1,9 @@
 import ButtonSpinner from '../../shared/componentes/ButtonSpinner.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import GestorShell from '../componentes/GestorShell.jsx'
-import Checkbox from '../../shared/componentes/Checkbox.jsx'
+import GestorMarginField from '../componentes/GestorMarginField.jsx'
 import LoadingState from '../../shared/componentes/LoadingState.jsx'
 import FlashNotice from '../../shared/componentes/FlashNotice.jsx'
 import StatePanel from '../../shared/componentes/StatePanel.jsx'
@@ -29,11 +30,17 @@ import {
   computeGestorDisplayPrice,
   countSelectedGestorProducts,
   createGestorProductDrafts,
+  GESTOR_MARGIN_MODE_FIXED,
+  gestorProductDiscountPercent,
+  gestorProductSalePrice,
   gestorProductsDirty,
+  groupGestorProductsByCategory,
   parseMarginAmount,
+  resolveGestorMarginAmount,
   setAllGestorProductsSelected,
   toggleGestorProductSelection,
   updateGestorProductMargin,
+  updateGestorProductMarginMode,
 } from '../utils/gestorCatalog.js'
 import { getUserFacingMessage } from '../../shared/utils/userFacingError.js'
 import { accountIdFromToken, readAccount } from '../../syncManager/accountCache.js'
@@ -41,13 +48,184 @@ import { QUEUED_WRITE_SENT_EVENT } from '../../syncManager/index.js'
 import { runSectionRefresh } from '../../session/sectionStore'
 import { useSectionSnapshot } from '../../session/useSectionSnapshot'
 import {
-  sellerAlertError,
   sellerBtnPrimary,
   sellerBtnSecondary,
   sellerHint,
-  sellerInput,
-  sellerSection,
 } from '../../seller/componentes/sellerStyles.js'
+
+const LIST_EASE = [0.22, 1, 0.36, 1]
+
+function ProductThumb({ product, selected }) {
+  return product.image_url ? (
+    <img
+      src={product.image_url}
+      alt=""
+      className={`h-14 w-14 shrink-0 rounded-xl object-cover ${
+        selected ? 'ring-2 ring-brand-green ring-offset-2 ring-offset-brand-white' : ''
+      }`}
+    />
+  ) : (
+    <span
+      className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-brand-green/8 text-brand-carmelita/40 ${
+        selected ? 'ring-2 ring-brand-green ring-offset-2 ring-offset-brand-white' : ''
+      }`}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <path d="m21 15-5-5L5 21" />
+      </svg>
+    </span>
+  )
+}
+
+function GestorCatalogProductRow({ product, reduced, onToggle, onMarginChange, onModeChange }) {
+  const discountPercent = gestorProductDiscountPercent(product)
+  const storeSalePrice = gestorProductSalePrice(product)
+  const margin = resolveGestorMarginAmount(
+    storeSalePrice,
+    product.marginInput === '' ? '0' : product.marginInput,
+    product.marginMode,
+  )
+  const display =
+    product.selected && margin != null
+      ? computeGestorDisplayPrice(storeSalePrice, margin)
+      : null
+
+  return (
+    <div className="py-2.5">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={product.selected}
+        className="gestor-press-none flex w-full items-start gap-3 text-left touch-manipulation"
+      >
+        <ProductThumb product={product} selected={product.selected} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-brand-green">{product.name}</span>
+          <span className={`mt-0.5 block ${sellerHint}`}>
+            Precio de la tienda{' '}
+            {discountPercent ? (
+              <>
+                <span className="mr-1 font-medium text-brand-carmelita/60 line-through">
+                  {formatPrice(product.base_price, product.base_currency)}
+                </span>
+                {formatPrice(storeSalePrice, product.base_currency)}
+              </>
+            ) : (
+              formatPrice(product.base_price, product.base_currency)
+            )}
+            {!product.is_available ? ' · No disponible' : ''}
+          </span>
+          {discountPercent ? (
+            <span className="mt-1 inline-flex rounded-full bg-brand-yellow px-2 py-0.5 text-[0.65rem] font-bold leading-none text-brand-green">
+              -{discountPercent}%
+            </span>
+          ) : null}
+          {product.selected ? (
+            <span className="mt-0.5 block text-xs font-semibold text-brand-green">
+              Tu precio{' '}
+              {display != null ? formatPrice(display, product.base_currency) : '—'}
+            </span>
+          ) : null}
+        </span>
+      </button>
+
+      <AnimatePresence initial={false}>
+        {product.selected ? (
+          <motion.div
+            key={`margin-${product.product_id}`}
+            initial={reduced ? false : { height: 0, opacity: 0, y: -8 }}
+            animate={{ height: 'auto', opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0, y: -8 }}
+            transition={reduced ? { duration: 0 } : { duration: 0.28, ease: LIST_EASE }}
+            className="overflow-hidden"
+          >
+            <div className="pt-3">
+              <p className="mb-1 text-xs font-semibold text-brand-green">Tu margen</p>
+              <GestorMarginField
+                id={`margin-${product.product_id}`}
+                value={product.marginInput}
+                mode={product.marginMode}
+                currency={product.base_currency}
+                onValueChange={onMarginChange}
+                onModeChange={onModeChange}
+              />
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function GestorCategoryGroup({
+  group,
+  expanded,
+  reduced,
+  onToggle,
+  onToggleProduct,
+  onMarginChange,
+  onModeChange,
+}) {
+  const selectedCount = group.products.filter((item) => item.selected).length
+  return (
+    <section>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className="gestor-press-none flex w-full items-center gap-3 py-3 text-left touch-manipulation"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-base font-bold text-brand-green">{group.name}</span>
+          <span className={`mt-0.5 block ${sellerHint}`}>
+            {group.products.length} producto{group.products.length === 1 ? '' : 's'}
+            {selectedCount > 0
+              ? ` · ${selectedCount} seleccionado${selectedCount === 1 ? '' : 's'}`
+              : ''}
+          </span>
+        </span>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+          className={`shrink-0 text-brand-carmelita transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            expanded ? 'rotate-180' : ''
+          }`}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+
+      <div
+        inert={expanded ? undefined : true}
+        aria-hidden={expanded ? undefined : true}
+        className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+        }`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="divide-y divide-brand-green/8 px-1.5 pb-1">
+            {group.products.map((product) => (
+              <GestorCatalogProductRow
+                key={product.product_id}
+                product={product}
+                reduced={reduced}
+                onToggle={() => onToggleProduct(product.product_id)}
+                onMarginChange={(value) => onMarginChange(product.product_id, value)}
+                onModeChange={(mode) => onModeChange(product.product_id, mode)}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
 
 export default function GestorPanel() {
   const { storeSlug } = useParams()
@@ -57,6 +235,7 @@ export default function GestorPanel() {
   const cachedProfile = getGestorProfile()
   const { snapshot, commit } = useSectionSnapshot('gestor', 'panel')
   const cachedPanel = snapshot?.data
+  const reduced = useReducedMotion()
 
   const [gestor, setGestor] = useState(cachedPanel?.gestor ?? cachedProfile)
   const [drafts, setDrafts] = useState(cachedPanel?.drafts ?? [])
@@ -66,6 +245,8 @@ export default function GestorPanel() {
   const [successMessage, setSuccessMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [bulkMargin, setBulkMargin] = useState('')
+  const [bulkMarginMode, setBulkMarginMode] = useState(GESTOR_MARGIN_MODE_FIXED)
+  const [openCategoryIds, setOpenCategoryIds] = useState(null)
 
   const storeTitle = context?.store_name || slug
   const username = gestor?.username || cachedProfile?.username || ''
@@ -144,6 +325,15 @@ export default function GestorPanel() {
   const allSelected = areAllGestorProductsSelected(drafts)
   const isDirty = useMemo(() => gestorProductsDirty(gestor, drafts), [gestor, drafts])
   const bulkCurrency = drafts[0]?.base_currency || 'CUP'
+  const categoryGroups = useMemo(() => groupGestorProductsByCategory(drafts), [drafts])
+  const defaultOpenCategoryIds = useMemo(() => {
+    if (categoryGroups.length === 0) return []
+    const withSelection = categoryGroups
+      .filter((group) => group.products.some((item) => item.selected))
+      .map((group) => group.id)
+    return withSelection.length > 0 ? withSelection : [categoryGroups[0].id]
+  }, [categoryGroups])
+  const expandedCategoryIds = openCategoryIds ?? defaultOpenCategoryIds
 
   function handleLogout() {
     clearGestorSession()
@@ -155,6 +345,15 @@ export default function GestorPanel() {
     setDrafts((prev) => setAllGestorProductsSelected(prev, !allSelected))
   }
 
+  function handleToggleCategory(categoryId) {
+    setOpenCategoryIds((current) => {
+      const base = current ?? defaultOpenCategoryIds
+      return base.includes(categoryId)
+        ? base.filter((id) => id !== categoryId)
+        : [...base, categoryId]
+    })
+  }
+
   function handleApplyBulkMargin() {
     setSaveError('')
     const parsed = parseMarginAmount(bulkMargin === '' ? '0' : bulkMargin)
@@ -163,7 +362,7 @@ export default function GestorPanel() {
       return
     }
     const marginValue = bulkMargin === '' ? '0' : bulkMargin
-    setDrafts((prev) => applyMarginToAllGestorProducts(prev, marginValue))
+    setDrafts((prev) => applyMarginToAllGestorProducts(prev, marginValue, bulkMarginMode))
     setSuccessMessage(
       drafts.length === 1
         ? 'Margen aplicado al producto.'
@@ -221,7 +420,7 @@ export default function GestorPanel() {
 
   return (
     <GestorShell title={storeTitle} subtitle={username ? `@${username}` : ''} onLogout={handleLogout} onPullRefresh={refreshPanel}>
-      <div className="animate-fade-in flex flex-col gap-4">
+      <div className="animate-fade-in flex flex-col gap-4 pb-24">
         <header>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-carmelita">
             Tu catálogo
@@ -249,7 +448,7 @@ export default function GestorPanel() {
 
         <FlashNotice message={successMessage} tone="success" onClear={() => setSuccessMessage('')} />
 
-        <div className={sellerSection}>
+        <div className="px-3.5 sm:px-4">
           {drafts.length === 0 ? (
             <p className={sellerHint}>
               El negocio aún no te habilitó productos. Cuando lo haga, aparecerán aquí.
@@ -269,27 +468,26 @@ export default function GestorPanel() {
                 </button>
               </div>
 
-              <div className="mt-3 rounded-xl border border-brand-green/10 bg-brand-green/[0.03] p-3">
+              <div className="mt-4">
                 <p className="text-xs font-semibold text-brand-green">Margen para todos</p>
                 <p className={`mt-0.5 ${sellerHint}`}>
                   Selecciona todos los productos y les pone el mismo margen ({bulkCurrency}).
                 </p>
                 <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-stretch">
-                  <label htmlFor="gestor-bulk-margin" className="sr-only">
-                    Margen para todos los productos
-                  </label>
-                  <input
-                    id="gestor-bulk-margin"
-                    type="text"
-                    inputMode="decimal"
-                    value={bulkMargin}
-                    onChange={(e) => {
-                      setSaveError('')
-                      setBulkMargin(e.target.value)
-                    }}
-                    className={sellerInput}
-                    placeholder="Ej. 50"
-                  />
+                  <div className="min-w-0 flex-1">
+                    <GestorMarginField
+                      id="gestor-bulk-margin"
+                      value={bulkMargin}
+                      mode={bulkMarginMode}
+                      currency={bulkCurrency}
+                      placeholder="Ej. 50"
+                      onValueChange={(value) => {
+                        setSaveError('')
+                        setBulkMargin(value)
+                      }}
+                      onModeChange={setBulkMarginMode}
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={handleApplyBulkMargin}
@@ -300,98 +498,42 @@ export default function GestorPanel() {
                 </div>
               </div>
 
-              <ul className="mt-3 space-y-2" aria-label="Productos disponibles">
-                {drafts.map((product) => {
-                  const margin = parseMarginAmount(product.marginInput === '' ? '0' : product.marginInput)
-                  const display =
-                    product.selected && margin != null
-                      ? computeGestorDisplayPrice(product.base_price, margin)
-                      : null
-
-                  return (
-                    <li
-                      key={product.product_id}
-                      className="rounded-xl border border-brand-green/10 bg-brand-white px-3 py-3"
-                    >
-                      <label className="flex cursor-pointer items-start gap-3 touch-manipulation">
-                        <Checkbox
-                          className="mt-1"
-                          checked={product.selected}
-                          onChange={() =>
-                            setDrafts((prev) => toggleGestorProductSelection(prev, product.product_id))
-                          }
-                        />
-                        {product.image_url ? (
-                          <img
-                            src={product.image_url}
-                            alt=""
-                            className="h-12 w-12 shrink-0 rounded-lg object-cover"
-                          />
-                        ) : (
-                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand-green/8 text-brand-carmelita/40">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-                              <rect x="3" y="3" width="18" height="18" rx="2" />
-                              <path d="m21 15-5-5L5 21" />
-                            </svg>
-                          </span>
-                        )}
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-brand-green">{product.name}</span>
-                          <span className={`block ${sellerHint}`}>
-                            Base {formatPrice(product.base_price, product.base_currency)}
-                            {!product.is_available ? ' · No disponible' : ''}
-                          </span>
-                        </span>
-                      </label>
-
-                      {product.selected ? (
-                        <div className="mt-3 flex flex-col gap-2 border-t border-brand-green/8 pt-3 sm:flex-row sm:items-end">
-                          <div className="min-w-0 flex-1">
-                            <label
-                              htmlFor={`margin-${product.product_id}`}
-                              className="mb-1 block text-xs font-semibold text-brand-green"
-                            >
-                              Tu margen ({product.base_currency})
-                            </label>
-                            <input
-                              id={`margin-${product.product_id}`}
-                              type="text"
-                              inputMode="decimal"
-                              value={product.marginInput}
-                              onChange={(e) =>
-                                setDrafts((prev) =>
-                                  updateGestorProductMargin(prev, product.product_id, e.target.value),
-                                )
-                              }
-                              className={sellerInput}
-                              placeholder="0"
-                            />
-                          </div>
-                          <p className={`sm:pb-2.5 sm:text-right ${sellerHint}`}>
-                            Precio público:{' '}
-                            <span className="font-semibold text-brand-green">
-                              {display != null
-                                ? formatPrice(display, product.base_currency)
-                                : '—'}
-                            </span>
-                          </p>
-                        </div>
-                      ) : null}
-                    </li>
-                  )
-                })}
-              </ul>
+              <div className="mt-2 divide-y divide-brand-green/8" aria-label="Productos disponibles">
+                {categoryGroups.map((group) => (
+                  <GestorCategoryGroup
+                    key={group.id}
+                    group={group}
+                    expanded={expandedCategoryIds.includes(group.id)}
+                    reduced={reduced}
+                    onToggle={() => handleToggleCategory(group.id)}
+                    onToggleProduct={(productId) => {
+                      setSaveError('')
+                      setDrafts((prev) => toggleGestorProductSelection(prev, productId))
+                    }}
+                    onMarginChange={(productId, value) =>
+                      setDrafts((prev) => updateGestorProductMargin(prev, productId, value))
+                    }
+                    onModeChange={(productId, mode) =>
+                      setDrafts((prev) => updateGestorProductMarginMode(prev, productId, mode))
+                    }
+                  />
+                ))}
+              </div>
             </>
           )}
 
           <FlashNotice message={saveError} tone="error" onClear={() => setSaveError('')} />
+        </div>
+      </div>
 
-          <div className="mt-4">
+      {drafts.length > 0 ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.85rem,var(--safe-bottom))]">
+          <div className="pointer-events-auto mx-auto w-full max-w-lg">
             <button
               aria-busy={saving || undefined}
               type="button"
               onClick={handleSave}
-              disabled={!isDirty || saving || drafts.length === 0}
+              disabled={!isDirty || saving}
               className={sellerBtnPrimary}
             >
               {saving ? <ButtonSpinner /> : null}
@@ -399,7 +541,7 @@ export default function GestorPanel() {
             </button>
           </div>
         </div>
-      </div>
+      ) : null}
     </GestorShell>
   )
 }
