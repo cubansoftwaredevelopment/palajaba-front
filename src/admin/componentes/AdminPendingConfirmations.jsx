@@ -5,6 +5,7 @@ import AdminSelect from './AdminSelect.jsx'
 import {
   adminAlertError,
   adminBadgePending,
+  adminBadgeRejected,
   adminInput,
   adminSubtle,
 } from './adminStyles.js'
@@ -193,7 +194,7 @@ export default function AdminPendingConfirmations() {
                   <td className="px-3 py-3 whitespace-nowrap text-zinc-300">{item.phone || '—'}</td>
                   <td className="px-3 py-3 text-zinc-300">{kindLabel(item.kind)}</td>
                   <td className="px-3 py-3">
-                    <span className={adminBadgePending}>{item.status_label}</span>
+                    <span className={item.status_label === 'Email/número invalidado' ? adminBadgeRejected : adminBadgePending}>{item.status_label}</span>
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap text-zinc-300">
                     {item.updated_at || item.created_at ? formatDateTime(item.updated_at || item.created_at) : '—'}

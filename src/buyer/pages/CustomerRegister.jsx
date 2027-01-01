@@ -60,6 +60,11 @@ export default function CustomerRegister() {
       showError('Debes aceptar la política de privacidad.')
       return
     }
+    const email = form.email.trim().toLowerCase()
+    if (!email.includes('@') || !email.split('@')[1]?.includes('.')) {
+      showError('Por favor, introduzca una dirección de email válida.')
+      return
+    }
     setLoading(true)
     showError('')
     try {

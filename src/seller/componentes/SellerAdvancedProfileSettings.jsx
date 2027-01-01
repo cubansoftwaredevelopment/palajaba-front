@@ -313,7 +313,7 @@ export default function SellerAdvancedProfileSettings({ profile, onUpdated, embe
     setEmailSaved(false)
 
     if (!isValidEmail(email)) {
-      showError('El correo no es válido.')
+      showError('Por favor, introduzca una dirección de email válida.')
       return
     }
 

@@ -51,7 +51,7 @@ function mapValidationMessage(msg) {
     return `Este campo debe tener al menos ${minChars[1]} caracteres.`;
   }
   if (/valid email|email address/i.test(text)) {
-    return "Ingresa un correo válido.";
+    return "Por favor, introduzca una dirección de email válida.";
   }
   if (/input should be|value is not a valid|type_error/i.test(text)) {
     return "Hay un dato con formato incorrecto.";

@@ -132,7 +132,7 @@ function validateForm({ storeName, email, phone, password, confirmPassword, acce
   if (!acceptedTerms) return 'Debes aceptar los términos y condiciones.'
   if (!acceptedPrivacy) return 'Debes aceptar la política de privacidad.'
   if (!email.trim()) return 'El correo es obligatorio.'
-  if (!isValidEmail(email)) return 'El correo no es válido.'
+  if (!isValidEmail(email)) return 'Por favor, introduzca una dirección de email válida.'
   const phoneDigits = getPhoneDigits(phone)
   if (!phoneDigits) return 'El número de teléfono es obligatorio.'
   if (phoneDigits.length !== PHONE_DIGITS_LENGTH) {
