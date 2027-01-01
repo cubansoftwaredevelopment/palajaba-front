@@ -60,7 +60,12 @@ test('flujo integrado: primer producto con margen genera PUT válido', () => {
 
   assert.equal(usernameResult.ok, true)
   assert.equal(payload.ok, true)
-  assert.deepEqual(payload.products, [{ product_id: 'p1', margin_amount: 20 }])
+  assert.deepEqual(payload.products, [{
+    product_id: 'p1',
+    margin_amount: 20,
+    margin_mode: 'fixed',
+    margin_percent: null,
+  }])
   assert.equal(preview[0].display_price, 120)
 })
 

@@ -76,6 +76,8 @@ function mergeGestorAllowedSelections(savedAllowed, products) {
       ...item,
       selected: Boolean(selection),
       margin_amount: selection ? selection.margin_amount : null,
+      margin_mode: selection ? selection.margin_mode || 'fixed' : 'fixed',
+      margin_percent: selection ? selection.margin_percent ?? null : null,
     }
   })
 }

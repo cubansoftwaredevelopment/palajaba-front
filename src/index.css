@@ -1453,6 +1453,10 @@ button:active:not(:disabled) {
   transform: scale(0.96);
 }
 
+button.gestor-press-none:active:not(:disabled) {
+  transform: none;
+}
+
 .pitch-action :is(button, a):active {
   transform: none;
 }
