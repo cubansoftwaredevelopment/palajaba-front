@@ -170,9 +170,9 @@ function AdminStatsView({
             />
             <MetricCard
               accent="products"
-              label="Productos visibles vs existentes"
-              hint="Al cierre del periodo: visibles en tiendas activas / con nombre y sin borrar"
-              value={`${stats?.products_visible ?? 0} / ${stats?.products_existing ?? stats?.published_products ?? 0}`}
+              label="Productos existentes"
+              hint="Al cierre del periodo: con nombre y sin borrar"
+              value={String(stats?.products_existing ?? stats?.published_products ?? 0)}
             />
             <MetricCard
               accent="orders"
