@@ -1,4 +1,4 @@
-export const PLATFORM_TERMS_VERSION = '2026-12-11'
+export const PLATFORM_TERMS_VERSION = '2027-01-02'
 export const PLATFORM_TERMS_PATH = '/terminos'
 
 export const PLATFORM_TERMS_SECTIONS = [
@@ -347,6 +347,10 @@ export const PLATFORM_TERMS_SECTIONS = [
       {
         type: 'p',
         text: 'Cuando una suscripción expire sin ser renovada, la cuenta del proveedor podrá pasar a estado inactivo. El proveedor dejará de recibir nuevos pedidos o utilizar las funcionalidades comerciales restringidas hasta regularizar su situación. La cuenta, los datos y el historial de operaciones permanecerán conservados según estas condiciones. La expiración no extingue las obligaciones pendientes de pedidos ya aceptados.',
+      },
+      {
+        type: 'p',
+        text: 'Palajaba se reserva el derecho de publicar los productos de la tienda una vez que su suscripción haya vencido. Esa publicación podrá incluir el catálogo, las fichas de producto y la información comercial necesaria para mostrarlos en la plataforma, aunque la cuenta esté inactiva o la suscripción no se haya renovado.',
       },
     ],
   },

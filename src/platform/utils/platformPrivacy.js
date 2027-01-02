@@ -1,4 +1,4 @@
-export const PLATFORM_PRIVACY_VERSION = '2026-12-01-a'
+export const PLATFORM_PRIVACY_VERSION = '2027-01-02'
 export const PLATFORM_PRIVACY_PATH = '/privacidad'
 export const PLATFORM_PRIVACY_DELETE_HASH = 'eliminar-cuenta'
 
@@ -52,7 +52,12 @@ export const PLATFORM_PRIVACY_SECTIONS = [
           'Elaborar estadísticas y mejorar el servicio.',
           'Cumplir obligaciones legales, de seguridad y de prevención del fraude.',
           'Enviar avisos relacionados con la cuenta, el pedido o la suscripción cuando resulte necesario.',
+          'Publicar los productos de la tienda, incluido su catálogo y sus fichas, también cuando la suscripción de esa tienda haya vencido.',
         ],
+      },
+      {
+        type: 'p',
+        text: 'Palajaba se reserva el derecho de publicar los productos de la tienda una vez que su suscripción haya vencido. Para ello podrá seguir mostrando los datos del catálogo y de los productos que la tienda haya publicado, mientras esos datos permanezcan en la plataforma.',
       },
     ],
   },
@@ -70,6 +75,10 @@ export const PLATFORM_PRIVACY_SECTIONS = [
       {
         type: 'p',
         text: 'Cuando determinados datos personales dejen de ser necesarios, Palajaba podrá anonimizar, seudonimizar o restringir su acceso, siempre que ello no comprometa obligaciones legales, trazabilidad de operaciones ni conservación legítima de estadísticas históricas.',
+      },
+      {
+        type: 'p',
+        text: 'Palajaba se reserva el derecho de publicar los productos de la tienda una vez que su suscripción haya vencido. Mientras esos productos permanezcan en la plataforma, Palajaba podrá seguir conservando y mostrando los datos del catálogo necesarios para esa publicación.',
       },
     ],
   },
