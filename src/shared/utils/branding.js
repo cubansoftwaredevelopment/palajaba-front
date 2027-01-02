@@ -5,7 +5,9 @@
  *   - logo.png        → sitio público (fondo claro)
  *   - logo-black.png  → panel admin (fondo oscuro)
  *
- * Favicon: apple-touch-icon.png, favicon-16x16.png, favicon-32x32.png y site.webmanifest en public/.
+ * Favicon: apple-touch-icon.png, favicon.ico, favicon-16x16.png, favicon-32x32.png,
+ * favicon-48x48.png, favicon-192x192.png y site.webmanifest en public/.
+ * Esos iconos salen del logo de tres jabas de logo.png.
  */
 export const BRAND_NAME = "Pa' La Jaba"
 

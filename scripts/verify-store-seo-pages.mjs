@@ -12,20 +12,20 @@ if (!existsSync(sitemapPath)) {
 const sitemap = readFileSync(sitemapPath, 'utf8')
 const siteUrl = (process.env.VITE_SITE_URL ?? 'https://palajaba.com').replace(/\/+$/, '')
 const staticPaths = new Set(['', 'comprar', 'aplicacion', 'registro'])
-const slugs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
-  .map((match) => match[1].replace(`${siteUrl}/`, '').replace(`${siteUrl}`, ''))
-  .filter((slug) => slug && !staticPaths.has(slug))
+const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
+  .map((match) => match[1].replace(`${siteUrl}/`, '').replace(siteUrl, ''))
+  .filter((path) => path && !staticPaths.has(path))
 
-if (slugs.length === 0) {
+if (paths.length === 0) {
   console.log('verify-store-seo-pages: no hay tiendas en el sitemap (OK).')
   process.exit(0)
 }
 
-const missing = slugs.filter((slug) => !existsSync(resolve(distDir, slug, 'index.html')))
+const missing = paths.filter((path) => !existsSync(resolve(distDir, path, 'index.html')))
 
 if (missing.length > 0) {
   console.error(`verify-store-seo-pages: faltan páginas SEO para: ${missing.join(', ')}`)
   process.exit(1)
 }
 
-console.log(`verify-store-seo-pages: OK (${slugs.length} tiendas)`)
+console.log(`verify-store-seo-pages: OK (${paths.length} páginas)`)

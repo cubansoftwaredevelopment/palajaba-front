@@ -253,6 +253,7 @@ const router = createBrowserRouter([
         element: <StoreOrCustomerGate />,
         children: [
           { index: true, element: <PublicStoreRoute /> },
+          { path: 'producto/:productId/:provinceSlug/:municipalitySlug', element: <PublicStoreRoute /> },
           { path: ':gestorUsername', element: <PublicStoreRoute /> },
           { path: ':gestorUsername/:categorySlug', element: <PublicStoreRoute /> },
         ],

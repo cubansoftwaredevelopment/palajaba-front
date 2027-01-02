@@ -10,6 +10,12 @@ services:
       - type: rewrite
         source: /tienda/*
         destination: /index.html
+      - type: rewrite
+        source: /:storeSlug/producto/:productId/:provinceSlug/:municipalitySlug
+        destination: /:storeSlug/producto/:productId/:provinceSlug/:municipalitySlug/index.html
+      - type: rewrite
+        source: /:storeSlug
+        destination: /:storeSlug/index.html
       # AUTO-GENERATED STORE ROUTES START
       - type: rewrite
         source: /alex

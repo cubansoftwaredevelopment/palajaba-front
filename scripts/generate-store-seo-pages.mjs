@@ -34,17 +34,21 @@ function buildStoreHtml(page, assetTags) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#59802c" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <script>document.documentElement.classList.add('js')</script>
     <style>
-      html.js .seo-store-page { display: none !important; }
-      .seo-store-page { max-width: 42rem; margin: 0 auto; padding: 1.25rem; font-family: Georgia, serif; color: #2d5016; line-height: 1.5; }
-      .seo-store-page h1 { font-size: 1.75rem; margin-bottom: 0.5rem; }
-      .seo-store-page h2 { font-size: 1.15rem; margin-top: 1.5rem; }
-      .seo-store-page ul { padding-left: 1.25rem; }
-      .seo-store-page li { margin: 0.35rem 0; }
+      html.js .seo-store-page, html.js .seo-product-page { display: none !important; }
+      .seo-store-page, .seo-product-page { max-width: 42rem; margin: 0 auto; padding: 1.25rem; font-family: Georgia, serif; color: #2d5016; line-height: 1.5; }
+      .seo-store-page h1, .seo-product-page h1 { font-size: 1.75rem; margin-bottom: 0.5rem; }
+      .seo-store-page h2, .seo-product-page h2 { font-size: 1.15rem; margin-top: 1.5rem; }
+      .seo-store-page ul, .seo-product-page ul { padding-left: 1.25rem; }
+      .seo-store-page li, .seo-product-page li { margin: 0.35rem 0; }
+      .seo-store-page img, .seo-product-page img { max-width: 100%; height: auto; }
     </style>
     ${page.head_html}
     ${assetTags}
@@ -58,13 +62,17 @@ function buildStoreHtml(page, assetTags) {
 `
 }
 
-function locToSlug(loc) {
+function locToPath(loc) {
   if (!loc) return ''
   try {
     return new URL(loc, siteUrl).pathname.replace(/^\/+|\/+$/g, '')
   } catch {
     return ''
   }
+}
+
+function locToSlug(loc) {
+  return locToPath(loc).split('/')[0] || ''
 }
 
 function escapeXml(value) {
@@ -112,14 +120,16 @@ function pruneSitemapMissingStores(writtenSlugs) {
     const locMatch = block.match(/<loc>([^<]+)<\/loc>/)
     if (!locMatch) continue
 
+    const path = locToPath(locMatch[1])
     const slug = locToSlug(locMatch[1])
-    if (!slug || staticPaths.has(slug) || written.has(slug)) {
+    const pageExists = path && existsSync(resolve(distDir, path, 'index.html'))
+    if (!path || staticPaths.has(path) || (written.has(slug) && pageExists)) {
       const rebuilt = rebuildUrlBlock(block)
       if (rebuilt) kept.push(rebuilt)
       continue
     }
 
-    removed.push(slug)
+    removed.push(path)
   }
 
   if (removed.length === 0) return
@@ -153,8 +163,8 @@ async function fetchStoreSlugs() {
     const payload = await response.json()
     const staticPaths = new Set(['', 'comprar', 'aplicacion', 'registro'])
     return (payload.urls ?? [])
-      .map((entry) => locToSlug(entry.loc))
-      .filter((slug) => slug && !staticPaths.has(slug))
+      .map((entry) => locToPath(entry.loc))
+      .filter((path) => path && !path.includes('/') && !staticPaths.has(path))
   } catch (error) {
     console.warn(`generate-store-seo-pages: no se pudo leer ${endpoint} (${error.message}).`)
     return []
@@ -214,12 +224,22 @@ async function main() {
   const assetTags = extractAssetTags(readFileSync(indexPath, 'utf8'))
   const writtenSlugs = []
 
+  let writtenProductPages = 0
+
   for (const slug of slugs) {
     try {
       const page = await fetchStorePage(slug)
       const outputPath = resolve(distDir, slug, 'index.html')
       mkdirSync(dirname(outputPath), { recursive: true })
       writeFileSync(outputPath, buildStoreHtml(page, assetTags), 'utf8')
+      for (const productPage of page.product_pages ?? []) {
+        const productPath = String(productPage.path || '').replace(/^\/+|\/+$/g, '')
+        if (!productPath) continue
+        const productOutput = resolve(distDir, productPath, 'index.html')
+        mkdirSync(dirname(productOutput), { recursive: true })
+        writeFileSync(productOutput, buildStoreHtml(productPage, assetTags), 'utf8')
+        writtenProductPages += 1
+      }
       writtenSlugs.push(slug)
     } catch (error) {
       console.warn(`generate-store-seo-pages: omitiendo ${slug} (${error.message}).`)
@@ -229,7 +249,7 @@ async function main() {
   pruneSitemapMissingStores(writtenSlugs)
 
   console.log(
-    `generate-store-seo-pages: ${writtenSlugs.length}/${slugs.length} páginas en dist/{slug}/index.html`,
+    `generate-store-seo-pages: ${writtenSlugs.length}/${slugs.length} tiendas y ${writtenProductPages} productos en dist/`,
   )
 }
 

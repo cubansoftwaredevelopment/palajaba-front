@@ -11,7 +11,9 @@ import { isReservedStoreSlug } from '../../seller/utils/storeSlug.js'
 import BuyerStoreCategoryPage from '../pages/BuyerStoreCategoryPage'
 import BuyerStoreContentPage from '../pages/BuyerStoreContentPage'
 import BuyerStorePage from '../pages/BuyerStorePage'
+import BuyerStoreProductPage from '../pages/BuyerStoreProductPage.jsx'
 import { isStorePageSlug } from '../../seller/utils/storePages.js'
+import { storePublicPath } from '../../seller/utils/storeSlug.js'
 import { usePublicStoreLocation } from '../pages/usePublicStoreLocation'
 
 export default function PublicStoreRoute() {
@@ -29,10 +31,18 @@ export default function PublicStoreRoute() {
 }
 
 function PublicStoreRouteContent() {
-  const { storeSlug, gestorUsername, categorySlug } = useParams()
+  const { storeSlug, gestorUsername, categorySlug, productId } = useParams()
+
+  if (productId) {
+    return <BuyerStoreProductPage />
+  }
 
   if (categorySlug) {
     return <BuyerStoreCategoryPage categorySlug={categorySlug} gestorUsername={gestorUsername} />
+  }
+
+  if (gestorUsername === 'producto') {
+    return <Navigate to={storePublicPath(storeSlug)} replace />
   }
 
   if (gestorUsername && isStorePageSlug(gestorUsername)) {

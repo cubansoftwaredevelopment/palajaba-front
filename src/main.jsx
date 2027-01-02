@@ -17,7 +17,7 @@ if (!rootEl) {
   throw new Error('No se encontró el elemento #root.')
 }
 
-if (rootEl.querySelector('.seo-prerender, .seo-store-page')) {
+if (rootEl.querySelector('.seo-prerender, .seo-store-page, .seo-product-page')) {
   rootEl.replaceChildren()
 }
 
