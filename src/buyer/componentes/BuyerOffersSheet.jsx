@@ -1,28 +1,44 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { bindOffersSheet, resetOffersScroller } from '../utils/buyerOffersSheetMotion.js'
 
 const SHEET_CORNER = 28
 
-export default function BuyerOffersSheet({ hero = '55dvh', chips, children, resetKey = '' }) {
+export default function BuyerOffersSheet({ hero = '55dvh', chips, children, resetKey = '', restoreLift = 0, restoreScrollTop = 0, feedHome = false }) {
   const sheetRef = useRef(null)
   const scrollerRef = useRef(null)
-  const liftRef = useRef(0)
+  const liftRef = useRef(restoreLift)
   const cancelScrollRef = useRef(null)
-  const [docked, setDocked] = useState(false)
+  const skipResetRef = useRef(true)
+  const [docked, setDocked] = useState(restoreLift >= 0.995)
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    if (scroller && restoreScrollTop > 0) scroller.scrollTop = restoreScrollTop
+  }, [restoreScrollTop])
 
   useEffect(() => {
     const sheet = sheetRef.current
     const scroller = scrollerRef.current
     const stage = sheet?.parentElement
     if (!sheet || !scroller || !stage) return undefined
+    if (restoreScrollTop > 0) scroller.scrollTop = restoreScrollTop
     return bindOffersSheet({ sheet, scroller, stage, liftRef, cancelScrollRef, setDocked })
-  }, [])
+  }, [restoreScrollTop])
 
-  useEffect(() => resetOffersScroller(scrollerRef.current, cancelScrollRef), [resetKey])
+  useEffect(() => {
+    if (skipResetRef.current) {
+      skipResetRef.current = false
+      return undefined
+    }
+    return resetOffersScroller(scrollerRef.current, cancelScrollRef)
+  }, [resetKey])
 
   return (
     <div
       ref={sheetRef}
+      data-offers-sheet
+      data-feed-home={feedHome ? '' : undefined}
+      data-offers-lift={restoreLift}
       className="absolute inset-x-0 z-20 flex flex-col overflow-hidden rounded-t-[28px] bg-brand-white shadow-[0_-8px_24px_rgba(123,76,56,0.08)]"
       style={{ top: `calc(${hero} - ${SHEET_CORNER}px)`, bottom: 'var(--buyer-nav-space)' }}
     >

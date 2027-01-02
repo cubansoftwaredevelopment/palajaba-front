@@ -17,6 +17,7 @@ function applySheetLift({ stage, sheet, liftRef, setDocked }, lift) {
   const { restTop, travel } = sheetMetrics(stage)
   const clamped = Math.min(1, Math.max(0, lift))
   liftRef.current = clamped
+  sheet.dataset.offersLift = String(clamped)
   sheet.style.top = `${restTop - travel * clamped}px`
   const banner = stage.querySelector('[data-offers-banner]')
   if (banner) {

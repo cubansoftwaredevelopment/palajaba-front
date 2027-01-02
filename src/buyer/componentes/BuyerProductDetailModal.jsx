@@ -22,6 +22,7 @@ import BuyerProductPrices from './BuyerProductPrices.jsx'
 import BuyerProductSoldOutOverlay from './BuyerProductSoldOutOverlay.jsx'
 import ProductPhotoGallery from './ProductPhotoGallery.jsx'
 import { resolveBuyerProductStorePath } from '../utils/buyerProductCardView.js'
+import { rememberFeedViewport } from '../utils/buyerFeedViewport.js'
 import {
   buyerProductDetailModal,
   buyerProductDetailName,
@@ -282,7 +283,7 @@ export default function BuyerProductDetailModal({
 
   function openStore() {
     if (!storePath) return
-    onClose()
+    rememberFeedViewport({ productId: product.id, modalProductId: product.id, modalProduct: product })
     navigate(storePath)
   }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { offerEnterTransition, offerPop } from '../../motion/presets'
 import { Link } from 'react-router-dom'
@@ -19,6 +19,7 @@ import { requestLocationPanel } from '../utils/locationPanel.js'
 import BuyerProductImage from './BuyerProductImage.jsx'
 import BuyerProductPrices from './BuyerProductPrices.jsx'
 import { useDeviceBackHandler } from '../../shared/componentes/useDeviceBackToHome.js'
+import { clearFeedModalRestore, peekFeedViewport, rememberFeedViewport } from '../utils/buyerFeedViewport.js'
 import BuyerProductSoldOutOverlay from './BuyerProductSoldOutOverlay.jsx'
 import JabaAddButton from './JabaAddButton.jsx'
 import { isCustomerAuthenticated, getCustomerProfile, getCustomerToken, updateCustomerProfile, CUSTOMER_AUTH_CHANGE_EVENT } from '../../customer/utils/customerAuth.js'
@@ -46,7 +47,13 @@ function JabaAddIcon() {
   )
 }
 
-export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null, showBuy = true, layout = 'stack', showOfferBadges = false }) {
+function shouldRestoreFeedModal(productId, restoreDetail) {
+  if (restoreDetail) return true
+  const saved = peekFeedViewport()
+  return Boolean(saved?.armed && saved?.modalProductId) && String(saved.modalProductId) === String(productId)
+}
+
+export default function BuyerProductCard({ product, compact = false, eager = false, onFavoriteChange, buyWarning = '', allowBuyAfterWarning = false, enterIndex = null, showBuy = true, layout = 'stack', showOfferBadges = false, restoreDetail = false }) {
   const navigate = useNavigate()
   const route = useLocation()
   const { cupPerUnit, feedCurrencies } = useBuyerDisplayCurrency()
@@ -56,7 +63,14 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   const displayPrices = priorityPrice ? [priorityPrice] : []
   const discountPercent = productDiscountPercent(product)
   const [buyPulse, setBuyPulse] = useState(false)
+  const cardRef = useRef(null)
+  const [restoredDetail] = useState(() => shouldRestoreFeedModal(product.id, restoreDetail))
   const [detailOpen, setDetailOpen] = useState(false)
+  useLayoutEffect(() => {
+    if (!restoredDetail) return
+    if (!cardRef.current?.closest('[data-feed-home]')) return
+    setDetailOpen(true)
+  }, [restoredDetail])
   const [buyWarningOpen, setBuyWarningOpen] = useState(false)
   useDeviceBackHandler({
     active: buyWarningOpen,
@@ -163,7 +177,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
     : {}
 
   const gridCard = (
-    <Card className="relative flex aspect-[174/228] h-auto w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-brand-green/30 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)]" {...enterProps}>
+    <Card ref={cardRef} data-feed-product={product.id} className="relative flex aspect-[174/228] h-auto w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-brand-green/30 bg-brand-white shadow-[0_3px_16px_rgba(89,128,44,0.07)]" {...enterProps}>
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
       <div className={`relative min-h-0 w-full flex-1 overflow-hidden bg-brand-green/[0.05] ${soldOut ? 'grayscale' : ''}`}>
         <button type="button" onClick={openDetail} className="absolute inset-0 h-full w-full touch-manipulation" aria-label={`Ver detalles de ${product.name}`}>
@@ -209,7 +223,7 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
   return (
     <>
       {layout === 'grid' ? gridCard : (
-      <Card className={compact ? buyerProductCardCompact : buyerProductCard} {...enterProps}>
+      <Card ref={cardRef} data-feed-product={product.id} className={compact ? buyerProductCardCompact : buyerProductCard} {...enterProps}>
         <div
           className={
             soldOut
@@ -256,7 +270,10 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
             <div className="shrink-0 px-2 pb-1">
               <Link
                 to={storePath}
-                onClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  rememberFeedViewport({ productId: product.id })
+                }}
                 className={buyerProductStore}
                 aria-label={`Ver tienda ${product.store.store_name}`}
               >
@@ -296,7 +313,10 @@ export default function BuyerProductCard({ product, compact = false, eager = fal
           inJaba={inJaba}
           favorite={favorite}
           onFavorite={handleFavorite}
-          onClose={() => setDetailOpen(false)}
+          onClose={() => {
+            setDetailOpen(false)
+            if (restoredDetail) clearFeedModalRestore()
+          }}
           onBuy={handleBuy}
           onAddToJaba={handleAddToJaba}
         />

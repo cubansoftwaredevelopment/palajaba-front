@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import BuyerAssortmentHints from "../componentes/BuyerAssortmentHints.jsx";
@@ -52,6 +52,14 @@ import {
 } from "../../shared/utils/branding.js";
 import { FRONTEND_READY_FALLBACK_MS, markFrontendReady } from "../../shared/utils/frontendReady.js";
 import { readMatchingSnapshot, useSectionSnapshot } from "../../session/useSectionSnapshot";
+import {
+  clearFeedViewport,
+  peekFeedViewport,
+  leftFeedForStore,
+  rememberFeedViewport,
+  restoreFeedViewport,
+  setFeedViewportChip,
+} from "../utils/buyerFeedViewport.js";
 
 const FEED_PAGE_SIZE = 20;
 
@@ -192,6 +200,7 @@ function FeaturedStoreCard({ store }) {
   return (
     <Link
       to={store.path || "/comprar"}
+      onClick={() => rememberFeedViewport({ replace: true })}
       className="flex w-full min-w-0 flex-col items-center gap-1.5 touch-manipulation active:scale-95"
     >
       <span className="relative inline-flex">
@@ -418,7 +427,10 @@ function BuyerHomeContent({ preview = null }) {
   const [searchCategoryId, setSearchCategoryId] = useState(() =>
     preview ? "" : getMarketplaceCategoryFilter(location.province.id),
   );
-  const [feedChip, setFeedChip] = useState({ kind: "todo", id: "" });
+  const [restoreViewport] = useState(() => (preview ? null : peekFeedViewport()));
+  const restoreViewportRef = useRef(restoreViewport);
+  const restoreModalProductId = restoreViewport?.modalProductId || "";
+  const [feedChip, setFeedChip] = useState(() => restoreViewport?.feedChip || { kind: "todo", id: "" });
   const [cardsScrollKey, setCardsScrollKey] = useState(0);
   const [searchResults, setSearchResults] = useState(null);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -485,9 +497,25 @@ function BuyerHomeContent({ preview = null }) {
     [additionalMunicipalityIds, commit, feedChip.id, feedChip.kind, feedCurrencies, feedSort, location.municipality.id, location.province.id, preview],
   );
 
+  const previousZoneKeyRef = useRef(zoneKey);
   useEffect(() => {
+    if (previousZoneKeyRef.current === zoneKey) return;
+    previousZoneKeyRef.current = zoneKey;
     setFeedChip({ kind: "todo", id: "" });
+    restoreViewportRef.current = null;
+    clearFeedViewport();
   }, [zoneKey]);
+
+  useEffect(() => {
+    setFeedViewportChip(feedChip);
+  }, [feedChip]);
+
+  useEffect(() => {
+    if (preview) return undefined;
+    return () => {
+      if (leftFeedForStore()) rememberFeedViewport({ feedChip, path: "/comprar" });
+    };
+  }, [feedChip, preview]);
 
   const feedRequestKey = `${zoneKey}|${feedChip.kind}|${feedChip.id}`;
 
@@ -574,6 +602,46 @@ function BuyerHomeContent({ preview = null }) {
   const storesOnly = feedChip.kind === "tiendas";
   const gridProducts = storesOnly ? [] : (feed?.products ?? []);
   const railStores = feedChip.kind === "tiendas" ? storeChips : [];
+  const restoreModalProduct = restoreViewport?.modalProduct || null;
+  const restoreModalOnFeed = Boolean(restoreModalProductId) && (
+    gridProducts.some((product) => String(product.id) === String(restoreModalProductId))
+    || (searchResults?.products ?? []).some((product) => String(product.id) === String(restoreModalProductId))
+  );
+  const showRestoreModalFallback = Boolean(peekFeedViewport()?.modalProductId)
+    && Boolean(restoreModalProduct)
+    && !restoreModalOnFeed
+    && !loading
+    && !searchLoading;
+
+  useLayoutEffect(() => {
+    const saved = restoreViewportRef.current;
+    if (preview || !saved) return undefined;
+    const productsReady = showSearchGrid
+      ? Boolean(searchResults?.products?.length)
+      : storesOnly
+        ? railStores.length > 0
+        : (!loading && gridProducts.length > 0);
+    if (!productsReady && (loading || searchLoading)) return undefined;
+    let frames = 0;
+    let held = 0;
+    let raf = 0;
+    const tick = () => {
+      const restored = restoreFeedViewport(saved) || (frames >= 90 && restoreFeedViewport({ ...saved, productId: "" }));
+      if (restored) {
+        held += 1;
+        if (held >= 24) {
+          restoreViewportRef.current = null;
+          return;
+        }
+      } else {
+        held = 0;
+      }
+      frames += 1;
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [gridProducts.length, loading, preview, railStores.length, searchLoading, searchResults, showSearchGrid, storesOnly]);
   const hasProducts = storesOnly
     ? storeChips.length > 0
     : (feed?.total_products ?? 0) > 0 || gridProducts.length > 0;
@@ -679,17 +747,20 @@ function BuyerHomeContent({ preview = null }) {
         <BuyerOffersSheet
           hero={OFFERS_HERO_HEIGHT}
           resetKey={cardsScrollKey}
+          feedHome
+          restoreLift={restoreViewport ? (restoreViewport.lift || (restoreViewport.scrollTop > 0 ? 1 : 0)) : 0}
+          restoreScrollTop={restoreViewport?.scrollTop || 0}
           chips={(
             <CategoryChipRail
               chips={[
-                { id: "todo", label: "Todo", className: chipClass(feedChip.kind === "todo"), onSelect: () => { setFeedChip({ kind: "todo", id: "" }); setCardsScrollKey((value) => value + 1) } },
+                { id: "todo", label: "Todo", className: chipClass(feedChip.kind === "todo"), onSelect: () => { const nextChip = { kind: "todo", id: "" }; setFeedChip(nextChip); setFeedViewportChip(nextChip); setCardsScrollKey((value) => value + 1) } },
                 ...categoryChips.map((category) => ({
                   id: `category-${category.id}`,
                   label: category.name,
                   className: chipClass(feedChip.kind === "category" && feedChip.id === category.id),
-                  onSelect: () => { setFeedChip({ kind: "category", id: category.id }); setCardsScrollKey((value) => value + 1) },
+                  onSelect: () => { const nextChip = { kind: "category", id: category.id }; setFeedChip(nextChip); setFeedViewportChip(nextChip); setCardsScrollKey((value) => value + 1) },
                 })),
-                { id: "tiendas", label: "Tiendas", className: chipClass(feedChip.kind === "tiendas"), onSelect: () => { setFeedChip({ kind: "tiendas", id: "" }); setCardsScrollKey((value) => value + 1) } },
+                { id: "tiendas", label: "Tiendas", className: chipClass(feedChip.kind === "tiendas"), onSelect: () => { const nextChip = { kind: "tiendas", id: "" }; setFeedChip(nextChip); setFeedViewportChip(nextChip); setCardsScrollKey((value) => value + 1) } },
               ]}
             />
           )}
@@ -779,7 +850,7 @@ function BuyerHomeContent({ preview = null }) {
                       animate={offerPop.show}
                       transition={offerEnterTransition(index, reducedMotion)}
                     >
-                      <BuyerProductCard product={product} layout="grid" showBuy={false} />
+                      <BuyerProductCard product={product} layout="grid" showBuy={false} restoreDetail={String(restoreModalProductId) === String(product.id)} />
                     </motion.div>
                   ))}
                 </div>
@@ -797,6 +868,11 @@ function BuyerHomeContent({ preview = null }) {
           </div>
         ) : null}
         <BuyerFeedFooter />
+        {showRestoreModalFallback ? (
+          <div hidden>
+            <BuyerProductCard product={restoreModalProduct} restoreDetail showBuy={false} />
+          </div>
+        ) : null}
         </BuyerOffersSheet>
         </div>
       </BuyerShell>
