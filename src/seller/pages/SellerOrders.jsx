@@ -127,8 +127,9 @@ const EmptyOrdersIcon = (
 export default function SellerOrders() {
   const { profile, orderSearch, orderSearchStatus = '', orderSearchToken, clearOrderSearch, sectionsReady } = useSellerPanel()
   const navigate = useNavigate()
-  const canAssignCouriers = sellerHasMensajeros(profile)
+  const canAssignCouriers = sellerHasMensajeros(profile) && profile?.subscription_active !== false
   const readOnly = useSellerReadOnly()
+  const catalogBlocked = profile?.subscription_active === false
   const [searchParams, setSearchParams] = useSearchParams()
   const orderSearchTarget = (orderSearch || searchParams.get('search') || '').trim()
   const { snapshot, commit, skipInitialRef } = useSectionSnapshot('seller', 'orders')
@@ -182,6 +183,7 @@ export default function SellerOrders() {
 
   useEffect(() => {
     let active = true
+    if (!canAssignCouriers) return undefined
     fetchSellerMensajeros(getSellerToken())
       .then((data) => {
         if (active) setMensajeros(data.items || [])
@@ -190,7 +192,7 @@ export default function SellerOrders() {
     return () => {
       active = false
     }
-  }, [])
+  }, [canAssignCouriers])
 
   const loadOrders = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -246,7 +248,7 @@ export default function SellerOrders() {
     let active = true
     let wasOffline = isNetworkOffline()
     const cacheCatalog = async () => {
-      if (!active || isNetworkOffline()) return
+      if (!active || isNetworkOffline() || catalogBlocked) return
       try {
         await ensureSellerCatalogCached(token)
       } catch {
@@ -269,7 +271,7 @@ export default function SellerOrders() {
       active = false
       window.removeEventListener(NETWORK_STATUS_EVENT, onNetworkStatus)
     }
-  }, [loadOrders])
+  }, [catalogBlocked, loadOrders])
 
   useEffect(() => {
     if (!sectionsReady || skipInitialRef.current || snapshot?.data || isNetworkOffline()) return undefined
@@ -685,7 +687,7 @@ export default function SellerOrders() {
     <section className={`${sellerPageWrap} ${sellerSectionGap}`}>
       <SellerPageHeader
         eyebrow="Pedidos"
-        action={readOnly ? null : (
+        action={readOnly || catalogBlocked ? null : (
           <button
             type="button"
             className={`${sellerBtnPrimary} w-full`}
@@ -792,7 +794,7 @@ export default function SellerOrders() {
             </div>
           ) : null}
 
-          {activeTab === 'pending' ? (
+          {activeTab === 'pending' && canAssignCouriers ? (
             <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
               {selectingOrders ? (
                 <button type="button" className="min-h-10 rounded-full border border-brand-green/20 px-4 text-sm font-semibold text-brand-green" onClick={() => { setSelectingOrders(false); setSelectedOrderIds([]); setAssignNotice('') }}>Cancelar</button>

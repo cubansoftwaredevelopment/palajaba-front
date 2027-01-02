@@ -47,6 +47,7 @@ export default function SellerShell({
   hideChrome = false,
   navItems,
   lockedNavIds = [],
+  lockHint = 'Disponible con un plan superior',
   profilePhotoUrl = '',
   refreshing = false,
   activeId = '',
@@ -102,7 +103,7 @@ export default function SellerShell({
                 <Logo tight priority className={TIGHT_SIDEBAR_LOGO} />
               </div>
             </div>
-            <SellerSidebarNav items={navItems} activeId={activeId} onSelect={onSelectNav} pendingOrderCount={pendingOrderCount} notificationCount={notificationCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} covered={navCovered} />
+            <SellerSidebarNav items={navItems} activeId={activeId} onSelect={onSelectNav} pendingOrderCount={pendingOrderCount} notificationCount={notificationCount} profilePhotoUrl={profilePhotoUrl} lockedIds={lockedNavIds} lockHint={lockHint} covered={navCovered} />
           </aside>
         ) : null}
 
@@ -134,6 +135,7 @@ export default function SellerShell({
                     onChoose={onChooseConfig}
                     onLogout={onConfigLogout}
                     lockedIds={lockedNavIds}
+                    lockHint={lockHint}
                   />
                 ) : null}
               </div>
@@ -143,7 +145,7 @@ export default function SellerShell({
 
           {!hideChrome && !subscriptionActive ? (
             <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-sm font-semibold text-amber-900" role="status">
-              {subscriptionNotice || 'Tu suscripción está inactiva. Puedes ver la cuenta y pedir un plan. El resto está en solo lectura.'}
+              {subscriptionNotice || 'Tu suscripción está vencida. Puedes atender pedidos y editar el perfil. Catálogo, clientes, estadísticas, gestores y mensajeros vuelven al renovar.'}
             </p>
           ) : null}
 
@@ -173,6 +175,7 @@ export default function SellerShell({
           notificationCount={notificationCount}
           profilePhotoUrl={profilePhotoUrl}
           lockedIds={lockedNavIds}
+          lockHint={lockHint}
           covered={navCovered}
         />
       )}

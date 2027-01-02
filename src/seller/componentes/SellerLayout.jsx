@@ -277,6 +277,7 @@ export default function SellerLayout() {
 
   const openScreen = useCallback((id, options = {}) => {
     if (holdCatalog()) return
+    if (profile?.subscription_active === false && profile?.subscription_ends_at && ['catalogo', 'clientes', 'estadisticas', 'gestores', 'mensajeros', 'temas'].includes(id)) return
     if (options.panel || options.planWarning) {
       setProfileRequest({
         id: Date.now(),
@@ -288,7 +289,7 @@ export default function SellerLayout() {
     setPlanCustomize(false)
     setProfileHasSubsection(false)
     setScreen(id)
-  }, [holdCatalog])
+  }, [holdCatalog, profile?.subscription_active, profile?.subscription_ends_at])
 
   const closeScreen = useCallback(() => {
     setScreen(null)
@@ -312,9 +313,10 @@ export default function SellerLayout() {
   const clearProfileRequest = useCallback(() => setProfileRequest(null), [])
   const openCatalogPreview = useCallback(() => {
     if (holdCatalog()) return
+    if (profile?.subscription_active === false && profile?.subscription_ends_at) return
     setPlanCustomize(false)
     setCatalogPreview(true)
-  }, [holdCatalog])
+  }, [holdCatalog, profile?.subscription_active, profile?.subscription_ends_at])
   const closeCatalogPreview = useCallback(() => setCatalogPreview(false), [])
   const openPlanCustomize = useCallback(() => {
     if (holdCatalog()) return
@@ -408,12 +410,13 @@ export default function SellerLayout() {
         if (Number.isFinite(pending)) setPendingOrderCount(pending)
       }
       if (!cancelled) setSectionsReady(true)
+      let nextProfile = null
       try {
-        await refreshProfile()
+        nextProfile = await refreshProfile()
       } catch {
         // The shell remains navigable while the profile request is unavailable.
       }
-      if (cancelled || readSection('seller', 'catalog')?.data) return
+      if (cancelled || nextProfile?.subscription_active === false || readSection('seller', 'catalog')?.data) return
       try {
         const catalog = await fetchSellerCatalog(token)
         if (!cancelled) commitCatalog(catalog)
@@ -465,7 +468,7 @@ export default function SellerLayout() {
   }, [catalogSnapshot])
 
   useEffect(() => {
-    if (!profile?.profile_completed || onCompletePage) return undefined
+    if (!profile?.profile_completed || onCompletePage || profile?.subscription_active === false) return undefined
     const token = getSellerToken()
     if (!token) return undefined
     let cancelled = false
@@ -483,7 +486,7 @@ export default function SellerLayout() {
       cancelled = true
       window.removeEventListener(SELLER_PRODUCTS_REFRESH_EVENT, refreshCount)
     }
-  }, [commitCatalog, onCompletePage, profile?.profile_completed, settledId])
+  }, [commitCatalog, onCompletePage, profile?.profile_completed, profile?.subscription_active, settledId])
 
   useEffect(() => {
     if (needsProducts) {
@@ -594,16 +597,21 @@ export default function SellerLayout() {
   }
 
   const sellerNavItems = getSellerNavItems(profile)
-  const lockedNavIds = [
-    ['gestores', 'gestores'],
-    ['mensajeros', 'mensajeros'],
-    ['clientes', 'customers'],
-    ['estadisticas', 'statistics'],
-  ].filter(([, key]) => pluginLocked(profile, key)).map(([id]) => id)
   const paymentUnderReview = profile?.subscription_active === false && !profile?.subscription_ends_at
-  const readOnly = profile?.subscription_active === false && !(onCompletePage && paymentUnderReview)
   const subscriptionExpired = profile?.subscription_active === false
     && getSubscriptionHoursRemaining(profile) === 0
+  const expiredLimited = subscriptionExpired
+  const lockedNavIds = [
+    ...[
+      ['gestores', 'gestores'],
+      ['mensajeros', 'mensajeros'],
+      ['clientes', 'customers'],
+      ['estadisticas', 'statistics'],
+    ].filter(([, key]) => pluginLocked(profile, key)).map(([id]) => id),
+    ...(expiredLimited ? ['catalogo', 'clientes', 'estadisticas', 'gestores', 'mensajeros'] : []),
+  ]
+  const lockHint = expiredLimited ? 'Renueva el plan para volver a usar esta sección' : 'Disponible con un plan superior'
+  const readOnly = paymentUnderReview && !onCompletePage
   const navCovered = Boolean(screen)
 
   function syncPane(element) {
@@ -613,6 +621,10 @@ export default function SellerLayout() {
     const next = SELLER_PANES[index]?.id
     if (!next) return
     if (Math.abs(element.scrollLeft - width * index) > 2) return
+    if (lockedNavIds.includes(next)) {
+      scrollToPane(activeId === 'avisos' ? 'avisos' : 'pedidos')
+      return
+    }
     setActiveId((current) => (current === next ? current : next))
     setSettledId((current) => (current === next ? current : next))
   }
@@ -637,6 +649,7 @@ export default function SellerLayout() {
       holdCatalog()
       return
     }
+    if (lockedNavIds.includes(id)) return
     scrollToPane(id)
   }
 
@@ -661,6 +674,7 @@ export default function SellerLayout() {
       showBottomNav={showBottomNav}
       navItems={sellerNavItems}
       lockedNavIds={lockedNavIds}
+      lockHint={lockHint}
       profilePhotoUrl={resolveMediaUrl(profile?.profile_photo_url) || ''}
       activeId={screen ? '' : activeId}
       onSelectNav={selectNav}
@@ -695,11 +709,11 @@ export default function SellerLayout() {
           </SectionRefreshProvider>
           <SectionRefreshProvider>
             <SellerPane id="catalogo" quiet={navCovered || settledId !== 'catalogo'}>
-              {settledId === 'catalogo' && !screen ? <SellerCatalog /> : null}
+              {settledId === 'catalogo' && !screen && !lockedNavIds.includes('catalogo') ? <SellerCatalog /> : null}
             </SellerPane>
           </SectionRefreshProvider>
           <SectionRefreshProvider>
-            <SellerPane id="clientes" quiet={navCovered || settledId !== 'clientes'}><SellerCustomers /></SellerPane>
+            <SellerPane id="clientes" quiet={navCovered || settledId !== 'clientes'}>{lockedNavIds.includes('clientes') ? null : <SellerCustomers />}</SellerPane>
           </SectionRefreshProvider>
           <SectionRefreshProvider>
             <SellerPane id="avisos" quiet={navCovered || settledId !== 'avisos'}><SellerNotifications active={!navCovered && settledId === 'avisos'} /></SellerPane>

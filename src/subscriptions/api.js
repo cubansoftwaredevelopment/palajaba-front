@@ -110,6 +110,13 @@ export function updateRegistrationSubscription(
   })
 }
 
+export function revokeRegistrationSubscription(token, id) {
+  return request(`/api/admin/registrations/${id}/revoke-subscription`, {
+    method: 'POST',
+    headers: authHeaders(token),
+  })
+}
+
 export function renewRegistration(
   token,
   id,

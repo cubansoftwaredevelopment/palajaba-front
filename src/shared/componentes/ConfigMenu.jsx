@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { sellerFocusRing } from '../../seller/componentes/sellerStyles.js'
 import { prefersReducedMotion } from './usePaneScroller.js'
 
-export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoose, onLogout, lockedIds = [], onLocked, alert = false, direction = 'down' }) {
+export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoose, onLogout, lockedIds = [], lockHint = 'Disponible con un plan superior', onLocked, alert = false, direction = 'down' }) {
   const buttonRef = useRef(null)
   const menuRef = useRef(null)
   const openRef = useRef(open)
@@ -96,7 +96,7 @@ export default function ConfigMenu({ open, onToggle, onClose, items = [], onChoo
           key={item.id}
           type="button"
           role="menuitem"
-          title={lockedIds.includes(item.id) ? 'Disponible con un plan superior' : undefined}
+          title={lockedIds.includes(item.id) ? lockHint : undefined}
           onClick={() => {
             onClose?.()
             if (lockedIds.includes(item.id)) onLocked?.(item)

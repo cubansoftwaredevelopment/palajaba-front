@@ -23,6 +23,7 @@ export default function RegistrationActionsMenu({
   onEditSubscription,
   onEditPayment,
   onRenew,
+  onRevoke,
   onDelete,
 }) {
   const buttonRef = useRef(null)
@@ -147,6 +148,9 @@ export default function RegistrationActionsMenu({
                   </button>
                   <button type="button" role="menuitem" className={menuItemClass()} onClick={() => onRenew(item)}>
                     Renovar suscripción
+                  </button>
+                  <button type="button" role="menuitem" className={menuItemClass(true)} onClick={() => onRevoke(item)}>
+                    Revocar suscripción
                   </button>
                 </>
               ) : null}

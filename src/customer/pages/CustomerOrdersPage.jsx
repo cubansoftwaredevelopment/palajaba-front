@@ -141,8 +141,8 @@ export default function CustomerOrdersPage() {
                         <span className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-3">
                           <span className="min-w-0 flex-1">
                             <span className="flex w-full items-center justify-between gap-3">
-                              <span className="flex min-w-0 items-center gap-2">
-                                <span className="shrink-0 rounded-full bg-brand-green/10 px-2 py-0.5 text-xs font-bold text-brand-green">#{orderCode}</span>
+                              <span className="flex shrink-0 items-center gap-2">
+                                <span className="rounded-full bg-brand-green/10 px-2 py-0.5 text-xs font-bold text-brand-green">#{orderCode}</span>
                                 {order.delivery_requested ? (
                                   <span className="grid h-5 w-5 shrink-0 place-items-center text-brand-green" title="Envío">
                                     <span className="sr-only">Envío</span>
@@ -156,9 +156,9 @@ export default function CustomerOrdersPage() {
                                   </span>
                                 ) : null}
                               </span>
-                              <strong className="min-w-0 truncate text-brand-green">{order.store_name}</strong>
                               <span className="shrink-0 text-xs text-brand-carmelita/60">{formatDate(order.created_at)}</span>
                             </span>
+                            <strong className="mt-1 block break-words text-sm font-bold leading-snug text-brand-green">{order.store_name}</strong>
                             {order.store_phone || order.messenger_phone || evidenceStatus === 'pending' ? (
                               <span className="mt-1.5 flex w-full items-center justify-between gap-3">
                                 {order.store_phone ? (

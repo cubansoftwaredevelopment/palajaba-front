@@ -118,6 +118,7 @@ export function SellerBottomNav({
   notificationCount = 0,
   profilePhotoUrl = '',
   lockedIds = [],
+  lockHint = 'Disponible con un plan superior',
   covered = false,
   persistent = false,
 }) {
@@ -139,8 +140,8 @@ export function SellerBottomNav({
               key={item.id}
               type="button"
               aria-current={isActive ? 'page' : undefined}
-              aria-label={isLocked ? `${item.label}, disponible con un plan superior` : item.label}
-              title={isLocked ? 'Disponible con un plan superior' : undefined}
+              aria-label={isLocked ? `${item.label}, ${lockHint}` : item.label}
+              title={isLocked ? lockHint : undefined}
               className={bottomLinkClass(isActive, isLocked)}
               onClick={() => selectItem(item, lockedIds, onSelect)}
             >
@@ -174,6 +175,7 @@ export function SellerSidebarNav({
   notificationCount = 0,
   profilePhotoUrl = '',
   lockedIds = [],
+  lockHint = 'Disponible con un plan superior',
   covered = false,
 }) {
   return (
@@ -188,8 +190,8 @@ export function SellerSidebarNav({
           key={item.id}
           type="button"
           aria-current={isActive ? 'page' : undefined}
-          aria-label={isLocked ? `${item.label}, disponible con un plan superior` : item.label}
-          title={isLocked ? 'Disponible con un plan superior' : item.label}
+          aria-label={isLocked ? `${item.label}, ${lockHint}` : item.label}
+          title={isLocked ? lockHint : item.label}
           className={`${sideLinkClass(isActive, isLocked)} justify-center`}
           onClick={() => selectItem(item, lockedIds, onSelect)}
         >

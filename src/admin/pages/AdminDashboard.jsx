@@ -33,6 +33,7 @@ import { BILLING_LABELS, REJECTION_REASON, STATUS_LABELS } from '../utils/admin.
 import { getSellerPlan, isTrialSeller, normalizePlanTier } from '../../subscriptions/utils/constants.js'
 import { fixedCounterMap, includedUnlimitedPluginIds } from '../../subscriptions/utils/planPlugins.js'
 import { fetchRegistrations, rejectRegistration, deleteRegistration } from '../../auth/api.js'
+import { revokeRegistrationSubscription } from '../../subscriptions/api.js'
 import { approvePluginAddon, rejectPluginAddon } from '../api.js'
 import StorePlanUpgradeCell from '../componentes/StorePlanUpgradeCell.jsx'
 import { formatDateTime } from '../../shared/utils/dates.js'
@@ -111,6 +112,7 @@ export default function AdminDashboard() {
   const [subscriptionModal, setSubscriptionModal] = useState(null)
   const [paymentModal, setPaymentModal] = useState(null)
   const [rejectTarget, setRejectTarget] = useState(null)
+  const [revokeTarget, setRevokeTarget] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [planFeatures, setPlanFeatures] = useState(null)
   const [upgradeReview, setUpgradeReview] = useState(null)
@@ -217,6 +219,23 @@ export default function AdminDashboard() {
       setError(getUserFacingMessage(err, approve
         ? 'No pudimos aprobar la mejora. Inténtalo de nuevo.'
         : 'No pudimos rechazar la mejora. Inténtalo de nuevo.'))
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  async function confirmRevoke() {
+    if (!revokeTarget) return
+    setActionId(revokeTarget.id)
+
+    try {
+      const token = getAdminToken()
+      await revokeRegistrationSubscription(token, revokeTarget.id)
+      setRevokeTarget(null)
+      setOpenActionsId(null)
+      handleMutationSuccess('Suscripción revocada.')
+    } catch (err) {
+      setError(getUserFacingMessage(err, 'No pudimos revocar la suscripción. Inténtalo de nuevo.'))
     } finally {
       setActionId(null)
     }
@@ -680,6 +699,10 @@ export default function AdminDashboard() {
                             closeActions()
                             setSubscriptionModal({ registration: reg, mode: 'renew' })
                           }}
+                          onRevoke={(reg) => {
+                            closeActions()
+                            setRevokeTarget(reg)
+                          }}
                           onDelete={(reg) => {
                             closeActions()
                             setDeleteTarget(reg)
@@ -807,6 +830,22 @@ export default function AdminDashboard() {
           <p className={`text-sm ${adminSubtle}`}>Motivo que recibirá la tienda:</p>
           <p className="mt-3 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-300">
             {REJECTION_REASON}
+          </p>
+        </ConfirmDialog>
+      )}
+
+      {revokeTarget && (
+        <ConfirmDialog
+          title="Revocar suscripción"
+          subtitle={revokeTarget.store_name}
+          confirmLabel="Revocar suscripción"
+          confirmVariant="danger"
+          loading={actionId === revokeTarget.id}
+          onClose={() => setRevokeTarget(null)}
+          onConfirm={confirmRevoke}
+        >
+          <p className={`text-sm ${adminSubtle}`}>
+            La tienda quedará vencida. Seguirá visible y podrá atender pedidos, pero el catálogo, clientes, estadísticas, gestores y mensajeros se cierran hasta renovar.
           </p>
         </ConfirmDialog>
       )}

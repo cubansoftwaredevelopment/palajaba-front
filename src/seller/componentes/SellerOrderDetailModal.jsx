@@ -50,6 +50,7 @@ import {
   sellerModalTitle,
 } from './sellerStyles.js'
 import { useSellerReadOnly } from './sellerReadOnly.js'
+import { useSellerPanel } from './sellerPanel.js'
 
 const PAYMENT_CURRENCIES = ['CUP', 'USD', 'EUR', 'QUSD']
 
@@ -202,6 +203,7 @@ export default function SellerOrderDetailModal({
   onAssignmentCancelled,
 }) {
   const readOnly = useSellerReadOnly()
+  const { profile } = useSellerPanel()
   const exitMs = useSheetExitMs()
   const { dismiss: onClose, closing, sheetProps } = useSellerSheet(requestClose)
   const [editableItems, setEditableItems] = useState(order.items)
@@ -688,7 +690,7 @@ export default function SellerOrderDetailModal({
                     <span className="font-semibold text-brand-green">Mensajero:</span> {order.mensajeria.mensajero_name}
                   </div>
                 ) : null}
-                {order.mensajeria && order.mensajeria.status === 'assigned' && !order.mensajeria.route_started ? (
+                {order.mensajeria && order.mensajeria.status === 'assigned' && !order.mensajeria.route_started && profile?.subscription_active !== false ? (
                   <CancelAssignmentButton orderId={order.id} onDone={onAssignmentCancelled} />
                 ) : null}
                 {order.mensajeria?.evidence ? (
