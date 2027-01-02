@@ -188,7 +188,7 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
         ) : null}
 
         {order.payment_method === 'qvapay' ? (
-          <section className="mt-4 rounded-2xl border border-brand-green/12 bg-brand-green/[0.035] p-4">
+          <section className={`mt-4 rounded-2xl p-4 ${canRespondToQvaPayEvidence(qvapay) ? 'bg-brand-yellow/40' : 'border border-brand-green/12 bg-brand-green/[0.035]'}`}>
             <h3 className="font-bold text-brand-green">Pago protegido por Pa’ La Jaba</h3>
             {qvapay?.payment_status === 'awaiting_payment' && qvapay.invoice_url ? (
               <a href={qvapay.invoice_url} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-green px-4 font-bold text-white">Abrir factura QvaPay</a>
@@ -200,10 +200,14 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
             ) : null}
             {canRespondToQvaPayEvidence(qvapay) ? (
               <>
-                <p className="mt-2 text-sm font-semibold text-brand-carmelita">La evidencia vence: {formatDate(evidence.deadline)}.</p>
                 {evidence.status === 'pending' ? <QvaPayReleaseCountdown deadline={evidence.deadline} /> : null}
-                <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold leading-relaxed text-amber-950">
-                  {QVAPAY_EVIDENCE_WARNING}
+                <div className="mt-3 flex items-start gap-3 text-base font-semibold leading-relaxed text-amber-950">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-amber-800" aria-hidden="true">
+                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                    <path d="M12 9v4" />
+                    <path d="M12 17h.01" />
+                  </svg>
+                  <p>{QVAPAY_EVIDENCE_WARNING}</p>
                 </div>
                 <OrderDocumentDownloads
                   evidence={evidence}
