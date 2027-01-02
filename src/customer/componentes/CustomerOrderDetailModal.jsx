@@ -158,9 +158,19 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
         <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-brand-green/15 sm:hidden" aria-hidden="true" />
         {order.delivery_requested ? <OrderRouteMap orderId={order.id} role="customer" fullscreen live={order.status === 'in_transit'} /> : null}
         <div className="mt-4 flex items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-carmelita/60">Pedido #{String(order.id || '').slice(-6).toUpperCase()}</p>
-            <h2 id="customer-order-detail-title" className="mt-1 text-xl font-bold text-brand-green">{order.store_name}</h2>
+            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 id="customer-order-detail-title" className="text-xl font-bold text-brand-green">{order.store_name}</h2>
+              {order.store_phone ? (
+                <a href={`tel:${order.store_phone}`} className="inline-flex min-w-0 items-center gap-1.5 text-sm font-bold text-brand-green">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
+                  </svg>
+                  <span className="truncate">{formatPhoneDisplay(order.store_phone)}</span>
+                </a>
+              ) : null}
+            </div>
             <p className="mt-1 text-sm text-brand-carmelita/70">{formatDate(order.created_at)}</p>
           </div>
           <button type="button" onClick={dismiss} aria-label="Cerrar detalle" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-2xl text-brand-carmelita/70 hover:bg-brand-green/10">×</button>
@@ -170,25 +180,17 @@ export default function CustomerOrderDetailModal({ order, onClose, onUpdated }) 
           <OrderProgress order={order} />
         </div>
 
-        {order.store_phone || order.messenger_phone ? (
+        {order.messenger_phone ? (
           <dl className="mt-4 divide-y divide-brand-green/10 rounded-xl border border-brand-green/10 px-3">
-            {order.store_phone ? (
-              <div className="flex items-baseline justify-between gap-3 py-3 text-sm">
-                <dt className="text-brand-carmelita/70">Tienda</dt>
-                <dd><a href={`tel:${order.store_phone}`} className="font-bold text-brand-green">{formatPhoneDisplay(order.store_phone)}</a></dd>
-              </div>
-            ) : null}
-            {order.messenger_phone ? (
-              <div className="flex items-baseline justify-between gap-3 py-3 text-sm">
-                <dt className="text-brand-carmelita/70">Mensajero</dt>
-                <dd><a href={`tel:${order.messenger_phone}`} className="font-bold text-brand-green">{formatPhoneDisplay(order.messenger_phone)}</a></dd>
-              </div>
-            ) : null}
+            <div className="flex items-baseline justify-between gap-3 py-3 text-sm">
+              <dt className="text-brand-carmelita/70">Mensajero</dt>
+              <dd><a href={`tel:${order.messenger_phone}`} className="font-bold text-brand-green">{formatPhoneDisplay(order.messenger_phone)}</a></dd>
+            </div>
           </dl>
         ) : null}
 
         {order.payment_method === 'qvapay' ? (
-          <section className={`mt-4 rounded-2xl p-4 ${canRespondToQvaPayEvidence(qvapay) ? 'bg-brand-yellow/40' : 'border border-brand-green/12 bg-brand-green/[0.035]'}`}>
+          <section className={`mt-4 ${canRespondToQvaPayEvidence(qvapay) ? '-mx-5 rounded-none bg-brand-yellow/40 px-5 py-4 sm:-mx-6 sm:px-6' : 'rounded-2xl border border-brand-green/12 bg-brand-green/[0.035] p-4'}`}>
             <h3 className="font-bold text-brand-green">Pago protegido por Pa’ La Jaba</h3>
             {qvapay?.payment_status === 'awaiting_payment' && qvapay.invoice_url ? (
               <a href={qvapay.invoice_url} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-green px-4 font-bold text-white">Abrir factura QvaPay</a>
