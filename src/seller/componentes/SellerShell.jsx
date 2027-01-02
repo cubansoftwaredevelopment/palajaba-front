@@ -143,12 +143,6 @@ export default function SellerShell({
           </header>
           )}
 
-          {!hideChrome && !subscriptionActive ? (
-            <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-sm font-semibold text-amber-900" role="status">
-              {subscriptionNotice || 'Tu suscripción está vencida. Puedes atender pedidos y editar el perfil. Catálogo, clientes, estadísticas, gestores y mensajeros vuelven al renovar.'}
-            </p>
-          ) : null}
-
           {catalogLayout ? (
             <main className={`${sellerMainCatalog} relative`}>
               <SectionRefreshMascot active={refreshing} />
